@@ -34,7 +34,7 @@ const windowsFace = [
 const macOpen = [
   { h: 'Drag FaceNotch into Applications', p: `Open <b>${FILE}</b> and drag FaceNotch onto the Applications folder. <b>Do this first</b>, then open it from Applications, not from this window.`, scene: [mac('disk-image', [65, 27, 19, 23])] },
   { h: 'macOS blocks it, so click Done', p: `macOS says it can't check the app, because it isn't registered with Apple. Click <b>Done</b>, not Move to Trash.`, scene: [mac('not-opened', [6, 85, 88, 9.5])] },
-  { h: 'Choose Open Anyway', p: `If you trust it, open <b>System Settings &gt; Privacy &amp; Security</b> and scroll down. Click <b>Open Anyway</b> next to FaceNotch and type your Mac password. You only do this once.`, note: `Nothing happens after that? Close System Settings. FaceNotch may be asking a question behind it, so answer that. If the Open Anyway button is gone, open FaceNotch once more.`, scene: [mac('open-anyway', [81, 65, 15, 4.5])] },
+  { h: 'Choose Open Anyway', p: `If you trust it, open <b>System Settings &gt; Privacy &amp; Security</b> and scroll down. Click <b>Open Anyway</b> next to FaceNotch and type your Mac password. You only do this once.`, note: `Nothing happens after that? Close System Settings and answer the question behind it. Still nothing? Restart your Mac and open FaceNotch from Applications again. If the Open Anyway button is gone, open FaceNotch once more.`, scene: [mac('open-anyway', [81, 65, 15, 4.5])] },
 ];
 const macFace = [
   { h: 'Start the setup', p: `Click <b>Set up my face</b>.`, scene: [mac('welcome', [14.5, 84.3, 71.5, 7.2])] },
