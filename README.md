@@ -2,17 +2,21 @@
 
 A notch with music, controls, search, a calendar, copies, a shelf, a timer, reminders and a note, and, if you like, face unlock for the lock screen. Native Swift, for Apple silicon and macOS 14 or later.
 
-There are three editions, built from the same source:
+There are five editions, built from the same source:
 
-- **With AI**: a light for Claude Code, its requests and limits, Codex, and Ask Claude with your own API key.
-- **Without AI**: compiled with `-D NOAI`, has none of that and disconnects from Claude Code if the other edition was there before.
-- **Only the notch**: compiled with `-D NOTCHONLY`, has no face unlock. It never asks for your password. The AI parts are off until you switch on "Claude and Codex" in its settings.
+- **Full**: a light for Claude Code, its requests and limits, Codex, and Ask Claude with your own API key.
+- **Full, no AI features**: compiled with `-D NOAI`, has none of that and disconnects from Claude Code if the other edition was there before.
+- **Only notch**: compiled with `-D NOTCHONLY`, has no face unlock. It never asks for your password. The AI parts are off until you switch on "Claude and Codex" in its settings.
+- **Only notch, no AI features**: compiled with both, `-D NOTCHONLY -D NOAI`.
+- **Only face unlock**: compiled with `-D FACEONLY`, has no notch and asks for nothing that only the notch needs.
 
-All have the same place and name, so installing one replaces the other and keeps your settings. The first two also keep your face; macOS asks for your Mac password once after every update or change, because the app isn't signed through Apple. The one with only the notch never asks. It deletes the stored password, faces, pictures of strangers and an API key from another edition, and gives back the permissions that only face unlock needed. After changing back, open the settings and click "Finish the setup".
+All have the same place and name, so installing one replaces the other and keeps your settings. The ones with face unlock also keep your face; macOS asks for your Mac password once after every update or change, because the app isn't signed through Apple. The two with only the notch never ask. They delete the stored password, faces, pictures of strangers and an API key from another edition, and give back the permissions that only face unlock needed. After changing back, open the settings and click "Finish the setup".
 
 Each edition comes as a disk image. macOS stops the first opening, because Apple doesn't know who made it; the window of the disk image shows the way through System Settings > Privacy & Security > Open Anyway.
 
 When it starts, the app asks GitHub for a newer version (a switch in the settings turns that off) and offers it in the notch. It checks the file against the sum on the release page, and installs it only if it's signed with the same key as the app itself, newer and of the same edition.
+
+After the setup, a short walkthrough goes through everything that edition has, in the notch itself. After an update, "See what's new" does the same for what came since the version before. Both can be opened again, under General in the settings. The steps are in `Sources/Guide.swift`, each with the version it came in.
 
 The weather goes online only once a town is chosen, and sends nothing but the place. Lyrics are off until you switch them on, and then send the names of song and singer to lrclib.net.
 
