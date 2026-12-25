@@ -171,6 +171,20 @@ jobs:
       - run: bash tools/pack.sh
       - uses: actions/upload-artifact@v4
         with: { name: "final-${{ matrix.os }}", path: final, retention-days: 7 }
+  # A disk image that was finished somewhere else.
+  swap:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'swap')
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: hdiutil verify swap/*.dmg; m=$(mktemp -d); hdiutil attach -nobrowse -readonly -mountpoint "$m" swap/*.dmg; codesign --verify --strict --deep -v "$m/FaceNotch.app"; ls -la "$m"; hdiutil detach "$m" -force
+      - run: bash tools/try.sh FaceNotch-Mac-NotchOnly swap/FaceNotch-Mac-NotchOnly.dmg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "swap-${{ matrix.os }}", path: try, retention-days: 3 }
   # The start tests once more, with the finished files of another run.
   again:
     needs: plan
