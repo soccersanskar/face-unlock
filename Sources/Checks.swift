@@ -1035,11 +1035,15 @@ enum Icon {
         }
         var body: some View {
             VStack(spacing: 0) {
-                Text("Drag FaceNotch into Applications").font(.system(size: 21, weight: .semibold)).tracking(-0.3).foregroundStyle(Color(white: 0.1)).padding(.top, 26)
-                Image(systemName: "arrow.right").font(.system(size: 34, weight: .medium)).foregroundStyle(Color(white: 0.62)).frame(height: 178).padding(.top, 12)
+                Text("First, drag FaceNotch into Applications").font(.system(size: 22, weight: .bold)).tracking(-0.4).foregroundStyle(Color(white: 0.08)).frame(height: 26).padding(.top, 19)
+                Text("Don't open it in this window. It works from Applications.").font(.system(size: 13)).foregroundStyle(Color(white: 0.36)).frame(height: 17).padding(.top, 4)
+                // The way the app has to go, between the two icons
+                HStack(spacing: 7) {
+                    ForEach(0..<4) { i in Image(systemName: "chevron.right").font(.system(size: 30, weight: .bold)).foregroundStyle(Color(white: 0.1).opacity([0.14, 0.32, 0.6, 1][i])) }
+                }.frame(height: 175).offset(y: -8)
                 VStack(alignment: .leading, spacing: 9) {
-                    Text("Opening it the first time").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(white: 0.1))
-                    step(1, Text("Open FaceNotch. macOS says it can't check it. Click **Done**."))
+                    Text("Then open it from your Applications folder").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(white: 0.1))
+                    step(1, Text("Open FaceNotch there. macOS says it can't check it. Click **Done**."))
                     step(2, Text("Open **System Settings > Privacy & Security** and scroll down."))
                     step(3, Text("Click **Open Anyway** next to FaceNotch. Only needed once."))
                 }.padding(16).frame(width: 520, alignment: .leading).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white)).shadow(color: .black.opacity(0.06), radius: 8, y: 2)
