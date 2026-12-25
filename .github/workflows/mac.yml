@@ -44,10 +44,13 @@ jobs:
   build:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'build')
-    runs-on: macos-26
+    # On two machines, because the waiting line for one of them can be long.
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - run: x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$x" ] || echo "DEVELOPER_DIR=$x" >> "$GITHUB_ENV"
       - run: bash tools/build.sh compile
       - uses: actions/cache@v4
         with:
@@ -81,7 +84,7 @@ jobs:
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/bare/FaceNotch.app apps/bare.zip
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/face/FaceNotch.app apps/face.zip
       - uses: actions/upload-artifact@v4
-        with: { name: apps, path: apps, retention-days: 7 }
+        with: { name: "${{ matrix.os == 'macos-26' && 'apps' || 'apps-15' }}", path: apps, retention-days: 7 }
       - name: Tests
         run: '"build/FaceNotch.app/Contents/MacOS/FaceNotch" --test build/models'
       - name: Pictures of every screen
@@ -101,7 +104,7 @@ jobs:
         run: bash tools/lock-test.sh
       - uses: actions/upload-artifact@v4
         if: success() || failure()
-        with: { name: out, path: out, retention-days: 7 }
+        with: { name: "${{ matrix.os == 'macos-26' && 'out' || 'out-15' }}", path: out, retention-days: 7 }
   new:
     needs: [plan, build]
     if: contains(needs.plan.outputs.jobs, 'new')
