@@ -134,7 +134,8 @@ jobs:
   pack:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'pack')
-    runs-on: macos-26
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15, xcode-27] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -142,7 +143,7 @@ jobs:
         with: { name: apps, path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
       - run: bash tools/pack.sh
       - uses: actions/upload-artifact@v4
-        with: { name: final, path: final, retention-days: 7 }
+        with: { name: "final-${{ matrix.os }}", path: final, retention-days: 7 }
   # The start tests once more, with the finished files of another run.
   again:
     needs: plan
@@ -160,14 +161,15 @@ jobs:
         with: { name: "again-${{ matrix.os }}-${{ matrix.edition }}", path: try, retention-days: 3 }
   last:
     needs: [plan, pack]
-    if: contains(needs.plan.outputs.jobs, 'pack')
+    if: always() && contains(needs.plan.outputs.jobs, 'pack')
     strategy: { fail-fast: false, matrix: { os: [xcode-27], edition: [FaceNotch-Mac, FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly, FaceNotch-Mac-NotchOnly-NoAI, FaceNotch-Mac-FaceOnly], include: [{ os: macos-26, edition: FaceNotch-Mac }, { os: macos-15, edition: FaceNotch-Mac }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: final, path: apps }
+        with: { pattern: "final-*", path: all }
+      - run: mkdir -p apps; for d in all/*/; do cp "$d"*.dmg apps/; done
       - run: bash tools/try.sh "${{ matrix.edition }}" "apps/${{ matrix.edition }}.dmg"
       - uses: actions/upload-artifact@v4
         if: always()
