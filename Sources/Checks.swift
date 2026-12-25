@@ -27,7 +27,8 @@ enum SelfTest {
         do { try leaving() } catch { check(false, "leaving: \(error)") }
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
-        looksKept(); try desktop(); volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases()
+        looksKept(); if Edition.notch { do { try desktop() } catch { check(false, "desktop: \(error)") } }
+        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases()
         do { try agents() } catch { check(false, "agents: \(error)") }
         check((Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil) == Edition.notch, "music helper is there if there's a notch")
         let t = Music.track(from: ["title": "A", "artist": "B", "playing": true, "duration": 200.0, "elapsedTime": 10.0, "timestamp": "2026-12-24T04:00:00Z", "bundleIdentifier": "x"])
@@ -1043,7 +1044,7 @@ enum Shots {
         for (i, k) in Desk.kinds.enumerated() {
             var d = Desk(); d.kind = i; d.extra = i != 1
             let v = ZStack { if let c = Scenery.all[i].draw(1440, 900) { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, own: .orange, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
-            let r = ImageRenderer(content: v); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/06l-clock-\(k.lowercased()).png")) }
+            if let c = MainActor.assumeIsolated({ ImageRenderer(content: v).cgImage }) { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/06l-clock-\(k.lowercased()).png")) }
         }
         Glide.always = true
         shot("06h-long-title") { s.page = .home; s.music.track = Track(title: "A Very Long Song Title That Never Fits In One Line (Extended Night Version)", artist: "Someone", app: "", playing: true, length: 243, at: 91) }
