@@ -10,7 +10,7 @@ concurrency: { group: "mac-${{ github.sha }}" }
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { jobs: "${{ steps.p.outputs.jobs }}", run: "${{ steps.p.outputs.run }}", apps: "${{ steps.p.outputs.apps }}" }
+    outputs: { jobs: "${{ steps.p.outputs.jobs }}", run: "${{ steps.p.outputs.run }}", apps: "${{ steps.p.outputs.apps }}", tag: "${{ steps.p.outputs.tag }}" }
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -18,17 +18,18 @@ jobs:
   old:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'old')
-    strategy: { fail-fast: false, matrix: { os: [xcode-27] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27], file: [FaceNotch-Mac, FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly, FaceNotch-Mac-NotchOnly-NoAI, FaceNotch-Mac-FaceOnly], exclude: [{ os: macos-26, file: FaceNotch-Mac-NoAI }, { os: macos-26, file: FaceNotch-Mac-NotchOnly }, { os: macos-26, file: FaceNotch-Mac-NotchOnly-NoAI }, { os: xcode-27, file: FaceNotch-Mac-NoAI }, { os: xcode-27, file: FaceNotch-Mac-NotchOnly }, { os: xcode-27, file: FaceNotch-Mac-NotchOnly-NoAI }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: |
-          curl -sSfL -o old.dmg https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.5/FaceNotch-Mac.dmg
-          bash tools/try.sh old old.dmg
+          curl -sSfL -o "${{ matrix.file }}.dmg" "https://github.com/soccersanskar/face-unlock/releases/download/${{ needs.plan.outputs.tag }}/${{ matrix.file }}.dmg"
+          shasum -a 256 *.dmg
+          bash tools/try.sh "${{ matrix.file }}" "${{ matrix.file }}.dmg"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "old-${{ matrix.os }}", path: try, retention-days: 3 }
+        with: { name: "old-${{ matrix.os }}-${{ matrix.file }}", path: try, retention-days: 3 }
   # Only looks for mistakes, on whichever machine is free first.
   check:
     needs: plan
@@ -171,20 +172,6 @@ jobs:
       - run: bash tools/pack.sh
       - uses: actions/upload-artifact@v4
         with: { name: "final-${{ matrix.os }}", path: final, retention-days: 7 }
-  # A disk image that was finished somewhere else.
-  swap:
-    needs: plan
-    if: contains(needs.plan.outputs.jobs, 'swap')
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: hdiutil verify swap/*.dmg; m=$(mktemp -d); hdiutil attach -nobrowse -readonly -mountpoint "$m" swap/*.dmg; codesign --verify --strict --deep -v "$m/FaceNotch.app"; ls -la "$m"; hdiutil detach "$m" -force
-      - run: bash tools/try.sh FaceNotch-Mac-NotchOnly swap/FaceNotch-Mac-NotchOnly.dmg
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "swap-${{ matrix.os }}", path: try, retention-days: 3 }
   # The start tests once more, with the finished files of another run.
   again:
     needs: plan
