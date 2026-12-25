@@ -2,8 +2,11 @@
 // pages/*.html holds the content, this file the shared header, footer and lists.
 import fs from 'fs';
 import path from 'path';
+import { createHash } from 'crypto';
 const here = path.dirname(new URL(import.meta.url).pathname);
 const out = process.argv[2] || path.join(here, '../site');
+// a new address for every change, so nobody gets a new page with old scripts from the browser's memory
+const fresh = f => `${f}?v=${createHash('sha1').update(fs.readFileSync(path.join(out, f))).digest('hex').slice(0, 8)}`;
 const read = f => fs.readFileSync(path.join(here, f), 'utf8');
 const data = JSON.parse(read('data.json'));
 const esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -47,8 +50,8 @@ for (const [file, [title, about, extra]] of Object.entries(pages)) {
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="images/icon.png">
-${css.map(c => `<link rel="stylesheet" href="${c}.css">`).join('\n')}
-${js.map(j => `<script src="${j}.js" defer></script>`).join('\n')}
+${css.map(c => `<link rel="stylesheet" href="${fresh(c + '.css')}">`).join('\n')}
+${js.map(j => `<script src="${fresh(j + '.js')}" defer></script>`).join('\n')}
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
