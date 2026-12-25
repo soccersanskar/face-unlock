@@ -2,9 +2,11 @@ import SwiftUI
 
 extension Animation {
     /// The springs everything in the app moves with.
-    static let open = Animation.spring(response: 0.42, dampingFraction: 0.78)
-    static let close = Animation.spring(response: 0.38, dampingFraction: 0.95)
-    static let small = Animation.spring(response: 0.3, dampingFraction: 0.75)
+    static var open: Animation { motion == 0 ? .easeOut(duration: 0.24) : .spring(response: motion == 2 ? 0.46 : 0.42, dampingFraction: motion == 2 ? 0.62 : 0.78) }
+    static var close: Animation { motion == 0 ? .easeOut(duration: 0.2) : .spring(response: 0.38, dampingFraction: motion == 2 ? 0.82 : 0.95) }
+    static var small: Animation { motion == 0 ? .easeOut(duration: 0.16) : .spring(response: 0.3, dampingFraction: motion == 2 ? 0.6 : 0.75) }
+    /// Calm, normal or lively.
+    static var motion = 1
 }
 
 /// The face that belongs to the app: two eyes and a mouth that change with what's going on.

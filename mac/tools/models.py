@@ -1,9 +1,9 @@
-"""Gets the four face models, checks that they are exactly the ones we know, turns them into Core ML
+"""Gets the five face models, checks that they are exactly the ones we know, turns them into Core ML
 and writes down what OpenCV, which the Windows app uses, makes of a few pictures.
 
     python tools/models.py <output folder>
 """
-import hashlib, json, os, sys, urllib.request
+import hashlib, json, os, sys, time, urllib.error, urllib.request
 import coremltools as ct, cv2, numpy as np, onnx, onnxruntime as ort
 from coremltools.converters.mil import Builder as mb
 from onnx import numpy_helper as nh
@@ -14,6 +14,7 @@ MODELS = {
     "yunet": (HF + "opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx", "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4", (1, 3, 640, 640), HEADS),
     "sface": (HF + "opencv/face_recognition_sface/resolve/main/face_recognition_sface_2021dec.onnx", "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79", (1, 3, 112, 112), ["v"]),
     "minifasnet": (HF + "garciafido/minifasnet-v2-anti-spoofing-onnx/resolve/main/minifasnet_v2.onnx", "d7b3cd9ba8a7ceb13baa8c4720902e27ca3112eff52f926c08804af6b6eecc7b", (1, 3, 80, 80), ["v"]),
+    "minifasnet_se": ("https://github.com/yakhyo/face-anti-spoofing/releases/download/weights/MiniFASNetV1SE.onnx", "ebab7f90c7833fbccd46d3a555410e78d969db5438e169b6524be444862b3676", (1, 3, 80, 80), ["v"]),
     "minifas_se": ("https://raw.githubusercontent.com/facenox/face-antispoof-onnx/main/models/best/98.20/best_model.onnx", "af2381b88f38769222ed93379e12444e2a50814575de1c46170de570c55a42b6", (1, 3, 128, 128), ["v"]),
 }
 # SFace is nine tenths of the app. With numbers half as long, scores between 1200 faces moved by 0.004 or less for 99.9 % of all
@@ -26,7 +27,15 @@ os.makedirs(out, exist_ok=True)
 def fetch(n):
     path = f"{out}/{n}.onnx"
     if not os.path.exists(path):
-        urllib.request.urlretrieve(MODELS[n][0], path)
+        for wait in (5, 20, 45, 0):
+            try:
+                urllib.request.urlretrieve(MODELS[n][0], path)
+                break
+            except urllib.error.HTTPError as e:
+                # Too many people asked at once.
+                if e.code != 429 or not wait:
+                    raise
+                time.sleep(wait)
     if hashlib.sha256(open(path, "rb").read()).hexdigest() != MODELS[n][1]:
         sys.exit(f"{n} isn't the file we know")
     return path
@@ -107,7 +116,16 @@ def windows(m):
     H, W = m.shape[:2]
     k = min(1, 640 / W)
     small = cv2.resize(m, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else m
-    found = cv2.FaceDetectorYN.create(f"{out}/yunet.onnx", "", (small.shape[1], small.shape[0]), 0.8, 0.3, 50).detect(small)[1]
+    light = lambda i: float(np.dot(cv2.mean(i)[:3], (0.114, 0.587, 0.299)))
+
+    def clear(i, b):
+        i = cv2.GaussianBlur(i, (0, 0), 1)
+        return cv2.convertScaleAbs(i, alpha=min(6, 110 / max(1, b))) if b < 85 else i
+
+    detector = cv2.FaceDetectorYN.create(f"{out}/yunet.onnx", "", (small.shape[1], small.shape[0]), 0.8, 0.3, 50)
+    found = detector.detect(small)[1]
+    if found is None and light(small) < 85:
+        found = detector.detect(clear(small, light(small)))[1]
     f = max(found, key=lambda r: r[2] * r[3]) / k
     x, y, w, h = [float(v) for v in f[:4]]
     p = f[4:14].reshape(5, 2).astype(float)
@@ -121,24 +139,29 @@ def windows(m):
         net = ort.InferenceSession(f"{out}/{n}.onnx")
         return net.run(None, {net.get_inputs()[0].name: cv2.dnn.blobFromImage(crop, scale, (size, size), (0, 0, 0), swap, False)})[0][0]
 
+    part = m[max(0, int(y)):int(y) + int(h) + 1, max(0, int(x)):int(x) + int(w) + 1]
+    mean = light(part)
+    rough = cv2.filter2D(cv2.cvtColor(part, cv2.COLOR_BGR2GRAY), cv2.CV_16S, np.float32([[1, -2, 1], [-2, 4, -2], [1, -2, 1]]))
+    if mean < 85 or np.median(np.abs(rough[::2])) / (6 * 0.6745) > 5:
+        m = clear(m, mean)
     v = run("sface", cv2.warpAffine(m, t, (112, 112)), 112, True, 1)
-    grey = lambda i: cv2.cvtColor(i, cv2.COLOR_BGR2GRAY)
-    mean = grey(m[max(0, int(y)):int(y) + int(h) + 1, max(0, int(x)):int(x) + int(w) + 1]).mean()
-    if mean < 85:
-        black = float(cv2.resize(grey(m), (80, 60), interpolation=cv2.INTER_AREA).min())
-        g = min(3, max(1, 110 / max(1, mean - black)))
-        m = cv2.convertScaleAbs(np.maximum(m.astype(np.float32) * g - black * g, 0))
     cx, cy = x + w / 2, y + h / 2
-    s = min(2.7, (H - 1) / h, (W - 1) / w)
-    w2, h2 = w * s, h * s
-    x2, y2 = int(max(0, min(cx - w2 / 2, W - 1 - w2))), int(max(0, min(cy - h2 / 2, H - 1 - h2)))
-    c = run("minifasnet", cv2.resize(m[y2:y2 + int(h2) + 1, x2:x2 + int(w2) + 1], (80, 80)), 80, False, 1).astype(float)
+
+    def around(n, times):
+        s = min(times, (H - 1) / h, (W - 1) / w)
+        w2, h2 = w * s, h * s
+        x2, y2 = int(max(0, min(cx - w2 / 2, W - 1 - w2))), int(max(0, min(cy - h2 / 2, H - 1 - h2)))
+        c = run(n, cv2.resize(m[y2:y2 + int(h2) + 1, x2:x2 + int(w2) + 1], (80, 80)), 80, False, 1).astype(float)
+        return np.clip(c[1] - np.log(np.exp(c[0]) + np.exp(c[2])), -6, 6)
+
     side = max(2, int(max(w, h) * 1.5))
     x3, y3 = int(cx - side / 2), int(cy - side / 2)
     l, u, r3, d = max(0, x3), max(0, y3), min(W, x3 + side), min(H, y3 + side)
     sq = cv2.copyMakeBorder(m[u:d, l:r3], u - y3, max(0, y3 + side - d), l - x3, max(0, x3 + side - r3), cv2.BORDER_REFLECT_101)
     e = run("minifas_se", cv2.resize(sq, (128, 128), interpolation=cv2.INTER_LANCZOS4 if side < 128 else cv2.INTER_AREA), 128, True, 1 / 255).astype(float)
-    live = np.clip(c[1] - np.log(np.exp(c[0]) + np.exp(c[2])), -6, 6) + 0.5 * np.clip(e[0] - e[1], -6, 6)
+    live = 0.4 * around("minifasnet", 2.7) + 0.65 * around("minifasnet_se", 4) + 0.45 * np.clip(e[0] - e[1], -6, 6)
+    if mean < 85:
+        live = min(live + 0.7, 9)
     return {"box": [x, y, w, h], "points": p.tolist(), "embed": (v / np.linalg.norm(v)).tolist(), "live": float(live)}
 
 

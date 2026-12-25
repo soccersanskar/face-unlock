@@ -8,13 +8,15 @@ struct AgentSession: Equatable, Identifiable {
 }
 
 extension AgentSession.Doing {
-    /// Blue while it works, green when it went well, red when it failed and yellow when it needs you, the same as on Windows.
+    /// Blue while it works, green when it went well, red when it failed and yellow when it needs you, unless other colors were chosen.
     var tone: Color {
+        let s = Modes.shared.style
+        func one(_ i: Int) -> Color { Style.colours.indices.contains(i) ? Style.colours[i] : .white }
         switch self {
-        case .working: return Color(red: 0.275, green: 0.588, blue: 1)
-        case .done: return Color(red: 0.235, green: 0.84, blue: 0.43)
-        case .failed: return .alarm
-        case .asking: return Color(red: 1, green: 0.84, blue: 0.235)
+        case .working: return one(s.glowBusy)
+        case .done: return one(s.glowDone)
+        case .failed: return one(s.glowFail)
+        case .asking: return one(s.glowAsk)
         case .waiting: return .white.opacity(0.5)
         }
     }

@@ -76,6 +76,15 @@ struct Gadget: Identifiable, Equatable {
         return "dot.radiowaves.left.and.right"
     }
 
+    /// Worn on the head or in the ears.
+    var worn: Bool { symbol.hasPrefix("airpods") || symbol == "headphones" }
+
+    /// Whether Bluetooth is on, from the same report.
+    static func power(_ d: Data) -> Bool? {
+        guard let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let one = (j["SPBluetoothDataType"] as? [[String: Any]])?.first, let s = (one["controller_properties"] as? [String: Any])?["controller_state"] as? String else { return nil }
+        return s.hasSuffix("on")
+    }
+
     /// Reads what macOS' own system report says about Bluetooth. That needs no permission.
     static func read(_ d: Data) -> [Gadget] {
         guard let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let parts = j["SPBluetoothDataType"] as? [[String: Any]] else { return [] }
@@ -93,9 +102,13 @@ struct Gadget: Identifiable, Equatable {
 final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     @Published private(set) var health = Health()
     @Published private(set) var gadgets: [Gadget] = []
+    /// Whether Bluetooth is on. Nil until macOS has told.
+    @Published private(set) var power: Bool?
     var did: (String, Bool) -> Void = { _, _ in }
+    /// Something was connected, or left. Not for what was there already.
+    var news: ((Gadget, Bool) -> Void)?
     private var timer: Timer?, last: (busy: UInt64, all: UInt64)?, count = 0, reading = false, still = false
-    private var bluetooth: CBCentralManager?, waiting: Gadget?
+    private var bluetooth: CBCentralManager?, waiting: (() -> Void)?, known = false
     private let queue = DispatchQueue(label: "monitor", qos: .utility)
 
     func follow(_ on: Bool) {
@@ -123,6 +136,9 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
         }
     }
 
+    /// After something was plugged in or left, and once at the start.
+    func refresh() { if !still { devices() } }
+
     private func devices(then: (() -> Void)? = nil) {
         if reading { return }
         reading = true
@@ -130,14 +146,21 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
             let p = Process(), out = Pipe()
             p.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler"); p.arguments = ["-json", "SPBluetoothDataType"]
             p.standardOutput = out; p.standardError = FileHandle.nullDevice
-            var list: [Gadget]?
-            if (try? p.run()) != nil { list = Gadget.read(out.fileHandleForReading.readDataToEndOfFile()); p.waitUntilExit() }
+            var list: [Gadget]?, power: Bool?
+            if (try? p.run()) != nil { let d = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); list = Gadget.read(d); power = Gadget.power(d) }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.reading = false
-                guard var list else { then?(); return }
+                guard var list, !self.still else { then?(); return }
+                if self.power != power { withAnimation(.small) { self.power = power } }
+                let before = self.gadgets, first = !self.known
+                self.known = true
                 for i in list.indices { list[i].leaving = self.gadgets.first { $0.id == list[i].id }?.leaving ?? false }
                 if list != self.gadgets { withAnimation(.open) { self.gadgets = list } }
+                if !first {
+                    for g in list where !before.contains(where: { $0.id == g.id }) { self.news?(g, true) }
+                    for g in before where !list.contains(where: { $0.id == g.id }) && !g.leaving { self.news?(g, false) }
+                }
                 then?()
             }
         }
@@ -146,20 +169,37 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     // MARK: Disconnecting
 
     /// macOS asks once whether this app may use Bluetooth. That happens here, when it's needed, and never before.
-    func disconnect(_ g: Gadget) {
+    func disconnect(_ g: Gadget) { allowed { self.leave(g) } }
+
+    /// Switches all of Bluetooth on or off.
+    func toggleBluetooth() {
+        allowed {
+            let on = !(self.power ?? Radio.bluetooth ?? true)
+            Radio.setBluetooth(on)
+            withAnimation(.small) { self.power = on }
+            // It takes a moment, and may not work.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                let now = Radio.bluetooth ?? on
+                self.did(now == on ? on ? "Bluetooth is on" : "Bluetooth is off" : "Couldn't switch Bluetooth", now != on)
+                self.power = now; self.refresh()
+            }
+        }
+    }
+
+    private func allowed(_ go: @escaping () -> Void) {
         guard waiting == nil else { return }
         switch CBCentralManager.authorization {
-        case .allowedAlways: leave(g)
-        case .notDetermined: waiting = g; bluetooth = CBCentralManager(delegate: self, queue: .main)
+        case .allowedAlways: go()
+        case .notDetermined: waiting = go; bluetooth = CBCentralManager(delegate: self, queue: .main)
         default:
             did("Allow FaceNotch under Bluetooth", true)
             if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth") { NSWorkspace.shared.open(u) }
         }
     }
     func centralManagerDidUpdateState(_ c: CBCentralManager) {
-        guard c.state != .unknown, let g = waiting else { return }
+        guard c.state != .unknown, let go = waiting else { return }
         waiting = nil; bluetooth = nil
-        if CBCentralManager.authorization == .allowedAlways { leave(g) } else { did("macOS didn't allow it", true) }
+        if CBCentralManager.authorization == .allowedAlways { go() } else { did("macOS didn't allow it", true) }
     }
 
     private func leave(_ g: Gadget) {
@@ -177,7 +217,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     }
 
     /// For the pictures of the build machine and the preview in the settings.
-    func pretend(_ h: Health, _ g: [Gadget]) { still = true; timer?.invalidate(); timer = nil; health = h; gadgets = g }
+    func pretend(_ h: Health, _ g: [Gadget], power: Bool? = true) { still = true; self.power = power; timer?.invalidate(); timer = nil; health = h; gadgets = g }
 }
 
 /// Four small meters next to each other.
@@ -199,7 +239,7 @@ struct HealthRow: View {
                     Text(t).foregroundStyle(Color.dim)
                     Spacer(minLength: 0)
                     Text(v.map { "\($0)%" } ?? "–").monospacedDigit().contentTransition(.numericText())
-                }.font(.system(size: 11.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                }.font(Letters.face(11.5, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 Line(part: Double(v ?? 0) / 100, hot: (v ?? 0) >= 90)
             }
         }.frame(height: 42).help(help)
@@ -222,11 +262,11 @@ struct GadgetRow: View {
         Tile {
             HStack(spacing: 9) {
                 Image(systemName: g.symbol).font(.system(size: 14, weight: .medium)).frame(width: 22)
-                Text(g.name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1)
+                Text(g.name).font(Letters.face(12.5, .semibold)).lineLimit(1)
                 if let b = g.battery { BatteryMark(power: Power(percent: b, charging: false, plugged: false)) }
                 Spacer(minLength: 4)
                 Button { monitor.disconnect(g) } label: {
-                    Text(g.leaving ? "Disconnecting" : "Disconnect").font(.system(size: 11.5, weight: .semibold)).padding(.horizontal, 11).frame(height: 26).background(Capsule().fill(.white.opacity(0.13)))
+                    Text(g.leaving ? "Disconnecting" : "Disconnect").font(Letters.face(11.5, .semibold)).padding(.horizontal, 11).frame(height: 26).background(Capsule().fill(.white.opacity(0.13)))
                 }.buttonStyle(Press()).disabled(g.leaving).opacity(g.leaving ? 0.5 : 1)
             }
         }.frame(height: 42)

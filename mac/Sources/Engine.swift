@@ -120,26 +120,72 @@ final class Frame {
         return n > 0 ? sum / n : 0
     }
 
-    /// Stretches a dim face, because the photo check needs detail that is lost in the dark.
-    func lightened(for face: Face) -> Frame {
-        let mean = brightness(in: face.box, step: 1)
-        if mean >= 85 { return self }
-        let small = part(x: 0, y: 0, width: width, height: height, to: (80, 60))
-        var black = 255.0
-        for i in 0..<(80 * 60) {
-            black = min(black, 0.114 * Double(small.bytes[i * 4]) + 0.587 * Double(small.bytes[i * 4 + 1]) + 0.299 * Double(small.bytes[i * 4 + 2]))
+    static let dim = 85.0, noisy = 5.0
+
+    /// In a dim room, or with a camera that turns its gain up for one, noise hides the face from every model here.
+    /// Smoothing it a little and turning up the light brings most of it back. Gives itself when it's fine as it is.
+    func cleared(for face: Face) -> Frame {
+        let light = brightness(of: face)
+        return light < Self.dim || noise(of: face) > Self.noisy ? cleared(light) : self
+    }
+    func cleared(_ light: Double) -> Frame {
+        let out = Frame(width: width, height: height), n: Int16 = 7
+        // A bell curve with a sigma of 1, in whole numbers.
+        let bell: [Int16] = [1, 7, 31, 50, 31, 7, 1], kernel = bell.flatMap { a in bell.map { a * $0 } }
+        bytes.withUnsafeMutableBytes { src in
+            out.bytes.withUnsafeMutableBytes { dst in
+                var a = vImage_Buffer(data: src.baseAddress!, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: width * 4)
+                var b = vImage_Buffer(data: dst.baseAddress!, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: width * 4)
+                _ = vImageConvolve_ARGB8888(&a, &b, nil, 0, 0, kernel, UInt32(n), UInt32(n), 16384, nil, vImage_Flags(kvImageEdgeExtend))
+            }
         }
-        let gain = min(3, max(1, 110 / max(1, mean - black)))
-        let table = (0..<256).map { UInt8(max(0, min(255, ((Double($0) - black) * gain).rounded()))) }
-        return Frame(width: width, height: height, bytes: bytes.map { table[Int($0)] })
+        if light < Self.dim {
+            let gain = min(6, 110 / max(1, light)), table = (0..<256).map { UInt8(min(255, (Double($0) * gain).rounded())) }
+            out.bytes.withUnsafeMutableBufferPointer { p in for i in p.indices { p[i] = table[Int(p[i])] } }
+        }
+        return out
+    }
+
+    /// The whole points of a face that are inside the picture.
+    private func area(_ f: Face) -> (x: Range<Int>, y: Range<Int>) {
+        let x = Int(f.box.minX), y = Int(f.box.minY), r = min(width, x + Int(f.box.width) + 1), d = min(height, y + Int(f.box.height) + 1), l = max(0, x), t = max(0, y)
+        return (l..<max(l, r), t..<max(t, d))
+    }
+    func brightness(of f: Face) -> Double {
+        let a = area(f)
+        return a.x.isEmpty || a.y.isEmpty ? Self.dim : brightness(in: CGRect(x: a.x.lowerBound, y: a.y.lowerBound, width: a.x.count, height: a.y.count), step: 1)
+    }
+    /// How much neighbouring points differ in a way that no edge or skin explains, in steps of brightness.
+    /// A good camera in daylight stays below 1.
+    func noise(of f: Face) -> Double {
+        let a = area(f), w = a.x.count, h = a.y.count
+        if w < 8 || h < 8 { return 0 }
+        var grey = [Int32](repeating: 0, count: w * h), count = [Int](repeating: 0, count: 2048), all = 0
+        bytes.withUnsafeBufferPointer { p in
+            for y in 0..<h { for x in 0..<w {
+                let i = ((a.y.lowerBound + y) * width + a.x.lowerBound + x) * 4
+                grey[y * w + x] = (Int32(p[i]) * 117 + Int32(p[i + 1]) * 601 + Int32(p[i + 2]) * 306 + 512) >> 10
+            } }
+        }
+        grey.withUnsafeBufferPointer { g in
+            for y in stride(from: 1, to: h - 1, by: 2) { for x in 1..<(w - 1) {
+                let i = y * w + x
+                let v = g[i - w - 1] - 2 * g[i - w] + g[i - w + 1] - 2 * g[i - 1] + 4 * g[i] - 2 * g[i + 1] + g[i + w - 1] - 2 * g[i + w] + g[i + w + 1]
+                count[min(2047, Int(abs(v)))] += 1; all += 1
+            } }
+        }
+        // The middle value of all the differences, so that edges, eyes and hair don't count.
+        var middle = 0, seen = count[0]
+        while seen <= all / 2, middle < 2047 { middle += 1; seen += count[middle] }
+        return Double(middle) / (6 * 0.6745)
     }
 }
 
-/// Finds faces (YuNet), tells people apart (SFace) and tells real faces from pictures (two MiniFASNet models).
+/// Finds faces (YuNet), tells people apart (SFace) and tells real faces from pictures (three MiniFASNet models).
 /// Everything runs on this Mac.
 final class FaceEngine {
     static let side = 640
-    private let detector: MLModel, recogniser: MLModel, wide: MLModel, close: MLModel
+    private let detector: MLModel, recogniser: MLModel, near: MLModel, far: MLModel, skin: MLModel
 
     // The five points SFace was trained on, for a picture of 112 by 112.
     private static let reference = [CGPoint(x: 38.2946, y: 51.6963), CGPoint(x: 73.5318, y: 51.5014), CGPoint(x: 56.0252, y: 71.7366),
@@ -149,7 +195,7 @@ final class FaceEngine {
         let c = MLModelConfiguration()
         c.computeUnits = .cpuOnly
         func load(_ name: String) throws -> MLModel { try MLModel(contentsOf: folder.appendingPathComponent(name + ".mlmodelc"), configuration: c) }
-        detector = try load("yunet"); recogniser = try load("sface"); wide = try load("minifasnet"); close = try load("minifas_se")
+        detector = try load("yunet"); recogniser = try load("sface"); near = try load("minifasnet"); far = try load("minifasnet_se"); skin = try load("minifas_se")
     }
 
     static func bundled() throws -> FaceEngine { try FaceEngine(folder: Bundle.main.resourceURL!.appendingPathComponent("Models")) }
@@ -212,6 +258,14 @@ final class FaceEngine {
         let longest = max(frame.width, frame.height), scale = longest > Self.side ? Double(Self.side) / Double(longest) : 1
         let small = scale < 1 ? frame.part(x: 0, y: 0, width: frame.width, height: frame.height,
                                            to: (Int((Double(frame.width) * scale).rounded()), Int((Double(frame.height) * scale).rounded()))) : frame
+        let found = try look(small, 1 / scale, threshold)
+        if !found.isEmpty { return found }
+        // Nobody there, or too dark to tell? A second look at a brighter picture finds most of the faces the first one missed.
+        let light = small.brightness(step: 2)
+        return light < Frame.dim ? try look(small.cleared(light), 1 / scale, threshold) : []
+    }
+
+    private func look(_ small: Frame, _ grow: Double, _ threshold: Float) throws -> [Face] {
         let out = try run(detector, Self.tensor(small, side: Self.side, rgb: false))
         var found: [Face] = []
         for s in [8, 16, 32] {
@@ -220,7 +274,7 @@ final class FaceEngine {
             for i in 0..<cls.count {
                 let score = (min(1, max(0, cls[i])) * min(1, max(0, obj[i]))).squareRoot()
                 if score < threshold { continue }
-                let c = Float(i % cols), r = Float(i / cols), k = Float(1 / scale)
+                let c = Float(i % cols), r = Float(i / cols), k = Float(grow)
                 let w = exp(box[i * 4 + 2]) * f * k, h = exp(box[i * 4 + 3]) * f * k
                 let cx = (c + box[i * 4]) * f * k, cy = (r + box[i * 4 + 1]) * f * k
                 found.append(Face(box: CGRect(x: CGFloat(cx - w / 2), y: CGFloat(cy - h / 2), width: CGFloat(w), height: CGFloat(h)),
@@ -237,9 +291,9 @@ final class FaceEngine {
         return kept.sorted { $0.box.width * $0.box.height > $1.box.width * $1.box.height }
     }
 
-    /// Turns a face into 128 numbers of length one.
-    func embed(_ frame: Frame, _ face: Face) throws -> [Float] {
-        let crop = Self.aligned(frame, face.points)
+    /// Turns a face into 128 numbers of length one. Who has the cleared picture already can hand it over.
+    func embed(_ frame: Frame, _ face: Face, cleared: Frame? = nil) throws -> [Float] {
+        let crop = Self.aligned(cleared ?? frame.cleared(for: face), face.points)
         let v = Self.floats(try run(recogniser, Self.tensor(crop, side: 112, rgb: true)).featureValue(for: "out_v")!.multiArrayValue!)
         let n = vDSP.sumOfSquares(v).squareRoot()
         return n < 1e-9 ? v : vDSP.divide(v, n)
@@ -273,20 +327,27 @@ final class FaceEngine {
     }
 
     /// How much a face looks like a real one and not a photo or a screen. About 9 is sure, 0 is undecided and below
-    /// that it looks fake. One model judges the face with what's around it, the other the skin from close by.
-    func live(_ frame: Frame, _ face: Face) throws -> Double {
-        let f = frame.lightened(for: face), b = face.box, c = face.centre
+    /// that it looks fake. One model sees the face with a little around it, one sees much more of the room, where the
+    /// edge of a phone or a print shows, and one sees only the skin up close. They make different mistakes, so
+    /// together they do better.
+    func live(_ frame: Frame, _ face: Face, cleared: Frame? = nil) throws -> Double {
+        let f = cleared ?? frame.cleared(for: face), b = face.box, c = face.centre
         let W = Double(f.width), H = Double(f.height)
-        // 2.7 times the face, moved inside the picture where it sticks out.
-        let s = min(2.7, min((H - 1) / b.height, (W - 1) / b.width)), w = b.width * s, h = b.height * s
-        let x = max(0, min(c.x - w / 2, W - 1 - w)), y = max(0, min(c.y - h / 2, H - 1 - h))
-        let around = f.part(x: Int(x), y: Int(y), width: max(1, min(Int(w) + 1, f.width - Int(x))), height: max(1, min(Int(h) + 1, f.height - Int(y))), to: (80, 80), blend: true)
+        func ask(_ m: MLModel, _ crop: Frame, _ side: Int, rgb: Bool, scale: Float = 1) throws -> [Double] {
+            Self.floats(try run(m, Self.tensor(crop, side: side, rgb: rgb, scale: scale)).featureValue(for: "out_v")!.multiArrayValue!).map(Double.init)
+        }
+        // So many times the face, moved inside the picture where it sticks out. Of three classes the middle one is "real".
+        func around(_ m: MLModel, _ times: Double) throws -> Double {
+            let s = min(times, min((H - 1) / b.height, (W - 1) / b.width)), w = b.width * s, h = b.height * s
+            let x = max(0, min(c.x - w / 2, W - 1 - w)), y = max(0, min(c.y - h / 2, H - 1 - h))
+            let p = try ask(m, f.part(x: Int(x), y: Int(y), width: max(1, min(Int(w) + 1, f.width - Int(x))), height: max(1, min(Int(h) + 1, f.height - Int(y))), to: (80, 80), blend: true), 80, rgb: false)
+            return max(-6, min(6, p[1] - log(exp(p[0]) + exp(p[2]))))
+        }
         // A square 1.5 times the face, mirrored at the edges.
         let side = max(2, Int(max(b.width, b.height) * 1.5))
-        let near = f.part(x: Int(c.x - Double(side) / 2), y: Int(c.y - Double(side) / 2), width: side, height: side, to: (128, 128))
-        let p = Self.floats(try run(wide, Self.tensor(around, side: 80, rgb: false)).featureValue(for: "out_v")!.multiArrayValue!).map(Double.init)
-        let q = Self.floats(try run(close, Self.tensor(near, side: 128, rgb: true, scale: 1 / 255)).featureValue(for: "out_v")!.multiArrayValue!).map(Double.init)
-        let real = max(-6, min(6, p[1] - log(exp(p[0]) + exp(p[2]))))
-        return real + 0.5 * max(-6, min(6, q[0] - q[1]))
+        let q = try ask(skin, f.part(x: Int(c.x - Double(side) / 2), y: Int(c.y - Double(side) / 2), width: side, height: side, to: (128, 128)), 128, rgb: true, scale: 1 / 255)
+        let real = try 0.4 * around(near, 2.7) + 0.65 * around(far, 4) + 0.45 * max(-6, min(6, q[0] - q[1]))
+        // A dark picture shows less of what makes a face look real.
+        return frame.brightness(of: face) < Frame.dim ? min(real + 0.7, 9) : real
     }
 }

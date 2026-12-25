@@ -40,6 +40,13 @@ struct Forecast: Equatable {
     var degrees: Double, sky: Sky, feels: Double?, humidity: Int?, wind: Double?
     var hours: [Hour] = [], days: [Day] = []
 
+    /// When it will start to rain or snow, if that's within two hours and it's dry now.
+    func rain(_ now: Date = Date()) -> Date? {
+        func wet(_ s: Sky) -> Bool { s.code >= 51 }
+        if wet(sky) { return nil }
+        return hours.first { $0.at > now && $0.at.timeIntervalSince(now) <= 7200 && wet($0.sky) && ($0.rain ?? 100) >= 50 }?.at
+    }
+
     /// Reads the answer of open-meteo.com.
     static func first(_ d: Data, now: Date = Date()) -> Forecast? {
         struct Now: Decodable { var temperature_2m: Double, apparent_temperature: Double?, relative_humidity_2m: Double?, weather_code: Int, is_day: Int, wind_speed_10m: Double? }
@@ -266,7 +273,7 @@ struct WeatherPage: View {
     }
 
     private func pill(_ t: String, _ strong: Bool, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { Text(t).font(.system(size: 12, weight: .semibold)).foregroundStyle(strong ? .black : .white).padding(.horizontal, 16).frame(height: 30).background(Capsule().fill(strong ? Color.white : .white.opacity(0.14))) }.buttonStyle(Press())
+        Button(action: go) { Text(t).font(Letters.face(12, .semibold)).foregroundStyle(strong ? .black : .white).padding(.horizontal, 16).frame(height: 30).background(Capsule().fill(strong ? Color.white : .white.opacity(0.14))) }.buttonStyle(Press())
     }
 
     private func full(_ f: Forecast, _ s: Spot) -> some View {
@@ -275,26 +282,26 @@ struct WeatherPage: View {
         return VStack(spacing: 10) {
             HStack(spacing: 14) {
                 SkyMark(sky: f.sky, size: 34).frame(width: 46)
-                Text(weather.degrees(f.degrees)).font(.system(size: 44, weight: .semibold)).tracking(-1)
+                Text(weather.degrees(f.degrees)).font(Letters.face(44, .semibold)).tracking(-1)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(f.sky.words).font(.system(size: 15, weight: .semibold))
-                    Text(s.name).font(.system(size: 12)).foregroundStyle(Color.dim)
+                    Text(f.sky.words).font(Letters.face(15, .semibold))
+                    Text(s.name).font(Letters.face(12)).foregroundStyle(Color.dim)
                 }.lineLimit(1)
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 2) {
-                    if let t = today { HStack(spacing: 7) { Text("↑ " + weather.degrees(t.high)); Text("↓ " + weather.degrees(t.low)).foregroundStyle(Color.dim) }.font(.system(size: 13, weight: .semibold)) }
-                    Text([f.feels.map { "Feels like " + weather.degrees($0) }, f.wind.map { "Wind " + weather.speed($0) }].compactMap { $0 }.joined(separator: "  ")).font(.system(size: 11)).foregroundStyle(Color.dim)
+                    if let t = today { HStack(spacing: 7) { Text("↑ " + weather.degrees(t.high)); Text("↓ " + weather.degrees(t.low)).foregroundStyle(Color.dim) }.font(Letters.face(13, .semibold)) }
+                    Text([f.feels.map { "Feels like " + weather.degrees($0) }, f.wind.map { "Wind " + weather.speed($0) }].compactMap { $0 }.joined(separator: "  ")).font(Letters.face(11)).foregroundStyle(Color.dim)
                 }.lineLimit(1).fixedSize()
             }.frame(height: 50)
             row(hours.count) { i in
-                Text(Words.hour(hours[i].at, s.time)).font(.system(size: 10.5)).foregroundStyle(Color.dim)
+                Text(Words.hour(hours[i].at, s.time)).font(Letters.face(10.5)).foregroundStyle(Color.dim)
                 SkyMark(sky: hours[i].sky, size: 15).frame(height: 18)
-                Text(weather.degrees(hours[i].degrees)).font(.system(size: 12.5, weight: .semibold))
+                Text(weather.degrees(hours[i].degrees)).font(Letters.face(12.5, .semibold))
             }
             row(days.count) { i in
-                Text(i == 0 ? "Today" : Words.dayName(days[i].at, s.time)).font(.system(size: 10.5)).foregroundStyle(Color.dim)
+                Text(i == 0 ? "Today" : Words.dayName(days[i].at, s.time)).font(Letters.face(10.5)).foregroundStyle(Color.dim)
                 SkyMark(sky: days[i].sky, size: 15).frame(height: 18)
-                HStack(spacing: 5) { Text(weather.degrees(days[i].high)); Text(weather.degrees(days[i].low)).foregroundStyle(Color.dim) }.font(.system(size: 12.5, weight: .semibold))
+                HStack(spacing: 5) { Text(weather.degrees(days[i].high)); Text(weather.degrees(days[i].low)).foregroundStyle(Color.dim) }.font(Letters.face(12.5, .semibold))
             }
         }
     }

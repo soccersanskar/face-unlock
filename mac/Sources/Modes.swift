@@ -5,20 +5,40 @@ import SwiftUI
 struct Style: Codable, Equatable {
     /// 0 shows the date, time and battery, 1 only what's going on, such as music, and 2 nothing.
     var closed = 0
+    /// What stands at the left, in the middle and at the right. The middle one goes to the right of a real notch.
+    var left = 2, middle = 1, right = 3
+    /// Music comes first: while it plays, the time leaves too, unless someone wants to keep it.
+    var songTitle = true, songLine = true, keepTime = false, realBars = false
+    var split = true, sensors = true, gadgetSign = true, progress = true
     var copies = true, shelf = true, timer = true, songPop = true, powerPop = true
-    var claude = true
+    var claude = true, calendar = true, note = true, search = true
+    var volumePop = true, gadgetPop = true, alerts = false, onlyClaude = false, alertText = true, meetingPop = true, downloadPop = true, rainPop = true, capsPop = true
+    var breaks = false, focus = false, dropTools = true
+    /// 0 is the home page, 1 the last page, and after that Copies, Shelf, Timer, Calendar, Note and Search.
+    var opensOn = 0
+    // The light around the notch
+    var glow = true, glowBusy = 5, glowDone = 4, glowAsk = 3, glowFail = 1
     // The weather
     var weather = true, homeWeather = true, closedWeather = false
     // The look
     var accent = 0, own = 0.55, ground = 0, through = 0, corners = 100, size = 100
+    /// A color from the screen, as 0xRRGGBB. It goes before the one from the rainbow.
+    var exact = -1
+    /// Calm, normal or lively.
+    var motion = 1
+    /// Only where there is no real notch: a notch or an island, and in the middle, left or right.
+    var shape = 0, spot = 0
     var font = 0, clockFont = 0, dateFont = 0, bold = 1, hours = 0, dateAs = 0
-    var seconds = false, clockColour = false
+    /// Never, on the home page, or always.
+    var seconds = 0
+    var clockColour = false
 
     /// Everything else stays.
     var plainLook: Style {
-        var s = Style()
-        (s.closed, s.copies, s.shelf, s.timer, s.songPop, s.powerPop, s.claude) = (closed, copies, shelf, timer, songPop, powerPop, claude)
-        (s.weather, s.homeWeather, s.closedWeather) = (weather, homeWeather, closedWeather)
+        var s = self
+        let n = Style()
+        (s.accent, s.own, s.exact, s.ground, s.through, s.corners, s.size, s.motion, s.shape) = (n.accent, n.own, n.exact, n.ground, n.through, n.corners, n.size, n.motion, n.shape)
+        (s.font, s.clockFont, s.dateFont, s.bold, s.hours, s.dateAs, s.seconds, s.clockColour) = (n.font, n.clockFont, n.dateFont, n.bold, n.hours, n.dateAs, n.seconds, n.clockColour)
         return s
     }
 }
@@ -33,7 +53,14 @@ extension Style {
         try get(.weather, &weather); try get(.homeWeather, &homeWeather); try get(.closedWeather, &closedWeather)
         try get(.accent, &accent); try get(.own, &own); try get(.ground, &ground); try get(.through, &through); try get(.corners, &corners); try get(.size, &size)
         try get(.font, &font); try get(.clockFont, &clockFont); try get(.dateFont, &dateFont); try get(.bold, &bold); try get(.hours, &hours); try get(.dateAs, &dateAs)
-        try get(.seconds, &seconds); try get(.clockColour, &clockColour)
+        // It was only on or off before.
+        if let n = try? c.decodeIfPresent(Int.self, forKey: .seconds) { seconds = n } else if (try? c.decodeIfPresent(Bool.self, forKey: .seconds)) == true { seconds = 1 }
+        try get(.clockColour, &clockColour)
+        try get(.left, &left); try get(.middle, &middle); try get(.right, &right); try get(.songTitle, &songTitle); try get(.songLine, &songLine); try get(.keepTime, &keepTime); try get(.realBars, &realBars)
+        try get(.split, &split); try get(.sensors, &sensors); try get(.gadgetSign, &gadgetSign); try get(.progress, &progress); try get(.calendar, &calendar); try get(.note, &note); try get(.search, &search)
+        try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.alerts, &alerts); try get(.onlyClaude, &onlyClaude); try get(.alertText, &alertText); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
+        try get(.breaks, &breaks); try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
+        try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
     }
 }
 
@@ -46,7 +73,9 @@ struct Profile: Codable, Equatable {
     static let all = [("house", "Everyday"), ("briefcase", "Work"), ("gamecontroller", "Gaming"), ("book", "School")]
     static func first(_ s: Style) -> [Profile] {
         var work = s, game = s, school = s
-        work.songPop = false; school.songPop = false
+        work.songPop = false; school.songPop = false; work.songTitle = false
+        school.breaks = true; school.focus = true; school.downloadPop = false
+        (game.left, game.middle, game.right, game.calendar, game.note, game.meetingPop, game.downloadPop, game.rainPop, game.capsPop) = (0, 1, 3, false, false, false, false, false, false)
         game.closed = 1; game.copies = false; game.shelf = false; game.songPop = false
         return [Profile(style: s), Profile(style: work), Profile(style: game), Profile(style: school)]
     }
@@ -94,6 +123,7 @@ final class Modes: ObservableObject {
     private func save() { if let d = try? JSONEncoder().encode(kept) { store?.set(d, forKey: "profiles") } }
     private func wanted(_ app: String) -> Int {
         if except == app { return kept.active }
+        if !Prefs.followApps { return kept.chosen }
         return kept.list.firstIndex { p in p.apps.contains { $0.id == app } } ?? kept.chosen
     }
 

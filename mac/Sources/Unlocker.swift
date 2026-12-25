@@ -103,7 +103,7 @@ final class Unlocker {
         watching = true; cancel += 1
         look = .looking
         let turn = cancel, faces = Vault.shared.faces, careful = Prefs.careful, opened = Camera.now
-        var scan: Scanner?, lastNear = Camera.now, quietUntil = 0.0, shown = false, first = true, kept = false
+        var scan: Scanner?, lastNear = Camera.now, quietUntil = 0.0, shown = false, first = true, kept = false, fakeAt = -1000.0
         // On the camera's queue from here on.
         camera.start(failed: { [weak self] m in
             guard let self, self.cancel == turn else { return }
@@ -118,8 +118,9 @@ final class Unlocker {
                 return
             }
             if o.time < quietUntil { return }
-            if scan == nil { scan = Scanner(faces: faces, start: o.time, careful: careful) }
+            if scan == nil { scan = Scanner(faces: faces, start: o.time, careful: careful, fakeAt: fakeAt) }
             let s = scan!
+            defer { fakeAt = s.fakeAt }
             // The clock of one scan only runs while somebody is there.
             if o.face == nil && !s.checking { scan = nil }
             else { s.feed(o) }
@@ -133,7 +134,8 @@ final class Unlocker {
             case .noFace: scan = nil
             case .passed:
                 quietUntil = .infinity
-                let who = s.person, seen = s.look
+                // Only what looked real beyond doubt is worth learning from.
+                let who = s.person, seen = s.lastLive >= 4 ? s.look : []
                 Log.add(String(format: "Recognised, match %.2f, real %.1f, after %.2f s", s.lastScore, s.lastLive, o.time - opened))
                 DispatchQueue.main.async { if self?.cancel == turn { self?.open(who, seen) } }
             case .rejected:

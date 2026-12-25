@@ -1,15 +1,34 @@
 import AppKit
 import SwiftUI
 
-/// The kinds of letters that can be chosen. All of them come with macOS.
+/// The kinds of letters that can be chosen. All but the last two come with macOS.
 enum Letters {
-    static let names = ["Standard", "Rounded", "Serif", "Mono", "Narrow", "Wide"]
+    static let names = ["Standard", "Rounded", "Serif", "Mono", "Narrow", "Wide", "Digital", "Pixel"]
+    /// The names of the fonts in the app's own files, which macOS learns the first time one is needed.
+    private static let own: [String: String] = {
+        var found: [String: String] = [:]
+        for u in Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: "fonts") ?? [] {
+            CTFontManagerRegisterFontsForURL(u as CFURL, .process, nil)
+            if let d = (CTFontManagerCreateFontDescriptorsFromURL(u as CFURL) as? [CTFontDescriptor])?.first, let n = CTFontDescriptorCopyAttribute(d, kCTFontNameAttribute) as? String { found[u.deletingPathExtension().lastPathComponent] = n }
+        }
+        return found
+    }()
+    private static func file(_ i: Int, _ w: Font.Weight) -> String? {
+        guard i == 6 || i == 7 else { return nil }
+        let cut = w == .bold || w == .heavy ? "Bold" : w == .semibold || w == .medium ? "SemiBold" : w == .light && i == 6 ? "Light" : "Regular"
+        return own[names[i] + "-" + cut]
+    }
+    /// The letters of the notch, or of its clock or date.
+    static func face(_ size: CGFloat, _ weight: Font.Weight = .regular, _ i: Int = current) -> Font {
+        file(i, weight).map { Font.custom($0, fixedSize: size) } ?? .system(size: size, weight: weight)
+    }
     /// The one the whole notch has at the moment, for measuring words.
     static var current = 0
 
     static func design(_ i: Int) -> Font.Design? { switch i { case 1: return .rounded; case 2: return .serif; case 3: return .monospaced; default: return nil } }
     static func width(_ i: Int) -> Font.Width? { i == 4 ? .condensed : i == 5 ? .expanded : nil }
     static func font(_ i: Int, _ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
+        if let n = file(i, weight == .heavy ? .heavy : weight == .light ? .light : .semibold), let f = NSFont(name: n, size: size) { return f }
         let f = NSFont.systemFont(ofSize: size, weight: weight, width: i == 4 ? .condensed : i == 5 ? .expanded : .standard)
         let d: NSFontDescriptor.SystemDesign? = i == 1 ? .rounded : i == 2 ? .serif : i == 3 ? .monospaced : nil
         return d.flatMap { f.fontDescriptor.withDesign($0) }.flatMap { NSFont(descriptor: $0, size: size) } ?? f
@@ -25,14 +44,23 @@ extension Style {
     static let colours: [Color] = [.white, rgb(255, 69, 58), rgb(255, 149, 40), rgb(255, 214, 60), rgb(60, 214, 110), rgb(70, 150, 255), rgb(170, 120, 255), rgb(255, 110, 175)]
     /// All dark enough for white words.
     static let backs: [Color] = [.black, rgb(26, 26, 28), rgb(16, 22, 42), rgb(42, 12, 18), rgb(12, 32, 24), rgb(32, 18, 48)]
-    static let dates = ["Thu 24", "Thursday", "Dec 24"]
+    static let dates = ["Thu 24", "Thursday", "Dec 24", "Thu Dec 24", "12/24"]
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
     static func rainbow(_ hue: Double) -> Color { Color(hue: max(0, min(1, hue)), saturation: 0.66, brightness: 1) }
 
     /// The colour of what's on, of sliders, and of the clock if it wants to.
-    var tint: Color { Self.colours.indices.contains(accent) ? Self.colours[accent] : Self.rainbow(own) }
+    var tint: Color {
+        if accent >= Self.colours.count, exact >= 0 {
+            // Never so dark that it can't be seen on the notch.
+            let c = NSColor(srgbRed: CGFloat(exact >> 16 & 255) / 255, green: CGFloat(exact >> 8 & 255) / 255, blue: CGFloat(exact & 255) / 255, alpha: 1)
+            return Color(nsColor: NSColor(hue: c.hueComponent, saturation: c.saturationComponent, brightness: max(0.62, c.brightnessComponent), alpha: 1))
+        }
+        return Self.colours.indices.contains(accent) ? Self.colours[accent] : Self.rainbow(own)
+    }
     var back: Color { Self.backs.indices.contains(ground) ? Self.backs[ground] : .black }
-    var scale: CGFloat { CGFloat(max(80, min(125, size))) / 100 }
+    /// As large as it was made, but never larger than its screen.
+    var scale: CGFloat { min(Self.most, CGFloat(max(75, min(150, size))) / 100) }
+    static var most: CGFloat = 1.5
     var clockLetters: Int { clockFont == 0 ? font : clockFont - 1 }
     var dateLetters: Int { dateFont == 0 ? font : dateFont - 1 }
     /// For the small clock and the large one.
@@ -87,18 +115,27 @@ struct LookPage: View, Rows {
             ScrollView {
                 VStack(spacing: 0) {
                     group {
-                        swatches("Color", Style.colours + [Style.rainbow(modes.style.own)], style(\.accent))
+                        swatches("Color", Style.colours + [mine], style(\.accent))
                         if modes.style.accent >= Style.colours.count {
-                            HStack(spacing: 14) { Text("Your own"); Rainbow(value: modes.style.own) { v in modes.style.own = v } }.frame(height: 46)
+                            HStack(spacing: 12) {
+                                Text("Your own"); Rainbow(value: modes.style.own) { v in var n = modes.style; n.own = v; n.exact = -1; modes.style = n }
+                                small("Pick") { pick() }.help("Any color on the screen")
+                            }.frame(height: 46)
                         }
                         line
                         swatches("Background", Style.backs, style(\.ground))
                         line
-                        slider("See-through", 0...50, style(\.through))
+                        slider("See-through", 0...60, style(\.through))
                         line
-                        slider("Corners", 20...100, style(\.corners))
+                        slider("Corners", 0...100, style(\.corners))
                         line
-                        slider("Size when open", 80...125, style(\.size))
+                        slider("Size when open", 75...150, style(\.size))
+                        line
+                        choice("Animations", ["Calm", "Normal", "Lively"], style(\.motion))
+                        if Place.screen.map({ Place($0).real }) != true {
+                            line
+                            choice("Shape", ["Notch", "Island"], style(\.shape))
+                        }
                     }
                     group {
                         VStack(alignment: .leading, spacing: 9) {
@@ -107,7 +144,7 @@ struct LookPage: View, Rows {
                                 ForEach(Letters.names.indices, id: \.self) { i in
                                     let on = modes.style.font == i
                                     Button { style(\.font).wrappedValue = i } label: {
-                                        Text(Letters.names[i]).font(.system(size: 13, weight: .semibold)).letters(i).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(on ? .black : .white).padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 34)
+                                        Text(Letters.names[i]).font(Letters.face(13, .semibold, i)).letters(i).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(on ? .black : .white).padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 34)
                                             .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(on ? Color.white : .white.opacity(0.1)))
                                     }.buttonStyle(Press())
                                 }
@@ -123,7 +160,7 @@ struct LookPage: View, Rows {
                         line
                         choice("Hours", ["Like macOS", "12", "24"], style(\.hours))
                         line
-                        toggle("Seconds on the home page", nil, style(\.seconds))
+                        choice("Seconds", ["Off", "Home page", "Always"], style(\.seconds))
                         line
                         toggle("Clock in your color", nil, style(\.clockColour))
                         line
@@ -132,6 +169,22 @@ struct LookPage: View, Rows {
                     Button("Start over with the look") { withAnimation(.small) { modes.style = modes.style.plainLook } }.buttonStyle(Quiet()).padding(.vertical, 14)
                 }.frame(maxWidth: .infinity)
             }.scrollIndicators(.never)
+        }
+    }
+
+    private var mine: Color { var n = modes.style; n.accent = Style.colours.count; return n.tint }
+    @State private var sampler: NSColorSampler?
+    /// macOS' own magnifying glass.
+    private func pick() {
+        let p = NSColorSampler()
+        sampler = p
+        p.show { c in
+            sampler = nil
+            guard let c = c?.usingColorSpace(.sRGB) else { return }
+            func n(_ v: CGFloat) -> Int { Int((max(0, min(1, v)) * 255).rounded()) }
+            var s = modes.style
+            s.exact = n(c.redComponent) << 16 | n(c.greenComponent) << 8 | n(c.blueComponent); s.own = Double(c.hueComponent)
+            withAnimation(.small) { modes.style = s }
         }
     }
 

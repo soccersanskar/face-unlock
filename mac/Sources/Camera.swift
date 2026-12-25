@@ -98,8 +98,11 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         let face = (try? engine.detect(frame))?.first
         // A Mac's camera is wider than tall. These shares were measured on 4:3 pictures.
         let width = min(Double(frame.width), Double(frame.height) * 4 / 3), share = (face?.box.width ?? 0) / width
-        return Observation(time: time, face: face, embed: { face.flatMap { try? engine.embed(frame, $0) } ?? [] },
-                           live: { face.flatMap { try? engine.live(frame, $0) } ?? -6 },
+        // Cleaning up a poor picture takes a moment, so both use the same one.
+        var kept: Frame?
+        func clear(_ f: Face) -> Frame { let k = kept ?? frame.cleared(for: f); kept = k; return k }
+        return Observation(time: time, face: face, embed: { face.flatMap { try? engine.embed(frame, $0, cleared: clear($0)) } ?? [] },
+                           live: { face.flatMap { try? engine.live(frame, $0, cleared: clear($0)) } ?? -6 },
                            dark: frame.brightness(step: 16) < 35, small: face != nil && share < 0.13, far: face != nil && share < 0.09)
     }
 }

@@ -182,8 +182,7 @@ final class Tools {
             guard let file else { if let wrong { s.did(wrong, bad: true) }; return }
             // It waits on the shelf, ready to be dragged somewhere.
             s.shelf.add([file])
-            if !s.isOpen { s.page = .shelf }
-            s.did("Recording saved")
+            if s.isOpen { s.did("Recording saved", says: true) } else { s.show(Pop(symbol: "record.circle", left: "Recording saved", right: file.deletingLastPathComponent().lastPathComponent, tint: .white, kind: .card, page: .shelf, pressing: true), for: 7) }
         }
     }
 
@@ -193,8 +192,8 @@ final class Tools {
         InstallEventHandler(GetApplicationEventTarget(), { _, e, me in
             var id = EventHotKeyID()
             GetEventParameter(e, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
-            let t = Unmanaged<Tools>.fromOpaque(me!).takeUnretainedValue(), n = id.id
-            DispatchQueue.main.async { MainActor.assumeIsolated { if n == 1 { t.record() } else if n == 2 { t.grab() } else if n == 3 { t.pick() } else { t.notch?.askClaude() } } }
+            let t = Unmanaged<Tools>.fromOpaque(me!).takeUnretainedValue(), n = Int(id.id)
+            DispatchQueue.main.async { MainActor.assumeIsolated { t.pressed(n) } }
             return noErr
         }, 1, &kind, Unmanaged.passUnretained(self).toOpaque(), nil)
         letters()
@@ -203,11 +202,47 @@ final class Tools {
     func letters() {
         for k in keys { if let k { UnregisterEventHotKey(k) } }
         keys = []
-        for (i, k) in ([kVK_ANSI_R, kVK_ANSI_T, kVK_ANSI_C] + (Edition.ai ? [kVK_ANSI_A] : [])).enumerated() {
+        for (id, k) in Self.wanted {
             var ref: EventHotKeyRef?
-            RegisterEventHotKey(UInt32(k), UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x46554E4C, id: UInt32(i + 1)), GetApplicationEventTarget(), 0, &ref)
+            RegisterEventHotKey(UInt32(k), UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x46554E4C, id: UInt32(id)), GetApplicationEventTarget(), 0, &ref)
             keys.append(ref)
         }
+    }
+    /// The pages that Control, Option and a number open.
+    static let numbered: [Page] = [.home, .controls, .search, .copies, .shelf, .timer, .calendar, .note, .weather]
+    private static var wanted: [(Int, Int)] {
+        var l: [(Int, Int)] = []
+        if Prefs.tapeKeys { l.append((1, kVK_ANSI_R)) }
+        if Prefs.wordKeys { l.append((2, kVK_ANSI_T)) }
+        if Prefs.colorKeys { l.append((3, kVK_ANSI_C)) }
+        if Prefs.askKeys, Edition.ai { l.append((4, kVK_ANSI_A)) }
+        if Prefs.openKeys { l += [(5, kVK_ANSI_N), (6, kVK_ANSI_H), (7, kVK_ANSI_K)] }
+        if Prefs.copyKeys { l.append((8, kVK_ANSI_V)) }
+        if Prefs.micKeys { l.append((9, kVK_ANSI_M)) }
+        if Prefs.pageKeys { l += [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9].enumerated().map { (11 + $0.offset, $0.element) } }
+        return l
+    }
+    @MainActor private func pressed(_ n: Int) {
+        guard let notch else { return }
+        switch n {
+        case 1: record()
+        case 2: grab()
+        case 3: pick()
+        case 4: notch.askClaude()
+        case 5: notch.toggle(nil)
+        case 6: notch.hide()
+        case 7: notch.toggle(.search)
+        case 8: notch.toggle(.copies)
+        case 9: mute()
+        default: if Self.numbered.indices.contains(n - 11) { notch.toggle(Self.numbered[n - 11]) }
+        }
+    }
+    func mute() {
+        guard let s = notch?.state, !s.locked else { return }
+        s.controls.refresh()
+        guard s.controls.micMuted != nil else { s.did("This microphone can't be muted", bad: true); return }
+        s.controls.toggleMic()
+        s.did(s.controls.micMuted == true ? "Mic is off" : "Mic is on", says: true)
     }
 
     /// An open notch gets out of the way first.
@@ -264,11 +299,23 @@ final class Tools {
             self.sampler = s
             s.show { c in
                 self.sampler = nil
-                guard let c, let hex = Self.hex(c) else { return }
+                guard let c, let hex = Self.words(c, Prefs.colorAs) else { return }
                 self.copy(hex)
                 self.notch?.state.did("\(hex) copied", swatch: Color(nsColor: c))
             }
         }
+    }
+    static let ways = ["HEX", "RGB", "HSL"]
+    /// In the way that was chosen.
+    static func words(_ c: NSColor, _ way: Int) -> String? {
+        guard way > 0, let s = c.usingColorSpace(.sRGB) else { return hex(c) }
+        let r = Double(max(0, min(1, s.redComponent))), g = Double(max(0, min(1, s.greenComponent))), b = Double(max(0, min(1, s.blueComponent)))
+        if way == 1 { return "rgb(\(Int((r * 255).rounded())), \(Int((g * 255).rounded())), \(Int((b * 255).rounded())))" }
+        let most = max(r, g, b), least = min(r, g, b), d = most - least, l = (most + least) / 2
+        var h = d == 0 ? 0 : most == r ? (g - b) / d : most == g ? (b - r) / d + 2 : (r - g) / d + 4
+        if h < 0 { h += 6 }
+        let full = d == 0 ? 0 : d / (1 - abs(2 * l - 1))
+        return "hsl(\(Int((h * 60).rounded()) % 360), \(Int((full * 100).rounded()))%, \(Int((l * 100).rounded()))%)"
     }
     static func hex(_ c: NSColor) -> String? {
         guard let s = c.usingColorSpace(.sRGB) else { return nil }

@@ -8,13 +8,15 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build out
 exec > >(tee -a out/log.txt) 2>&1
-xcrun swiftc -typecheck -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift
+if [ "${1:-}" = compile ]; then
+    for e in "" "-D NOAI" "-D NOTCHONLY"; do xcrun swiftc -typecheck $e -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift; done
+    exit 0
+fi
 xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock
 # The edition without AI
 xcrun swiftc -O -D NOAI -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock-noai
 # The edition with only the notch
 xcrun swiftc -O -D NOTCHONLY -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock-only
-[ "${1:-}" = compile ] && exit 0
 # What only a debugger needs isn't shipped.
 strip -x build/faceunlock build/faceunlock-noai build/faceunlock-only
 codesign -f -s - build/faceunlock build/faceunlock-noai build/faceunlock-only
@@ -35,8 +37,10 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Models" "$app/Contents/F
 cp build/faceunlock "$app/Contents/MacOS/FaceNotch"
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/Credits.txt build/adapter/mediaremote-adapter.pl "$app/Contents/Resources/"
+[ -f build/fonts/Pixel-Bold.ttf ] || { python3 -m pip install -q fonttools==4.60.1; python3 tools/fonts.py build/fonts; }
+cp -R build/fonts "$app/Contents/Resources/fonts"
 ditto build/adapter/MediaRemoteAdapter.framework "$app/Contents/Frameworks/MediaRemoteAdapter.framework"
-for m in yunet sface minifasnet minifas_se; do xcrun coremlc compile build/models/$m.mlpackage "$app/Contents/Resources/Models" >/dev/null; done
+for m in yunet sface minifasnet minifasnet_se minifas_se; do xcrun coremlc compile build/models/$m.mlpackage "$app/Contents/Resources/Models" >/dev/null; done
 build/faceunlock --icon build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 
@@ -45,13 +49,13 @@ plain="build/noai/FaceNotch.app"
 rm -rf build/noai; mkdir -p build/noai
 ditto "$app" "$plain"
 cp build/faceunlock-noai "$plain/Contents/MacOS/FaceNotch"
-# Without face unlock it needs no camera, no models and no thanks for them.
+# Without face unlock it needs the camera only for the mirror, no models and no thanks for them.
 only="build/only/FaceNotch.app"
 rm -rf build/only; mkdir -p build/only
 ditto "$app" "$only"
 cp build/faceunlock-only "$only/Contents/MacOS/FaceNotch"
 rm -r "$only/Contents/Resources/Models"
-plutil -remove NSCameraUsageDescription "$only/Contents/Info.plist"
+plutil -replace NSCameraUsageDescription -string "FaceNotch shows you in the mirror. Pictures never leave this Mac." "$only/Contents/Info.plist"
 sed -i '' -E '/^(YuNet |SFace |MiniFASNet|face-antispoof|The Apache 2|The models were|YuNet,|Glance,)/d' "$only/Contents/Resources/Credits.txt"
 # An update only takes the place of the same edition.
 plutil -insert FaceNotchEdition -string ai "$app/Contents/Info.plist"

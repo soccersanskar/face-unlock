@@ -4,8 +4,13 @@ import SwiftUI
 struct Spark: View {
     var doing: AgentSession.Doing, size = 13.0
     var body: some View {
-        Image(systemName: doing == .done ? "checkmark" : doing == .failed ? "xmark" : "sparkle").font(.system(size: size, weight: .bold)).foregroundStyle(doing.tone)
-            .symbolEffect(.pulse, isActive: doing == .working).frame(width: size + 3, height: size + 3)
+        if doing == .working || doing == .asking {
+            // It breathes, but never gets so dark that it's hard to see.
+            mark.phaseAnimator([1, 0.78]) { $0.opacity($1) } animation: { _ in .easeInOut(duration: 1.1) }
+        } else { mark }
+    }
+    private var mark: some View {
+        Image(systemName: doing == .done ? "checkmark" : doing == .failed ? "xmark" : "sparkle").font(.system(size: size, weight: .bold)).foregroundStyle(doing.tone).frame(width: size + 3, height: size + 3)
     }
 }
 

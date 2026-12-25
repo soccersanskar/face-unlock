@@ -2,7 +2,7 @@ import AVFoundation
 import ServiceManagement
 import SwiftUI
 
-enum Step: Equatable { case welcome, camera, face, password, typing, done, main, visitors, look }
+enum Step: Equatable { case welcome, camera, face, password, typing, done, main, visitors, look, options(Part), tour }
 
 /// What the window shows and does. The views only draw it.
 final class Setup: ObservableObject {
@@ -25,9 +25,9 @@ final class Setup: ObservableObject {
     private let camera = Camera()
     private var turnNumber = 0, watch: Timer?, single = false
 
-    init() { step = Prefs.setUp ? .main : .welcome }
+    init() { step = !Prefs.setUp ? .welcome : Prefs.toured ? .main : .tour }
 
-    func go(_ s: Step) { problem = nil; withAnimation(.open) { step = s } }
+    func go(_ s: Step) { problem = nil; withAnimation(.open) { step = s == .main && !Prefs.toured ? .tour : s } }
 
     /// After the welcome, only what's still missing is asked for.
     func next() {
@@ -173,10 +173,20 @@ struct Card: View {
             }
         }
         .frame(width: w, height: h).clipShape(shape).modifier(Glass(corner: corner))
-        .overlay { if live, !done { shape.strokeBorder(.white.opacity(0.25 + 0.5 * (s.left + s.right) / 2), lineWidth: 1.5) } }
+        // It fills from the edge inwards while it folds up, and then gets its tick.
+        .overlay { shape.strokeBorder(.white, lineWidth: done ? 68 : 0).opacity(done ? 1 : 0) }
+        .overlay { Tick(part: done ? 1 : 0).stroke(.black, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round)).animation(.easeOut(duration: 0.26).delay(done ? 0.3 : 0), value: done).opacity(done ? 1 : 0) }
+        // Turning the head fills the ring, down both sides from the top. Nothing else does, so it's never ahead of the person.
         .overlay {
-            ZStack { shape.fill(.white); Tick(part: done ? 1 : 0).stroke(.black, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round)).animation(.easeOut(duration: 0.3).delay(0.18), value: done) }
-                .opacity(done ? 1 : 0)
+            if live {
+                ZStack {
+                    Rim(corner: corner + 11).stroke(.white.opacity(0.18), lineWidth: 2)
+                    Rim(corner: corner + 11, back: true).stroke(.white.opacity(0.18), lineWidth: 2)
+                    Rim(corner: corner + 11, back: true).trim(from: 0, to: s.left).stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round)).opacity(s.left > 0.01 ? 1 : 0)
+                    Rim(corner: corner + 11).trim(from: 0, to: s.right).stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round)).opacity(s.right > 0.01 ? 1 : 0)
+                }
+                .padding(done ? 0 : -11).opacity(done ? 0 : 1)
+            }
         }
         .rotation3DEffect(.degrees(live ? s.turn * -13 : 0), axis: (0, 1, 0), perspective: 0.5)
         .shadow(color: .white.opacity(done ? 0.35 : 0.08), radius: done ? 34 : 50)
@@ -185,6 +195,21 @@ struct Card: View {
     private static func light(_ v: Double) -> [Gradient.Stop] {
         let a = max(0.001, min(1, v * 1.15))
         return [.init(color: .white, location: 0), .init(color: .white, location: max(0, a - 0.18)), .init(color: v >= 1 ? .white : .clear, location: a), .init(color: v >= 1 ? .white : .clear, location: 1)]
+    }
+}
+
+/// Half the way round a rounded card, from the top in the middle to the bottom in the middle, clockwise or back.
+struct Rim: Shape {
+    var corner: CGFloat, back = false
+    var animatableData: CGFloat { get { corner } set { corner = newValue } }
+    func path(in r: CGRect) -> Path {
+        let c = min(corner, min(r.width, r.height) / 2), s: CGFloat = back ? -1 : 1, edge = r.midX + s * r.width / 2
+        var p = Path()
+        p.move(to: CGPoint(x: r.midX, y: r.minY))
+        p.addArc(tangent1End: CGPoint(x: edge, y: r.minY), tangent2End: CGPoint(x: edge, y: r.midY), radius: c)
+        p.addArc(tangent1End: CGPoint(x: edge, y: r.maxY), tangent2End: CGPoint(x: r.midX, y: r.maxY), radius: c)
+        p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
+        return p
     }
 }
 
@@ -197,7 +222,7 @@ struct MainWindow: View {
         ZStack {
             LinearGradient(colors: [Color(white: 0.09), .black], startPoint: .top, endPoint: .bottom)
             RadialGradient(colors: [.white.opacity(0.07), .clear], center: UnitPoint(x: 0.5, y: 0.25), startRadius: 0, endRadius: 300)
-            if s.step == .main { MainPage(s: s).transition(.opacity) } else if s.step == .visitors { VisitorsPage(s: s).transition(.opacity) } else if s.step == .look { LookPage(s: s).transition(.opacity) } else { steps.transition(.opacity) }
+            if s.step == .main { MainPage(s: s).transition(.opacity) } else if s.step == .visitors { VisitorsPage(s: s).transition(.opacity) } else if s.step == .look { LookPage(s: s).transition(.opacity) } else if case .options(let p) = s.step { OptionsPage(s: s, part: p).transition(.opacity) } else if s.step == .tour { Tour(s: s).transition(.opacity) } else { steps.transition(.opacity) }
         }
         .frame(width: 460, height: 680).foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea()
     }
@@ -222,7 +247,7 @@ struct MainWindow: View {
             case .password: words("Your password, just once", "FaceNotch types it at the lock screen for you. It's stored encrypted with a key that only this Mac has.")
             case .typing: words("Let it unlock your Mac", s.asked ? permissionHelp : "To type your password at the lock screen, macOS has to allow FaceNotch to control this Mac. It uses this only for the lock screen.")
             case .done: words("You're all set", "Lock your Mac and look at the camera. A good photo or a video of you could still fool it, so think of it as a convenience.")
-            case .main, .visitors, .look: EmptyView()
+            case .main, .visitors, .look, .options, .tour: EmptyView()
             }
             if let p = s.problem { Text(p).font(.system(size: 13, weight: .medium)).foregroundStyle(Color(red: 1, green: 0.42, blue: 0.38)).multilineTextAlignment(.center).frame(width: 340).padding(.top, 12) }
             Spacer(minLength: 0)
@@ -258,7 +283,7 @@ struct MainWindow: View {
             case .done:
                 Button("Lock now and try it") { s.go(.main); Unlocker.lockNow() }.buttonStyle(Big()).keyboardShortcut(.defaultAction)
                 Button("Done") { s.go(.main) }.buttonStyle(Quiet())
-            case .main, .visitors, .look: EmptyView()
+            case .main, .visitors, .look, .options, .tour: EmptyView()
             }
         }
     }
@@ -306,19 +331,7 @@ struct MainPage: View, Rows {
                         Picker("", selection: Binding(get: { modes.active }, set: { modes.choose($0) })) { ForEach(Profile.all.indices, id: \.self) { Text(Profile.all[$0].1).tag($0) } }.labelsHidden().fixedSize()
                     }.frame(height: 54)
                     line
-                    HStack {
-                        Text("Closed notch")
-                        Spacer()
-                        Picker("", selection: style(\.closed)) { Text("Date, time, battery").tag(0); Text("Only what's going on").tag(1); Text("Nothing").tag(2) }.labelsHidden().fixedSize()
-                    }.frame(height: 46)
-                    line
-                    toggle("Name of a new song", nil, style(\.songPop)) { _ in }
-                    line
-                    toggle("Charging and low battery", nil, style(\.powerPop)) { _ in }
-                    line
-                    Text("Tabs in the open notch").frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14)
-                    HStack(spacing: 5) { tab("Weather", \.weather); if Edition.ai { tab("Claude", \.claude) }; tab("Copies", \.copies); tab("Shelf", \.shelf); tab("Timer", \.timer); Spacer(minLength: 0) }.frame(height: 46)
-                    line
+                    ForEach(Part.allCases, id: \.self) { p in row(p.title, "chevron.right") { s.go(.options(p)) }; line }
                     row("Colors, fonts and size", "chevron.right") { s.go(.look) }
                 }
                 forecast
@@ -331,7 +344,7 @@ struct MainPage: View, Rows {
                     line
                     toggle("Sound in screen recordings", "What the Mac plays, never the microphone", $tapeSound) { Prefs.tapeSound = $0 }
                     line
-                    toggle("Remember what I copy", "The last 30, until the app quits", $copies) { Prefs.copies = $0; s.changed() }
+                    toggle("Remember what I copy", "The last 40, until the app quits", $copies) { Prefs.copies = $0; s.changed() }
                     line
                     toggle("Open when I sign in", nil, $login) { on in
                         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { login = SMAppService.mainApp.status == .enabled; s.say("macOS didn't allow it", true) }
@@ -358,8 +371,6 @@ struct MainPage: View, Rows {
         .confirmationDialog(Edition.face ? "Delete your face and the stored password?" : "Delete your API key?", isPresented: $sure) { Button("Delete", role: .destructive) { s.deleteAll() } } message: { Text(!Edition.face ? "It's the only secret kept here. Your settings stay." : Edition.ai ? "The pictures of who tried to get in and your API key go too." : "The pictures of who tried to get in go too.") }
     }
 
-    private func tab(_ t: String, _ k: WritableKeyPath<Style, Bool>) -> some View { let v = style(k); return chip(t, v.wrappedValue) { v.wrappedValue.toggle() } }
-
     @ViewBuilder private var forecast: some View {
         group {
             HStack(spacing: 8) {
@@ -375,7 +386,7 @@ struct MainPage: View, Rows {
                 line
                 toggle("Weather on the home page", nil, style(\.homeWeather))
                 line
-                toggle("Weather in the closed notch", "Steps aside for music, a timer or Claude", style(\.closedWeather))
+                toggle("Weather in the closed notch", "Only when nothing else goes on", style(\.closedWeather))
             }
         }
     }

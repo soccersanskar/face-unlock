@@ -24,7 +24,7 @@ enum SelfTest {
         do { try leaving() } catch { check(false, "leaving: \(error)") }
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
-        profiles(); volume(); reading(); gliding(); weather(); looks(); health(); releases()
+        profiles(); volume(); reading(); gliding(); weather(); daily(); looks(); health(); releases()
         do { try agents() } catch { check(false, "agents: \(error)") }
         check(Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil, "music helper is there")
         let t = Music.track(from: ["title": "A", "artist": "B", "playing": true, "duration": 200.0, "elapsedTime": 10.0, "timestamp": "2026-12-24T04:00:00Z", "bundleIdentifier": "x"])
@@ -94,6 +94,15 @@ enum SelfTest {
         let quick = scan(0, live: 7)
         check(quick.0.state == .passed && quick.1 < 0.2, String(format: "lets me in after %.2f s", quick.1))
         check(scan(1, live: 7).0.stranger, "turns a stranger down")
+        let caught = Scanner(faces: [me], start: 0, careful: false); var at = 0.0
+        for i in 0..<14 { caught.feed(see(at, face(0), unit(0), live: i < 3 ? -6 : 4)); at += 1 / 30 }
+        check(caught.state == .running, "a picture that gave itself away isn't believed right after")
+        while at < 4, caught.state == .running { caught.feed(see(at, face(0), unit(0), live: 7)); at += 1 / 30 }
+        check(caught.state == .passed, "a face that stays real is")
+        func noisy(_ i: Int) -> [Float] { (0..<128).map { $0 == 0 ? 0.45 : $0 == 1 + i ? 0.893 : 0 } }
+        let dim = Scanner(faces: [me], start: 0, careful: false)
+        for i in 0..<12 { dim.feed(see(Double(i) / 30, face(0), noisy(i))) }
+        check(dim.state == .passed, "several poor pictures together are enough")
         check(scan(0, live: -4).0.doubt, "turns a picture down")
         check(scan(0, live: 3.5, for: 0.5).0.state == .passed && scan(0, live: 3.5, for: 0.5, careful: true).0.state != .passed, "the stricter check is stricter")
         let x = Scanner(faces: [me], start: 0, careful: false)
@@ -108,6 +117,10 @@ enum SelfTest {
             e.feed(see(t, face(yaw), unit(0))); t += 1 / 30
         }
         check(e.step == .done && e.left == 1 && e.right == 1, String(format: "learns a face in %.1f s", t))
+        let o = Enroller(); t = 0
+        while t < 1.5 { o.feed(see(t, face(0), unit(1))); t += 1 / 30 }
+        let began = o.step == .turn; while t < 3 { o.feed(see(t, face(0), unit(0))); t += 1 / 30 }
+        check(began && o.left == 0 && o.step != .done, "starts over when it began with someone else")
     }
 
     private static func vault() throws {
@@ -143,7 +156,7 @@ enum SelfTest {
         check(!Leftovers.remove(service: name, folder: folder, own: mine) && files.fileExists(atPath: key.path), "its own API key stays"); mine.deleteAll()
         check(!Prefs.startsWithAI(nil, connected: false, away: false) && Prefs.startsWithAI(nil, connected: true, away: false) && !Prefs.startsWithAI(nil, connected: true, away: true) && !Prefs.startsWithAI(false, connected: false, away: false) && Prefs.startsWithAI(true, connected: false, away: false), "AI is off until someone uses it")
         if !Edition.face {
-            check(!Camera.allowed && Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") == nil && Bundle.main.url(forResource: "Models", withExtension: nil) == nil, "has nothing for the camera")
+            check(!Camera.allowed && Bundle.main.url(forResource: "Models", withExtension: nil) == nil, "has nothing to know a face with")
             check(Typist.type(Data("x".utf8)) == .notAllowed, "can't type a password")
             let s = NotchState(); Prefs.ai = false; check(!s.tabs.contains(.claude), "no Claude without the switch")
             Prefs.ai = true; check(s.tabs.contains(.claude), "and Claude with it"); Prefs.ai = false
@@ -412,6 +425,59 @@ enum SelfTest {
         check(Spot.address(Data(#"{"latitude":"52.52","longitude":"13.41","city":"Berlin","timezone":"Europe/Berlin"}"#.utf8)) == Spot(lat: 52.5, lon: 13.4, name: "Berlin", zone: "Europe/Berlin") && Spot.address(Data(#"{"success":false}"#.utf8)) == nil, "or roughly by the internet address")
     }
 
+    /// Everything of a normal day: sums, reminders, the calendar, lyrics, notifications and files.
+    private static func daily() {
+        let us = Locale(identifier: "en_US")
+        check(Finder.sum("12*(3+4.5)", us) == "90" && Finder.sum("2^3^2", us) == "512" && Finder.sum("200+10%", us) == "200.1" && Finder.sum("1,000/8=", us) == "125", "does sums")
+        check(Finder.sum("12", us) == nil && Finder.sum("1/0", us) == nil && Finder.sum("2024-", us) == nil && Finder.sum("a+b", us) == nil, "and leaves what isn't one")
+        check(Finder.fit("Safari", "saf") > Finder.fit("Disk Safe", "saf") && Finder.fit("Notes", "xyz") == 0, "the best name first")
+        let apps = Finder.apps(); check(apps.contains { $0.name == "Calculator" } && apps.contains { $0.name == "Safari" }, "finds \(apps.count) apps")
+
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        let now = c.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 15, minute: 5))!
+        func at(_ s: String) -> String { let r = Reminder.read(s, now, c); guard let d = r.at else { return r.text }; let p = c.dateComponents([.day, .hour, .minute], from: d); return "\(r.text)|\(p.day!) \(p.hour!):\(p.minute!)" }
+        check(at("pizza in 20 minutes") == "Pizza|24 15:25" && at("remind me to call home at 5") == "Call home|24 17:0" && at("just this").lowercased() == "just this", "reads the time in a reminder: \(at("pizza in 20 minutes")), \(at("remind me to call home at 5"))")
+
+        let day = ISO8601DateFormatter().date(from: "2026-12-24T09:00:00Z")!
+        let cal = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART;TZID=Europe/Berlin:20261217T140000\r\nDTEND;TZID=Europe/Berlin:20261217T143000\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Team\\, weekly\r\nDESCRIPTION:Join https://meet.google.com/abc-defg-h\r\n ij\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:2\r\nDTSTART;VALUE=DATE:20261225\r\nSUMMARY:Birthday\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        let m = Ical.read(cal, day)
+        check(m?.count == 1 && m?.first?.title == "Team, weekly" && m?.first?.start == ISO8601DateFormatter().date(from: "2026-12-24T13:00:00Z") && m?.first?.link?.absoluteString == "https://meet.google.com/abc-defg-hij", "reads a calendar: \(m ?? [])")
+        check(Ical.read("<html>", day) == nil && Ical.address("webcal://a.com/x.ics")?.scheme == "https" && Ical.address("http://a.com/x.ics") == nil && Meeting.room(["https://evil.com/?https://zoom.us.evil.com/j/1"]) == nil, "and nothing else")
+
+        let sung = Lyrics.parse("[00:12.50]One\n[00:15.00][01:15.00]Two\nno time")
+        check(sung.map(\.at) == [12.5, 15, 75] && sung.map(\.words) == ["One", "Two", "Two"] && Lyrics.now(sung, 16) == 1, "reads lyrics")
+        check(Lyrics.clean("Band - Song (Official Video)", "BandVEVO") == ("Song", "Band"), "cleans titles from video sites")
+        let n = Notice.read("Mail, Anna, Lunch?, At noon", ["Anna", "Lunch?", "At noon"])
+        check(n == Notice(app: "Mail", title: "Anna", text: "Lunch? At noon") && Notice.read("", []) == nil, "reads a notification")
+
+        var state = [Float](repeating: 0, count: 4), levels = [Float](repeating: 0, count: 4)
+        func tone(_ hz: Float) -> [Float] { state = [0, 0, 0, 0]; levels = [0, 0, 0, 0]; let w = (0..<4800).map { 0.5 * sinf(2 * .pi * hz * Float($0) / 48_000) }; w.withUnsafeBufferPointer { Beat.hear($0.baseAddress!, 4800, 1, &state, &levels) }; return levels }
+        let low = tone(60), high = tone(9000)
+        check(low[0] > low[3] && high[3] > high[0], "the bars tell deep from high: \(low), \(high)")
+
+        do {
+            let files = FileManager.default, f = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try files.createDirectory(at: f, withIntermediateDirectories: true); defer { try? files.removeItem(at: f) }
+            let png = f.appendingPathComponent("big.png"), r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 3000, pixelsHigh: 1500, bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+            // Grain, as in a photo, which a PNG can't make small.
+            var grain: UInt32 = 1; for i in 0..<r.bytesPerRow * 1500 { grain = grain &* 1_664_525 &+ 1_013_904_223; r.bitmapData![i] = UInt8(100 + (grain >> 24) % 60) }
+            try r.representation(using: .png, properties: [:])!.write(to: png)
+            check(Converter.choices([png], tools: true).map(\.name) == ["Keep here", "Zip", "Shrink", "To JPG"] && Converter.choices([png], tools: false).count == 1, "offers what fits the files")
+            let small = try Converter.run(.shrink, [png], spare: f), jpg = try Converter.run(.convert, [png], spare: f), zip = try Converter.run(.zip, [png, jpg.made[0]], spare: f)
+            check(small.made.first.flatMap { NSImageRep(contentsOf: $0)?.pixelsWide } == 2048 && jpg.made[0].lastPathComponent == "big.jpg" && zip.made[0].lastPathComponent == "Files.zip" && files.fileExists(atPath: png.path), "shrinks, converts and zips: \(small.words)")
+        } catch { check(false, "files: \(error)") }
+
+        // Music comes first. The time, the date and the battery make room for it.
+        let s = NotchState(), was = s.style; s.style = Style(); s.place = Place(width: 187, height: 32, real: true); s.battery.power = Power(percent: 80, charging: false, plugged: false, minutes: 100)
+        check(s.shows(1) && s.shows(2) && s.shows(3), "all three places without music")
+        s.music.track = Track(title: "Paper Boats", artist: "x", app: "", playing: true, length: 100, at: 1)
+        check(s.sign == .song && ![1, 2, 3, 4, 7].contains(where: s.shows), "music hides all of them")
+        s.style.keepTime = true; check(s.shows(1) && !s.shows(3), "but the time can stay"); s.style.keepTime = false
+        s.lapse.toggle(); check(s.second == .watch, "a stopwatch gets the bubble"); s.timer.start(600); check(s.second == .timer, "a timer goes before it"); s.recorder.state = .on; check(s.second == .tape, "and a recording before that")
+        s.recorder.state = .no; s.timer.stop(); s.lapse.reset(); s.music.track = nil; check(s.second == nil && s.sign == nil, "and then it's calm again")
+        s.style = was
+    }
+
     private static func looks() {
         let s = try? JSONDecoder().decode(Style.self, from: Data(#"{"closed":1,"claude":false}"#.utf8))
         check(s?.closed == 1 && s?.claude == false && s?.size == 100 && s?.weather == true && s?.bold == 1, "a look from version 1.2 opens")
@@ -427,8 +493,8 @@ enum SelfTest {
         n.style = was; n.isOpen = false
         func claude(_ d: AgentSession.Doing) -> [AgentSession] { [AgentSession(id: "a", project: "a", doing: d, line: "", at: Date())] }
         n.agents.pretend(claude(.working), []); let alone = n.sign; n.music.track = Track(title: "a", artist: "b", app: "", playing: true, length: 9, at: 1); let playing = n.sign
-        n.agents.pretend(claude(.asking), []); let asked = n.sign; n.agents.pretend([], [])
-        check(playing == .song && (!Edition.ai || alone == .claude && asked == .claude), "one sign at a time in the closed notch")
+        n.agents.pretend(claude(.asking), []); let asked = n.bubbles; n.timer.start(600); let both = n.bubbles; n.timer.stop(); n.agents.pretend([], [])
+        check(playing == .song && (!Edition.ai || alone == nil && asked.right == [.claude] && asked.left.isEmpty && both.left == [.timer] && both.right == [.claude]), "music keeps its place, Claude always has its own bubble")
         for (i, name) in Chime.tones.prefix(Chime.macs).enumerated() { for k in [Chime.Kind.good, .bad] { let l = Chime.sample(i, k); check((l.sound?.duration ?? 0) > 0.2 && l.loudest > 0.1 && l.loudest < 0.9, String(format: "the sound %@ is %.1f s, %.2f loud", name, l.sound?.duration ?? 0, l.loudest)) } }
     }
 
@@ -537,15 +603,18 @@ enum Shots {
         let limits = [Limits(hours: 34, hoursReset: now.addingTimeInterval(2 * hour), week: 61, weekReset: now.addingTimeInterval(70 * hour)), Limits(agent: "Codex", hours: 12, hoursReset: now.addingTimeInterval(4 * hour), week: 95, weekReset: now.addingTimeInterval(90 * hour))]
         let busy = one(.working, "shop", "Running npm test")
         shot("40-light-working") { g.pretend([busy], []) }
-        shot("41-light-music") { s.music.track = Track(title: "Midnight City", artist: "M83", app: "", playing: true, length: 243, at: 91); s.music.cover = cover }
+        shot("41-light-music") { s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91); s.music.cover = cover }
+        shot("41-light-music-asking") { g.pretend([one(.asking, "shop", "Has a question for you")], []) }
+        shot("41-light-music-timer") { s.timer.start(600) }
+        s.timer.stop()
         s.music.track = nil
         shot("42-light-done") { g.pretend([one(.done, "shop", "Done")], []) }
         shot("43-light-asking") { g.pretend([one(.asking, "shop", "Has a question for you")], []) }
         shot("44-light-failed") { g.pretend([one(.failed, "shop", "Reached the limit of the plan")], []); s.style.closed = 1 }
         s.style.closed = 0
-        shot("45-pop-done") { g.pretend([], []); g.news(one(.done, "my-long-project-name", "")) }
-        shot("46-pop-asking") { s.pop = nil; g.news(one(.asking, "shop", "")) }
-        s.pop = nil
+        shot("45-pop-done") { g.pretend([one(.done, "my-long-project-name", "Done")], []); g.news(one(.done, "my-long-project-name", "")) }
+        shot("46-pop-asking") { s.pop = nil; s.told = nil; g.pretend([one(.asking, "shop", "Has a question for you")], []); g.news(one(.asking, "shop", "")) }
+        s.pop = nil; s.told = nil
         shot("47-offer") { g.pretend([], [], claude: false); s.page = .claude; s.isOpen = true }
         shot("48-quiet") { g.pretend([], []) }
         let done = one(.done, "face-unlock", "The tests pass now. The timer was started twice, once by the page and once by the menu, so it ran out too early. I removed the second one and added a test that would have found it.", 400)
@@ -561,6 +630,78 @@ enum Shots {
         shot("57-ask-trouble") { s.ask.pretend(key: true, "Why is the sky blue?", "", "The API key isn't right. Paste it again in the settings") }
         shot("58-no-notch-light") { s.isOpen = false; s.page = .home; s.place = Place(width: 60, height: 24, real: false); g.pretend([busy], []) }
         g.pretend([], [], claude: false); s.ask.pretend(key: false)
+    }
+
+    /// What came with version 1.4.
+    private static func new14(_ s: NotchState, _ cover: NSImage, _ real: Place, _ shot: (String, () -> Void) -> Void) {
+        let now = Date(), plain = s.style, bar = Place(width: 60, height: 24, real: false), song = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91)
+        let meets = [Meeting(title: "Design review", start: now.addingTimeInterval(720), end: now.addingTimeInterval(2520), link: URL(string: "https://meet.google.com/x")), Meeting(title: "Lunch with Sam", start: now.addingTimeInterval(9000), end: now.addingTimeInterval(12_600), link: nil), Meeting(title: "Dentist", start: now.addingTimeInterval(90_000), end: now.addingTimeInterval(93_600), link: nil)]
+        func app(_ n: String, _ p: String) -> Found { Found(kind: .app, name: n, more: "App", open: p) }
+        Agenda.shared.pretend([]); s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 47, free: 212_000_000_000), [])
+        s.page = .home; s.isOpen = true
+        shot("80-home-cards") { s.controls.pretend(wifi: true) }
+        shot("80b-home-cards-busy") { Agenda.shared.pretend(meets); s.reminders.pretend([Reminder(text: "Call home", at: now.addingTimeInterval(3000))]) }
+        shot("81-controls") { s.page = .controls }
+        shot("82-mirror") { s.mirror.pretend(.refused); s.page = .mirror }
+        shot("83-search-empty") { s.search.pretend("", []); s.page = .search }
+        shot("84-search") { s.search.pretend("no", [app("Notes", "/System/Applications/Notes.app"), app("Notification Test", "/System/Applications/Utilities/Terminal.app"), Finder.file("/etc/hosts"), Found(kind: .ask, name: "no", more: "Ask Claude", open: "ask")]) }
+        shot("85-search-sum") { s.search.pretend("12*(3+4.5)", [Found(kind: .sum, name: "90", more: "Copy", open: "90")]) }
+        s.search.pretend("", [])
+        shot("86-calendar") { s.page = .calendar }
+        print(NSApp.keyWindow == nil ? "ok     leaving the search gives the keyboard back" : "FAIL   the notch keeps the keyboard")
+        shot("86b-search-closing") { s.page = .search; RunLoop.main.run(until: Date().addingTimeInterval(0.8)); s.isOpen = false }
+        s.page = .calendar; s.isOpen = true; RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        shot("87-calendar-empty") { Agenda.shared.pretend([]) }
+        s.note.load()
+        shot("88-note") { s.page = .note; s.note.text = "Things for Thursday\n- Bread\n- Call the bank" }
+        s.note.text = ""
+        shot("89-timer") { s.page = .timer; s.timerPart = 0 }
+        shot("90-stopwatch") { s.timerPart = 1; s.lapse.toggle(now.addingTimeInterval(-83)); s.lapse.round(now.addingTimeInterval(-40)); s.lapse.round(now.addingTimeInterval(-12)) }
+        shot("91-reminders") { s.timerPart = 2 }
+        shot("92-reminders-empty") { s.reminders.pretend([]) }
+        s.lapse.reset(); s.timerPart = 0
+        s.page = .home; s.music.track = song; s.music.cover = cover; s.music.tint = .orange; RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        shot("93-lyrics") { Prefs.lyrics = true; Lyrics.shared.pretend([Sung(at: 80, words: "First made-up line of this song"), Sung(at: 90, words: "This is the line that is sung now"), Sung(at: 190, words: "And then comes the next one")]) }
+        Prefs.lyrics = false; Lyrics.shared.pretend(nil)
+        let four = [URL(fileURLWithPath: "/a.png")]
+        shot("94-drop") { s.page = .shelf; s.choices = Converter.choices(four, tools: true); s.over = 2; s.dropping = true }
+        s.dropping = false
+        // Closed
+        s.page = .home; s.isOpen = false
+        shot("95-music-first") {}
+        shot("95b-keep-time") { s.style.keepTime = true }
+        s.style.keepTime = false
+        shot("95c-bubble-timer") { s.timer.start(1500) }
+        shot("95d-no-notch") { s.place = bar }
+        shot("95e-island") { s.style.shape = 1 }
+        shot("95f-island-left") { s.style.spot = 1 }
+        s.style = plain; s.place = real; s.timer.stop()
+        shot("95g-mic") { s.watch.pretend(mic: true, camera: false, loading: nil) }
+        s.music.track = nil
+        shot("96-mic") {}
+        shot("96b-loading") { s.watch.pretend(mic: false, camera: false, loading: 0.42) }
+        s.watch.pretend(mic: false, camera: false, loading: nil)
+        shot("96c-stopwatch") { s.lapse.toggle(now.addingTimeInterval(-83)) }
+        s.lapse.reset()
+        shot("96d-meeting") { Agenda.shared.pretend(meets); s.style.right = 7; s.style.left = 4 }
+        shot("96e-headphones") { s.style = plain; s.monitor.pretend(Health(), [Gadget(id: "1", name: "AirPods Pro", kind: "Headphones", battery: 75)]) }
+        s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 47, free: 212_000_000_000), []); Agenda.shared.pretend([])
+        shot("97-volume") { s.pop = Pop(symbol: "speaker.wave.2.fill", left: "Volume", kind: .level(0.6)) }
+        shot("97b-caps") { s.pop = Pop(symbol: "capslock.fill", left: "Caps Lock", right: "On") }
+        shot("97c-notice") { s.pop = Pop(symbol: "bell.fill", left: "Anna", right: "Lunch at noon?", kind: .card, picture: NSWorkspace.shared.icon(forFile: "/System/Applications/Mail.app")) }
+        shot("97d-meeting") { s.pop = Pop(symbol: "calendar", left: "Design review", right: "Starts in 5 min. Point here to join", kind: .card, page: .calendar) }
+        shot("97e-card-no-notch") { s.place = bar }
+        s.pop = nil; s.place = real
+        shot("97f-saved") { s.did("Paste with Command V", says: true) }
+        s.pop = nil; s.mark = nil
+        shot("98-font-pixel") { s.style.font = Letters.names.count - 1; s.isOpen = true; s.page = .home }
+        shot("98b-font-digital") { s.style.font = Letters.names.count - 2 }
+        shot("98c-large") { s.style = plain; s.style.size = 150; s.page = .controls }
+        s.style = plain
+        // For the page at GitHub
+        shot("gh-home") { s.page = .home; s.music.track = song; s.music.cover = cover }
+        shot("gh-controls") { s.page = .controls; s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 47, free: 212_000_000_000), [Gadget(id: "1", name: "AirPods Pro", kind: "Headphones", battery: 75), Gadget(id: "2", name: "MX Keys", kind: "Keyboard", battery: 55)]) }
+        s.music.track = nil; s.monitor.pretend(Health(cpu: 23, gpu: nil, memory: 61, disk: 45), [])
     }
 
     static func start() {
@@ -581,8 +722,14 @@ enum Shots {
         let sample = Forecast(degrees: 12, sky: Sky(code: 2), feels: 10, humidity: 70, wind: 14, hours: (1...9).map { Forecast.Hour(at: Date().addingTimeInterval(Double($0) * 3600), degrees: 12 - Double($0), sky: Sky(code: codes[$0 - 1], day: $0 < 4), rain: 20) }, days: (0..<5).map { Forecast.Day(at: start.addingTimeInterval(Double($0) * 86_400 + 3600), low: Double(3 - $0), high: Double(13 - $0), sky: Sky(code: codes[$0])) })
         let berlin = Spot(lat: 52.5, lon: 13.4, name: "Berlin", zone: nil), weather = Weather.shared
         weather.fahrenheit = false; weather.pretend(nil, nil)
-        s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 94, free: 212_000_000_000), [])
-        func shot(_ name: String, _ change: () -> Void) { withAnimation(.open) { change() }; wait(1); capture("\(out)/\(name).png") }
+        s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 47, free: 212_000_000_000), [])
+        func shot(_ name: String, _ change: () -> Void) {
+            let end = Date().addingTimeInterval(1); var last = Date(), took = 0.0
+            withAnimation(.open) { change() }
+            while last < end || took > 0.25 && last < end.addingTimeInterval(took) { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)); took = max(took, Date().timeIntervalSince(last)); last = Date() }
+            if took > 0.25 { print(String(format: "slow   %@ took %.2f s to draw", name, took)) }
+            capture("\(out)/\(name).png")
+        }
         shot("01-closed-plain") {}
         shot("02-closed") { s.place = real }
         shot("03-charging") { s.pop = Pop(symbol: "bolt.fill", left: "Charging", right: "82%", tint: .green) }
@@ -593,12 +740,12 @@ enum Shots {
         if !few {
         let cover = NSImage(size: NSSize(width: 200, height: 200), flipped: false) { r in
             NSGradient(starting: .systemOrange, ending: .systemPurple)!.draw(in: r, angle: -60); NSColor.white.withAlphaComponent(0.8).setFill(); NSBezierPath(ovalIn: NSRect(x: 90, y: 90, width: 76, height: 76)).fill(); return true }
-        shot("05-music") { s.music.track = Track(title: "Midnight City", artist: "M83", app: "", playing: true, length: 243, at: 91); s.music.cover = cover; s.music.tint = .orange }
+        shot("05-music") { s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91); s.music.cover = cover; s.music.tint = .orange }
         shot("06-controls") { s.page = .controls; s.controls.volume = 0.6; s.controls.brightness = 0.7; s.controls.awake = true }
         shot("06b-mark") { s.did("Dark mode is on") }
         shot("06c-mark-wrong") { s.did("Couldn't read that", bad: true) }
         s.mark = nil
-        shot("60-gadgets") { s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 94, free: 212_000_000_000), [Gadget(id: "1", name: "AirPods Pro", kind: "Headphones", battery: 75), Gadget(id: "2", name: "MX Keys", kind: "Keyboard", battery: nil, leaving: true)]) }
+        shot("60-gadgets") { s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 47, free: 212_000_000_000), [Gadget(id: "1", name: "AirPods Pro", kind: "Headphones", battery: 75), Gadget(id: "2", name: "MX Keys", kind: "Keyboard", battery: nil, leaving: true)]) }
         shot("61-tab-name") { s.named = .weather }
         shot("62-tab-name-first") { s.named = .home }
         shot("63-tab-name-last") { s.named = .timer }
@@ -620,7 +767,7 @@ enum Shots {
         shot("67-home-weather-music") { weather.pretend(berlin, sample); s.page = .home }
         shot("68-home-weather") { s.music.track = nil }
         let plain = s.style
-        shot("69-look-serif") { s.style.font = 2; s.style.accent = 3; s.style.clockColour = true; s.style.ground = 2; s.style.seconds = true }
+        shot("69-look-serif") { s.style.font = 2; s.style.accent = 3; s.style.clockColour = true; s.style.ground = 2; s.style.seconds = 1 }
         shot("70-look-controls") { s.page = .controls }
         shot("71-look-mono-large") { s.style = plain; s.style.font = 3; s.style.size = 125; s.style.accent = 5; s.style.corners = 40; s.style.through = 40 }
         shot("72-look-small") { s.style = plain; s.style.font = 1; s.style.size = 80; s.style.accent = 7; s.style.bold = 2; s.page = .home }
@@ -628,7 +775,7 @@ enum Shots {
         shot("74-closed-weather") { s.style = plain; s.style.closedWeather = true; s.isOpen = false }
         shot("75-closed-wide") { s.style.font = 5; s.style.dateAs = 1; s.style.clockColour = true; s.style.accent = 4 }
         shot("76-closed-no-notch") { s.place = Place(width: 60, height: 24, real: false) }
-        shot("77-closed-plays") { s.place = real; s.music.track = Track(title: "Midnight City", artist: "M83", app: "", playing: true, length: 243, at: 91) }
+        shot("77-closed-plays") { s.place = real; s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91) }
         let busy = AgentSession(id: "shop", project: "shop", doing: .working, line: "Running npm test", at: Date())
         shot("78-closed-all") { s.style = plain; s.style.closedWeather = true; s.timer.start(1500); Agents.shared.pretend([busy], []) }
         shot("79-closed-all-no-notch") { s.place = Place(width: 60, height: 24, real: false) }
@@ -645,6 +792,9 @@ enum Shots {
         Glide.always = true
         shot("06h-long-title") { s.page = .home; s.music.track = Track(title: "A Very Long Song Title That Never Fits In One Line (Extended Night Version)", artist: "Someone", app: "", playing: true, length: 243, at: 91) }
         wait(3.5); capture("\(out)/06i-gliding.png")
+        s.music.track = nil
+        new14(s, cover, real, shot)
+        s.page = .home
         shot("07-copies-empty") { s.page = .copies }
         s.copies.add(.image(cover.tiffRepresentation!)); s.copies.add(.link("https://www.apple.com/mac")); s.copies.add(.text("Groceries: milk, bread, and something nice for Thursday evening"))
         shot("08-copies") {}
@@ -653,8 +803,8 @@ enum Shots {
         shot("11-timer") { s.page = .timer; s.shelf.files = [] }
         shot("12-timer-on") { s.timer.start(1500) }
         shot("13-closed-timer") { s.isOpen = false; s.page = .home; s.music.track = nil }
-        shot("14-closed-music") { s.timer.stop(); s.music.track = Track(title: "Midnight City", artist: "M83", app: "", playing: true, length: 243, at: 91) }
-        shot("14a-song") { s.show(Pop(left: "Midnight City and a Long Rest of It", right: "M83", kind: .song), for: 9) }
+        shot("14-closed-music") { s.timer.stop(); s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91) }
+        shot("14a-song") { s.show(Pop(left: "Paper Boats and a Long Rest of It", right: "The Made-Up Band", kind: .song), for: 9) }
         shot("14b-taping") { s.pop = nil; s.recorder.since = Date().addingTimeInterval(-72); s.recorder.state = .on }
         s.recorder.state = .no; s.music.track = nil
         shot("14c-done") { s.did("Text copied") }
@@ -704,14 +854,14 @@ enum Shots {
         if few { low("few-settings", 560); n.state.music.stop(); exit(0) }
         step("20-welcome", .welcome)
         step("21-camera", .camera)
-        step("22-face", .face) { m.picture = NSImage(contentsOfFile: photo)?.cgImage(forProposedRect: nil, context: nil, hints: nil); m.centre = 1; m.title = "Slowly turn your head"; m.left = 0.6; m.right = 0.1; m.turn = -0.5 }
+        step("22-face", .face) { m.picture = NSImage(contentsOfFile: photo)?.cgImage(forProposedRect: nil, context: nil, hints: nil); m.centre = 1; m.title = "Slowly turn your head"; m.left = 0.6; m.right = 0.15; m.turn = -0.5 }
         shot("23-captured") { m.captured = true; m.title = "Face captured"; m.left = 1; m.right = 1; m.turn = 0 }
         step("24-password", .password)
         step("25-typing", .typing)
         shot("26-typing-help") { m.asked = true }
         step("27-done", .done)
         var f = Templates(); f.name = "Face 1"
-        step("28-main", .main) { m.faces = [f] }
+        Prefs.toured = true; step("28-main", .main) { m.faces = [f] }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), vault = Vault(service: "FaceNotch shots", folder: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); try? vault.setFaces([])
         let list = Visitors(folder: folder.appendingPathComponent("visitors"), vault: vault)
@@ -724,6 +874,14 @@ enum Shots {
         weather.pretend(berlin, sample)
         low("30-settings-low", 560); low("31-settings-lower", 1050); low("32-settings-lowest", 1500)
         w.contentView = NSHostingView(rootView: MainWindow(s: m))
+        for (i, p) in Part.allCases.enumerated() { step("36-options-\(i)", .options(p)) }
+        func whole(_ name: String, _ p: Part, _ by: CGFloat) {
+            w.contentView = NSHostingView(rootView: OptionsPage(s: m, part: p).frame(width: 460, height: 1500).offset(y: -by).frame(width: 460, height: 680, alignment: .top).clipped().background(.black).foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea())
+            shot(name) {}
+        }
+        whole("36-options-0b", .closed, 520); whole("36-options-1b", .pages, 480); whole("36-options-3b", .keys, 420)
+        w.contentView = NSHostingView(rootView: MainWindow(s: m))
+        step("37-tour", .tour)
         step("33-look", .look)
         shot("34-look-changed") { Modes.shared.style.accent = 8; Modes.shared.style.font = 1; Modes.shared.style.ground = 2; Modes.shared.style.size = 115; Modes.shared.style.clockColour = true }
         Modes.shared.style = plainStyle

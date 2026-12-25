@@ -41,11 +41,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             self.notch.tools.letters(); self.fillMenu()
         }
         notch.tools.shortcuts(); notch.state.modes.start(); notch.state.mixer.start(); Visitors.shared.tidy()
-        if !Prefs.setUp || CommandLine.arguments.contains("--again") { open() }
+        if !Prefs.setUp || !Prefs.toured || CommandLine.arguments.contains("--again") { open() }
     }
 
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { open(); return true }
-    func applicationWillTerminate(_ n: Notification) { notch.state.music.stop() }
+    func applicationWillTerminate(_ n: Notification) { notch.state.note.save(); notch.state.music.stop() }
     /// A recording isn't lost by quitting.
     func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
         let r = notch.state.recorder
@@ -73,7 +73,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         i.button?.image = NSImage(systemSymbolName: "face.smiling", accessibilityDescription: "FaceNotch")
         i.menu = NSMenu()
         item = i
-        fillMenu()
+        showIcon(); fillMenu()
     }
 
     /// Before macOS asks for the password because this copy of the app is new.
@@ -95,7 +95,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         guard let m = item?.menu else { return }
         m.removeAllItems()
         func add(_ t: String, _ s: Selector, _ key: String = "") { let x = NSMenuItem(title: t, action: s, keyEquivalent: key); x.keyEquivalentModifierMask = [.control, .option]; x.target = self; m.addItem(x) }
-        add("Open FaceNotch", #selector(open)); add("Lock Mac", #selector(lock)); m.addItem(.separator())
+        add("Open the notch", #selector(openNotch), "n"); add("Search", #selector(search), "k"); add("Copies", #selector(copies), "v"); add("Hide or show the notch", #selector(hideNotch), "h"); m.addItem(.separator())
+        add("Settings", #selector(open)); add("Lock Mac", #selector(lock)); m.addItem(.separator())
         add("Record the screen, or stop", #selector(record), "r"); add("Copy text from the screen", #selector(grab), "t"); add("Pick a color", #selector(pick), "c"); if Edition.ai { add("Ask Claude", #selector(ask), "a") }; m.addItem(.separator()); add("Quit", #selector(quit))
     }
 
@@ -148,6 +149,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     @objc func grab() { MainActor.assumeIsolated { notch.tools.grab() } }
     @objc func pick() { MainActor.assumeIsolated { notch.tools.pick() } }
     @objc func ask() { notch.askClaude() }
+    @objc func openNotch() { notch.toggle(nil) }
+    @objc func search() { notch.toggle(.search) }
+    @objc func copies() { notch.toggle(.copies) }
+    @objc func hideNotch() { notch.hide() }
+    /// The icon in the menu bar can go. Opening the app again brings its window.
+    func showIcon() { item?.isVisible = Prefs.menuIcon }
     @objc func quit() { NSApp.terminate(nil) }
 
     @objc func open() {
@@ -157,6 +164,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
                 guard let n = self?.notch.state else { return }
                 withAnimation(.open) { n.faceReady = Edition.face && Unlocker.missing == nil }
                 n.copies.start()
+                self?.showIcon(); self?.fillMenu(); self?.notch.put(); self?.notch.readers(); self?.notch.tools.letters()
             }
             s.say = { [weak self] t, bad in self?.notch.state.did(t, bad: bad) }
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 680), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)

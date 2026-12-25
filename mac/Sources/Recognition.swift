@@ -18,6 +18,13 @@ struct Templates: Codable, Identifiable {
         for i in 0..<min(a.count, b.count) { s += a[i] * b[i] }
         return Double(s)
     }
+    /// What several pictures of one face have in common.
+    static func mean(_ l: ArraySlice<[Float]>) -> [Float] {
+        guard var sum = l.first else { return [] }
+        for v in l.dropFirst() where v.count == sum.count { for i in sum.indices { sum[i] += v[i] } }
+        let n = Float(dot(sum, sum)).squareRoot()
+        return n < 1e-9 ? sum : sum.map { $0 / n }
+    }
     // The average of the three closest, so that one odd sample can't decide alone.
     private static func best(_ set: [[Float]], _ v: [Float]) -> Double {
         let top = set.map { dot($0, v) }.sorted(by: >).prefix(3)
@@ -55,11 +62,19 @@ final class Scanner {
 
     static let matchThreshold = 0.50, timeLimit = 15.0, mismatchLimit = 3.0
     /// How real a face has to look on average over the last so many frames.
-    static let quick: [(Int, Double)] = [(3, 3), (6, 1), (12, 0), (24, -1)]
-    static let careful: [(Int, Double)] = [(5, 6), (12, 4.5), (30, 2)]
+    static let quick: [(Int, Double)] = [(3, 3.5), (6, 2), (24, 1)]
+    static let careful: [(Int, Double)] = [(6, 5), (12, 4), (30, 3)]
+    /// A photo or screen often gives itself away while it's moved into place, and looks fine a second later. After three
+    /// frames below this on average, a face has to look clearly real for a while. Real faces hardly ever get that low.
+    static let fake = -4.5, fakeFor = 5.0, afterFake = (12, 4.2)
+    /// So many of the newest pictures are also judged together. Noise and a passing look differ from picture to picture
+    /// and the person doesn't, so together they show who it is far better, at no extra time.
+    private static let together = 8
 
     private let faces: [Templates], start: Double, rules: [(Int, Double)]
     private var reals: [Double] = [], missed = 0, sawFace = false, lastSeen = -1.0, mismatchSince = -1.0, matchedSince = -1.0
+    /// When a picture last gave itself away. The next look is told, so that a short break doesn't help.
+    private(set) var fakeAt: Double
     private var last: Face?, who: Int = 0
     private(set) var state = State.running, stranger = false, doubt = false, lastScore = 0.0, lastLive = 0.0
     private(set) var look: [[Float]] = []
@@ -67,8 +82,8 @@ final class Scanner {
     /// A face is in view and being checked.
     var checking: Bool { sawFace && last != nil }
 
-    init(faces: [Templates], start: Double, careful: Bool) {
-        (self.faces, self.start, rules) = (faces, start, careful ? Self.careful : Self.quick)
+    init(faces: [Templates], start: Double, careful: Bool, fakeAt: Double = -1000) {
+        (self.faces, self.start, rules, self.fakeAt) = (faces, start, careful ? Self.careful : Self.quick, fakeAt)
     }
 
     @discardableResult func feed(_ o: Observation) -> State {
@@ -90,8 +105,9 @@ final class Scanner {
         look.append(seen)
         if look.count > 90 { look.removeFirst() }
         // Halfway through a look, only the person it started with counts.
-        if matchedSince < 0 { who = faces.indices.max { faces[$0].score(seen) < faces[$1].score(seen) } ?? 0 }
-        lastScore = faces[who].score(seen)
+        let several = Templates.mean(look.suffix(Self.together)), scores = faces.map { max($0.score(seen), $0.score(several)) }
+        if matchedSince < 0 { who = scores.indices.max { scores[$0] < scores[$1] } ?? 0 }
+        lastScore = scores[who]
         if lastScore < Self.matchThreshold {
             missed += 1
             if missed >= 3 { restart() }
@@ -104,8 +120,11 @@ final class Scanner {
         reals.append(o.live())
         if reals.count > rules.last!.0 { reals.removeFirst() }
         func mean(_ n: Int) -> Double { reals.suffix(n).reduce(0, +) / Double(min(n, reals.count)) }
-        lastLive = mean(rules[0].0)
-        if rules.contains(where: { reals.count >= $0.0 && mean($0.0) >= $0.1 }) { state = .passed }
+        func real(_ r: (Int, Double)) -> Bool { reals.count >= r.0 && mean(r.0) >= r.1 }
+        lastLive = mean(3)
+        // Starting over leaves this alone, so taking the picture away for a moment doesn't help.
+        if reals.count >= 3, lastLive < Self.fake { fakeAt = o.time }
+        if rules.contains(where: real), o.time - fakeAt >= Self.fakeFor || real(Self.afterFake) { state = .passed }
         return state
     }
 
@@ -125,7 +144,7 @@ final class Enroller {
     private static let sameFace = 0.35, fullTurn = Templates.turnNeeded + 0.03
 
     private var t = Templates(), recent: [(Double, Double)] = [], front: [([Float], Double)] = []
-    private var firstSeen = -1.0, lastFace = -1.0, lastSample = -1.0, lastProgress = -1.0, shift = 0.0, reachLeft = 0.0, reachRight = 0.0
+    private var firstSeen = -1.0, lastFace = -1.0, lastSample = -1.0, lastProgress = -1.0, unlikeSince = -1.0, shift = 0.0, reachLeft = 0.0, reachRight = 0.0
     private(set) var step = Step.settle, title = "Look at the camera", hint = "", left = 0.0, right = 0.0
     var result: Templates? { step == .done ? t : nil }
     var centre: Double { step == .settle ? Double(front.count) / Double(Self.frontNeeded) : 1 }
@@ -166,6 +185,12 @@ final class Enroller {
         (step, lastProgress, title) = (.turn, o.time, "Slowly turn your head")
     }
 
+    private func startOver(_ now: Double) {
+        t = Templates(); (recent, front) = ([], [])
+        (reachLeft, reachRight, left, right, shift, unlikeSince) = (0, 0, 0, 0, 0, -1)
+        (firstSeen, lastProgress, step, title, hint) = (now, now, .settle, "Look at the camera", "")
+    }
+
     private func turnTo(_ o: Observation, _ f: Face) {
         shift = f.yaw - t.yawFront
         let isLeft = shift > 0, size = abs(shift)
@@ -173,11 +198,18 @@ final class Enroller {
         if o.time - lastSample >= 0.06 {
             if size >= Templates.turnNeeded, size < 0.7, (isLeft ? t.left : t.right).count < Self.sideNeeded {
                 let v = o.embed()
-                if t.scoreFront(v) >= Self.sameFace { if isLeft { t.left.append(v) } else { t.right.append(v) }; lastSample = o.time; lastProgress = o.time }
+                if t.scoreSetup(v) >= Self.sameFace { if isLeft { t.left.append(v) } else { t.right.append(v) }; lastSample = o.time; lastProgress = o.time }
             } else if size >= 0.07, size < Templates.turnNeeded, (isLeft ? t.leftHalf : t.rightHalf).count < Self.halfWanted {
                 // Taken on the way, never waited for.
                 let v = o.embed()
-                if t.scoreFront(v) >= Self.sameFace { if isLeft { t.leftHalf.append(v) } else { t.rightHalf.append(v) }; lastSample = o.time }
+                if t.scoreSetup(v) >= Self.sameFace { if isLeft { t.leftHalf.append(v) } else { t.rightHalf.append(v) }; lastSample = o.time }
+            } else if size < 0.07, o.time - lastSample >= 0.1 {
+                // Looking ahead again must show the face it began with. If it doesn't, that was a bad moment to begin:
+                // the head was thrown back, or someone else walked by. It starts over by itself.
+                lastSample = o.time
+                if t.scoreSetup(o.embed()) >= Self.sameFace { unlikeSince = -1 }
+                else if unlikeSince < 0 { unlikeSince = o.time }
+                else if o.time - unlikeSince > 1 { startOver(o.time); return }
             }
         }
         func fill(_ reach: Double, _ n: Int) -> Double {

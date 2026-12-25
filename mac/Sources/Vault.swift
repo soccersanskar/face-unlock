@@ -186,7 +186,8 @@ final class Vault {
 
 enum Prefs {
     private static let d = UserDefaults.standard
-    static func start() { d.register(defaults: ["face": true, "closed": 0, "copies": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true])
+    static func start() { d.register(defaults: ["face": true, "closed": 0, "copies": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true,
+                                                 "quickAsk": true, "pasteOnClick": true, "hideFull": true, "menuIcon": true, "openKeys": true, "copyKeys": true, "wordKeys": true, "tapeKeys": true, "colorKeys": true, "askKeys": true, "followApps": true])
         #if NOTCHONLY
         ai = startsWithAI(d.object(forKey: "ai") as? Bool, connected: claude || codex, away: claudeAway)
         #endif
@@ -213,5 +214,30 @@ enum Prefs {
     static var updates: Bool { get { d.bool(forKey: "updates") } set { d.set(newValue, forKey: "updates") } }
     static var tone: Int { get { d.integer(forKey: "tone") } set { d.set(newValue, forKey: "tone") } }
     static var model: Int { get { d.integer(forKey: "model") } set { d.set(newValue, forKey: "model") } }
+    /// Ask Claude in the search box.
+    static var quickAsk: Bool { get { d.bool(forKey: "quickAsk") } set { d.set(newValue, forKey: "quickAsk") } }
+    static var lyrics: Bool { get { d.bool(forKey: "lyrics") } set { d.set(newValue, forKey: "lyrics") } }
+    static var macCalendar: Bool { get { d.bool(forKey: "macCalendar") } set { d.set(newValue, forKey: "macCalendar") } }
+    static var pasteOnClick: Bool { get { d.bool(forKey: "pasteOnClick") } set { d.set(newValue, forKey: "pasteOnClick") } }
+    /// Opens by a click instead of pointing.
+    static var byClick: Bool { get { d.bool(forKey: "byClick") } set { d.set(newValue, forKey: "byClick") } }
+    /// On the screen with the pointer, instead of the one with the real notch.
+    static var followPointer: Bool { get { d.bool(forKey: "followPointer") } set { d.set(newValue, forKey: "followPointer") } }
+    /// Out of the way of films and games in full screen.
+    static var hideFull: Bool { get { d.bool(forKey: "hideFull") } set { d.set(newValue, forKey: "hideFull") } }
+    static var menuIcon: Bool { get { d.bool(forKey: "menuIcon") } set { d.set(newValue, forKey: "menuIcon") } }
+    static var openKeys: Bool { get { d.bool(forKey: "openKeys") } set { d.set(newValue, forKey: "openKeys") } }
+    static var copyKeys: Bool { get { d.bool(forKey: "copyKeys") } set { d.set(newValue, forKey: "copyKeys") } }
+    static var wordKeys: Bool { get { d.bool(forKey: "wordKeys") } set { d.set(newValue, forKey: "wordKeys") } }
+    static var tapeKeys: Bool { get { d.bool(forKey: "tapeKeys") } set { d.set(newValue, forKey: "tapeKeys") } }
+    static var colorKeys: Bool { get { d.bool(forKey: "colorKeys") } set { d.set(newValue, forKey: "colorKeys") } }
+    static var askKeys: Bool { get { d.bool(forKey: "askKeys") } set { d.set(newValue, forKey: "askKeys") } }
+    static var pageKeys: Bool { get { d.bool(forKey: "pageKeys") } set { d.set(newValue, forKey: "pageKeys") } }
+    static var micKeys: Bool { get { d.bool(forKey: "micKeys") } set { d.set(newValue, forKey: "micKeys") } }
+    /// The profiles follow the app in use.
+    static var followApps: Bool { get { d.bool(forKey: "followApps") } set { d.set(newValue, forKey: "followApps") } }
+    static var toured: Bool { get { d.bool(forKey: "toured") } set { d.set(newValue, forKey: "toured") } }
+    /// How a picked color is copied: HEX, RGB or HSL.
+    static var colorAs: Int { get { d.integer(forKey: "colorAs") } set { d.set(newValue, forKey: "colorAs") } }
     static var fails: Int { get { d.integer(forKey: "fails") } set { d.set(newValue, forKey: "fails") } }
 }

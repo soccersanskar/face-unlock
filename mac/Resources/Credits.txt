@@ -2,7 +2,7 @@ FaceNotch for Mac uses the work of others:
 
 YuNet face detection, by Shiqi Yu and others (MIT)
 SFace face recognition, by Yaoyao Zhong, Weihong Deng and others, from OpenCV Zoo (Apache 2.0)
-MiniFASNet, by Minivision AI (Apache 2.0), as converted by garciafido
+MiniFASNet, two models by Minivision AI (Apache 2.0), as converted by garciafido and yakhyo
 face-antispoof-onnx, by facenox (Apache 2.0)
 The Apache 2.0 license: https://www.apache.org/licenses/LICENSE-2.0
 The models were converted to Core ML for this app.
@@ -23,6 +23,8 @@ WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWIS
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 Weather: open-meteo.com (CC BY 4.0) and MET Norway (CC BY 4.0). Rough places: ipwho.is, geojs.io.
+Lyrics: lrclib.net.
+Fonts: Oxanium and Pixelify Sans (SIL Open Font License 1.1, in the app next to them).
 
 Glance, Copyright (c) 2026 Jonathan Zhou (MIT), whose way of typing at the lock screen this app follows
 SkyLightWindow, by Lakr233 (MIT), whose way of showing a window over the lock screen this app follows
