@@ -51,7 +51,7 @@
           "Search for apps and files"
         ],
         [
-          "Calendar with a Join button"
+          "Google Calendar with a Join button"
         ],
         [
           "Notes"
@@ -219,6 +219,28 @@
       ]
     },
     {
+      "id": "calendar",
+      "group": "Google Calendar",
+      "items": [
+        [
+          "How do I connect my calendar?",
+          "Open the calendar page in the notch, choose Sign in and pick your Google account. This is new in version 2.3. The Mac gets it with its own version 2.3. If you'd rather not sign in, choose Use an address and copy your calendar's secret address."
+        ],
+        [
+          "Why does Google say it hasn't verified this app?",
+          "Google reviews apps that read a calendar, and it hasn't reviewed FaceNotch yet. If you trust it, choose Advanced, then Go to FaceNotch. Until that review, Google lets in only 100 people in total. Use an address works for everyone, without signing in."
+        ],
+        [
+          "What does FaceNotch do with my calendar?",
+          "It reads the events in your main Google calendar for the coming 7 days to show your next meetings and remind you. It can't change anything, and nobody else gets them. <a href=\"privacy.html#google\">Privacy</a> has the details."
+        ],
+        [
+          "How do I disconnect it?",
+          "Choose Disconnect on the calendar page. You can also take the permission back at <a href=\"https://myaccount.google.com/permissions\">myaccount.google.com/permissions</a>, for example if you already removed FaceNotch."
+        ]
+      ]
+    },
+    {
       "id": "installing",
       "group": "Installing and removing",
       "items": [
@@ -247,6 +269,12 @@
   ],
   "versions": {
     "windows": [
+      {
+        "tag": "v2.3",
+        "version": "2.3",
+        "title": "Sign in with Google",
+        "notes": "- **Sign in with Google:** your Google Calendar connects with a normal Google sign-in. Open the calendar page, choose **Sign in** and pick your account\n- The notch only asks to read events, never sees your password and keeps the permission encrypted. **Disconnect** gives it back to Google\n- A calendar you connected before keeps working, and **Use an address** is still there for other calendars\n- Google hasn't reviewed FaceNotch yet, so it shows a warning first. Choose **Advanced**, then **Go to FaceNotch**. Until that review, Google lets in 100 people in total"
+      },
       {
         "tag": "v2.2",
         "version": "2.2",

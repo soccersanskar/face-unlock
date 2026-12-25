@@ -21,13 +21,14 @@ const pages = {
   'guide.html': ['Set up FaceNotch', 'Step by step setup with pictures for Windows and Mac, and help when something goes wrong.', ['pics']],
   'safety.html': ['How safe is FaceNotch?', 'How FaceNotch recognizes you, how easily it can be fooled, what it stores and what goes online.', ['pics']],
   'privacy.html': ['Privacy at FaceNotch', 'What FaceNotch reads, keeps and sends, including what it does with your Google Calendar.', []],
+  'terms.html': ['Terms of use of FaceNotch', 'FaceNotch is free and comes without warranty. What that means, and what we ask of you.', []],
   'faq.html': ['Questions about FaceNotch', 'Answers about setup, unlocking, safety, the notch and removing FaceNotch.', []],
   'changelog.html': ["What's new in FaceNotch", 'Every version of FaceNotch for Windows and Mac and what changed.', []],
   'about.html': ['About FaceNotch', 'Who makes FaceNotch, what it is built on and how to help.', ['pics']],
   '404.html': ['Page not found', 'This page does not exist.', []],
 };
 
-const table = () => `<div class="tablewrap"><table class="all"><thead><tr><th scope="col">Feature</th><th scope="col">Windows</th><th scope="col">Mac</th></tr></thead>${data.features.map(g => `<tbody><tr><th colspan="3" scope="colgroup">${esc(g.group)}</th></tr>${g.items.map(([n, mac = true]) => `<tr><td>${esc(n)}</td><td><i class="yes"><span>Yes</span></i></td><td>${mac ? '<i class="yes"><span>Yes</span></i>' : '<span class="next">Next version</span>'}</td></tr>`).join('')}</tbody>`).join('')}</table></div>`;
+const table = () => `<div class="tablewrap" tabindex="0" role="region" aria-label="All features"><table class="all"><thead><tr><th scope="col">Feature</th><th scope="col">Windows</th><th scope="col">Mac</th></tr></thead>${data.features.map(g => `<tbody><tr><th colspan="3" scope="colgroup">${esc(g.group)}</th></tr>${g.items.map(([n, mac = true]) => `<tr><td>${esc(n)}</td><td><i class="yes"><span>Yes</span></i></td><td>${mac ? '<i class="yes"><span>Yes</span></i>' : '<span class="next">Next version</span>'}</td></tr>`).join('')}</tbody>`).join('')}</table></div>`;
 const missing = data.features.flatMap(g => g.items).filter(i => i[1] === false).map(i => i[0][0].toLowerCase() + i[0].slice(1)).map(n => n.replace(/^wi-Fi/, 'Wi-Fi'));
 const faq = () => data.faq.map(g => `<section class="light band" id="${g.id}"><div class="wrap split"><h2>${esc(g.group)}</h2><div>${g.items.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}</div></div></section>`).join('');
 const list = notes => { let h = '', open = false; for (const l of notes.split('\n').filter(x => x.trim())) { const li = l.startsWith('- '); if (li !== open) { h += li ? '<ul>' : '</ul>'; open = li; } h += li ? `<li>${md(l.slice(2))}</li>` : `<p>${md(l)}</p>`; } return h + (open ? '</ul>' : ''); };
@@ -76,9 +77,9 @@ ${file === 'guide.html' ? '' : guide}
       <div><a class="brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch</a><p>Free, open source and built by one person.</p></div>
       <div><b>App</b><a href="features.html">Features</a><a href="download.html">Download</a><a href="changelog.html">What's new</a></div>
       <div><b>Help</b><a href="guide.html">Setup guide</a><a href="faq.html">Questions</a><a href="https://github.com/soccersanskar/face-unlock/issues">Report a problem</a></div>
-      <div><b>Project</b><a href="safety.html">Safety</a><a href="privacy.html">Privacy</a><a href="about.html">About</a><a href="https://github.com/soccersanskar/face-unlock">Code on GitHub</a></div>
+      <div><b>Project</b><a href="safety.html">Safety</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="about.html">About</a><a href="https://github.com/soccersanskar/face-unlock">Code on GitHub</a></div>
     </div>
-    <p class="legal">FaceNotch isn't made by or connected to Microsoft, Apple, Anthropic or OpenAI. This site has no trackers and no cookies. To link the newest files, it asks GitHub what is published.</p>
+    <p class="legal">FaceNotch isn't made by or connected to Microsoft, Apple, Google, Anthropic or OpenAI. Their names belong to them. It comes without warranty. This site has no trackers and no cookies. To link the newest files, it asks GitHub what is published.</p>
   </div>
 </footer>
 </body>
