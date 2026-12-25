@@ -28,6 +28,7 @@ Fonts: Oxanium, Pixelify Sans and Quicksand (SIL Open Font License 1.1, in the a
 
 Glance, Copyright (c) 2026 Jonathan Zhou (MIT), whose way of typing at the lock screen this app follows
 SkyLightWindow, by Lakr233 (MIT), whose way of showing a window over the lock screen this app follows
+Photos for the desktop, all CC0, first shown on Unsplash: Summits by Ales Krivec, Aurora by Vincent Guth, Dunes by Jared Evans, Canyon by Jad Limcaco, Mirror by Johannes Plenio, Storm by Pierre Bouillot, Willow by Ken Cheung, Galaxy by Clemente Ruiz Abenza, Peak by Samuel Zeller, Glacier by Tobias Keller, Sky by Matteo Fusco
 YuNet, Copyright (c) 2020 Shiqi Yu
 The MIT license: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
 associated documentation files (the "Software"), to deal in the Software without restriction, including without

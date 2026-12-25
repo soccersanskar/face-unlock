@@ -4,10 +4,12 @@ import SwiftUI
 
 /// The clock on the desktop, as it was chosen.
 struct Desk: Codable, Equatable {
-    static let kinds = ["Day", "Time", "Stacked", "Dial"], tints = ["White", "Black", "Your color"]
+    static let kinds = ["Day", "Time", "Stacked", "Dial"], tints: [Color] = [.white, .black] + Style.colours.dropFirst()
     /// The nine spots, as parts of the screen, row by row.
     static let spots: [CGPoint] = [0.2, 0.5, 0.8].flatMap { y in [0.2, 0.5, 0.8].map { CGPoint(x: $0, y: y) } }
     var on = false, kind = 0, tint = 0, extra = false
+    /// Any other color, as red, green and blue in one number, for when `tint` is past the list.
+    var own = 0xFFC98A
     /// In percent.
     var size = 100
     /// Where its middle is, as parts of the screen, so it fits every one.
@@ -18,13 +20,16 @@ struct Desk: Codable, Equatable {
         set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "desk") }
     }
     var spot: Int? { Self.spots.firstIndex { abs($0.x - x) < 0.001 && abs($0.y - y) < 0.001 } }
-    func colour(_ own: Color) -> Color { tint == 0 ? .white : tint == 1 ? .black : own }
+    var ownColour: Color { Color(.sRGB, red: Double(own >> 16 & 255) / 255, green: Double(own >> 8 & 255) / 255, blue: Double(own & 255) / 255) }
+    var colour: Color { Self.tints.indices.contains(tint) ? Self.tints[tint] : ownColour }
+    /// Whether it's a dark color, which wants a light glow instead of a shadow.
+    var dark: Bool { tint == 1 || tint >= Self.tints.count && 0.3 * Double(own >> 16 & 255) + 0.59 * Double(own >> 8 & 255) + 0.11 * Double(own & 255) < 70 }
 }
 extension Desk {
     init(from d: Decoder) throws {
         self.init()
         let c = try d.container(keyedBy: CodingKeys.self)
-        on = try c.decodeIfPresent(Bool.self, forKey: .on) ?? on; kind = try c.decodeIfPresent(Int.self, forKey: .kind) ?? kind; tint = try c.decodeIfPresent(Int.self, forKey: .tint) ?? tint
+        on = try c.decodeIfPresent(Bool.self, forKey: .on) ?? on; kind = try c.decodeIfPresent(Int.self, forKey: .kind) ?? kind; tint = try c.decodeIfPresent(Int.self, forKey: .tint) ?? tint; own = try c.decodeIfPresent(Int.self, forKey: .own) ?? own
         extra = try c.decodeIfPresent(Bool.self, forKey: .extra) ?? extra; size = try c.decodeIfPresent(Int.self, forKey: .size) ?? size
         x = try c.decodeIfPresent(Double.self, forKey: .x) ?? x; y = try c.decodeIfPresent(Double.self, forKey: .y) ?? y
     }
@@ -107,7 +112,7 @@ enum DeskWords {
 
 /// The clock itself.
 struct DeskClock: View {
-    var desk: Desk, now: Date, hours: Int, own: Color
+    var desk: Desk, now: Date, hours: Int
     /// The weather and what's playing, when they're wanted.
     var extra: String?
     private var k: CGFloat { CGFloat(desk.size) / 100 }
@@ -122,8 +127,8 @@ struct DeskClock: View {
             default: day
             }
         }
-        .foregroundStyle(desk.colour(own)).lineLimit(1).fixedSize()
-        .shadow(color: desk.tint == 1 ? .white.opacity(0.25) : .black.opacity(0.35), radius: 9 * k, y: 2 * k)
+        .foregroundStyle(desk.colour).lineLimit(1).fixedSize()
+        .shadow(color: desk.dark ? .white.opacity(0.25) : .black.opacity(0.35), radius: 9 * k, y: 2 * k)
     }
     private func line(_ t: String, _ size: CGFloat, _ space: CGFloat) -> some View { Text(t).font(soft(size)).tracking(space * k).contentTransition(.numericText()) }
     @ViewBuilder private var more: some View { if let extra { line(extra, 17, 1).opacity(0.85).id(extra).transition(.blurReplace) } }
@@ -272,7 +277,7 @@ struct DeskFace: View {
     @ObservedObject var modes = Modes.shared
     var drag: (Bool, Bool) -> Void = { _, _ in }
     var body: some View {
-        DeskClock(desk: keeper.desk, now: keeper.now, hours: modes.style.hours, own: modes.style.tint, extra: keeper.extra)
+        DeskClock(desk: keeper.desk, now: keeper.now, hours: modes.style.hours, extra: keeper.extra)
             .padding(.horizontal, 34).padding(.vertical, 30)
             .background { if keeper.moving { RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.black.opacity(0.35)).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.2, dash: [6, 5]))).padding(4).transition(.opacity) } }
             .contentShape(Rectangle())

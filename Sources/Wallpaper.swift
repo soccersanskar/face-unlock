@@ -2,11 +2,11 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One of our own pictures. They were all drawn by our own code, and Windows has the same.
+/// One of the pictures that come with the app. Windows has the same.
 struct Scenery: Equatable {
     var name: String
-    static let all = ["Dunes", "Ridges", "Aurora", "Horizon", "Silk", "Ember", "Mist", "Graphite"].map { Scenery(name: $0) }
-    var file: URL? { Bundle.main.url(forResource: name, withExtension: "jpg", subdirectory: "walls") }
+    static let all = ["Summits", "Aurora", "Dunes", "Canyon", "Mirror", "Storm", "Willow", "Galaxy", "Peak", "Glacier", "Sky"].map { Scenery(name: $0) }
+    var file: URL? { Bundle.main.url(forResource: name, withExtension: "webp", subdirectory: "walls") }
     /// A small one, read without opening the whole picture.
     func small(_ side: Int = 440) -> CGImage? {
         guard let f = file, let s = CGImageSourceCreateWithURL(f as CFURL, nil) else { return nil }
@@ -70,10 +70,17 @@ final class Wallpaper: ObservableObject {
         let l = only ?? NSScreen.screens
         queue.async {
             let u = Self.folder.appendingPathComponent(s.name + ".jpg"), f = FileManager.default
-            if !f.fileExists(atPath: u.path), let from = s.file { try? f.copyItem(at: from, to: u) }
+            if !f.fileExists(atPath: u.path), let from = s.file { Self.jpeg(from, u) }
             let there = f.fileExists(atPath: u.path)
             DispatchQueue.main.async { done(there && l.map { Self.set(u, $0) }.allSatisfy { $0 }) }
         }
+    }
+    /// The app keeps its pictures small. macOS gets a kind that every version of it can show.
+    @discardableResult private static func jpeg(_ from: URL, _ to: URL) -> Bool {
+        let part = folder.appendingPathComponent("part")
+        guard let s = CGImageSourceCreateWithURL(from as CFURL, nil), CGImageSourceGetCount(s) > 0, let d = CGImageDestinationCreateWithURL(part as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return false }
+        CGImageDestinationAddImageFromSource(d, s, 0, [kCGImageDestinationLossyCompressionQuality: 0.93] as CFDictionary)
+        return CGImageDestinationFinalize(d) && (try? FileManager.default.moveItem(at: part, to: to)) != nil
     }
     private static func set(_ u: URL, _ s: NSScreen) -> Bool {
         (try? NSWorkspace.shared.setDesktopImageURL(u, for: s, options: [.imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue, .allowClipping: true])) != nil
@@ -89,9 +96,9 @@ final class Wallpaper: ObservableObject {
         }
     }
     func take(_ u: URL) -> Bool {
-        let n = "Own-\(UUID().uuidString.prefix(8)).\(u.pathExtension.lowercased())", to = Self.folder.appendingPathComponent(n)
+        let kind = u.pathExtension.lowercased(), same = ["jpg", "jpeg", "png", "heic"].contains(kind), n = "Own-\(UUID().uuidString.prefix(8)).\(same ? kind : "jpg")", to = Self.folder.appendingPathComponent(n)
         note()
-        guard let i = NSImage(contentsOf: u), (try? FileManager.default.copyItem(at: u, to: to)) != nil, NSScreen.screens.map({ Self.set(to, $0) }).allSatisfy({ $0 }) else { try? FileManager.default.removeItem(at: to); return false }
+        guard let i = NSImage(contentsOf: u), same ? (try? FileManager.default.copyItem(at: u, to: to)) != nil : Self.jpeg(u, to), NSScreen.screens.map({ Self.set(to, $0) }).allSatisfy({ $0 }) else { try? FileManager.default.removeItem(at: to); return false }
         withAnimation(.small) { name = nil; own = Self.shrunk(i) }
         kept.name = nil; kept.own = n; tidy(); return true
     }
@@ -133,6 +140,26 @@ final class Wallpaper: ObservableObject {
     }
 }
 
+/// macOS' own window for colors, with every one there is.
+final class Colours: NSObject {
+    static let shared = Colours()
+    private var told: ((Int) -> Void)?
+    func open(_ now: Int, _ told: @escaping (Int) -> Void) {
+        let p = NSColorPanel.shared
+        self.told = nil
+        p.showsAlpha = false; p.isContinuous = true; p.level = .floating; p.hidesOnDeactivate = false
+        p.color = NSColor(srgbRed: CGFloat(now >> 16 & 255) / 255, green: CGFloat(now >> 8 & 255) / 255, blue: CGFloat(now & 255) / 255, alpha: 1)
+        p.setTarget(self); p.setAction(#selector(changed(_:)))
+        self.told = told
+        NSApp.activate(ignoringOtherApps: true); p.makeKeyAndOrderFront(nil)
+    }
+    @objc private func changed(_ p: NSColorPanel) {
+        guard let c = p.color.usingColorSpace(.sRGB) else { return }
+        func n(_ v: CGFloat) -> Int { Int((max(0, min(1, v)) * 255).rounded()) }
+        told?(n(c.redComponent) << 16 | n(c.greenComponent) << 8 | n(c.blueComponent))
+    }
+}
+
 // MARK: The page
 
 /// What's on the desktop: the clock and the picture.
@@ -142,7 +169,7 @@ struct DesktopPage: View {
     @ObservedObject var paper = Wallpaper.shared
     @Environment(\.style) private var style
     var back: () -> Void
-    static let height: CGFloat = 214
+    static func height(_ part: Int) -> CGFloat { part == 0 ? 252 : 284 }
     private var desk: Desk { keeper.desk }
 
     var body: some View {
@@ -152,7 +179,7 @@ struct DesktopPage: View {
                 Spacer(minLength: 0)
                 if !style.desktop { Button(action: back) { Text("Done").font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).padding(.horizontal, 6).frame(height: 26) }.buttonStyle(Press()) }
             }.frame(height: 26)
-            Group { if state.deskPart == 0 { clock } else { pictures } }.frame(height: 144).transition(.blurReplace)
+            Group { if state.deskPart == 0 { clock } else { pictures } }.frame(height: state.deskPart == 0 ? 182 : 214).transition(.blurReplace)
         }.onAppear { paper.draw() }
     }
 
@@ -160,7 +187,10 @@ struct DesktopPage: View {
 
     private var clock: some View {
         HStack(spacing: 16) {
-            preview
+            VStack(spacing: 0) {
+                preview
+                Text("Click a dot to put it there").font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(height: 30, alignment: .bottom)
+            }
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Toggle("", isOn: Binding(get: { desk.on }, set: { v in keeper.change { $0.on = v } })).toggleStyle(Switch()).labelsHidden()
@@ -169,35 +199,42 @@ struct DesktopPage: View {
                     if desk.on { Chip(keeper.moving ? "Done" : "Move it", keeper.moving ? "checkmark" : "arrow.up.and.down.and.arrow.left.and.right", on: keeper.moving) { keeper.move(!keeper.moving) }.transition(.blurReplace) }
                 }.frame(height: 30)
                 Parts(names: Desk.kinds, at: desk.kind) { v in keeper.change { $0.kind = v } }.padding(.leading, -11).frame(height: 30)
-                HStack(spacing: 9) {
-                    ForEach(Desk.tints.indices.filter { $0 < 2 || style.accent != 0 }, id: \.self) { i in
-                        Button { keeper.change { $0.tint = i } } label: {
-                            Circle().fill(i == 0 ? Color.white : i == 1 ? .black : style.tint).overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1)).frame(width: 18, height: 18)
-                                .padding(3).overlay { if desk.tint == i { Circle().strokeBorder(.white, lineWidth: 1.5).transition(.scale(scale: 0.7).combined(with: .opacity)) } }
-                        }.buttonStyle(Press()).help(Desk.tints[i])
+                HStack(spacing: 0) {
+                    ForEach(0...Desk.tints.count, id: \.self) { i in
+                        let own = i == Desk.tints.count
+                        Button { if own { Colours.shared.open(desk.own) { v in keeper.change { $0.tint = i; $0.own = v } } }; keeper.change { $0.tint = i } } label: {
+                            Circle().fill(own ? AnyShapeStyle(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center)) : AnyShapeStyle(Desk.tints[i]))
+                                .overlay { if own { Circle().fill(desk.ownColour).padding(4) } }
+                                .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.8)).frame(width: 16, height: 16)
+                                .padding(3).overlay { if desk.tint == i { Circle().strokeBorder(.white, lineWidth: 1.5).transition(.scale(scale: 0.7).combined(with: .opacity)) } }.contentShape(Circle())
+                        }.buttonStyle(Press()).help(own ? "Any other color" : "Color of the clock")
+                        if !own { Spacer(minLength: 0) }
                     }
-                    Spacer(minLength: 0)
-                    Chip("Weather and music", on: desk.extra) { keeper.change { $0.extra.toggle() } }
                 }.frame(height: 30)
                 HStack(spacing: 10) {
                     Text("Size").font(Letters.face(12)).foregroundStyle(Color.dim)
                     Slide(value: Double(desk.size - 50) / 150) { v in keeper.change { $0.size = 50 + Int((v * 30).rounded()) * 5 } }
                     Text("\(desk.size)%").font(Letters.face(12)).monospacedDigit().foregroundStyle(Color.dim).frame(width: 38, alignment: .trailing)
                 }.frame(height: 30)
+                HStack(spacing: 8) {
+                    Text("Weather and music").font(Letters.face(12)).foregroundStyle(Color.dim).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Toggle("", isOn: Binding(get: { desk.extra }, set: { v in keeper.change { $0.extra = v } })).toggleStyle(Switch()).labelsHidden()
+                }.frame(height: 30)
             }.frame(maxWidth: .infinity)
         }
     }
     /// A small desktop. A click on one of the nine spots puts the clock there.
     private var preview: some View {
-        let z = CGSize(width: 214, height: 144)
+        let z = CGSize(width: 236, height: 152)
         return ZStack {
-            picture(paper.name ?? "Dunes").frame(width: z.width, height: z.height)
+            picture(paper.name ?? "Summits").frame(width: z.width, height: z.height)
             ForEach(Desk.spots.indices, id: \.self) { i in
                 Button { keeper.change { $0.x = Desk.spots[i].x; $0.y = Desk.spots[i].y } } label: { Circle().fill(.white.opacity(desk.spot == i ? 0 : 0.4)).frame(width: 5, height: 5).frame(width: 46, height: 38).contentShape(Rectangle()) }
                     .buttonStyle(Press()).position(x: z.width * Desk.spots[i].x, y: z.height * Desk.spots[i].y).help("Put the clock here")
             }
-            DeskClock(desk: { var d = desk; d.size = 100; return d }(), now: keeper.now, hours: style.hours, own: style.tint, extra: keeper.extra)
-                .scaleEffect(0.145 * CGFloat(desk.size) / 100).frame(width: 1, height: 1).position(x: z.width * desk.x, y: z.height * desk.y).opacity(desk.on ? 1 : 0.45).allowsHitTesting(false)
+            DeskClock(desk: { var d = desk; d.size = 100; return d }(), now: keeper.now, hours: style.hours, extra: keeper.extra)
+                .scaleEffect(0.16 * CGFloat(desk.size) / 100).frame(width: 1, height: 1).position(x: z.width * desk.x, y: z.height * desk.y).opacity(desk.on ? 1 : 0.45).allowsHitTesting(false)
         }
         .frame(width: z.width, height: z.height).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
     }
@@ -205,31 +242,42 @@ struct DesktopPage: View {
     // MARK: The picture
 
     @ViewBuilder private func picture(_ n: String) -> some View {
-        if let o = paper.own, paper.name == nil, n == "Dunes", state.deskPart == 0 { Image(nsImage: o).resizable().scaledToFill() }
+        if let o = paper.own, paper.name == nil, n == "Summits", state.deskPart == 0 { Image(nsImage: o).resizable().scaledToFill() }
         else if let i = paper.small[n] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) }
         else { Color.white.opacity(0.06) }
     }
+    /// The person's own comes first, then ours.
     private var pictures: some View {
-        HStack(spacing: 12) {
-            VStack(spacing: 8) { ForEach(0..<2, id: \.self) { r in HStack(spacing: 8) { ForEach(Scenery.all.indices.filter { $0 / 4 == r }, id: \.self) { tile(Scenery.all[$0]) } } } }
-            VStack(spacing: 8) {
-                Button { paper.pick { state.did($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } label: {
-                    ZStack {
-                        if let o = paper.own { Image(nsImage: o).resizable().scaledToFill().frame(width: 104, height: 100).overlay(.black.opacity(0.25)) }
-                        VStack(spacing: 6) { Image(systemName: "photo").font(.system(size: 17, weight: .medium)); Text("Your picture").font(Letters.face(11.5, .semibold)) }
-                    }.frame(width: 104, height: 100).background(Color.tile).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).overlay { ring(paper.own != nil) }
-                }.buttonStyle(Press())
-                Button { let same = paper.putBack(); state.did(same ? "Your old wallpaper is back" : "macOS' own wallpaper is back") } label: { Text("Put back").font(Letters.face(11.5, .semibold)).frame(width: 104, height: 36).background(Capsule().fill(Color.tile)) }
-                    .buttonStyle(Press()).disabled(!paper.on).opacity(paper.on ? 1 : 0.4).help("Bring back the wallpaper from before")
+        VStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                mine
+                ForEach(Scenery.all, id: \.name) { tile($0) }
             }
+            HStack(spacing: 8) {
+                Text("Click the plus for any picture on this Mac.").font(Letters.face(11.5)).foregroundStyle(Color.dim).lineLimit(1)
+                Spacer(minLength: 0)
+                if paper.on {
+                    Chip("Put my old one back") { let same = paper.putBack(); state.did(same ? "Your old wallpaper is back" : "macOS' own wallpaper is back") }.transition(.blurReplace)
+                }
+            }.frame(height: 26)
         }.animation(.small, value: paper.on)
     }
+    private var mine: some View {
+        Button { paper.pick { state.did($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } label: {
+            Color.white.opacity(0.14).overlay { if let o = paper.own { Image(nsImage: o).resizable().scaledToFill().transition(.opacity) } }
+                .overlay { LinearGradient(colors: [.clear, .black.opacity(paper.own == nil ? 0 : 0.5)], startPoint: .center, endPoint: .bottom) }
+                .overlay { Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(paper.own == nil ? .white : .black).frame(width: 28, height: 28).background(Circle().fill(paper.own == nil ? .white.opacity(0.16) : .white.opacity(0.9))).offset(y: -5) }
+                .overlay(alignment: .bottomLeading) { label("Your own") }
+                .frame(height: 54).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).overlay { ring(paper.own != nil) }.contentShape(Rectangle())
+        }.buttonStyle(Press()).help("Use any picture on this Mac")
+    }
+    private func label(_ t: String) -> some View { Text(t).font(Letters.face(10.5, .semibold)).foregroundStyle(.white.opacity(0.95)).padding(.horizontal, 8).padding(.vertical, 5) }
     private func ring(_ on: Bool) -> some View { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.12), lineWidth: on ? 2 : 1).animation(.small, value: on) }
     private func tile(_ s: Scenery) -> some View {
         Button { paper.choose(s) { state.did($0 ? "\(s.name) is on the desktop" : "macOS didn't take it", bad: !$0) } } label: {
-            Color.clear.overlay { picture(s.name) }.overlay(alignment: .bottomLeading) { Text(s.name).font(Letters.face(10.5, .semibold)).foregroundStyle(.white.opacity(0.92)).padding(7) }
+            Color.clear.overlay { picture(s.name) }.overlay { LinearGradient(colors: [.clear, .black.opacity(0.5)], startPoint: .center, endPoint: .bottom) }.overlay(alignment: .bottomLeading) { label(s.name) }
                 .overlay { if paper.busy == s.name { ProgressView().controlSize(.small) } }
-                .frame(maxWidth: .infinity).frame(height: 68).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).overlay { ring(paper.name == s.name) }.contentShape(Rectangle())
+                .frame(maxWidth: .infinity).frame(height: 54).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).overlay { ring(paper.name == s.name) }.contentShape(Rectangle())
         }.buttonStyle(Press())
     }
 }

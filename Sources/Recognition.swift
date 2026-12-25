@@ -53,6 +53,8 @@ struct Observation {
     var embed: () -> [Float]
     var live: () -> Double
     var dark = false, small = false, far = false
+    /// See Scanner.tooClose.
+    var close = false
     /// Where the face is in the mirrored picture, in shares of it.
     var place: CGRect?
 }
@@ -69,18 +71,24 @@ final class Scanner {
     /// A photo or screen often gives itself away while it's moved into place, and looks fine a second later. After three
     /// frames below this on average, a face has to look clearly real for a while. Real faces hardly ever get that low.
     static let fake = -4.5, fakeFor = 5.0, afterFake = (12, 4.2)
+    /// The picture is this many times as wide and as high as the face, at least. Closer than that, the edge of a print or a phone
+    /// is outside the picture, and most of the fakes that got through were held like that. A face that close counts only
+    /// once it's a little further back. Windows has the same rule.
+    static let tooClose = 1.65
     /// So many of the newest pictures are also judged together. Noise and a passing look differ from picture to picture
     /// and the person doesn't, so together they show who it is far better, at no extra time.
     private static let together = 8
 
     private let faces: [Templates], start: Double, rules: [(Int, Double)]
-    private var reals: [Double] = [], missed = 0, sawFace = false, lastSeen = -1.0, mismatchSince = -1.0, matchedSince = -1.0
+    private var reals: [Double] = [], clear = 0, judged = false, closeSince = -1.0, missed = 0, sawFace = false, lastSeen = -1.0, mismatchSince = -1.0, matchedSince = -1.0
     /// When a picture last gave itself away. The next look is told, so that a short break doesn't help.
     private(set) var fakeAt: Double
     private var last: Face?, who: Int = 0
     private(set) var state = State.running, stranger = false, doubt = false, lastScore = 0.0, lastLive = 0.0
     private(set) var look: [[Float]] = []
     var person: Templates? { matchedSince >= 0 ? faces[who] : nil }
+    /// The right face, but so near for a while that nothing could be judged.
+    var tooNear: Bool { state == .running && closeSince >= 0 && lastSeen - closeSince > 0.8 }
     /// A face is in view and being checked.
     var checking: Bool { sawFace && last != nil }
 
@@ -91,6 +99,8 @@ final class Scanner {
     @discardableResult func feed(_ o: Observation) -> State {
         if state != .running { return state }
         if o.time - start > Self.timeLimit {
+            // Only ever too close: nothing was judged, so it isn't a failed try either.
+            if matchedSince >= 0, !judged { state = .noFace; return state }
             doubt = matchedSince >= 0
             state = sawFace ? .rejected : .noFace
             return state
@@ -120,9 +130,11 @@ final class Scanner {
         (missed, mismatchSince) = (0, -1)
         if matchedSince < 0 { matchedSince = o.time }
         reals.append(o.live())
+        // How it looks still counts as a sign of a picture, but never for the person.
+        if o.close { clear = 0; if closeSince < 0 { closeSince = o.time } } else { clear += 1; judged = true; closeSince = -1 }
         if reals.count > rules.last!.0 { reals.removeFirst() }
         func mean(_ n: Int) -> Double { reals.suffix(n).reduce(0, +) / Double(min(n, reals.count)) }
-        func real(_ r: (Int, Double)) -> Bool { reals.count >= r.0 && mean(r.0) >= r.1 }
+        func real(_ r: (Int, Double)) -> Bool { min(reals.count, clear) >= r.0 && mean(r.0) >= r.1 }
         lastLive = mean(3)
         // Starting over leaves this alone, so taking the picture away for a moment doesn't help.
         if reals.count >= 3, lastLive < Self.fake { fakeAt = o.time }
@@ -135,7 +147,7 @@ final class Scanner {
         let move = hypot(a.centre.x - b.centre.x, a.centre.y - b.centre.y) / w, grow = abs(log(max(b.box.width, 1) / w))
         return move > 0.25 * slack || grow > 0.2 * slack || abs(a.yaw - b.yaw) > 0.16 * slack
     }
-    private func restart() { reals = []; missed = 0; matchedSince = -1 }
+    private func restart() { reals = []; clear = 0; closeSince = -1; missed = 0; matchedSince = -1 }
 }
 
 /// Learns a face: first the natural pose, wherever the camera sits, then a turn to each side in either order.

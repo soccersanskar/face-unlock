@@ -449,7 +449,7 @@ final class NotchState: ObservableObject {
             case .weather: body = Weather.shared.now == nil ? 168 : 238
             case .mixer: body = 236
             case .discord: body = DiscordPage.height(DiscordCall.shared)
-            case .desktop: body = DesktopPage.height
+            case .desktop: body = DesktopPage.height(deskPart)
             case .tray, .copies: body = 220
             case .shelf: body = Sender.shared.on ? 246 : 204
             case .timer: body = timerPart == 2 ? 30 + 36 + 9 + 38 + 26 + 4 + RemindersPart.height(reminders.list.count) : 186

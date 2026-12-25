@@ -147,7 +147,7 @@ final class Setup: ObservableObject {
             scan = s
             s.feed(o)
             if s.state == .running {
-                let h = o.face == nil ? o.dark ? "It's too dark to see you" : "Move your face into view" : o.small ? "Move a little closer" : ""
+                let h = o.face == nil ? o.dark ? "It's too dark to see you" : "Move your face into view" : o.small ? "Move a little closer" : o.close ? "Move back a little" : ""
                 DispatchQueue.main.async {
                     guard let self, self.turnNumber == me else { return }
                     self.wrong = false; self.scene.checking = true; self.tell("Look at the camera", h)

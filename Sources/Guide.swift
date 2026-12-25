@@ -22,7 +22,7 @@ struct Lesson: Equatable {
             Lesson(title: "The tray", words: "What you copied, your files and a note, together in one tab.", symbol: "tray", page: .copies, since: "3.0"),
             Lesson(title: "Send to your phone", words: "Drop files on the notch, choose Phone and scan the code.", symbol: "iphone", page: .shelf, since: "3.0"),
             Lesson(title: "A clock on your desktop", words: "Four styles. Choose its place, size and color.", symbol: "clock", page: .desktop, since: "3.0"),
-            Lesson(title: "Wallpapers", words: "Take one of ours or your own picture. Put back brings the old one.", symbol: "photo", page: .desktop, deskPart: 1, since: "3.0"),
+            Lesson(title: "Wallpapers", words: "Take one of our photos, or the plus for your own picture.", symbol: "photo", page: .desktop, deskPart: 1, since: "3.0"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, since: Google.own == nil ? "2.0" : "2.3"),
             Lesson(title: "Weather", words: "The next hours and days for your town.", symbol: "cloud.sun", page: .weather),

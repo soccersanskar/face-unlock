@@ -44,7 +44,7 @@ cp Resources/scene/*.jpg "$app/Contents/Resources/"
 cp Resources/Credits.txt Resources/Apache-2.0.txt Resources/letters.txt build/adapter/mediaremote-adapter.pl "$app/Contents/Resources/"
 [ -f build/fonts/Pixel-Bold.ttf ] || { python3 -m pip install -q fonttools==4.60.1; python3 tools/fonts.py build/fonts; }
 cp -R build/fonts "$app/Contents/Resources/fonts"
-cp -R Resources/walls "$app/Contents/Resources/walls"
+mkdir "$app/Contents/Resources/walls"; cp Resources/walls/*.webp "$app/Contents/Resources/walls/"
 # What Google knows the app by. Without it, the calendar page offers the calendar's address only.
 [ -z "${GOOGLE_CLIENT:-}" ] || printf %s "$GOOGLE_CLIENT" > "$app/Contents/Resources/google.json"
 ditto build/adapter/MediaRemoteAdapter.framework "$app/Contents/Frameworks/MediaRemoteAdapter.framework"

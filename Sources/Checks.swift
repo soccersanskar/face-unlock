@@ -86,7 +86,7 @@ enum SelfTest {
         Face(box: CGRect(x: x, y: 100, width: 100, height: 120), points: [CGPoint(x: x + 30, y: 140), CGPoint(x: x + 70, y: 140), CGPoint(x: x + 50 + 40 * yaw, y: 165), CGPoint(x: x + 35, y: 190), CGPoint(x: x + 65, y: 190)], score: 1)
     }
     private static func unit(_ i: Int) -> [Float] { (0..<128).map { $0 == i ? 1 : 0 } }
-    private static func see(_ t: Double, _ f: Face?, _ v: [Float], live: Double = 7) -> Observation { Observation(time: t, face: f, embed: { v }, live: { live }) }
+    private static func see(_ t: Double, _ f: Face?, _ v: [Float], live: Double = 7, close: Bool = false) -> Observation { Observation(time: t, face: f, embed: { v }, live: { live }, close: close) }
 
     private static func scanning() {
         var me = Templates(); me.front = [unit(0), unit(0), unit(0)]
@@ -109,6 +109,15 @@ enum SelfTest {
         check(dim.state == .passed, "several poor pictures together are enough")
         check(scan(0, live: -4).0.doubt, "turns a picture down")
         check(scan(0, live: 3.5, for: 0.5).0.state == .passed && scan(0, live: 3.5, for: 0.5, careful: true).0.state != .passed, "the stricter check is stricter")
+        let near = Scanner(faces: [me], start: 0, careful: false); at = 0
+        while at < 2 { near.feed(see(at, face(0), unit(0), close: true)); at += 1 / 30 }
+        check(near.state == .running && near.tooNear, "a face held too close doesn't count")
+        for _ in 0..<2 { near.feed(see(at, face(0), unit(0))); at += 1 / 30 }
+        check(near.state == .running, "and has to be clear for as long as any other")
+        near.feed(see(at, face(0), unit(0))); check(near.state == .passed, "then it opens")
+        let only = Scanner(faces: [me], start: 0, careful: false); at = 0
+        while at < 16, only.state == .running { only.feed(see(at, face(0), unit(0), close: true)); at += 1 / 30 }
+        check(only.state == .noFace && !only.doubt, "only too close isn't a failed try")
         let x = Scanner(faces: [me], start: 0, careful: false)
         x.feed(see(0, face(0), unit(0))); x.feed(see(0.03, face(0), unit(0))); x.feed(see(0.06, face(0, x: 400), unit(0)))
         check(x.state == .running, "starts over when another face jumps in")
@@ -223,7 +232,7 @@ enum SelfTest {
     private static func desktop() throws {
         func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
         check(Strokes.all.count == 26 && Strokes.wide("WEDNESDAY") != nil && Strokes.wide("DÍA") == nil, "all our letters are there")
-        check(Scenery.all.count == 8 && Scenery.all.allSatisfy { $0.small() != nil }, "all our wallpapers are there")
+        check(Scenery.all.count == 11 && Scenery.all.allSatisfy { $0.small() != nil }, "all our wallpapers are there")
         let d = try JSONDecoder().decode(Desk.self, from: Data(#"{"on":true,"kind":2}"#.utf8))
         check(d.on && d.kind == 2 && d.size == 100, "an older clock opens")
         let f = CGRect(x: -100, y: 0, width: 1000, height: 600), p = DeskPanel.place(CGSize(width: 400, height: 200), f, x: 0.2, y: 0.2)
@@ -1049,13 +1058,14 @@ enum Shots {
         shot("06h-timer") { s.page = .timer }
         shot("06h-tools-at-once") { s.controlPart = 1; s.page = .controls }
         s.controlPart = 0; Wallpaper.shared.drawNow()
-        for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 0; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130 } } }
+        for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 0; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130; $0.tint = [0, 4, 9, 0][i] } } }
         shot("06k-wallpapers") { s.deskPart = 1 }
+        if let f = Scenery.all[4].file { shot("06k-wallpapers-own") { print("own picture: \(Wallpaper.shared.take(f))"); wait(2) }; Wallpaper.shared.putBack(); wait(2) }
         DeskKeeper.shared.pretend { $0 = Desk() }; s.deskPart = 0
         // Really on this desktop, and back again.
         let old = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
         var took: Bool?
-        shot("06m-real-desktop") { DeskKeeper.shared.change { $0.on = true; $0.size = 70; $0.y = 0.6 }; Wallpaper.shared.choose(Scenery.all[2]) { took = $0 }; wait(4) }
+        shot("06m-real-desktop") { DeskKeeper.shared.change { $0.on = true; $0.size = 70; $0.y = 0.6 }; Wallpaper.shared.choose(Scenery.all[1]) { took = $0 }; wait(4) }
         let now = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
         print("wallpaper took: \(took ?? false), is: \(now?.lastPathComponent ?? "-"), was: \(old?.path ?? "-")")
         shot("06n-real-moving") { DeskKeeper.shared.move(true) }
@@ -1064,7 +1074,7 @@ enum Shots {
         DeskKeeper.shared.weather = "72° Clear"; DeskKeeper.shared.song = "Paper Boats"
         for (i, k) in Desk.kinds.enumerated() {
             var d = Desk(); d.kind = i; d.extra = i != 1
-            let v = ZStack { if let c = Scenery.all[[1, 4, 3, 7][i]].small(1440) { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, own: .orange, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
+            let v = ZStack { if let c = Scenery.all[[0, 1, 9, 7][i]].small(1440) { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
             if let c = MainActor.assumeIsolated({ ImageRenderer(content: v).cgImage }) { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/06l-clock-\(k.lowercased()).png")) }
         }
         Glide.always = true

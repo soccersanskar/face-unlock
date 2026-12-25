@@ -67,7 +67,7 @@ struct SettingsPage: View {
     private var real: Bool { state.place.real }
 
     @ViewBuilder private var look: some View {
-        if !modes.style.desktop { row("Desktop", "clock and wallpaper") { pill("Open") { withAnimation(.open) { state.page = .desktop } } } }
+        row("Desktop", "clock and wallpaper") { pill("Open") { withAnimation(.open) { state.page = .desktop } } }
         // The notch would run away from under the pointer, so its size changes when the slider is let go.
         slider("Size", 75...150, \.size, live: false)
         swatches("Color", Style.colours + [mine], style(\.accent))
