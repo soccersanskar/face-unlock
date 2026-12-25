@@ -37,13 +37,26 @@ enum Speed {
         s.battery.power = Power(percent: 82, charging: false, plugged: false, minutes: 312)
         s.controls.brightness = 0.7
         _ = watch(1) {}
+        func open() { n.toggle(nil) }
+        // Something for the profiler to look at.
+        if let what = CommandLine.arguments.last, ["open", "tabs", "timer", "music"].contains(what) {
+            let end = Date().addingTimeInterval(14)
+            if what == "timer" || what == "music" { s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 1) }
+            if what == "timer" { s.timer.start(600) }
+            if what == "tabs" { open() }
+            var i = 0
+            while Date() < end {
+                if what == "open" { open(); _ = watch(0.6) {}; n.close(); _ = watch(0.6) {} } else if what == "tabs" { i += 1; s.go(s.tabs[i % s.tabs.count]); _ = watch(0.6) {} } else { _ = watch(1) {} }
+            }
+            exit(0)
+        }
         for i in 1...4 {
-            let call = ms { n.open() }, a = watch(0.8) {}
+            let call = ms { open() }, a = watch(0.8) {}
             say("open \(i): before it moves", call); say("open \(i): longest stop", a.stuck); say("open \(i): main thread", a.work)
             let b = watch(0.8) { n.close() }
-            say("close \(i): main thread", b.work)
+            say("close \(i): main thread", b.work); say("close \(i): longest stop", b.stuck)
         }
-        n.open(); _ = watch(1) {}
+        open(); _ = watch(1) {}
         for turn in 1...2 {
             var work = 0.0, stuck = 0.0
             for p in s.tabs + [.settings, .home] {

@@ -351,7 +351,7 @@ struct Bars: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
         let hears = real && Beat.shared.on
-        TimelineView(.animation(minimumInterval: 1 / 24, paused: calm || still)) { t in
+        TimelineView(.animation(minimumInterval: 1 / 24, paused: calm && !Glide.always || still)) { t in
             Rising(heights: (0..<4).map { still ? 0 : hears ? Double(Beat.shared[$0]) : Self.sway($0, t.date.timeIntervalSinceReferenceDate) }).fill(tint).frame(width: 18, height: 14)
         }
     }

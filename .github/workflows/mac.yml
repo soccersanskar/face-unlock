@@ -152,6 +152,9 @@ jobs:
           for v in old new; do codesign -f -s - --deep t/$v/FaceNotch.app; done
           sysctl -n machdep.cpu.brand_string hw.ncpu; ls -l t/*/FaceNotch.app/Contents/MacOS/FaceNotch
           for i in 1 2; do for v in old new; do t/$v/FaceNotch.app/Contents/MacOS/FaceNotch --speed | sed "s/^/$v $i  /"; sleep 3; done; done
+          mkdir -p prof; for w in open tabs timer music; do t/new/FaceNotch.app/Contents/MacOS/FaceNotch --speed $w >/dev/null & q=$!; sleep 11; sudo sample $q 7 1 -file prof/$w.txt >/dev/null || true; wait $q || true; done; sudo chmod -R a+r prof
+      - uses: actions/upload-artifact@v4
+        with: { name: "prof-${{ matrix.os }}", path: prof, retention-days: 3 }
   pack:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'pack')

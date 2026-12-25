@@ -351,7 +351,7 @@ struct Bars: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
         let hears = real && Beat.shared.on
-        TimelineView(.animation(minimumInterval: 1 / 24, paused: calm || still)) { t in
+        TimelineView(.animation(minimumInterval: 1 / 24, paused: calm && !Glide.always || still)) { t in
             let now = t.date.timeIntervalSinceReferenceDate
             HStack(spacing: 2.2) {
                 ForEach(0..<4, id: \.self) { i in

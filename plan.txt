@@ -1,2 +1,2 @@
-jobs=check build speed
+jobs=speed
 run=51744154499
