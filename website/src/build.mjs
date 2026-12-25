@@ -19,6 +19,7 @@ const pages = {
   'download.html': ['Download FaceNotch', 'Free downloads of FaceNotch for Windows and Mac: full, with no AI features, only the notch or only face unlock.', ['pics']],
   'guide.html': ['Set up FaceNotch', 'Step by step setup with pictures for Windows and Mac, and help when something goes wrong.', ['pics']],
   'safety.html': ['How safe is FaceNotch?', 'How FaceNotch recognizes you, how easily it can be fooled, what it stores and what goes online.', ['pics']],
+  'privacy.html': ['Privacy at FaceNotch', 'What FaceNotch reads, keeps and sends, including what it does with your Google Calendar.', []],
   'faq.html': ['Questions about FaceNotch', 'Answers about setup, unlocking, safety, the notch and removing FaceNotch.', []],
   'changelog.html': ["What's new in FaceNotch", 'Every version of FaceNotch for Windows and Mac and what changed.', []],
   'about.html': ['About FaceNotch', 'Who makes FaceNotch, what it is built on and how to help.', ['pics']],
@@ -74,7 +75,7 @@ ${file === 'guide.html' ? '' : guide}
       <div><a class="brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch</a><p>Free, open source and built by one person.</p></div>
       <div><b>App</b><a href="features.html">Features</a><a href="download.html">Download</a><a href="changelog.html">What's new</a></div>
       <div><b>Help</b><a href="guide.html">Setup guide</a><a href="faq.html">Questions</a><a href="https://github.com/soccersanskar/face-unlock/issues">Report a problem</a></div>
-      <div><b>Project</b><a href="safety.html">Safety</a><a href="about.html">About</a><a href="https://github.com/soccersanskar/face-unlock">Code on GitHub</a></div>
+      <div><b>Project</b><a href="safety.html">Safety</a><a href="privacy.html">Privacy</a><a href="about.html">About</a><a href="https://github.com/soccersanskar/face-unlock">Code on GitHub</a></div>
     </div>
     <p class="legal">FaceNotch isn't made by or connected to Microsoft, Apple, Anthropic or OpenAI. This site has no trackers and no cookies. To link the newest files, it asks GitHub what is published.</p>
   </div>
