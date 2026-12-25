@@ -2,68 +2,15 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One of our own pictures: a sky, a few soft lights, stars and hills. Windows draws the same from the same file.
-struct Scenery {
-    typealias RGB = (CGFloat, CGFloat, CGFloat)
-    struct Glow { var x, y, r: CGFloat, colour: RGB, a: CGFloat }
-    /// How far down it begins, how high its waves are, how many there are, where they start, and its color at the top and at the bottom.
-    struct Hill { var base, high, waves, from: CGFloat, top, end: RGB }
-    var name: String, sky: [(CGFloat, RGB)], glows: [Glow], stars: Int, hills: [Hill]
-
-    static let all: [Scenery] = Bundle.main.url(forResource: "wallpapers", withExtension: "json").flatMap { try? Data(contentsOf: $0) }.map(read) ?? []
-    static func read(_ d: Data) -> [Scenery] {
-        func rgb(_ v: Any?) -> RGB? { (v as? String).flatMap { UInt32($0, radix: 16) }.map { (CGFloat($0 >> 16 & 255) / 255, CGFloat($0 >> 8 & 255) / 255, CGFloat($0 & 255) / 255) } }
-        func num(_ v: Any) -> CGFloat? { (v as? NSNumber).map { CGFloat(truncating: $0) } }
-        return ((try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]] ?? []).compactMap { o in
-            guard let name = o["name"] as? String, let sky = o["sky"] as? [[Any]] else { return nil }
-            func rows(_ k: String) -> [[Any]] { o[k] as? [[Any]] ?? [] }
-            let s = Scenery(name: name,
-                sky: sky.compactMap { l in guard l.count == 2, let p = num(l[0]), let c = rgb(l[1]) else { return nil }; return (p, c) },
-                glows: rows("glows").compactMap { l in let n = l.compactMap(num); guard l.count == 5, n.count == 4, let c = rgb(l[3]) else { return nil }; return Glow(x: n[0], y: n[1], r: n[2], colour: c, a: n[3]) },
-                stars: o["stars"] as? Int ?? 0,
-                hills: rows("hills").compactMap { l in let n = l.compactMap(num); guard l.count == 6, n.count == 4, let a = rgb(l[4]), let b = rgb(l[5]) else { return nil }; return Hill(base: n[0], high: n[1], waves: n[2], from: n[3], top: a, end: b) })
-            return s.sky.count > 1 ? s : nil
-        }
-    }
-
-    /// Draws it. Large ones get a little grain, or the soft lights would show steps.
-    func draw(_ w: Int, _ h: Int, grain: Bool = true) -> CGImage? {
-        let space = CGColorSpace(name: CGColorSpace.sRGB)!
-        guard let g = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        let W = CGFloat(w), H = CGFloat(h)
-        func colour(_ c: RGB, _ a: CGFloat = 1) -> CGColor { CGColor(colorSpace: space, components: [c.0, c.1, c.2, a])! }
-        func fade(_ l: [(CGFloat, CGColor)]) -> CGGradient { CGGradient(colorsSpace: space, colors: l.map(\.1) as CFArray, locations: l.map(\.0))! }
-        // From the top down, like on Windows.
-        g.translateBy(x: 0, y: H); g.scaleBy(x: 1, y: -1)
-        let ends: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-        g.drawLinearGradient(fade(sky.map { ($0.0, colour($0.1)) }), start: .zero, end: CGPoint(x: 0, y: H), options: ends)
-        var seed = 7
-        func next() -> CGFloat { seed = seed * 16807 % 2147483647; return CGFloat(seed) / 2147483647 }
-        for _ in 0..<stars {
-            let x = next() * W, y = next() * H * 0.55, a = 0.2 + 0.6 * next(), r = (0.5 + 0.9 * next()) * H / 1200
-            g.setFillColor(colour((1, 1, 1), a)); g.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
-        }
-        for l in glows {
-            let c = CGPoint(x: l.x * W, y: l.y * H)
-            g.drawRadialGradient(fade((0...8).map { let t = CGFloat($0) / 8; return (t, colour(l.colour, l.a * (1 - t) * (1 - t) * (1 + 2 * t))) }), startCenter: c, startRadius: 0, endCenter: c, endRadius: l.r * H, options: [])
-        }
-        for l in hills {
-            let p = CGMutablePath(); p.move(to: CGPoint(x: 0, y: H))
-            for i in 0...240 { let x = CGFloat(i) / 240 * W, v = x / H; p.addLine(to: CGPoint(x: x, y: H * (l.base - l.high * (0.65 * sin(l.waves * v + l.from) + 0.35 * sin(2.3 * l.waves * v + 1.7 * l.from))))) }
-            p.addLine(to: CGPoint(x: W, y: H)); p.closeSubpath()
-            g.saveGState(); g.addPath(p); g.clip()
-            g.drawLinearGradient(fade([(0, colour(l.top)), (1, colour(l.end))]), start: CGPoint(x: 0, y: H * (l.base - l.high)), end: CGPoint(x: 0, y: H), options: ends)
-            g.restoreGState()
-        }
-        if grain, let d = g.data {
-            let b = d.bindMemory(to: UInt8.self, capacity: w * h * 4); var s: UInt32 = 2463534242
-            for i in 0..<w * h {
-                s ^= s << 13; s ^= s >> 17; s ^= s << 5
-                let n = Int(s & 7) - 3
-                for k in 0..<3 { b[i * 4 + k] = UInt8(max(0, min(255, Int(b[i * 4 + k]) + n / 2))) }
-            }
-        }
-        return g.makeImage()
+/// One of our own pictures. They were all drawn by our own code, and Windows has the same.
+struct Scenery: Equatable {
+    var name: String
+    static let all = ["Dunes", "Ridges", "Aurora", "Horizon", "Silk", "Ember", "Mist", "Graphite"].map { Scenery(name: $0) }
+    var file: URL? { Bundle.main.url(forResource: name, withExtension: "jpg", subdirectory: "walls") }
+    /// A small one, read without opening the whole picture.
+    func small(_ side: Int = 440) -> CGImage? {
+        guard let f = file, let s = CGImageSourceCreateWithURL(f as CFURL, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side] as CFDictionary)
     }
 }
 
@@ -90,16 +37,16 @@ final class Wallpaper: ObservableObject {
         watching = [NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main, using: again),
                     NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: again)]
     }
-    /// Small ones for the page, drawn once when it opens.
+    /// Small ones for the page, read once when it opens.
     func draw() {
         guard small.isEmpty else { return }
         queue.async { [weak self] in
             var l: [String: CGImage] = [:]
-            for s in Scenery.all { l[s.name] = s.draw(320, 200, grain: false) }
+            for s in Scenery.all { l[s.name] = s.small() }
             DispatchQueue.main.async { withAnimation(.small) { self?.small = l } }
         }
     }
-    func drawNow() { for s in Scenery.all { small[s.name] = s.draw(320, 200, grain: false) } }
+    func drawNow() { for s in Scenery.all { small[s.name] = s.small() } }
 
     private static func id(_ s: NSScreen) -> String { "\((s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.intValue ?? 0)" }
     private static func ours(_ u: URL?) -> Bool { u?.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path) == true }
@@ -118,21 +65,14 @@ final class Wallpaper: ObservableObject {
             done(ok)
         }
     }
-    /// One for each size of screen.
+    /// It lies outside the app, so it stays when the app is moved or renewed.
     private func put(_ s: Scenery, only: [NSScreen]? = nil, done: @escaping (Bool) -> Void) {
-        let l = (only ?? NSScreen.screens).map { s in (s, Int(s.frame.width * s.backingScaleFactor), Int(s.frame.height * s.backingScaleFactor)) }
+        let l = only ?? NSScreen.screens
         queue.async {
-            var files: [(NSScreen, URL)] = []
-            for (screen, w, h) in l {
-                let u = Self.folder.appendingPathComponent("\(s.name)-\(w)x\(h).png")
-                if !FileManager.default.fileExists(atPath: u.path) {
-                    guard let i = s.draw(w, h), let d = CGImageDestinationCreateWithURL(u as CFURL, UTType.png.identifier as CFString, 1, nil) else { continue }
-                    CGImageDestinationAddImage(d, i, nil)
-                    guard CGImageDestinationFinalize(d) else { continue }
-                }
-                files.append((screen, u))
-            }
-            DispatchQueue.main.async { done(!files.isEmpty && files.allSatisfy { Self.set($0.1, $0.0) }) }
+            let u = Self.folder.appendingPathComponent(s.name + ".jpg"), f = FileManager.default
+            if !f.fileExists(atPath: u.path), let from = s.file { try? f.copyItem(at: from, to: u) }
+            let there = f.fileExists(atPath: u.path)
+            DispatchQueue.main.async { done(there && l.map { Self.set(u, $0) }.allSatisfy { $0 }) }
         }
     }
     private static func set(_ u: URL, _ s: NSScreen) -> Bool {
@@ -184,7 +124,7 @@ final class Wallpaper: ObservableObject {
             guard Self.ours(u) || was == nil || u.path == was else { continue }
             if was == nil, !Self.ours(u) { kept.before[Self.id(s)] = u.path }
             if let o = kept.own { let f = Self.folder.appendingPathComponent(o); if u.lastPathComponent != o { _ = Self.set(f, s) } }
-            else if let n = kept.name, !u.lastPathComponent.hasPrefix(n + "-"), let v = Scenery.all.first(where: { $0.name == n }) { put(v, only: [s]) { _ in } }
+            else if let n = kept.name, u.lastPathComponent != n + ".jpg", let v = Scenery.all.first(where: { $0.name == n }) { put(v, only: [s]) { _ in } }
         }
     }
     /// Older pictures of the person's own aren't needed any more. Other desktops may still show them until they come to the front, macOS keeps a copy.
@@ -265,13 +205,13 @@ struct DesktopPage: View {
     // MARK: The picture
 
     @ViewBuilder private func picture(_ n: String) -> some View {
-        if let o = paper.own, paper.name == nil, n == "Dunes" , state.deskPart == 0 { Image(nsImage: o).resizable().scaledToFill() }
+        if let o = paper.own, paper.name == nil, n == "Dunes", state.deskPart == 0 { Image(nsImage: o).resizable().scaledToFill() }
         else if let i = paper.small[n] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) }
         else { Color.white.opacity(0.06) }
     }
     private var pictures: some View {
         HStack(spacing: 12) {
-            VStack(spacing: 8) { ForEach(0..<2, id: \.self) { r in HStack(spacing: 8) { ForEach(Scenery.all.indices.filter { $0 / 3 == r }, id: \.self) { tile(Scenery.all[$0]) } } } }
+            VStack(spacing: 8) { ForEach(0..<2, id: \.self) { r in HStack(spacing: 8) { ForEach(Scenery.all.indices.filter { $0 / 4 == r }, id: \.self) { tile(Scenery.all[$0]) } } } }
             VStack(spacing: 8) {
                 Button { paper.pick { state.did($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } label: {
                     ZStack {
@@ -287,7 +227,7 @@ struct DesktopPage: View {
     private func ring(_ on: Bool) -> some View { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.12), lineWidth: on ? 2 : 1).animation(.small, value: on) }
     private func tile(_ s: Scenery) -> some View {
         Button { paper.choose(s) { state.did($0 ? "\(s.name) is on the desktop" : "macOS didn't take it", bad: !$0) } } label: {
-            Color.clear.overlay { picture(s.name) }.overlay(alignment: .bottomLeading) { Text(s.name).font(Letters.face(10.5, .semibold)).foregroundStyle(["Paper", "Morning"].contains(s.name) ? .black.opacity(0.7) : .white.opacity(0.9)).padding(7) }
+            Color.clear.overlay { picture(s.name) }.overlay(alignment: .bottomLeading) { Text(s.name).font(Letters.face(10.5, .semibold)).foregroundStyle(.white.opacity(0.92)).padding(7) }
                 .overlay { if paper.busy == s.name { ProgressView().controlSize(.small) } }
                 .frame(maxWidth: .infinity).frame(height: 68).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).overlay { ring(paper.name == s.name) }.contentShape(Rectangle())
         }.buttonStyle(Press())

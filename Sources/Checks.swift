@@ -223,7 +223,7 @@ enum SelfTest {
     private static func desktop() throws {
         func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
         check(Strokes.all.count == 26 && Strokes.wide("WEDNESDAY") != nil && Strokes.wide("DÍA") == nil, "all our letters are there")
-        check(Scenery.all.count == 6 && Scenery.all.allSatisfy { $0.draw(160, 100) != nil }, "all our wallpapers can be drawn")
+        check(Scenery.all.count == 8 && Scenery.all.allSatisfy { $0.small() != nil }, "all our wallpapers are there")
         let d = try JSONDecoder().decode(Desk.self, from: Data(#"{"on":true,"kind":2}"#.utf8))
         check(d.on && d.kind == 2 && d.size == 100, "an older clock opens")
         let f = CGRect(x: -100, y: 0, width: 1000, height: 600), p = DeskPanel.place(CGSize(width: 400, height: 200), f, x: 0.2, y: 0.2)
@@ -1043,7 +1043,7 @@ enum Shots {
         DeskKeeper.shared.weather = "72° Clear"; DeskKeeper.shared.song = "Paper Boats"
         for (i, k) in Desk.kinds.enumerated() {
             var d = Desk(); d.kind = i; d.extra = i != 1
-            let v = ZStack { if let c = Scenery.all[i].draw(1440, 900) { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, own: .orange, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
+            let v = ZStack { if let c = Scenery.all[[1, 4, 3, 7][i]].small(1440) { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, own: .orange, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
             if let c = MainActor.assumeIsolated({ ImageRenderer(content: v).cgImage }) { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/06l-clock-\(k.lowercased()).png")) }
         }
         Glide.always = true
