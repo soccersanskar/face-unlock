@@ -217,7 +217,7 @@ struct AskPage: View {
                         Button { ask.send(); here = true } label: { Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).foregroundStyle(.black).frame(width: 26, height: 26).background(Circle().fill(.white.opacity(ask.question.isEmpty || ask.busy ? 0.35 : 1))) }.buttonStyle(Press())
                     }
                     .padding(.leading, 16).padding(.trailing, 6).frame(height: 38).background(Capsule().fill(.white.opacity(0.12))).padding(.top, r > 0 ? 10 : 8)
-                }.animation(.open, value: r).animation(.open, value: ask.asked)
+                }.animation(.open, value: Self.room(ask, g.size.width)).animation(.open, value: ask.asked)
             }
             .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { here = true } }
         }
