@@ -148,13 +148,13 @@ jobs:
   again:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'again')
-    strategy: { fail-fast: false, matrix: { os: [macos-26], edition: [FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly, FaceNotch-Mac-NotchOnly-NoAI], include: [{ os: xcode-27, edition: FaceNotch-Mac-NotchOnly-NoAI }] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15], edition: [FaceNotch-Mac, FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly, FaceNotch-Mac-NotchOnly-NoAI, FaceNotch-Mac-FaceOnly], include: [{ os: macos-26, edition: FaceNotch-Mac }, { os: xcode-27, edition: FaceNotch-Mac }, { os: xcode-27, edition: FaceNotch-Mac-NotchOnly }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: final, path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
+        with: { name: final-macos-15, path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
       - run: bash tools/try.sh "${{ matrix.edition }}" "apps/${{ matrix.edition }}.dmg"
       - uses: actions/upload-artifact@v4
         if: always()
