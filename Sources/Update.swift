@@ -63,8 +63,19 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.tick() }
         timer?.tolerance = 30
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 15) { self?.tick() } }
+        // After every unlock too, by face or by password. Later than the unlock itself, so that never waits for it.
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                guard let self, Self.due(since: self.reached, now: Date()) else { return }
+                self.next = min(self.next, Date()); self.tick()
+            }
+        }
     }
     private var next = Date.distantFuture, missed = 0
+    /// When GitHub last answered.
+    private var reached = Date.distantPast
+    /// After an unlock it only looks when the last answer is at least a quarter of an hour old.
+    static func due(since last: Date, now: Date) -> Bool { let s = now.timeIntervalSince(last); return s >= 900 || s < 0 }
     private func tick() {
         guard Prefs.updates, Date() >= next else { return }
         next = Date().addingTimeInterval(60)
@@ -91,6 +102,7 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.busy = false
+                if ok { self.reached = Date() }
                 if ok, new != self.found { withAnimation(.small) { self.found = new; self.trouble = nil } }
                 then(ok)
                 if let new, new.version != self.told { self.told = new.version; self.offer() }
