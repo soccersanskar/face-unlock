@@ -1,3 +1,3 @@
 jobs=old
 run=0
-tag=mac-v2.4
+tag=mac-v2.5
