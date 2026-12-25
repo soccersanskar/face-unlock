@@ -76,7 +76,15 @@ protocol Rows {}
 extension Rows {
     var line: some View { Rectangle().fill(.white.opacity(0.09)).frame(height: 1) }
     func group<C: View>(@ViewBuilder _ c: () -> C) -> some View {
-        VStack(spacing: 0, content: c).font(.system(size: 13.5, weight: .medium)).padding(.horizontal, 16).padding(.vertical, 2).frame(width: 372).modifier(Glass(corner: 18)).padding(.top, 14)
+        VStack(spacing: 0, content: c).font(.system(size: 13.5, weight: .medium)).padding(.horizontal, 16).padding(.vertical, 2).frame(width: 388).modifier(Sheet()).padding(.top, 10)
+    }
+    /// The top of a page: the way back and its name, on the left like all words.
+    func top(_ t: String, _ back: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            Button(action: back) { Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).frame(width: 30, height: 30).background(Circle().fill(.white.opacity(0.13))) }.buttonStyle(Press()).help("Back").keyboardShortcut(.cancelAction)
+            Text(t).font(.system(size: 24, weight: .semibold)).tracking(-0.4)
+            Spacer()
+        }.padding(.horizontal, 36).padding(.top, 46).padding(.bottom, 6)
     }
     func toggle(_ t: String, _ d: String?, _ v: Binding<Bool>, _ change: @escaping (Bool) -> Void = { _ in }) -> some View {
         HStack {
@@ -104,13 +112,7 @@ struct LookPage: View, Rows {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button { s.go(.main) } label: { Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).frame(width: 30, height: 30).background(Circle().fill(.white.opacity(0.1))) }.buttonStyle(Press()).help("Back")
-                Spacer()
-                Text("Look").font(.system(size: 17, weight: .semibold))
-                Spacer()
-                Color.clear.frame(width: 30, height: 30)
-            }.padding(.horizontal, 22).padding(.top, 40)
+            top("Look") { s.go(.main) }
             SmallNotch(style: modes.style).padding(.top, 12)
             ScrollView {
                 VStack(spacing: 0) {
@@ -252,8 +254,8 @@ struct SmallNotch: View {
     private func put() { withAnimation(.open) { closed.state.style = style; open.state.style = style } }
     private func part(_ s: NotchState, _ k: CGFloat, _ height: CGFloat) -> some View {
         NotchView(state: s, music: s.music, battery: s.battery, timer: s.timer, recorder: s.recorder, monitor: s.monitor)
-            .frame(width: 820, height: height / k).scaleEffect(k, anchor: .top).frame(width: 412, height: height, alignment: .top)
-            .background(LinearGradient(colors: [Color(red: 0.45, green: 0.6, blue: 0.75), Color(red: 0.3, green: 0.3, blue: 0.55)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).allowsHitTesting(false)
+            .frame(width: 820, height: height / k).scaleEffect(k, anchor: .top).frame(width: 388, height: height, alignment: .top)
+            .background(alignment: .top) { Landscape.dawn?.resizable().scaledToFill().frame(width: 388, height: height, alignment: .top).clipped() }
+            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous)).allowsHitTesting(false)
     }
 }

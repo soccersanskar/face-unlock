@@ -28,13 +28,7 @@ struct OptionsPage: View, Rows {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Button { s.go(.main) } label: { Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold)).frame(width: 30, height: 30).background(Circle().fill(.white.opacity(0.1))) }.buttonStyle(Press()).help("Back")
-                Spacer()
-                Text(part.title).font(.system(size: 17, weight: .semibold))
-                Spacer()
-                Color.clear.frame(width: 30, height: 30)
-            }.padding(.horizontal, 22).padding(.top, 40)
+            top(part.title) { s.go(.main) }
             ScrollView {
                 VStack(spacing: 0) {
                     switch part {
@@ -224,7 +218,7 @@ struct OptionsPage: View, Rows {
             }.frame(height: 46).onChange(of: on) { _, v in UserDefaults.standard.set(v, forKey: name); changed() }
         }
     }
-    private func note(_ t: String) -> some View { Text(t).font(.system(size: 11.5)).foregroundStyle(Color.dim).multilineTextAlignment(.center).lineSpacing(1.5).frame(width: 330).fixedSize(horizontal: false, vertical: true).padding(.top, 10) }
+    private func note(_ t: String) -> some View { Text(t).font(.system(size: 11.5)).foregroundStyle(Color.dim).lineSpacing(1.5).frame(width: 356, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(.top, 10) }
 }
 
 /// What the notch can do, once, before the settings.
@@ -240,17 +234,21 @@ struct Tour: View {
     ]
     var body: some View {
         let p = Self.pages[at]
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+            SmallNotch(style: Modes.shared.style).padding(.top, 60)
             Spacer()
-            SmallNotch(style: Modes.shared.style).padding(.bottom, 54)
-            Image(systemName: p.0).font(.system(size: 38, weight: .medium)).frame(height: 56).id(at).transition(.blurReplace)
-            Text(p.1).font(.system(size: 26, weight: .semibold)).tracking(-0.4).padding(.top, 20).id(p.1).transition(.blurReplace)
-            Text(p.2).font(.system(size: 14.5)).foregroundStyle(Color.dim).multilineTextAlignment(.center).lineSpacing(2.5).frame(width: 340, height: 66, alignment: .top).padding(.top, 9).id(p.2).transition(.blurReplace)
-            Spacer()
-            HStack(spacing: 7) { ForEach(Self.pages.indices, id: \.self) { i in Capsule().fill(.white.opacity(i == at ? 1 : 0.25)).frame(width: i == at ? 18 : 6, height: 6) } }.padding(.bottom, 26)
-            Button(at == Self.pages.count - 1 ? "Done" : "Next") { if at == Self.pages.count - 1 { end() } else { withAnimation(.open) { at += 1 } } }.buttonStyle(Big()).keyboardShortcut(.defaultAction)
-            Button("Skip") { end() }.buttonStyle(Quiet()).opacity(at == Self.pages.count - 1 ? 0 : 1).padding(.top, 6)
-        }.padding(.bottom, 26)
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: p.0).font(.system(size: 26, weight: .medium)).frame(height: 38, alignment: .leading).id(at).transition(.blurReplace)
+                Text(p.1).font(.system(size: 30, weight: .semibold)).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.8).id(p.1).transition(.blurReplace)
+                Text(p.2).font(.system(size: 15)).foregroundStyle(.white.opacity(0.8)).lineSpacing(4).frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading).id(p.2).transition(.blurReplace)
+            }.floor().arrives(0)
+            Button(at == Self.pages.count - 1 ? "Done" : "Next") { if at == Self.pages.count - 1 { end() } else { withAnimation(.open) { at += 1 } } }.buttonStyle(Big()).keyboardShortcut(.defaultAction).padding(.top, 14).arrives(1)
+            HStack {
+                Button("Skip") { end() }.buttonStyle(Quiet()).opacity(at == Self.pages.count - 1 ? 0 : 1)
+                Spacer()
+                Text("\(at + 1) of \(Self.pages.count)").font(.system(size: 13.5, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.63))
+            }.padding(.top, 10).arrives(2)
+        }.padding(.horizontal, 36).padding(.bottom, 30)
     }
     private func end() { Prefs.toured = true; s.go(.main) }
 }

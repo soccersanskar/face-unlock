@@ -77,7 +77,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         lastFrameAt = now
         if let onPicture, now - lastPreview > 0.03 {
             lastPreview = now
-            let image = CIImage(cvPixelBuffer: buffer), k = 420 / image.extent.height
+            let image = CIImage(cvPixelBuffer: buffer), k = min(1, 720 / image.extent.height)
             let small = image.transformed(by: CGAffineTransform(scaleX: -k, y: k))
             if let picture = context.createCGImage(small, from: small.extent) { DispatchQueue.main.async { onPicture(picture) } }
         }
@@ -103,7 +103,10 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         func clear(_ f: Face) -> Frame { let k = kept ?? frame.cleared(for: f); kept = k; return k }
         return Observation(time: time, face: face, embed: { face.flatMap { try? engine.embed(frame, $0, cleared: clear($0)) } ?? [] },
                            live: { face.flatMap { try? engine.live(frame, $0, cleared: clear($0)) } ?? -6 },
-                           dark: frame.brightness(step: 16) < 35, small: face != nil && share < 0.13, far: face != nil && share < 0.09)
+                           dark: frame.brightness(step: 16) < 35, small: face != nil && share < 0.13, far: face != nil && share < 0.09, place: face.map { f in
+                               let w = CGFloat(frame.width), h = CGFloat(frame.height)
+                               return CGRect(x: 1 - f.box.maxX / w, y: f.box.minY / h, width: f.box.width / w, height: f.box.height / h)
+                           })
     }
 }
 

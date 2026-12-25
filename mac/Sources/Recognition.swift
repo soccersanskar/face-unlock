@@ -53,6 +53,8 @@ struct Observation {
     var embed: () -> [Float]
     var live: () -> Double
     var dark = false, small = false, far = false
+    /// Where the face is in the mirrored picture, in shares of it.
+    var place: CGRect?
 }
 
 /// Decides whether a run of frames is an enrolled person and not a picture of one. It only has to look: a few frames

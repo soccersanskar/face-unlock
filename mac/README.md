@@ -21,3 +21,4 @@ macOS asks for a permission only when something needs it: Bluetooth for Disconne
 - `Sources/`: the app. `Checks.swift` holds the tests (`--test`), pictures of every screen (`--shots`), the icon (`--icon`) and what's behind the app in the disk image (`--cover`).
 - `tools/build.sh` builds all editions, `tools/models.py` gets and converts the face models, `tools/fonts.py` gets two of the fonts, `tools/dmg.py` makes the disk images. `SIGN` names a certificate from your keychain, without it the app is signed for this Mac only.
 - `tools/lock-test.sh` records the screen and locks the Mac it runs on, so only use it on a machine for testing.
+- `Sources/Scene.swift` draws the setup: a landscape in the night, with a sunrise when a face opens the Mac. `tools/person/` is somebody who doesn't exist, drawn by a computer, for the pictures of it.

@@ -36,6 +36,7 @@ rm -rf "$app" build/AppIcon.iconset
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Models" "$app/Contents/Frameworks" build/AppIcon.iconset
 cp build/faceunlock "$app/Contents/MacOS/FaceNotch"
 cp Resources/Info.plist "$app/Contents/"
+cp Resources/scene/*.jpg "$app/Contents/Resources/"
 cp Resources/Credits.txt build/adapter/mediaremote-adapter.pl "$app/Contents/Resources/"
 [ -f build/fonts/Pixel-Bold.ttf ] || { python3 -m pip install -q fonttools==4.60.1; python3 tools/fonts.py build/fonts; }
 cp -R build/fonts "$app/Contents/Resources/fonts"
@@ -44,6 +45,8 @@ for m in yunet sface minifasnet minifasnet_se minifas_se; do xcrun coremlc compi
 build/faceunlock --icon build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 
+# Xcode's tools leave marks on some files, and nothing but the app should travel.
+xattr -cr "$app"
 codesign -f -s "${SIGN:--}" "$app/Contents/Frameworks/MediaRemoteAdapter.framework"
 plain="build/noai/FaceNotch.app"
 rm -rf build/noai; mkdir -p build/noai
@@ -74,4 +77,12 @@ build/faceunlock --cover build/cover
 python3 tools/dmg.py "$app" build/cover/cover.png out/FaceNotch-Mac.dmg
 python3 tools/dmg.py "$plain" build/cover/cover.png out/FaceNotch-Mac-NoAI.dmg
 python3 tools/dmg.py "$only" build/cover/cover.png out/FaceNotch-Mac-NotchOnly.dmg
+# The app has to be whole where people get it, not only here.
+for f in out/*.dmg; do
+    m=$(mktemp -d); hdiutil attach -nobrowse -readonly -mountpoint "$m" "$f" >/dev/null
+    codesign --verify --strict --deep "$m/FaceNotch.app"
+    marks=$(xattr -r "$m/FaceNotch.app" | grep -v com.apple.provenance || true)
+    [ -z "$marks" ] || { echo "Marks on the app in $f:"; echo "$marks"; exit 1; }
+    hdiutil detach "$m" -force >/dev/null
+done
 ls -l out/*.dmg; du -sk "$app" "$plain" "$only"

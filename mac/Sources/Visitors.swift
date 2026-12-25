@@ -76,7 +76,7 @@ enum Leftovers {
 }
 
 /// The page in the window that shows them.
-struct VisitorsPage: View {
+struct VisitorsPage: View, Rows {
     @ObservedObject var s: Setup
     var list = Visitors.shared
     @State private var all: [Visitor] = []
@@ -87,30 +87,27 @@ struct VisitorsPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Who tried to get in").font(.system(size: 24, weight: .semibold)).tracking(-0.4).padding(.top, 52)
-            Text(all.isEmpty ? "Nobody so far." : "They stay on this Mac, encrypted, for up to 30 days.").font(.system(size: 13.5)).foregroundStyle(Color.dim).padding(.top, 5)
+            top("Who tried to get in") { s.go(.main) }
+            Text(all.isEmpty ? "Nobody so far." : "They stay on this Mac, encrypted, for up to 30 days.").font(.system(size: 13.5)).foregroundStyle(.white.opacity(0.8)).frame(width: 388, alignment: .leading).padding(.top, 5)
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.fixed(118), spacing: 9), count: 3), spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(122), spacing: 11), count: 3), spacing: 12) {
                     ForEach(all) { v in
                         Button { withAnimation(.open) { big = v } } label: {
                             VStack(spacing: 5) {
-                                photo(v, 118, 90, 14)
+                                photo(v, 122, 92, 11)
                                 Text(Visitors.when(v.when)).font(.system(size: 10.5)).foregroundStyle(Color.dim).lineLimit(1).minimumScaleFactor(0.8)
                             }
                         }.buttonStyle(Press())
                     }
                 }.padding(.vertical, 4)
-            }.scrollIndicators(.never).frame(width: 372).padding(.top, 20)
+            }.scrollIndicators(.never).frame(width: 388).padding(.top, 20)
             HStack {
                 VStack(alignment: .leading, spacing: 2) { Text("Keep a picture"); Text("When your Mac turns a stranger down").font(.system(size: 11.5)).foregroundStyle(Color.dim) }
                 Spacer()
                 Toggle("", isOn: $keep).labelsHidden().toggleStyle(Switch())
-            }.font(.system(size: 13.5, weight: .medium)).padding(.horizontal, 16).frame(width: 372, height: 58).modifier(Glass(corner: 18)).onChange(of: keep) { _, v in Prefs.visitors = v }
-            Text("It shows anyone who sat there, also family or friends, so tell the people you share this Mac with.").font(.system(size: 11.5)).foregroundStyle(Color.dim).multilineTextAlignment(.center).frame(width: 340).padding(.top, 10)
-            HStack(spacing: 14) {
-                if !all.isEmpty { Button("Delete all") { sure = true }.buttonStyle(Quiet()) }
-                Button("Back") { s.go(.main) }.buttonStyle(Quiet()).keyboardShortcut(.cancelAction)
-            }.padding(.vertical, 14)
+            }.font(.system(size: 13.5, weight: .medium)).padding(.horizontal, 16).frame(width: 388, height: 58).modifier(Sheet()).onChange(of: keep) { _, v in Prefs.visitors = v }
+            Text("It shows anyone who sat there, also family or friends, so tell the people you share this Mac with.").font(.system(size: 11.5)).foregroundStyle(Color.dim).frame(width: 388, alignment: .leading).padding(.top, 10)
+            HStack { if !all.isEmpty { Button("Delete all") { sure = true }.buttonStyle(Quiet()) }; Spacer() }.frame(width: 388).padding(.vertical, 14)
         }
         .overlay {
             if let v = big {

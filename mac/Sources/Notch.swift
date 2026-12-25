@@ -5,12 +5,24 @@ import SwiftUI
 /// Where the notch of a screen is and how large.
 struct Place: Equatable {
     var width: CGFloat, height: CGFloat, real: Bool
+    /// A small hole for the camera, as in the MacBook Pro with the touchscreen. macOS shows an island of its own around it.
+    var pill = false
+    /// How far its middle is from the middle of the screen.
+    var shift: CGFloat = 0
 
     init(width: CGFloat, height: CGFloat, real: Bool) { (self.width, self.height, self.real) = (width, height, real) }
+    /// Around a cutout of this size, as macOS tells it. It's the same in every scaling, only in other numbers.
+    init(cutout: CGFloat, height: CGFloat, shift: CGFloat = 0) {
+        // One point more on each side hides the seam between the drawn black and the real one.
+        self.init(width: cutout + 2, height: height, real: true)
+        self.shift = shift
+        // A notch is about six times as wide as it's high, the hole not even twice. Its island grows to more than
+        // double its width while the microphone is on, so what's shown stays outside of that.
+        if cutout < 3 * height { (width, pill) = ((cutout * 3.1).rounded(), true) }
+    }
     init(_ s: NSScreen) {
         if s.safeAreaInsets.top > 0, let l = s.auxiliaryTopLeftArea, let r = s.auxiliaryTopRightArea {
-            // One point more on each side hides the seam between the drawn black and the real one.
-            self.init(width: s.frame.width - l.width - r.width + 2, height: s.safeAreaInsets.top, real: true)
+            self.init(cutout: s.frame.width - l.width - r.width, height: s.safeAreaInsets.top, shift: (l.width - r.width) / 2)
         } else {
             let bar = s.frame.maxY - s.visibleFrame.maxY
             self.init(width: 60, height: bar > 15 && bar < 45 ? bar : 26, real: false)
@@ -144,8 +156,21 @@ final class NotchState: ObservableObject {
     /// The open notch is laid out at its normal size and then made larger or smaller, so the real one is the other way round in there.
     var inner: Place { Place(width: place.width / style.scale, height: place.height / style.scale, real: place.real) }
     /// Five tabs, one of them with its name, have to fit beside a real notch. The others go to its right.
-    var openWidth: CGFloat { inner.real ? max(540, inner.width + max(446, 2 * CGFloat(109 + 29 * max(0, tabs.count - Self.beside)))) : max(540, CGFloat(200 + 29 * tabs.count)) }
+    var openWidth: CGFloat { inner.real ? max(540, inner.width + 2 * side(busy: taping || Updates.shared.found != nil) + 32) : max(540, CGFloat(200 + 29 * tabs.count)) }
     static let beside = 5
+    /// How much room the tabs need on each side of a real notch, also in a wide font. Nothing may slide behind the camera.
+    private func side(busy: Bool) -> CGFloat {
+        let l = tabs, left = l.prefix(Self.beside), right = l.dropFirst(Self.beside)
+        func most(_ t: ArraySlice<Page>) -> CGFloat { t.map(Self.wide).max() ?? 0 }
+        // At the right there's the gear too, and the button that stops a recording or gets an update.
+        return max(207, CGFloat(93 + 29 * right.count), 29 * CGFloat(left.count) + most(left), 29 * CGFloat(right.count + 1) + most(right) + (busy ? 31 : 0))
+    }
+    /// The room at each side as it is now.
+    var side: CGFloat { (openWidth - 32 - inner.width) / 2 }
+    /// How much a tab grows when its name slides out.
+    static func wide(_ p: Page) -> CGFloat { Letters.wide(p.name, 11.5, .semibold) + 9 }
+    /// The widest it can get, for the window around it.
+    var widest: CGFloat { inner.real ? max(540, inner.width + 2 * side(busy: true) + 32) : openWidth }
     /// What's going on with Claude Code, for the closed notch.
     var light: AgentSession.Doing? { Edition.ai && closedStyle != 2 ? agents.light : nil }
 
@@ -257,7 +282,7 @@ final class NotchState: ObservableObject {
         if locked { return showsFace ? 14 : 0 }
         if let p = pop {
             switch p.kind {
-            case .plain, .level: return min(150, max(104, Glide.width(p.left, 12.5, .semibold) + 46))
+            case .plain, .level: return min(150, max(104, Glide.width(p.left, 12.5, .semibold) + 46, Glide.width(p.right, 12.5, .semibold) + 24))
             case .song: return 150
             case .card: return 75
             case .done, .wrong: return min(190, max(64, Glide.width(p.right, 12.5, .semibold) + 26))
@@ -288,7 +313,7 @@ final class NotchState: ObservableObject {
             // Low enough to see, but above the date and clock of the lock screen.
             return CGSize(width: max(words ? 300 : 150, place.real ? place.width + 28 : 0), height: h + 42)
         }
-        if locked { return CGSize(width: place.width, height: place.real ? h : 0) }
+        if locked { return CGSize(width: place.width, height: place.real && !place.pill ? h : 0) }
         if isOpen {
             let body: CGFloat
             switch page {
@@ -308,10 +333,13 @@ final class NotchState: ObservableObject {
             case .ask: body = AskPage.height(ask, openWidth - 48)
             case .update: body = UpdatePage.height(Updates.shared)
             }
-            return CGSize(width: openWidth * style.scale, height: h + body * style.scale)
+            // The row of tabs needs its height too, where the notch is lower than that.
+            return CGSize(width: openWidth * style.scale, height: max(h, 30 * style.scale) + body * style.scale)
         }
         if pop?.kind == .card { return CGSize(width: max(place.real ? place.width + 150 : 0, 370), height: (place.real ? h : 12) + 54) }
         let under: CGFloat = line == nil ? 0 : 4
+        // With nothing to say, macOS' own island stands there alone.
+        if place.pill, wing == 0 { return CGSize(width: place.width, height: 0) }
         if place.real { return CGSize(width: place.width + 2 * wing, height: h + under + (hover ? 3 : 0)) }
         if pop != nil { return CGSize(width: max(280, 2 * wing + 30), height: h) }
         if closedStyle == 2, !taping { return CGSize(width: 90, height: hover ? 8 : 4) }
@@ -659,11 +687,11 @@ final class NotchController {
         at = s
         state.place = Place(s)
         Style.most = 1.5
-        Style.most = max(0.75, min(1.5, (s.frame.width - 60) / state.openWidth, (s.frame.height - 40) / 560))
-        let k = max(1, state.style.scale), room = CGSize(width: min(s.frame.width, max(860, state.openWidth * k + 80)), height: min(s.frame.height, 640 * k))
+        Style.most = max(0.75, min(1.5, (s.frame.width - 60) / state.widest, (s.frame.height - 40) / 560))
+        let k = max(1, state.style.scale), room = CGSize(width: min(s.frame.width, max(860, state.widest * k + 80)), height: min(s.frame.height, 640 * k))
         NotchPanel.area = room
         let side = state.place.real ? 0 : state.style.spot
-        panel.setFrame(NSRect(x: side == 1 ? s.frame.minX : side == 2 ? s.frame.maxX - room.width : s.frame.midX - room.width / 2, y: s.frame.maxY - room.height, width: room.width, height: room.height), display: true)
+        panel.setFrame(NSRect(x: side == 1 ? s.frame.minX : side == 2 ? s.frame.maxX - room.width : s.frame.midX + state.place.shift - room.width / 2, y: s.frame.maxY - room.height, width: room.width, height: room.height), display: true)
         // Without the last one, macOS leaves it out where an app fills the whole screen.
         var how: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         how.insert(Prefs.hideFull ? .fullScreenNone : .fullScreenAuxiliary)

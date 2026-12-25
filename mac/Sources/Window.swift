@@ -2,32 +2,51 @@ import AVFoundation
 import ServiceManagement
 import SwiftUI
 
-enum Step: Equatable { case welcome, camera, face, password, typing, done, main, visitors, look, options(Part), tour }
+enum Step: Equatable { case welcome, camera, face, test, password, typing, done, main, visitors, look, options(Part), tour }
 
 /// What the window shows and does. The views only draw it.
 final class Setup: ObservableObject {
     @Published var step: Step
-    @Published var picture: CGImage?
     @Published var title = "Look at the camera"
     @Published var hint = ""
-    @Published var left = 0.0
-    @Published var right = 0.0
-    @Published var centre = 0.0
-    @Published var turn = 0.0
     @Published var captured = false
-    @Published var problem: String?
+    /// The last try didn't work, so the title is red for a moment.
+    @Published var wrong = false
+    /// It didn't know the face a few times in a row.
+    @Published var stuck = false
+    @Published var problem: String? { didSet { if problem != nil { scene.shake() } } }
     @Published var faces = Vault.shared.faces
     @Published var checking = false
     @Published var allowed = Typist.allowed
     @Published var asked = false
     var changed: () -> Void = {}, say: (String, Bool) -> Void = { _, _ in }
 
+    let scene = Landscape()
     private let camera = Camera()
     private var turnNumber = 0, watch: Timer?, single = false
+    /// Trying it from the settings, not during the setup.
+    private(set) var trying = false
 
-    init() { step = !Prefs.setUp ? .welcome : Prefs.toured ? .main : .tour }
+    init() { step = !Prefs.setUp ? .welcome : Prefs.toured ? .main : .tour; paint() }
 
-    func go(_ s: Step) { problem = nil; withAnimation(.open) { step = s == .main && !Prefs.toured ? .tour : s } }
+    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Prefs.toured ? .tour : s }; paint() }
+
+    /// What the landscape shows on each step. It's day while face unlock is on.
+    func paint() {
+        let on = !Edition.face || Unlocker.missing == nil, day = on ? 1.0 : 0
+        (scene.open, scene.smile, scene.eyes, scene.follows) = (1, 0.5, .zero, step == .main)
+        switch step {
+        case .welcome: if Edition.face { scene.show(.demo, sun: 0) } else { scene.show(.plain, sun: 1, bright: true) }
+        case .camera: scene.show(.small, sun: 0, bright: true)
+        case .face, .test: scene.forget(); scene.show(.waiting, sun: 0)
+        case .password: scene.eyes = CGVector(dx: 0, dy: 0.9); scene.show(.key, sun: 0)
+        case .typing: scene.show(.key, sun: 0)
+        case .done: scene.smile = 1; scene.show(.small, sun: 1, bright: true); scene.jump()
+        case .main: scene.forget(); (scene.open, scene.smile) = on ? (1, 1) : (0, 0.25); scene.show(.small, sun: day)
+        case .tour: scene.forget(); scene.show(.plain, sun: day, bright: true)
+        case .visitors, .look, .options: scene.floor = 104; scene.show(.plain, sun: day)
+        }
+    }
 
     /// After the welcome, only what's still missing is asked for.
     func next() {
@@ -52,39 +71,118 @@ final class Setup: ObservableObject {
 
     func addFace() { single = true; if Camera.allowed { go(.face); learn() } else { single = false; go(.camera) } }
 
+    /// Shows the camera in the mirror, and how the face sits in it.
+    private func begin(_ me: Int, _ frame: @escaping (Observation) -> Void) {
+        camera.start(picture: { [weak self] p in
+            guard let self, self.turnNumber == me, self.scene.mode != .done else { return }
+            self.scene.photo = p
+            if self.scene.mode == .waiting { self.scene.show(.camera, sun: 0) }
+        }, failed: { [weak self] m in
+            guard let self, self.turnNumber == me else { return }
+            (self.title, self.hint) = ("The camera didn't start", "")
+            self.scene.show(.small, sun: 0, bright: true); self.problem = m
+        }) { [weak self] o in
+            let place = o.place
+            if let place { DispatchQueue.main.async { if let self, self.turnNumber == me { self.scene.seen = place } } }
+            frame(o)
+        }
+    }
+
     func learn() {
         turnNumber += 1
         let me = turnNumber, e = Enroller()
-        (left, right, centre, turn, captured, picture) = (0, 0, 0, 0, false, nil)
-        (title, hint) = ("Look at the camera", "")
-        camera.start(picture: { [weak self] p in if self?.turnNumber == me { self?.picture = p } },
-                     failed: { [weak self] m in if self?.turnNumber == me { self?.problem = m } }) { [weak self] o in
+        (captured, wrong, stuck, title, hint, problem) = (false, false, false, "Look at the camera", "", nil)
+        paint()
+        begin(me) { [weak self] o in
             if e.step == .done { return }
             e.feed(o)
             let (t, h, l, r, c, u, done) = (e.title, e.hint, e.left, e.right, e.centre, e.turn, e.result)
             DispatchQueue.main.async {
                 guard let self, self.turnNumber == me, !self.captured else { return }
-                if self.title != t { withAnimation(.small) { self.title = t } }
-                if self.hint != h { withAnimation(.small) { self.hint = h } }
-                withAnimation(.spring(response: 0.35, dampingFraction: 1)) { self.left = l; self.right = r; self.centre = c; self.turn = u }
+                self.tell(t, h)
+                // The mirror shows the other way round than the person turns.
+                (self.scene.left, self.scene.right, self.scene.centre, self.scene.turn) = (l, r, c, -u)
                 if let done { self.keep(done) }
             }
         }
     }
+    private func tell(_ t: String, _ h: String) {
+        if title != t { withAnimation(.small) { title = t } }
+        if hint != h { withAnimation(.small) { hint = h } }
+    }
+
+    /// Looks for a face it knows, with the same rules as at the lock screen.
+    func test(home: Bool) {
+        let faces = Vault.shared.faces
+        if faces.isEmpty { return next() }
+        if !Camera.allowed { return go(.camera) }
+        trying = home; turnNumber += 1
+        let me = turnNumber, careful = Prefs.careful
+        (captured, wrong, stuck, title, hint) = (false, false, false, "Now let's try it", "Just look at the camera.")
+        go(.test)
+        var scan: Scanner?, from = -1.0, fails = 0, over = false
+        begin(me) { [weak self] o in
+            if from < 0 { from = o.time + 1.2 }
+            if over || o.time < from { return }
+            let s = scan ?? Scanner(faces: faces, start: o.time, careful: careful)
+            scan = s
+            s.feed(o)
+            if s.state == .running {
+                let h = o.face == nil ? o.dark ? "It's too dark to see you" : "Move your face into view" : o.small ? "Move a little closer" : ""
+                DispatchQueue.main.async {
+                    guard let self, self.turnNumber == me else { return }
+                    self.wrong = false; self.scene.checking = true; self.tell("Look at the camera", h)
+                }
+                return
+            }
+            if s.state == .passed {
+                over = true
+                let name = s.person?.name ?? ""
+                DispatchQueue.main.async { if let self, self.turnNumber == me { self.passed(name) } }
+                return
+            }
+            let why = s.state == .noFace ? "No face in view" : s.stranger ? "Face not recognised" : "That took too long"
+            scan = nil; fails += 1; from = o.time + 1.6
+            let n = fails
+            DispatchQueue.main.async {
+                guard let self, self.turnNumber == me else { return }
+                self.scene.checking = false; self.scene.shake()
+                withAnimation(.small) { self.wrong = true; self.stuck = n >= 3 }
+                self.tell(why, "Let's try that again.")
+            }
+        }
+    }
+    private func passed(_ name: String) {
+        let me = turnNumber
+        withAnimation(.open) { captured = true; wrong = false }
+        tell(trying && !name.isEmpty ? "Hi, \(name)" : "That's you", "")
+        scene.show(.done, sun: 1)
+        camera.stop()
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.9) { if self.turnNumber == me { if self.trying { self.go(.main) } else { self.next() } } }
+    }
 
     private func keep(_ t: Templates) {
+        let me = turnNumber
         withAnimation(.open) { captured = true }
+        tell("Got it", "")
+        (scene.left, scene.right) = (1, 1); scene.show(.done, sun: 0)
         camera.stop()
         var t = t, list = Vault.shared.faces
         t.name = list.isEmpty ? NSFullUserName().split(separator: " ").first.map(String.init) ?? "Me" : "Face \(list.count + 1)"
         list.append(t)
         do { try Vault.shared.setFaces(list); faces = list } catch { problem = error.localizedDescription; return }
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.next() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.9) { if self.turnNumber == me { if self.single { self.next() } else { self.test(home: false) } } }
     }
 
+    /// Forgets what the first setup learned, and learns it anew.
+    func again() {
+        turnNumber += 1; camera.stop(); try? Vault.shared.setFaces([]); faces = []; go(.face); learn()
+    }
+    func skipTest() { turnNumber += 1; camera.stop(); next() }
     func leaveCamera() { turnNumber += 1; camera.stop(); single = false; go(Prefs.setUp ? .main : .welcome) }
-    func closed() { turnNumber += 1; camera.stop(); watch?.invalidate(); watch = nil }
+    func closed() { turnNumber += 1; camera.stop(); scene.photo = nil; watch?.invalidate(); watch = nil }
 
     // MARK: Password and permission
 
@@ -112,105 +210,40 @@ final class Setup: ObservableObject {
         }
     }
 
-    func remove(_ f: Templates) { try? Vault.shared.setFaces(Vault.shared.faces.filter { $0.id != f.id }); faces = Vault.shared.faces; changed(); say("Face removed", false) }
+    func remove(_ f: Templates) { try? Vault.shared.setFaces(Vault.shared.faces.filter { $0.id != f.id }); faces = Vault.shared.faces; paint(); changed(); say("Face removed", false) }
     func rename(_ f: Templates, _ n: String) {
         var l = Vault.shared.faces
         if let i = l.firstIndex(where: { $0.id == f.id }) { l[i].name = n; try? Vault.shared.setFaces(l); faces = l; say("Name saved", false) }
     }
     func deleteAll() {
         if !Edition.face { Vault.shared.deleteAll(); AskState.shared.removeKey(); say("API key deleted", false); objectWillChange.send(); return }
-        Vault.shared.deleteAll(); Visitors.shared.deleteAll(); AskState.shared.removeKey(); faces = []; Prefs.setUp = false; Prefs.fails = 0; go(.welcome); changed()
+        Vault.shared.deleteAll(); Visitors.shared.deleteAll(); AskState.shared.removeKey(); faces = []; Prefs.setUp = false; Prefs.fails = 0; scene.photo = nil; go(.welcome); changed()
     }
 }
 
 // MARK: Pieces
 
+/// The one thing to do on a screen: white, as wide as the words.
 struct Big: ButtonStyle {
     @Environment(\.isEnabled) private var on
+    @State private var over = false
     func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(.system(size: 15, weight: .semibold)).foregroundStyle(.black).frame(width: 330, height: 48)
-            .background(Capsule().fill(LinearGradient(colors: [.white, Color(white: 0.8)], startPoint: .top, endPoint: .bottom)))
-            .opacity(on ? 1 : 0.35).scaleEffect(c.isPressed ? 0.97 : 1).animation(.small, value: c.isPressed)
+        c.label.font(.system(size: 15.5, weight: .semibold)).foregroundStyle(.black).frame(width: 388, height: 52)
+            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(over && on ? Color(red: 226 / 255, green: 227 / 255, blue: 230 / 255) : .white))
+            .opacity(on ? 1 : 0.45).scaleEffect(c.isPressed ? 0.965 : 1).animation(.small, value: c.isPressed).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }
     }
 }
 struct Quiet: ButtonStyle {
-    func makeBody(configuration c: Configuration) -> some View { c.label.font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(c.isPressed ? 0.35 : 0.6)).padding(8).contentShape(Rectangle()) }
-}
-
-/// Black glass with a silver edge, lit from above.
-struct Glass: ViewModifier {
-    var corner: CGFloat
-    func body(content: Content) -> some View {
-        content.background {
-            RoundedRectangle(cornerRadius: corner, style: .continuous).fill(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.07), .black], startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.1)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-        }
+    @State private var over = false
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.white.opacity(c.isPressed ? 0.4 : over ? 0.9 : 0.63)).frame(height: 30).contentShape(Rectangle()).onHover { over = $0 }
     }
 }
 
-/// The card at the top of every step: a sleeping or smiling face, your lit portrait, or a tick.
-struct Card: View {
-    @ObservedObject var s: Setup
-    var body: some View {
-        let live = s.step == .face, done = live && s.captured || s.step == .done, small = s.step == .main
-        let w: CGFloat = done ? 132 : small ? 84 : live ? 236 : 150, h: CGFloat = done ? 132 : small ? 84 : live ? 300 : 186, corner: CGFloat = done ? 66 : small ? 26 : live ? 60 : 44
-        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-        ZStack {
-            if live, !done {
-                if let p = s.picture {
-                    let side = Image(decorative: p, scale: 1).resizable().aspectRatio(contentMode: .fill).frame(width: w, height: h).saturation(0)
-                    side.brightness(-0.12).opacity(0.38)
-                    // The light grows from the middle to each side as the head turns.
-                    side.contrast(1.08).mask {
-                        HStack(spacing: 0) {
-                            LinearGradient(stops: Self.light(max(s.left, 0.16 * s.centre)), startPoint: .trailing, endPoint: .leading)
-                            LinearGradient(stops: Self.light(max(s.right, 0.16 * s.centre)), startPoint: .leading, endPoint: .trailing)
-                        }
-                    }
-                } else { LivingEyes(open: 0, smile: 0.2, colour: .white.opacity(0.7)).frame(width: 110, height: 110) }
-            } else if !done {
-                LivingEyes(open: s.step == .password ? 0 : 1, smile: s.problem != nil ? -0.6 : s.step == .password ? 0.3 : 1, colour: .white.opacity(0.92)).frame(width: small ? 62 : 104, height: small ? 62 : 104)
-            }
-        }
-        .frame(width: w, height: h).clipShape(shape).modifier(Glass(corner: corner))
-        // It fills from the edge inwards while it folds up, and then gets its tick.
-        .overlay { shape.strokeBorder(.white, lineWidth: done ? 68 : 0).opacity(done ? 1 : 0) }
-        .overlay { Tick(part: done ? 1 : 0).stroke(.black, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round)).animation(.easeOut(duration: 0.26).delay(done ? 0.3 : 0), value: done).opacity(done ? 1 : 0) }
-        // Turning the head fills the ring, down both sides from the top. Nothing else does, so it's never ahead of the person.
-        .overlay {
-            if live {
-                ZStack {
-                    Rim(corner: corner + 11).stroke(.white.opacity(0.18), lineWidth: 2)
-                    Rim(corner: corner + 11, back: true).stroke(.white.opacity(0.18), lineWidth: 2)
-                    Rim(corner: corner + 11, back: true).trim(from: 0, to: s.left).stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round)).opacity(s.left > 0.01 ? 1 : 0)
-                    Rim(corner: corner + 11).trim(from: 0, to: s.right).stroke(.white, style: StrokeStyle(lineWidth: 3, lineCap: .round)).opacity(s.right > 0.01 ? 1 : 0)
-                }
-                .padding(done ? 0 : -11).opacity(done ? 0 : 1)
-            }
-        }
-        .rotation3DEffect(.degrees(live ? s.turn * -13 : 0), axis: (0, 1, 0), perspective: 0.5)
-        .shadow(color: .white.opacity(done ? 0.35 : 0.08), radius: done ? 34 : 50)
-        .animation(.open, value: done).animation(.open, value: s.step)
-    }
-    private static func light(_ v: Double) -> [Gradient.Stop] {
-        let a = max(0.001, min(1, v * 1.15))
-        return [.init(color: .white, location: 0), .init(color: .white, location: max(0, a - 0.18)), .init(color: v >= 1 ? .white : .clear, location: a), .init(color: v >= 1 ? .white : .clear, location: 1)]
-    }
-}
-
-/// Half the way round a rounded card, from the top in the middle to the bottom in the middle, clockwise or back.
-struct Rim: Shape {
-    var corner: CGFloat, back = false
-    var animatableData: CGFloat { get { corner } set { corner = newValue } }
-    func path(in r: CGRect) -> Path {
-        let c = min(corner, min(r.width, r.height) / 2), s: CGFloat = back ? -1 : 1, edge = r.midX + s * r.width / 2
-        var p = Path()
-        p.move(to: CGPoint(x: r.midX, y: r.minY))
-        p.addArc(tangent1End: CGPoint(x: edge, y: r.minY), tangent2End: CGPoint(x: edge, y: r.midY), radius: c)
-        p.addArc(tangent1End: CGPoint(x: edge, y: r.maxY), tangent2End: CGPoint(x: r.midX, y: r.maxY), radius: c)
-        p.addLine(to: CGPoint(x: r.midX, y: r.maxY))
-        return p
-    }
+/// A flat sheet on the landscape, without edges or shine of its own.
+struct Sheet: ViewModifier {
+    var lift = 0.1
+    func body(content: Content) -> some View { content.background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.white.opacity(lift))) }
 }
 
 struct MainWindow: View {
@@ -219,41 +252,56 @@ struct MainWindow: View {
     @FocusState private var typing: Bool
 
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [Color(white: 0.09), .black], startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [.white.opacity(0.07), .clear], center: UnitPoint(x: 0.5, y: 0.25), startRadius: 0, endRadius: 300)
-            if s.step == .main { MainPage(s: s).transition(.opacity) } else if s.step == .visitors { VisitorsPage(s: s).transition(.opacity) } else if s.step == .look { LookPage(s: s).transition(.opacity) } else if case .options(let p) = s.step { OptionsPage(s: s, part: p).transition(.opacity) } else if s.step == .tour { Tour(s: s).transition(.opacity) } else { steps.transition(.opacity) }
-        }
-        .frame(width: 460, height: 680).foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea()
-    }
-
-    private func words(_ t: String, _ d: String) -> some View {
-        VStack(spacing: 9) {
-            Text(t).font(.system(size: 26, weight: .semibold)).tracking(-0.4)
-            Text(d).font(.system(size: 14.5)).foregroundStyle(Color.dim).multilineTextAlignment(.center).lineSpacing(2.5).frame(width: 360).fixedSize(horizontal: false, vertical: true)
-        }.id(t).transition(.opacity)
-    }
-
-    private var steps: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            Card(s: s).frame(height: 310)
-            Spacer().frame(height: 26)
-            switch s.step {
-            case .welcome where !Edition.face: words("Meet your notch", "Music, controls, copies, files and a timer, at the top of your screen. Point at the notch to open it.")
-            case .welcome: words("Unlock with a glance", "Your camera learns your face in a few seconds. It's kept as numbers on this Mac and never leaves it.")
-            case .camera: words("Let it see you", "macOS asks once whether FaceNotch may use the camera.")
-            case .face: words(s.title, s.hint.isEmpty ? " " : s.hint)
-            case .password: words("Your password, just once", "FaceNotch types it at the lock screen for you. It's stored encrypted with a key that only this Mac has.")
-            case .typing: words("Let it unlock your Mac", s.asked ? permissionHelp : "To type your password at the lock screen, macOS has to allow FaceNotch to control this Mac. It uses this only for the lock screen.")
-            case .done: words("You're all set", "Lock your Mac and look at the camera. A good photo or a video of you could still fool it, so think of it as a convenience.")
-            case .main, .visitors, .look, .options, .tour: EmptyView()
+        ZStack(alignment: .bottomLeading) {
+            LandscapeView(scene: s.scene, live: s.step == .face || s.step == .test)
+            Group {
+                switch s.step {
+                case .main: MainPage(s: s)
+                case .visitors: VisitorsPage(s: s)
+                case .look: LookPage(s: s)
+                case .options(let p): OptionsPage(s: s, part: p)
+                case .tour: Tour(s: s)
+                default: words
+                }
             }
-            if let p = s.problem { Text(p).font(.system(size: 13, weight: .medium)).foregroundStyle(Color(red: 1, green: 0.42, blue: 0.38)).multilineTextAlignment(.center).frame(width: 340).padding(.top, 12) }
-            Spacer(minLength: 0)
-            buttons.frame(height: 150, alignment: .bottom)
-        }.padding(.bottom, 26).padding(.top, 34)
+            .id(String(describing: s.step)).transition(.asymmetric(insertion: .identity, removal: .opacity.combined(with: .offset(y: -8)).animation(.easeOut(duration: 0.15))))
+        }
+        .frame(width: Landscape.size.width, height: Landscape.size.height).coordinateSpace(name: "window")
+        .onPreferenceChange(Floor.self) { [scene = s.scene] y in if y != 0 { scene.floor = Double(y) } }
+        // The eyes follow the pointer, and the landscape shifts a little with it.
+        .onContinuousHover { p in
+            if s.step == .password { return }
+            if case .active(let at) = p { s.scene.eyes = CGVector(dx: min(1, max(-1, (at.x - 230) / 220)), dy: min(1, max(-1, (at.y - 237) / 300))) } else { s.scene.eyes = .zero }
+        }
+        .foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea()
     }
+
+    private var live: Bool { s.step == .face || s.step == .test }
+
+    private var said: (String, String) {
+        switch s.step {
+        case .welcome where !Edition.face: return ("Meet your notch", "Music, controls, copies, files and a timer, at the top of your screen. Point at the notch to open it.")
+        case .welcome: return ("Your face opens this Mac", "It takes about a minute to set up. What your camera learns stays on this Mac.")
+        case .camera: return ("Let it see you", "macOS asks once whether FaceNotch may use the camera.")
+        case .password: return ("Your password, just once", s.checking ? "Checking with macOS" : "FaceNotch types it at the lock screen for you. It's stored encrypted, with a key that only this Mac has.")
+        case .typing: return ("Let it unlock your Mac", s.asked ? permissionHelp : "To type your password at the lock screen, macOS has to allow FaceNotch to control this Mac. It uses this only for the lock screen.")
+        case .done: return ("You're all set", "Lock your Mac and look at the camera. It's a convenience: a good photo or video of you could still fool it.")
+        default: return (s.title, s.hint)
+        }
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(said.0).font(.system(size: 30, weight: .semibold)).tracking(-0.6).foregroundStyle(s.wrong ? Self.red : .white).id(said.0).transition(.blurReplace)
+                let detail = s.problem ?? said.1
+                Text(detail.isEmpty ? " " : detail).font(.system(size: 15)).lineSpacing(4).foregroundStyle(s.problem == nil ? Color.white.opacity(0.8) : Self.red).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: live ? 44 : 0, alignment: .topLeading).id(detail).transition(.blurReplace)
+            }.arrives(0).floor()
+            VStack(alignment: .leading, spacing: 10) { buttons }.frame(minHeight: live ? 30 : 0, alignment: .leading)
+        }.padding(.horizontal, 36).padding(.bottom, 30).frame(maxWidth: .infinity, alignment: .leading)
+    }
+    static let red = Color(red: 1, green: 122 / 255, blue: 114 / 255)
 
     private var permissionHelp: String {
         Typist.newPage
@@ -262,29 +310,36 @@ struct MainWindow: View {
     }
 
     @ViewBuilder private var buttons: some View {
-        VStack(spacing: 6) {
-            switch s.step {
-            case .welcome where !Edition.face:
-                Button("Start") { Prefs.finish(); s.go(.main); s.changed() }.buttonStyle(Big()).keyboardShortcut(.defaultAction)
-            case .welcome:
-                Button("Set up my face") { s.next() }.buttonStyle(Big()).keyboardShortcut(.defaultAction)
-                Button("Only use the notch") { Prefs.finish(); Prefs.face = false; s.go(.main); s.changed() }.buttonStyle(Quiet())
-            case .camera: Button("Continue") { s.askCamera() }.buttonStyle(Big()).keyboardShortcut(.defaultAction)
-            case .face: if !s.captured { Button("Cancel") { s.leaveCamera() }.buttonStyle(Quiet()) }
-            case .password:
-                SecureField("", text: $password, prompt: Text("Mac password").foregroundColor(.white.opacity(0.35))).textFieldStyle(.plain).font(.system(size: 15)).padding(.horizontal, 20)
-                    .frame(width: 330, height: 48).modifier(Glass(corner: 24)).focused($typing).onAppear { typing = true }.onSubmit(send)
-                Button(s.checking ? "Checking" : "Continue", action: send).buttonStyle(Big()).disabled(password.isEmpty || s.checking).padding(.top, 6)
-                Button(Prefs.setUp ? "Cancel" : "Not now") { password = ""; s.leaveCamera() }.buttonStyle(Quiet())
-            case .typing:
-                Button(s.asked ? "Open the settings again" : "Open the settings") { s.askTyping() }.buttonStyle(Big())
+        switch s.step {
+        case .welcome where !Edition.face:
+            Button("Start") { Prefs.finish(); s.go(.main); s.changed() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
+        case .welcome:
+            Button("Start") { s.next() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
+            Button("Only use the notch") { Prefs.finish(); Prefs.face = false; s.go(.main); s.changed() }.buttonStyle(Quiet()).arrives(2)
+        case .camera: Button("Continue") { s.askCamera() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
+        case .face, .test:
+            if s.problem != nil { Button("Try again") { if s.step == .face { s.learn() } else { s.test(home: s.trying) } }.buttonStyle(Big()).keyboardShortcut(.defaultAction) }
+            HStack(spacing: 22) {
+                if s.step == .test, s.stuck, !s.trying { Button("Learn my face again") { s.again() }.buttonStyle(Quiet()) }
+                Button(s.step == .face ? "Cancel" : s.trying ? "Back" : "Skip") { if s.step == .face || s.trying { s.leaveCamera() } else { s.skipTest() } }.buttonStyle(Quiet())
+            }.opacity(s.captured ? 0 : 1).disabled(s.captured).arrives(1)
+        case .password:
+            SecureField("", text: $password, prompt: Text("Mac password").foregroundColor(.white.opacity(0.4))).textFieldStyle(.plain).font(.system(size: 15.5)).padding(.horizontal, 16).frame(width: 388, height: 52).modifier(Sheet(lift: 0.13))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white, lineWidth: 1.5).opacity(typing ? 1 : 0)).focused($typing).onAppear { typing = true }.onSubmit(send)
+                // It closes its eyes while the password is typed.
+                .onChange(of: password) { _, p in s.scene.open = p.isEmpty ? 1 : 0 }.arrives(1)
+            Button("Continue", action: send).buttonStyle(Big()).disabled(password.isEmpty || s.checking).arrives(2)
+            Button(Prefs.setUp ? "Cancel" : "Not now") { password = ""; s.leaveCamera() }.buttonStyle(Quiet()).arrives(3)
+        case .typing:
+            Button(s.asked ? "Open the settings again" : "Open the settings") { s.askTyping() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
+            HStack(spacing: 22) {
                 if s.asked { Button("I've allowed it, start again") { App.restart() }.buttonStyle(Quiet()) }
                 Button("Later") { Prefs.finish(); s.go(.main); s.changed() }.buttonStyle(Quiet())
-            case .done:
-                Button("Lock now and try it") { s.go(.main); Unlocker.lockNow() }.buttonStyle(Big()).keyboardShortcut(.defaultAction)
-                Button("Done") { s.go(.main) }.buttonStyle(Quiet())
-            case .main, .visitors, .look, .options, .tour: EmptyView()
-            }
+            }.arrives(2)
+        case .done:
+            Button("Lock now and try it") { s.go(.main); Unlocker.lockNow() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
+            Button("Done") { s.go(.main) }.buttonStyle(Quiet()).arrives(2)
+        case .main, .visitors, .look, .options, .tour: EmptyView()
         }
     }
     private func send() { guard !password.isEmpty, !s.checking else { return }; let p = password; password = ""; s.save(p) }
@@ -314,16 +369,20 @@ struct MainPage: View, Rows {
     @ObservedObject private var newest = Updates.shared
     @ObservedObject private var weather = Weather.shared
 
+    /// The words the small face sits on.
+    private func head(_ t: String, _ d: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(t).font(.system(size: 30, weight: .semibold)).tracking(-0.6).id(t).transition(.blurReplace)
+            Text(d).font(.system(size: 15)).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true).id(d).transition(.blurReplace)
+        }.frame(maxWidth: .infinity, alignment: .leading).floor().arrives(0)
+    }
+
     private var missing: String? { _ = s.allowed; return face ? Unlocker.missing : "Switched off" }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                Card(s: s).padding(.top, 44)
-                if Edition.face { faceUnlock } else {
-                    Text("FaceNotch").font(.system(size: 24, weight: .semibold)).tracking(-0.4).padding(.top, 14)
-                    Text("Point at the notch to open it.").font(.system(size: 13.5)).foregroundStyle(Color.dim).padding(.top, 4)
-                }
+            VStack(alignment: .leading, spacing: 0) {
+                if Edition.face { faceUnlock } else { head("FaceNotch", "Point at the notch to open it.") }
                 group {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) { Text("Profile"); Text("Keeps the settings below").font(.system(size: 11.5)).foregroundStyle(Color.dim) }
@@ -359,13 +418,13 @@ struct MainPage: View, Rows {
                         else { small("Look now") { looking = true; newest.look { ok in looking = false; if newest.found == nil { s.say(ok ? "You have the newest" : "No connection right now", !ok) } } } }
                     }.frame(height: 46)
                 }
-                HStack(spacing: 14) {
+                HStack(spacing: 18) {
                     Button(copied ? "Copied" : "Copy log") { let b = NSPasteboard.general; b.clearContents(); b.setString(Log.text, forType: .string); copied = true }.buttonStyle(Quiet())
                     Button("Credits") { if let u = Bundle.main.url(forResource: "Credits", withExtension: "txt") { NSWorkspace.shared.open(u) } }.buttonStyle(Quiet())
                     if Edition.face || AskState.kept { Button(Edition.face ? "Delete my data" : "Delete my API key") { sure = true }.buttonStyle(Quiet()) }
                     Button("Quit") { NSApp.terminate(nil) }.buttonStyle(Quiet())
-                }.padding(.vertical, 14)
-            }.frame(maxWidth: .infinity)
+                }.padding(.vertical, 16)
+            }.frame(width: 388).padding(.top, 206).frame(maxWidth: .infinity)
         }
         .scrollIndicators(.never)
         .confirmationDialog(Edition.face ? "Delete your face and the stored password?" : "Delete your API key?", isPresented: $sure) { Button("Delete", role: .destructive) { s.deleteAll() } } message: { Text(!Edition.face ? "It's the only secret kept here. Your settings stay." : Edition.ai ? "The pictures of who tried to get in and your API key go too." : "The pictures of who tried to get in go too.") }
@@ -394,15 +453,15 @@ struct MainPage: View, Rows {
     private func told(_ wrong: String?) { if let wrong { s.say(wrong, true) } else { town = ""; s.say("Weather for \(weather.spot?.name ?? "")", false) } }
 
     @ViewBuilder private var faceUnlock: some View {
-        Text(missing == nil ? "Face unlock is on" : face ? "Almost there" : "Face unlock is off").font(.system(size: 24, weight: .semibold)).tracking(-0.4).padding(.top, 14)
-        Text(missing == nil ? visitors == 0 ? "Just look at the camera when your Mac is locked." : visitors == 1 ? "Someone else tried to get in." : "Someone else tried to get in \(visitors) times." : face ? missing! : "The notch works without it.").font(.system(size: 13.5)).foregroundStyle(Color.dim).padding(.top, 4)
+        head(missing == nil ? "Face unlock is on" : face ? "Almost there" : "Face unlock is off",
+             missing == nil ? visitors == 0 ? "Just look at the camera when your Mac is locked." : visitors == 1 ? "Someone else tried to get in." : "Someone else tried to get in \(visitors) times." : face ? missing! + "." : "The notch works without it.")
         Group {
             if face, missing != nil { Button("Finish the setup") { s.next() }.buttonStyle(Big()) }
             else if face { Button("Lock now and try it") { Unlocker.lockNow() }.buttonStyle(Big()) }
-        }.padding(.top, 18)
+        }.padding(.top, 20).arrives(1)
 
         group {
-            toggle("Unlock with my face", nil, $face) { Prefs.face = $0; s.changed() }
+            toggle("Unlock with my face", nil, $face) { Prefs.face = $0; s.paint(); if $0 { s.scene.jump() }; s.changed() }
             line
             toggle("Stricter photo check", "Harder to fool with a picture, but slower in poor light", $careful) { Prefs.careful = $0 }
         }
@@ -410,6 +469,7 @@ struct MainPage: View, Rows {
             group {
                 ForEach(s.faces) { f in FaceRow(s: s, f: f); line }
                 if s.faces.count < 5 { row("Add a face", "plus") { s.addFace() }; line }
+                if !s.faces.isEmpty { row("Try it here", "chevron.right") { s.test(home: true) }; line }
                 row("Change password", "chevron.right") { s.changePassword() }
                 line
                 row("Who tried to get in", "chevron.right", visitors) { s.go(.visitors) }

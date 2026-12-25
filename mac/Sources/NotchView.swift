@@ -188,10 +188,10 @@ struct ClosedView: View {
                 if real {
                     if song {
                         // The cover and the bars sit at the outer ends, like in the Dynamic Island.
-                        HStack(spacing: 0) { left.frame(maxWidth: .infinity, alignment: .leading); gap; right.frame(maxWidth: .infinity, alignment: .trailing) }.padding(.horizontal, 12)
+                        HStack(spacing: 0) { left.padding(.leading, 12).frame(width: state.wing, alignment: .leading); gap; right.padding(.trailing, 12).frame(width: state.wing, alignment: .trailing) }
                     } else {
                         // Each side sits in the middle of its wing, so the space left and right of it is the same.
-                        HStack(spacing: 0) { left.frame(maxWidth: .infinity); gap; right.frame(maxWidth: .infinity) }
+                        HStack(spacing: 0) { left.padding(.horizontal, 6).frame(width: state.wing); gap; right.padding(.horizontal, 6).frame(width: state.wing) }.minimumScaleFactor(0.7)
                     }
                 } else {
                     // The same gap on both sides of the time, however long the date is.
@@ -228,26 +228,32 @@ struct ClosedView: View {
     }
     @ViewBuilder private func mark(_ s: NotchState.Sign) -> some View { SignOf(sign: s, state: state) }
 
+    /// One side of the notch. Beside a real one it has a fixed width, so nothing can get behind the camera.
+    private struct Beside: ViewModifier {
+        var width: CGFloat?
+        func body(content: Content) -> some View { if let width { content.frame(width: width) } else { content.frame(maxWidth: .infinity) } }
+    }
+    private var beside: Beside { Beside(width: state.place.real ? state.wing : nil) }
     @ViewBuilder private func pop(_ p: Pop) -> some View {
         if p.kind == .card { card(p) } else {
             HStack(spacing: 0) {
                 switch p.kind {
                 case .plain, .card:
-                    HStack(spacing: 6) { Image(systemName: p.symbol).foregroundStyle(p.tint); Text(p.left).truncationMode(.tail) }.padding(.horizontal, 8).frame(maxWidth: .infinity)
+                    HStack(spacing: 6) { Image(systemName: p.symbol).foregroundStyle(p.tint); Text(p.left).truncationMode(.tail) }.padding(.horizontal, 8).modifier(beside)
                     gap
-                    Text(p.right).monospacedDigit().foregroundStyle(p.tint).frame(maxWidth: .infinity)
+                    Text(p.right).monospacedDigit().foregroundStyle(p.tint).modifier(beside)
                 case .level(let v):
-                    HStack(spacing: 6) { Image(systemName: p.symbol).contentTransition(.symbolEffect(.replace)); Text(p.left) }.frame(maxWidth: .infinity)
+                    HStack(spacing: 6) { Image(systemName: p.symbol).contentTransition(.symbolEffect(.replace)); Text(p.left) }.modifier(beside)
                     gap
-                    ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.2)); Capsule().fill(state.style.tint).frame(width: 62 * max(0, min(1, v))) }.frame(width: 62, height: 5).frame(maxWidth: .infinity)
+                    ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.2)); Capsule().fill(state.style.tint).frame(width: 62 * max(0, min(1, v))) }.frame(width: 62, height: 5).modifier(beside)
                 case .done, .wrong:
-                    SignMark(bad: p.kind == .wrong, swatch: p.swatch).frame(maxWidth: .infinity)
+                    SignMark(bad: p.kind == .wrong, swatch: p.swatch).modifier(beside)
                     gap
-                    Text(p.right).frame(maxWidth: .infinity)
+                    Text(p.right).modifier(beside)
                 case .song:
-                    HStack(spacing: 7) { Cover(image: music.cover, size: 20, corner: 5); Glide(text: p.left, size: 12.5) }.padding(.leading, 12).padding(.trailing, 8).frame(maxWidth: .infinity)
+                    HStack(spacing: 7) { Cover(image: music.cover, size: 20, corner: 5); Glide(text: p.left, size: 12.5) }.padding(.leading, 12).padding(.trailing, 8).modifier(beside)
                     gap
-                    Text(p.right).foregroundStyle(.white.opacity(0.7)).truncationMode(.tail).padding(.leading, 8).padding(.trailing, 12).frame(maxWidth: .infinity)
+                    Text(p.right).foregroundStyle(.white.opacity(0.7)).truncationMode(.tail).padding(.leading, 8).padding(.trailing, 12).modifier(beside)
                 }
             }
         }
@@ -388,42 +394,47 @@ struct OpenView: View {
         .fontDesign(nil).fontWidth(nil)
     }
 
-    /// With so many tabs, the battery makes room for the name of one.
-    private var crowded: Bool { state.place.real && state.tabs.count > NotchState.beside + 2 }
-
     var body: some View {
-        let tabs = state.tabs, first = state.place.real ? min(NotchState.beside, tabs.count) : tabs.count
+        let real = state.place.real, tabs = state.tabs, first = real ? min(NotchState.beside, tabs.count) : tabs.count, rest = tabs.dropFirst(first)
+        let named = over ?? state.named, recorded = Letters.wide("88:88", 11.5, .semibold) + 5, news = Letters.wide("Update", 11.5, .semibold) + 4
+        // What has to be read takes the place of the tabs for a moment, if there's no room next to them.
+        let words = state.mark.flatMap { $0.bad || $0.says ? $0.words : nil }.map { Letters.wide($0, 12, .semibold) }
+        let covers = real && (words ?? 0) > state.side - 29 * CGFloat(rest.count + 1)
+        // What's left beside the tabs and the gear. The least important makes room first: the words, then the battery.
+        let free = real ? state.side - 29 * CGFloat(rest.count + 1) - (named.map { rest.contains($0) ? NotchState.wide($0) : 0 } ?? 0) : named == nil ? 1000 : 60
+        let offers = updates.found != nil && state.mark == nil && !state.taping && page != .update
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                HStack(spacing: 0) { ForEach(tabs.prefix(first)) { tab($0) }; Spacer(minLength: 0) }
+                // Both sides have a fixed width, so whatever is on them, neither can push the other behind the camera.
+                HStack(spacing: 0) { ForEach(tabs.prefix(first)) { tab($0) }; Spacer(minLength: 0) }.frame(width: real ? state.side : nil)
                 if state.place.real { Color.clear.frame(width: state.inner.width, height: 1) }
                 HStack(spacing: 0) {
-                ForEach(tabs.dropFirst(first)) { tab($0) }
+                if !covers { ForEach(rest) { tab($0) } }
                 Spacer(minLength: 0)
                 if state.taping {
                     Button { state.tool(.record) } label: {
                         TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 1)) { t in
-                            HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(Color.alarm).frame(width: 8, height: 8); if over == nil { Text(Recorder.text(recorder.since, t.date)).font(Letters.face(11.5, .semibold)).monospacedDigit() } }
+                            HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(Color.alarm).frame(width: 8, height: 8); if free >= 31 + recorded { Text(Recorder.text(recorder.since, t.date)).font(Letters.face(11.5, .semibold)).monospacedDigit() } }
                                 .padding(.horizontal, 9).frame(height: 22).background(Capsule().fill(.white.opacity(0.14)))
                         }
                     }.buttonStyle(Press()).help("Stop the recording").padding(.trailing, 5)
                 }
                 // After Later, the update waits here.
-                if updates.found != nil, state.mark == nil, !state.taping, page != .update {
+                if offers {
                     Button { state.page = .update } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.down.circle.fill").font(.system(size: 13, weight: .medium))
-                            if page == .home, over == nil { Text("Update").font(Letters.face(11.5, .semibold)).fixedSize() }
+                            if page == .home, free >= 31 + news { Text("Update").font(Letters.face(11.5, .semibold)).fixedSize() }
                         }.foregroundStyle(state.style.tint).padding(.horizontal, 7).frame(height: 24)
                     }.buttonStyle(Press()).help("Version \(updates.found?.version ?? "") is here")
                 }
                 // What went wrong needs words, a tick doesn't.
                 if let m = state.mark, m.bad || m.says { Text(m.words).font(Letters.face(12, .semibold)).lineLimit(1).transition(.opacity) }
-                else if let p = battery.power, !state.taping, over == nil || !crowded { BatteryMark(power: p) }
+                else if let p = battery.power, !state.taping, free >= (offers ? 31 + (page == .home && free >= 31 + news ? news : 0) : 0) + 28 { BatteryMark(power: p) }
                 if let m = state.mark { SignMark(bad: m.bad, swatch: m.swatch).id(m.id).frame(width: 29, height: 24).transition(.opacity) }
                 else { Button { state.openSettings() } label: { Image(systemName: "gearshape").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color.dim).frame(width: 29, height: 24) }
                     .buttonStyle(Press()).help("Settings") }
-                }.frame(maxWidth: state.place.real ? .infinity : nil)
+                }.frame(width: real ? state.side : nil)
             }
             .padding(.horizontal, 16).frame(height: max(30, state.inner.height)).padding(.top, 2)
             Group {
