@@ -238,6 +238,9 @@ enum Prefs {
     static var micKeys: Bool { get { d.bool(forKey: "micKeys") } set { d.set(newValue, forKey: "micKeys") } }
     /// The profiles follow the app in use.
     static var followApps: Bool { get { d.bool(forKey: "followApps") } set { d.set(newValue, forKey: "followApps") } }
+    /// The version that ran last, and the one that was there before the last update.
+    static var known: String? { get { d.string(forKey: "known") } set { d.set(newValue, forKey: "known") } }
+    static var since: String { get { d.string(forKey: "since") ?? "1.5" } set { d.set(newValue, forKey: "since") } }
     static var toured: Bool { get { d.bool(forKey: "toured") } set { d.set(newValue, forKey: "toured") } }
     /// How a picked color is copied: HEX, RGB or HSL.
     static var colorAs: Int { get { d.integer(forKey: "colorAs") } set { d.set(newValue, forKey: "colorAs") } }

@@ -17,7 +17,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         // Two at once would type the password twice.
         let mine = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").filter { $0 != .current }
         let updated = CommandLine.arguments.contains("--updated")
-        if !updated, !CommandLine.arguments.contains("--again"), let other = mine.first {
+        if !updated, !CommandLine.arguments.contains("--again"), !CommandLine.arguments.contains("--quiet"), let other = mine.first {
             if other.isFinishedLaunching, other.bundleURL?.path == Bundle.main.bundlePath { other.activate(); NSApp.terminate(nil); return }
             // One that never got past its first question, or a copy that lies somewhere else, makes way. Up to version 1.4
             // that question could be hidden, and then no other copy started until the Mac was restarted.
@@ -40,7 +40,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         Updates.shared.offer = { [weak self] in if Edition.notch { self?.notch.offer() } else if !Typist.isLocked { self?.open() } }
         Updates.shared.failed = { [weak self] w in if Edition.notch { self?.notch.failed(w) } }
         Updates.shared.start()
-        if updated { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.notch.state.did("Now version \(Updates.mine)") } }
+        let before = Lesson.before(Updates.mine, known: Prefs.known, used: Prefs.setUp && (Prefs.toured || !Edition.notch))
+        Prefs.known = Updates.mine
+        if let before { Prefs.since = before; Prefs.toured = true }
+        if before != nil, !notch.state.news.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.tellNews() } }
+        else if updated { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.notch.state.did("Now version \(Updates.mine)") } }
         // Only in the edition where the AI parts can be switched on and off.
         notch.state.agents.switched = { [weak self] in
             guard let self else { return }
@@ -51,7 +55,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
         if Edition.notch { notch.tools.shortcuts(); notch.state.modes.start(); notch.state.mixer.start() }
         Visitors.shared.tidy()
-        if !Prefs.setUp || Edition.notch && !Prefs.toured || CommandLine.arguments.contains("--again") { open() }
+        if !Prefs.setUp || CommandLine.arguments.contains("--again") { open() } else if Edition.notch, !Prefs.toured { showAround() }
     }
 
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { if moving != nil { askToMove() } else { open() }; return true }
@@ -79,9 +83,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         a.submenu = app; e.submenu = edit; main.addItem(a); main.addItem(e)
         NSApp.mainMenu = main
 
+        // A new icon goes to the left end of the bar, which on a full bar is behind the camera. This one starts at the right end, beside the clock.
+        let place = "NSStatusItem Preferred Position FaceNotch"
+        if UserDefaults.standard.object(forKey: place) == nil { UserDefaults.standard.set(1, forKey: place) }
         let i = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        i.button?.image = NSImage(systemSymbolName: "face.smiling", accessibilityDescription: "FaceNotch")
-        i.menu = NSMenu()
+        i.autosaveName = "FaceNotch"
+        i.button?.image = Self.mark(); i.button?.toolTip = "FaceNotch"
+        i.menu = NSMenu(); i.menu?.delegate = self
         item = i
         showIcon(); fillMenu()
     }
@@ -101,14 +109,82 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         return false
     }
 
+    /// The app's face in the menu bar's own color.
+    static func mark(_ side: CGFloat = 18) -> NSImage {
+        let i = NSImage(size: NSSize(width: side, height: side), flipped: true) { r in
+            let u = side / 18
+            NSColor.black.setFill(); NSColor.black.setStroke()
+            NSBezierPath(roundedRect: r.insetBy(dx: 1 * u, dy: 1 * u), xRadius: 4.4 * u, yRadius: 4.4 * u).fill()
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            let p = NSBezierPath()
+            p.lineCapStyle = .round; p.lineWidth = 1.7 * u
+            for x in [6.0, 12.0] { p.move(to: NSPoint(x: x * u, y: 5.8 * u)); p.line(to: NSPoint(x: x * u, y: 8.2 * u)) }
+            p.move(to: NSPoint(x: 6 * u, y: 11.6 * u)); p.curve(to: NSPoint(x: 12 * u, y: 11.6 * u), controlPoint1: NSPoint(x: 7.6 * u, y: 13.7 * u), controlPoint2: NSPoint(x: 10.4 * u, y: 13.7 * u))
+            p.stroke()
+            return true
+        }
+        i.isTemplate = true; i.accessibilityDescription = "FaceNotch"
+        return i
+    }
+
+    /// What's ticked and what's possible changes, so it's made anew each time it opens.
+    func menuNeedsUpdate(_ m: NSMenu) { if m === item?.menu { fillMenu() } }
+    /// The same as by the clock on Windows, in the same order.
     private func fillMenu() {
         guard let m = item?.menu else { return }
-        m.removeAllItems()
-        func add(_ t: String, _ s: Selector, _ key: String = "") { let x = NSMenuItem(title: t, action: s, keyEquivalent: key); x.keyEquivalentModifierMask = [.control, .option]; x.target = self; m.addItem(x) }
-        if !Edition.notch { add("Face unlock", #selector(open)); add("Lock Mac", #selector(lock)); m.addItem(.separator()); add("Quit", #selector(quit)); return }
-        add("Open the notch", #selector(openNotch), "n"); add("Search", #selector(search), "k"); add("Copies", #selector(copies), "v"); add("Hide or show the notch", #selector(hideNotch), "h"); m.addItem(.separator())
-        add("Settings of the notch", #selector(settings)); add(Edition.face ? "Face unlock" : "Open FaceNotch", #selector(open)); add("Lock Mac", #selector(lock)); m.addItem(.separator())
-        add("Record the screen, or stop", #selector(record), "r"); add("Copy text from the screen", #selector(grab), "t"); add("Pick a color", #selector(pick), "c"); if Edition.ai { add("Ask Claude", #selector(ask), "a") }; m.addItem(.separator()); add("Quit", #selector(quit))
+        m.removeAllItems(); m.autoenablesItems = false
+        func add(_ t: String, _ s: Selector, _ key: String = "", to: NSMenu? = nil, tag: Int = 0, on: Bool = false, off: Bool = false) {
+            let x = NSMenuItem(title: t, action: s, keyEquivalent: key)
+            x.keyEquivalentModifierMask = [.control, .option]; x.target = self; x.tag = tag; x.state = on ? .on : .off; x.isEnabled = !off
+            (to ?? m).addItem(x)
+        }
+        func more(_ t: String, _ names: [String], _ now: Int, _ s: Selector) {
+            let x = NSMenuItem(title: t, action: nil, keyEquivalent: ""), sub = NSMenu(title: t)
+            sub.autoenablesItems = false
+            for (i, n) in names.enumerated() { add(n, s, to: sub, tag: i, on: i == now) }
+            x.submenu = sub; m.addItem(x)
+        }
+        add("FaceNotch \(Updates.mine)", #selector(open), off: true); m.addItem(.separator())
+        if Edition.notch {
+            let s = notch.state
+            add("Open the notch", #selector(openNotch), Prefs.openKeys ? "n" : "")
+            if s.tabs.contains(.search) { add(Edition.ai && Prefs.quickAsk ? "Search or ask Claude" : "Search", #selector(search), Prefs.openKeys ? "k" : "") }
+            if s.tabs.contains(.copies) { add("Copies", #selector(copies), Prefs.copyKeys ? "v" : "") }
+            add(s.hidden ? "Bring the notch back" : "Tuck the notch away", #selector(hideNotch), Prefs.openKeys ? "h" : ""); m.addItem(.separator())
+            add("Copy text from the screen", #selector(grab), Prefs.wordKeys ? "t" : ""); add("Pick a color", #selector(pick), Prefs.colorKeys ? "c" : "")
+            add(s.taping ? "Stop recording" : "Record the screen", #selector(record), Prefs.tapeKeys ? "r" : "")
+            more("Profile", Profile.all.map { $0.1 }, Modes.shared.active, #selector(profile(_:))); m.addItem(.separator())
+            add("Settings", #selector(settings))
+        }
+        if Edition.face { add("Face unlock\u{2026}", #selector(open)); add("Lock Mac", #selector(lock)) } else { add("Open FaceNotch\u{2026}", #selector(open)) }
+        if Prefs.setUp { add("Walkthrough", #selector(walkthrough)) }
+        if Edition.notch {
+            more("Screen", ["Main screen", "Second screen", "All screens", "The one with the pointer"], Prefs.screen, #selector(screen(_:)))
+            more("Place", ["Middle", "Left", "Right"], Modes.shared.style.spot, #selector(place(_:)))
+        }
+        add("Open when I sign in", #selector(signIn), on: SMAppService.mainApp.status == .enabled)
+        add(Updates.shared.found.map { "Update to \($0.version)" } ?? "Look for updates", #selector(update), off: Updates.shared.part != nil); m.addItem(.separator())
+        add("Restart", #selector(again)); add("Quit", #selector(quit))
+    }
+    @objc private func profile(_ i: NSMenuItem) { withAnimation(.small) { Modes.shared.choose(i.tag) } }
+    @objc private func screen(_ i: NSMenuItem) { Prefs.screen = i.tag; changed() }
+    @objc private func place(_ i: NSMenuItem) { Modes.shared.style.spot = i.tag; changed() }
+    @objc private func again() { App.restart(with: "--quiet") }
+    @objc private func walkthrough() {
+        if Edition.notch { notch.walk(Lesson.all(notch.state.tabs)) } else { open(); setup?.tour(Lesson.all([])) }
+    }
+    @objc private func signIn() {
+        let s = SMAppService.mainApp
+        do { if s.status == .enabled { try s.unregister() } else { try s.register() } } catch { SMAppService.openSystemSettingsLoginItems() }
+    }
+    @objc private func update() {
+        let u = Updates.shared
+        if u.found != nil { if Edition.notch { notch.offer() } else { open() }; u.go(); return }
+        u.look { [weak self] ok in
+            guard let self, !ok || u.found == nil else { return }
+            let t = ok ? "You have the newest version" : "Can't reach GitHub"
+            if Edition.notch { self.notch.state.did(t, bad: !ok) } else { self.open(); self.setup?.tell(note: t, !ok) }
+        }
     }
 
     /// Up to version 1.1 the app was called Face Unlock. A copy under that name makes way for this one, which finds everything it kept.
@@ -195,6 +271,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     @objc func search() { notch.toggle(.search) }
     @objc func copies() { notch.toggle(.copies) }
     @objc func hideNotch() { notch.hide() }
+    /// Everything this edition can do, once after the setup.
+    private func showAround() {
+        Prefs.toured = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            guard let s = self else { return }
+            s.window?.close(); s.notch.walk(Lesson.all(s.notch.state.tabs))
+        }
+    }
+    private func tellNews() { if Edition.notch { notch.news() } else { open(); withAnimation(.open) { setup?.updated = true } } }
     /// Some setting is different now.
     private func changed() {
         withAnimation(.open) { notch.state.faceReady = Edition.face && Unlocker.missing == nil }
@@ -211,6 +296,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             let s = Setup()
             s.changed = { [weak self] in self?.changed() }
             s.settings = { [weak self] in self?.notch.settings() }
+            s.walk = { [weak self] in self?.showAround() }
             s.say = { [weak self, weak s] t, bad in if Edition.notch { self?.notch.state.did(t, bad: bad) } else { s?.tell(note: t, bad) } }
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Landscape.size.width, height: Landscape.size.height), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
             w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "FaceNotch"; w.isMovableByWindowBackground = true

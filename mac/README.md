@@ -16,6 +16,8 @@ Each edition comes as a disk image. macOS stops the first opening, because Apple
 
 When it starts, the app asks GitHub for a newer version (a switch in the settings turns that off) and offers it in the notch. It checks the file against the sum on the release page, and installs it only if it's signed with the same key as the app itself, newer and of the same edition.
 
+After the setup, a short walkthrough goes through everything that edition has, in the notch itself. After an update, "See what's new" does the same for what came since the version before. Both can be opened again, under General in the settings. The steps are in `Sources/Guide.swift`, each with the version it came in.
+
 The weather goes online only once a town is chosen, and sends nothing but the place. Lyrics are off until you switch them on, and then send the names of song and singer to lrclib.net.
 
 macOS asks for a permission only when something needs it: Bluetooth for Disconnect, the camera for the mirror, calendars for your meetings, the sound of this Mac for bars that follow the music, and Accessibility for pasting with a click and for showing other apps' notifications. macOS lets no app replace its own banners and volume sign, so those stay.
