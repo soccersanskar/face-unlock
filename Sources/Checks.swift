@@ -841,7 +841,10 @@ enum Shots {
         s.battery.power = Power(percent: 82, charging: false, plugged: false, minutes: 312)
         s.controls.volume = 0.6; s.controls.brightness = 0.7; s.controls.micMuted = false
         let start = Calendar.current.startOfDay(for: Date()), codes = [3, 61, 61, 2, 0, 0, 1, 45, 71]
-        let sample = Forecast(degrees: 12, sky: Sky(code: 2), feels: 10, humidity: 70, wind: 14, hours: (1...9).map { Forecast.Hour(at: Date().addingTimeInterval(Double($0) * 3600), degrees: 12 - Double($0), sky: Sky(code: codes[$0 - 1], day: $0 < 4), rain: 20) }, days: (0..<5).map { Forecast.Day(at: start.addingTimeInterval(Double($0) * 86_400 + 3600), low: Double(3 - $0), high: Double(13 - $0), sky: Sky(code: codes[$0])) })
+        var hours: [Forecast.Hour] = [], days: [Forecast.Day] = []
+        for i in 1...9 { hours.append(Forecast.Hour(at: Date().addingTimeInterval(Double(i) * 3600), degrees: Double(12 - i), sky: Sky(code: codes[i - 1], day: i < 4), rain: 20)) }
+        for i in 0..<5 { days.append(Forecast.Day(at: start.addingTimeInterval(Double(i) * 86_400 + 3600), low: Double(3 - i), high: Double(13 - i), sky: Sky(code: codes[i]))) }
+        let sample = Forecast(degrees: 12, sky: Sky(code: 2), feels: 10, humidity: 70, wind: 14, hours: hours, days: days)
         let berlin = Spot(lat: 52.5, lon: 13.4, name: "Berlin", zone: nil), weather = Weather.shared
         weather.fahrenheit = false; weather.pretend(nil, nil)
         s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 47, free: 212_000_000_000), [])
