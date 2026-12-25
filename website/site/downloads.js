@@ -5,17 +5,21 @@ window.FaceNotchDownloads = (() => {
   const repo = 'soccersanskar/face-unlock';
   const releases = `https://github.com/${repo}/releases`;
   const win = `${releases}/latest/download/`;
-  const mac = `${releases}/download/mac-v1.5/`; // only used when GitHub can't be asked: change it with each Mac release
+  const mac = `${releases}/download/mac-v2.0/`; // only used when GitHub can't be asked: change it with each Mac release
   const files = {
     windows: {
       full: { name: /^FaceUnlockSetup\.exe$/, url: win + 'FaceUnlockSetup.exe' },
       noai: { name: /^FaceUnlockSetup-NoAI\.exe$/, url: win + 'FaceUnlockSetup-NoAI.exe' },
       notch: { name: /^FaceNotchSetup-NotchOnly\.exe$/, url: win + 'FaceNotchSetup-NotchOnly.exe' },
+      notchnoai: { name: /^FaceNotchSetup-NotchOnly-NoAI\.exe$/, url: win + 'FaceNotchSetup-NotchOnly-NoAI.exe' },
+      face: { name: /^FaceNotchSetup-FaceOnly\.exe$/, url: win + 'FaceNotchSetup-FaceOnly.exe' },
     },
     mac: {
       full: { name: /^Face(Notch|Unlock)-Mac\.dmg$/, url: mac + 'FaceNotch-Mac.dmg' },
       noai: { name: /^Face(Notch|Unlock)-Mac-NoAI\.dmg$/, url: mac + 'FaceNotch-Mac-NoAI.dmg' },
       notch: { name: /^FaceNotch-Mac-NotchOnly\.dmg$/, url: mac + 'FaceNotch-Mac-NotchOnly.dmg' },
+      notchnoai: { name: /^FaceNotch-Mac-NotchOnly-NoAI\.dmg$/, url: mac + 'FaceNotch-Mac-NotchOnly-NoAI.dmg' },
+      face: { name: /^FaceNotch-Mac-FaceOnly\.dmg$/, url: mac + 'FaceNotch-Mac-FaceOnly.dmg' },
     },
   };
   async function refresh() {

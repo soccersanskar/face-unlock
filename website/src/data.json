@@ -90,6 +90,9 @@
         ],
         [
           "How busy the computer is"
+        ],
+        [
+          "Orange dot while the microphone or camera is in use"
         ]
       ]
     },
@@ -104,6 +107,9 @@
         ],
         [
           "Size, corners and see-through"
+        ],
+        [
+          "On the screen you choose, or on all of them"
         ]
       ]
     },
@@ -152,7 +158,7 @@
         ],
         [
           "Which download should I take?",
-          "Take Everything if you aren't sure. Without AI leaves out the parts for Claude and Codex. Only the notch has no face unlock and never asks for your password."
+          "Take Full if you aren't sure. Full, no AI features leaves out the parts for Claude and Codex. Only notch has no face unlock and never asks for your password, and there is one with no AI features too. Only face unlock has no notch."
         ],
         [
           "Does my Mac need a real notch?",
@@ -230,7 +236,7 @@
         ],
         [
           "Can I switch to another edition later?",
-          "Yes, install the other one over it. Only the notch removes your saved faces and password, the other two keep them."
+          "Yes, install the other one over it. The two without face unlock remove your saved faces and password, the others keep them."
         ],
         [
           "How do I remove it?",
@@ -241,6 +247,12 @@
   ],
   "versions": {
     "windows": [
+      {
+        "tag": "v2.0",
+        "version": "2.0",
+        "title": "More screens, and five editions",
+        "notes": "- Two new editions: **Only face unlock**, and **Only notch, no AI features**\n- More than one screen: the main one, the second one, all of them, or the one with the pointer\n- **Connect** on the calendar page opens the right Google page, and the notch connects once you copy your calendar's secret address\n- **Get key** for Ask Claude saves the key once you copy it, and notifications switch on by themselves once you allow them in Windows\n- An orange dot in the closed notch while an app uses your microphone or camera\n- Long messages make the notch wider and stay inside it\n- Every button in the face unlock window moves when you point at it and press it"
+      },
       {
         "tag": "v1.12",
         "version": "1.12",
@@ -381,6 +393,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v2.0",
+        "version": "2.0",
+        "title": "More screens, and five editions",
+        "notes": "- Two new editions: **Only face unlock**, and **Only notch, no AI features**\n- Settings are now a page inside the notch, with a live preview\n- The notch goes left, middle or right, on one screen or on all of them, and stays compact on a screen without a camera\n- Google Calendar is connected on the calendar page, and what you copy there is added by itself\n- An orange dot shows while an app uses the microphone or camera\n- Every button moves, long messages stay inside, and notification sounds have a volume\n- An older copy that hangs in the background no longer stops a new one from opening"
+      },
       {
         "tag": "mac-v1.5",
         "version": "1.5",
