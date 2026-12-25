@@ -391,6 +391,7 @@ public sealed partial class NotchView
         // What is on it grows and shrinks a little along with the notch.
         float grown = Lerp(0.95, 1, Ramp(_open, 0.2, 1));
         g.Save();
+        if (Seen("tour", Touring, 14) is > 0.01 and var toured) g.ClipRect(new SKRect(-OpenW, 0, OpenW, (float)(_h.X - TourRoom * toured)));
         g.Scale(grown, grown, 0, 38);
         Show(Page.Home, _big, x => BigClock(g, x));
         if (Music is { } t) Show(Page.Home, _homeMusic, x => Playing(g, t, x));
@@ -409,6 +410,7 @@ public sealed partial class NotchView
         Show(Page.Weather, _page[14], x => Sky(g, x));
         Show(Page.Welcome, _page[7], x => Greet(g, x));
         g.Restore();
+        Caption(g, a);
 
         float wide = Math.Min(w / OpenW, 1); // the tabs spread out as it opens
         double tabs = a * (1 - _page[7]);
@@ -1174,12 +1176,14 @@ public sealed partial class NotchView
         bool idle = row.Label == "Volume of notifications" && Settings.Tone >= Settings.WindowsTone;
         seen *= Lerp(0.35, 1, Seen("row " + i, !idle));
         double how = row.Typed && TownTrouble == "" ? Hover(Do.Locate) : 0;
+        TourLight(g, i, cy, seen);
         if (row.Typed && TownTrouble != "") Text.Draw(g, TownTrouble, L + 4, cy + 4.8f, 13, Red, seen, room: -28 - L);
         else Text.Draw(g, row.Label, L + 4, cy + 4.8f, 13.5f, White, seen * (1 - how));
         // A tick right behind the name of what has just changed.
         Disc(g, L + 4 + Text.Width(row.Label, 13.5f, SKFontStyleWeight.Normal) + 15, cy, 7.5f, _time - _markAt, seen * (1 - how) * (TownTrouble == "" || !row.Typed ? MarkShown(i) : 0));
         if (how > 0.01) Text.Draw(g, "Can use internet address", L + 4, cy + 4.8f, 13, White, seen * how * 0.7);
         int now = row.Get(Settings);
+        if (row.Paste == Do.Tour) { Pill(g, SKRect.Create(R - 84, cy - 13, 82, 26), now == 0 ? "Start" : "Show", seen, Do.Tour, 100 + now); return; }
         if (row.Typed)
         {
             var box = new SKRect(-20, cy - 13, R - 2, cy + 13);

@@ -43,7 +43,7 @@ public enum Do { None, Previous, Play, Next, Seek, Page, Clip, Pin, Forget, Clea
     Volume, Mute, Screenshot, Lock, Dark, WindowsSettings, Setting, Connect, Allow, Deny, Later, Welcome,
     Slide, Pipette, Weather, Group, Month, Today, Session, Type, Town, CopyNote, ClearNote, Awake, MuteMic, Join, Agenda, Help,
     Query, Found, NewQuestion, StopAnswer, CopyAnswer, Lyrics, Locate, Key, Limits, Glance,
-    Mode, StartWatch, Round, Remind, RemindIn, AddReminder, TickOff, Mirror, Back, Brightness, Wifi, Bluetooth, Mixer, AppVolume, AppMute, Words, Tape, Color, Profiles, Profile, ProfileApp, Unlink, Update }
+    Mode, StartWatch, Round, Remind, RemindIn, AddReminder, TickOff, Mirror, Back, Brightness, Wifi, Bluetooth, Mixer, AppVolume, AppMute, Words, Tape, Color, Profiles, Profile, ProfileApp, Unlink, Update, Tour }
 
 /// <summary>Something that can be clicked, and which one of its kind.</summary>
 public readonly record struct Hot(Do What, int Which = 0);
@@ -140,7 +140,7 @@ public sealed partial class NotchView
         Rising ? (120, 0, 0)
         : InFace ? (168, 148, 36 * Round)
         : Hidden ? (120, 0, 0)
-        : Open ? (OpenWidth, PageHeight, 32 * Round)
+        : Open ? (OpenWidth, PageHeight + (Touring ? TourRoom : 0), 32 * Round)
         : InNote && _alert != null ? (AlertWide(_alert), AlertH, 20 * Round)
         : InNote ? (_noteSign != Sign.None ? Math.Max(148, Math.Ceiling(SignWide)) : NoteWide, RestHeight, RestRound)
         : Slim ? Pointed ? (112, 10, 6) : (104, 7, 5)

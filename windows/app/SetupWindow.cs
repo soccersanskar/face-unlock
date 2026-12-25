@@ -39,7 +39,7 @@ public sealed class SetupWindow : Window
     static readonly CameraChoice[] Cameras =
         [new(0, "DSHOW"), new(1, "DSHOW"), new(2, "DSHOW"), new(3, "DSHOW"), new(0, "MSMF"), new(1, "MSMF"), new(2, "MSMF")];
 
-    readonly Opens _opens;
+    Opens _opens;
 
     public SetupWindow(Backend backend, Opens opens = Opens.App)
     {
@@ -110,7 +110,7 @@ public sealed class SetupWindow : Window
     async void Screen(string title, string detail, params Control[] actions)
     {
         _log.Add("screen: " + title);
-        _looksAway = false;
+        _looksAway = _steady = false;
         _live = _scene.Mode == SceneMode.Waiting;
         _actions.IsHitTestVisible = false;
         int mine = ++_screen;
@@ -119,7 +119,7 @@ public sealed class SetupWindow : Window
         await Task.Delay(150);
         if (mine != _screen) return;
         // Room for a hint, so that the title keeps its place while they come and go.
-        _detail.MinHeight = _live ? 44 : 0;
+        _detail.MinHeight = _live || _steady ? 44 : 0;
         Say(title, detail, swap: false);
         _actions.Children.Clear();
         _actions.Children.AddRange(actions);
@@ -130,6 +130,8 @@ public sealed class SetupWindow : Window
     }
     int _screen;
     bool _live;
+    /// <summary>The words change while the buttons stay.</summary>
+    bool _steady;
 
     void Say(string title, string detail, bool swap = true, bool problem = false)
     {
@@ -161,7 +163,10 @@ public sealed class SetupWindow : Window
             _parts.Primary("Learn my face", () => _ = Enrol()), _parts.Quiet("Later", Home));
     }
 
-    void Home()
+    void Home() => Home(null);
+
+    /// <param name="tour">Walks through these stops on the home screen itself, one after the other.</param>
+    void Home(Stop[]? tour)
     {
         SeeHome();
         int visitors = _backend.NewVisitors;
@@ -171,8 +176,12 @@ public sealed class SetupWindow : Window
         if (!Motion.Reduced) offer.Transitions = [new Avalonia.Animation.DoubleTransition { Property = HeightProperty, Duration = TimeSpan.FromMilliseconds(320), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
         _offer = () =>
         {
-            if (_newer == null || _later || offer.Child != null) return;
-            var line = _parts.Offer($"FaceNotch {_newer} is out", "Later", () => { _later = true; _stage.Leave(offer.Child!, () => offer.IsVisible = false); offer.Height = 0; }, "Update", GetUpdate);
+            if (tour != null || offer.Child != null) return;
+            void Away() { _stage.Leave(offer.Child!, () => offer.IsVisible = false); offer.Height = 0; }
+            Border line;
+            if (_newer != null && !_later) line = _parts.Offer($"FaceNotch {_newer} is out", "Later", () => { _later = true; Away(); }, "Update", GetUpdate);
+            else if (HasNews) line = _parts.Offer($"Updated to {_backend.Version}", "Not now", () => { _seenNews = true; Away(); }, "See what's new", WhatsNew);
+            else return;
             line.Margin = new Thickness(0, 0, 0, 10);
             line.VerticalAlignment = VerticalAlignment.Top;
             (offer.Child, offer.Height) = (line, 60);
@@ -209,10 +218,19 @@ public sealed class SetupWindow : Window
         Match(_backend.IsOn);
         var (title, detail) = Words(_backend.IsOn);
         Control[] notch = _backend.HasNotch ? [_parts.Row("Set up the notch", SetUpNotch)] : [];
+        Press here = _parts.Row("Try it here", () => _ = Test(home: true)), faces = _parts.Row("Faces", Faces), who = _parts.Row("Who tried to get in", () => Try(() => TriedToGetIn())), more = _parts.Row("More", More);
+        if (tour != null)
+        {
+            var spots = new Dictionary<Spot, Control> { [Spot.Lock] = main, [Spot.OnOff] = onOff, [Spot.Faces] = faces, [Spot.Visitors] = who, [Spot.More] = more };
+            // There's nothing to try while it's off.
+            Walk(_backend.IsOn ? tour : [.. tour.Where(s => s.Spot != Spot.Lock)], spots, [main, onOff, here, faces, who, .. notch, more],
+                new Panel { Children = { main } }, Parts.Group(onOff), Parts.Group([here, faces, who, .. notch, more]));
+            return;
+        }
         Screen(title, detail,
             new StackPanel { Children = { offer, main } },
             Parts.Group(onOff),
-            Parts.Group([_parts.Row("Try it here", () => _ = Test(home: true)), _parts.Row("Faces", Faces), _parts.Row("Who tried to get in", () => Try(() => TriedToGetIn())), .. notch, _parts.Row("More", More)]),
+            Parts.Group([here, faces, who, .. notch, more]),
             Parts.Pair(_parts.Quiet("Copy lock screen log", () => Try(CopyLockLog)), _parts.Quiet("Delete my data", ConfirmDelete)));
     }
 
@@ -222,7 +240,47 @@ public sealed class SetupWindow : Window
         Control[] updates = _backend.Updates ? [_parts.Row("Look for updates", () => _ = LookForUpdate(asked: true))] : [];
         Screen("More", "Things you rarely need.",
             Parts.Group([_parts.Switch("Skip the clock screen", "Shows the face animation right away", _backend.SkipClock, on => { Try(() => _backend.SkipClock = on); return _backend.SkipClock; }), _parts.Row("Change password", Password), .. updates]),
+            Parts.Group(_parts.Row("Walkthrough", () => Home(Tour.All)), _parts.Row("What's new", () => Home(Tour.Newest))),
             _parts.Quiet("Back", Home));
+    }
+
+    // ---- walkthrough ----
+
+    bool _seenNews;
+    Stop[] News => Tour.After(_backend.Before);
+    /// <summary>After an update with something new in this window. Where there is a notch, that says it.</summary>
+    bool HasNews => !_backend.HasNotch && !_seenNews && News.Length > 0;
+
+    void WhatsNew() { _seenNews = true; Home(News); }
+
+    /// <summary>The home screen, with everything stepped back except what is being talked about.</summary>
+    void Walk(Stop[] stops, Dictionary<Spot, Control> spots, Control[] all, params Control[] screen)
+    {
+        if (stops.Length == 0) { Home(); return; }
+        int at = 0;
+        Action onward = () => { };
+        var (line, skip, count, word, next) = _parts.Steps(Home, () => onward());
+        onward = () => { if (++at < stops.Length) Show(swap: true); else Home(); };
+        foreach (var c in screen) c.IsHitTestVisible = false; // only shown, not to be pressed by accident
+        foreach (var c in all) (c as Press)?.Focusable = false;
+        foreach (var b in ((Panel)spots[Spot.Lock]).Children) b.Focusable = false;
+        next.AttachedToVisualTree += (_, _) => next.Focus();
+        Screen(stops[0].Title, stops[0].Detail, [.. screen, line]);
+        _steady = true;
+        Show(swap: false);
+
+        void Show(bool swap)
+        {
+            var spot = spots[stops[at].Spot];
+            foreach (var c in all) _stage.Dim(c, c != spot);
+            count.Text = stops.Length == 1 ? "" : $"{at + 1} of {stops.Length}";
+            skip.IsVisible = at < stops.Length - 1; // on the last one, Done says the same
+            word.Text = at == stops.Length - 1 ? "Done" : "Next";
+            if (swap) Say(stops[at].Title, stops[at].Detail);
+            // It looks at what it's talking about.
+            _looksAway = true;
+            _scene.Look = new(0.6, 0.2 + 0.8 * Array.IndexOf(all, spot) / (all.Length - 1));
+        }
     }
 
     // ---- new versions ----
@@ -296,10 +354,27 @@ public sealed class SetupWindow : Window
     async void Updated()
     {
         SeeHome();
-        Screen($"Updated to {_backend.Version}", "Your face, your password and your settings are as you left them.", _parts.Primary("Done", Close));
-        await Task.Delay(TimeSpan.FromSeconds(10));
-        while (IsPointerOver) await Task.Delay(1000); // someone is still reading
-        Close();
+        bool news = HasNews && _backend is { Face: not null, Tested: true, HasPassword: true };
+        Screen($"Updated to FaceNotch {_backend.Version}", "Your face, your password and your settings are as you left them.",
+            news ? [_parts.Primary("See what's new", Grow), _parts.Quiet("Not now", Close)] : [_parts.Primary("Done", Close)]);
+        int mine = _screen;
+        await Task.Delay(TimeSpan.FromSeconds(news ? 20 : 10));
+        while (IsPointerOver && mine == _screen) await Task.Delay(1000); // someone is still reading
+        if (mine == _screen) Close();
+    }
+
+    /// <summary>The small window in the corner becomes the whole one.</summary>
+    void Grow()
+    {
+        _opens = Opens.App;
+        (Topmost, Height) = (false, 712);
+        if (Screens.ScreenFromWindow(this) is { } screen)
+        {
+            var room = screen.WorkingArea;
+            Position = new PixelPoint(room.X + (room.Width - (int)(Width * screen.Scaling)) / 2, room.Y + Math.Max(0, (room.Height - (int)(Height * screen.Scaling)) / 2));
+        }
+        Activate();
+        WhatsNew();
     }
 
     /// <summary>The small window sits at the bottom right, where Windows shows its own messages.</summary>
@@ -664,7 +739,7 @@ public sealed class SetupWindow : Window
         _scene.Hop();
         Control[] notch = _backend.HasNotch ? [Parts.Group(_parts.Row("Set up your notch", SetUpNotch))] : [];
         Screen("You're all set", "Lock your PC and look at the camera. Nothing to press, pick or click.",
-            [_parts.Primary("Lock now and try it", _backend.LockNow), .. notch, _parts.Quiet("Done", Home)]);
+            [_parts.Primary("Show me around", () => Home(Tour.All)), .. notch, _parts.Quiet("Skip", Home)]);
     });
 
     /// <summary>The notch takes over at the top of the screen, so this window steps aside.</summary>
@@ -677,14 +752,14 @@ public sealed class SetupWindow : Window
     async void CopyLockLog()
     {
         var log = _backend.LockLog;
-        if (Clipboard is { } c) await c.SetTextAsync("FaceNotch 2.0\n" + (log == "" ? "nothing yet" : log.Length > 12_000 ? log[^12_000..] : log));
+        if (Clipboard is { } c) await c.SetTextAsync("FaceNotch 2.1\n" + (log == "" ? "nothing yet" : log.Length > 12_000 ? log[^12_000..] : log));
         Tell("Copied. It has times and events only, no names or passwords.");
     }
 
     async void CopyLog()
     {
         string text;
-        lock (_log) text = "FaceNotch 2.0\n" + string.Join("\n", _log);
+        lock (_log) text = "FaceNotch 2.1\n" + string.Join("\n", _log);
         if (Clipboard is { } c) { await c.SetTextAsync(text); Tell("Copied. Only numbers, no pictures."); }
     }
 }

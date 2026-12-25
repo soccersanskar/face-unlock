@@ -200,10 +200,28 @@ sealed class Parts(Stage stage)
         return new StackPanel { Spacing = 5, Children = { press, words } };
     }
 
+    public Press Small(string text, Action click) => new(stage, Label(text, 13, Brushes.Black), click, Ink.Paper, Ink.White, 32) { Padding = new Thickness(14, 0), CornerRadius = new CornerRadius(10) };
+
+    /// <summary>The line under a walkthrough: a way out, how far it is, and on to the next.</summary>
+    public (Grid Line, Press Skip, TextBlock Count, TextBlock NextWord, Press Next) Steps(Action skip, Action next)
+    {
+        var count = Label("", 13, Ink.Muted, FontWeight.Medium);
+        count.HorizontalAlignment = HorizontalAlignment.Center;
+        var go = Small("Next", next);
+        go.MinWidth = 72;
+        var g = new Grid { ColumnDefinitions = new("*,Auto,*") };
+        Grid.SetColumn(count, 1);
+        Grid.SetColumn(go, 2);
+        go.HorizontalAlignment = HorizontalAlignment.Right;
+        var away = Quiet("Skip", skip);
+        g.Children.AddRange([away, count, go]);
+        return (g, away, count, (TextBlock)go.Content!, go);
+    }
+
     /// <summary>One line that asks something, with a quiet answer and a clear one.</summary>
     public Border Offer(string text, string no, Action onNo, string yes, Action onYes)
     {
-        var small = new Press(stage, Label(yes, 13, Brushes.Black), onYes, Ink.Paper, Ink.White, 32) { Padding = new Thickness(14, 0), CornerRadius = new CornerRadius(10) };
+        var small = Small(yes, onYes);
         var quiet = new Press(stage, Label(no, 13, Ink.Muted), onNo, Brushes.Transparent, Ink.Lift, 32) { Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(10) };
         var g = new Grid { ColumnDefinitions = new("*,Auto,Auto"), ColumnSpacing = 4, Margin = new Thickness(16, 0, 9, 0) };
         Grid.SetColumn(quiet, 1);

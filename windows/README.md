@@ -1,4 +1,4 @@
-# FaceNotch for Windows 2.0
+# FaceNotch for Windows 2.1
 
 Unlocks the Windows lock screen with an ordinary webcam. Inspired by [Glance](https://github.com/jonnyoo/glance) for Mac.
 Needs 64-bit Windows 10 or 11 on an Intel or AMD processor, and an account that has a password.
@@ -39,6 +39,7 @@ It also puts a **notch** at the top of the screen, with music, a copy bar and mo
 ## The notch
 A small black bar at the top of the screen that opens when you point at it. It starts when you sign in. Face unlock doesn't need it, and it doesn't need face unlock.
 - **Setup:** the notch asks what you want in six short steps. You can go through it again from the FaceNotch window, or from the menu of the icon by the clock.
+- **Walkthrough:** after the setup the notch shows you around, one short step at a time, and you can skip it. After an update, *See what's new* does the same with only the new things. Both are also under *Settings > General*.
 - **Icon by the clock:** click it to open the notch, right-click it for a menu: open, search, tuck the notch away and bring it back, settings, setup, screen, place, start with Windows, updates, restart and quit. Windows keeps new icons behind the little arrow. Drag it next to the clock to always see it.
 - **Search:** type the name of an app or a file and press Enter, or type a sum. *Ctrl+Alt+K* opens it. What you open often shows up first.
 - **Ask Claude:** type a question in the same box and the answer appears in the notch. You can ask on from there. See *Ask Claude* below, it needs a key.

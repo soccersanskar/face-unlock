@@ -100,6 +100,9 @@ public sealed class Settings
     public double TownLon { get; set; }
     /// <summary>The version that ran last, for telling that an update worked.</summary>
     public string Ran { get; set; } = "";
+    /// <summary>The version before the last update, and whether they looked at what is new since.</summary>
+    public string Before { get; set; } = "";
+    public bool NewsSeen { get; set; }
     public bool Fahrenheit { get; set; } = !System.Globalization.RegionInfo.CurrentRegion.IsMetric;
     public bool Codex { get; set; }
     public bool ClaudeLimits { get; set; }
@@ -233,7 +236,7 @@ public sealed class Settings
     {
         /// <summary>A row to type in instead.</summary>
         public bool Typed { get; init; }
-        /// <summary>A button that opens the page with it, and takes what is copied there: the calendar's address, or the API key.</summary>
+        /// <summary>A button that opens the page with it, and takes what is copied there, or one that starts the walkthrough: the calendar's address, or the API key.</summary>
         public Do Paste { get; init; }
         /// <summary>A slider, from the first to the second.</summary>
         public (int From, int To)? Slide { get; init; }
@@ -354,6 +357,8 @@ public sealed class Settings
         Switch("General", "Start with Windows", s => s.StartWithWindows, (s, v) => s.StartWithWindows = v),
         Switch("General", "Icon by the clock", s => s.Tray, (s, v) => s.Tray = v),
         Switch("General", "Look for new versions", s => s.Updates, (s, v) => s.Updates = v),
+        new("General", "Walkthrough", null, _ => 0, (_, _) => { }) { Paste = Do.Tour },
+        new("General", "What's new", null, _ => 1, (_, _) => { }) { Paste = Do.Tour },
         Switch("General", "Hide in full screen", s => s.HideFullScreen, (s, v) => s.HideFullScreen = v),
         Switch("General", "Ctrl+Alt+N opens, H hides, K searches", s => s.OpenKeys, (s, v) => s.OpenKeys = v),
         Switch("General", "Ctrl+Alt+V opens the copy bar", s => s.CopyKeys, (s, v) => s.CopyKeys = v),

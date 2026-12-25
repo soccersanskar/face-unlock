@@ -29,6 +29,7 @@ public sealed class Stage(TopLevel top)
         if (!_poses.TryGetValue(c, out var p))
         {
             _poses[c] = p = new Pose();
+            p.Opacity.Snap(c.Opacity); // one that was dimmed starts from there
             c.RenderTransformOrigin = RelativePoint.Center;
         }
         if (!_running) { _running = true; _last = _clock.Elapsed.TotalSeconds; Next(); }
@@ -52,6 +53,9 @@ public sealed class Stage(TopLevel top)
         p.Opacity.Target = 0; p.Y.Target = -8; p.Blur.Target = 5;
         (p.Waiting, p.Leaving, p.Gone) = (false, true, gone);
     }
+
+    /// <summary>Steps back behind something else, or comes to the front again.</summary>
+    public void Dim(Control c, bool back) => For(c).Opacity.Target = back ? 0.22 : 1;
 
     /// <summary>A button grows a little under the pointer and gives way when it's pressed. Not when animations are off in Windows.</summary>
     public void Touch(Control c, bool over, bool down)

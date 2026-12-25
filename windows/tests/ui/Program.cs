@@ -16,7 +16,8 @@ AppBuilder.Configure(() => new App(backend)).UseSkia().UseHeadless(new AvaloniaH
 bool old = args.Contains("--old"); // someone whose face was saved by an earlier version
 if (old) { backend.Face = new Templates { Front = [[1f]], Left = [[1f]], Right = [[1f]], WidthFront = 1 }; backend.Tested = true; backend.SavePassword("right"); backend.IsOn = true; }
 if (args.Contains("--password") || args.Contains("--only")) { backend.Face = new Templates { Front = [[1f]], Left = [[1f]], Right = [[1f]], WidthFront = 1, LiveUsual = 1 }; backend.Tested = true; }
-if (args.Contains("--only")) { backend.Newer = "2.0"; backend.SavePassword("right"); backend.IsOn = true; }
+if (args.Contains("--news")) backend.Was = "2.0";
+if (args.Contains("--only")) { backend.Newer = args.Contains("--news") ? null : "2.2"; backend.SavePassword("right"); backend.IsOn = true; }
 var window = new SetupWindow(backend, args.Contains("--popup") ? Opens.Update : args.Contains("--updated") ? Opens.Updated : Opens.App);
 window.Show();
 
@@ -84,7 +85,7 @@ if (args.Contains("--buttons")) // every button answers to the pointer: a little
     {
         if (at++ % (part[2] - '0') != part[0] - '1') return;
         for (int i = 0; i < 40; i++) { Settle(); Thread.Sleep(10); }
-        foreach (var b in window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList())
+        foreach (var b in window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && !b.GetVisualAncestors().OfType<Control>().Any(c => !c.IsHitTestVisible)).ToList())
         {
             var name = Avalonia.Automation.AutomationProperties.GetName(b) ?? b.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text;
             var middle = b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), window)!.Value;
@@ -113,6 +114,8 @@ if (args.Contains("--buttons")) // every button answers to the pointer: a little
     window.GetVisualDescendants().OfType<Scene>().First().IsVisible = false; // the picture has nothing to do with this, and takes the longest to draw
     backend.Faces = [me, Other("Sam")];
     foreach (var name in new[] { "Welcome", "Relearn", "Password", "Ready", "TurnOn", "Home", "More", "Faces", "ConfirmDelete" }.Concat(args.Contains("--only") ? ["NewVersion"] : [])) { Screen(name); Buttons(name); }
+    void Tours(Stop[] stops, string name) { Screen("Home", (object)stops); Buttons(name); }
+    backend.IsOn = true; Tours(Tour.All, "Walkthrough"); Tours(Tour.Newest, "What's new");
     backend.IsOn = false; Screen("Home"); Buttons("Home, off");
     Screen("OneFace", 1); Buttons("OneFace");
     Screen("AskName", 1, false); Buttons("AskName");
@@ -128,15 +131,34 @@ if (args.Contains("--only")) // the edition that is only face unlock: nothing ab
     void See(string words, double seconds = 6) => fine = Until(words, seconds) && fine;
     void Never(string words) { if (Words().Contains(words)) { fine = false; Console.WriteLine("FAIL shows: " + words); } }
     void Wait(double seconds) { for (double end = clock.Elapsed.TotalSeconds + seconds; clock.Elapsed.TotalSeconds < end && !closed;) Turn(); }
+    if (args.Contains("--updated") && args.Contains("--news")) // from 2.0: only what came after it, in the whole window
+    {
+        See("See what's new"); Wait(1); Press("See what's new"); See("The rest is under More"); Wait(2);
+        fine &= window.Height == 712; Never(" of ");
+        Press("Done"); See("Face unlock is on"); Wait(1); Never("See what's new");
+        Console.WriteLine(fine && !closed ? "ok" : "FAIL");
+        return fine && !closed ? 0 : 1;
+    }
+    if (args.Contains("--news")) // updated by hand, so the home screen says it
+    {
+        See("Updated to 2.1"); Wait(1); Press("See what's new"); See("The rest is under More"); Wait(1); Never("Skip"); Press("Done"); See("Face unlock is on"); Wait(1); Never("See what's new");
+        Press("More"); See("Walkthrough"); Wait(1); Press("Walkthrough");
+        foreach (var (i, s) in Tour.All.Index()) { See($"{i + 1} of {Tour.All.Length}"); See(s.Title); Wait(1.2); Press(i == Tour.All.Length - 1 ? "Done" : "Next"); }
+        See("Face unlock is on"); Wait(1); Never(" of 5");
+        foreach (var b in window.GetVisualDescendants().OfType<Button>()) if (b.Opacity < 1) { fine = false; Console.WriteLine("FAIL still dimmed"); }
+        Console.WriteLine(fine ? "ok" : "FAIL");
+        return fine ? 0 : 1;
+    }
     if (args.Contains("--updated"))
     {
-        See("Updated to 1.12"); Wait(14);
+        Never("See what's new");
+        See("Updated to FaceNotch 2.1"); Wait(14);
         Console.WriteLine(fine && closed ? "ok" : "FAIL");
         return fine && closed ? 0 : 1;
     }
     if (args.Contains("--popup"))
     {
-        See("FaceNotch 2.0 is out"); Wait(1);
+        See("FaceNotch 2.2 is out"); Wait(1);
         backend.Getting = _ => throw new IOException("The update didn't arrive whole");
         Press("Update"); See("Not updated yet"); See("It didn't come through"); Wait(1);
         backend.Getting = async got => { for (int i = 0; i <= 20; i++) { got(i / 20.0); await Task.Delay(120); } return false; };
@@ -144,17 +166,17 @@ if (args.Contains("--only")) // the edition that is only face unlock: nothing ab
         backend.Getting = _ => Task.FromResult(true);
         Press("Try again"); See("Installing the update"); Wait(1);
         window.GetType().GetMethod("NewVersion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(window, null);
-        See("FaceNotch 2.0 is out"); Wait(1); Press("Later"); Wait(1);
+        See("FaceNotch 2.2 is out"); Wait(1); Press("Later"); Wait(1);
         Console.WriteLine(fine && closed ? "ok" : "FAIL");
         return fine && closed ? 0 : 1;
     }
-    See("FaceNotch 2.0 is out"); Wait(1); Never("notch");
-    Press("Later"); Wait(1); Never("2.0");
+    See("FaceNotch 2.2 is out"); Wait(1); Never("notch");
+    Press("Later"); Wait(1); Never("2.2");
     Press("More"); See("Look for updates"); Wait(1); Never("notch");
-    backend.Newer = null; Press("Look for updates"); See("You have the newest version, 1.12.");
+    backend.Newer = null; Press("Look for updates"); See("You have the newest version, 2.1.");
     backend.Newer = "?"; Press("Look for updates"); See("Can't reach the update page");
-    backend.Newer = "2.0"; Press("Look for updates"); See("FaceNotch 2.0 is out"); Wait(1);
-    Press("Later"); See("Face unlock is on"); Wait(1); Never("2.0");
+    backend.Newer = "2.2"; Press("Look for updates"); See("FaceNotch 2.2 is out"); Wait(1);
+    Press("Later"); See("Face unlock is on"); Wait(1); Never("2.2");
     window.GetType().GetMethod("TurnOn", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(window, null);
     See("You're all set"); Wait(1); Never("notch");
     Console.WriteLine(fine ? "ok" : "FAIL");
@@ -170,8 +192,9 @@ if (args.Contains("--password")) // from the password on, which needs no recorde
     Press("Set up your notch");
     fine = fine && backend.NotchSetUp && window.WindowState == WindowState.Minimized;
     backend.NotchSetUp = false; window.WindowState = WindowState.Normal;
-    Press("Done");
-    fine = fine && Until("Set up the notch", 5);
+    Press("Show me around");
+    foreach (var (i, stop) in Tour.All.Index()) { fine = fine && Until(stop.Title, 5) && Words().Contains($"{i + 1} of {Tour.All.Length}"); Press(i == Tour.All.Length - 1 ? "Done" : "Next"); }
+    fine = fine && Until("Face unlock is on", 5) && Until("Set up the notch", 5);
     // Who tried to get in: none, then eight, two pages, one of them, delete, switch off, delete all.
     void Go(string text, string next) { for (int i = 0; i < 12; i++) Turn(); Press(text); fine = fine && Until(next, 5); for (int i = 0; i < 12; i++) Turn(); }
     void Open(int which) => window.GetVisualDescendants().OfType<Button>().Where(b => (Avalonia.Automation.AutomationProperties.GetName(b) ?? "").StartsWith("Picture")).ElementAt(which).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -215,7 +238,7 @@ if (ok)
     ok = ok && Until("Add it to your lock screen", 5);
     Press("Turn on face unlock");
     ok = ok && Until("You're all set", 5) && backend.IsOn;
-    Press("Done");
+    Press("Skip");
     ok = ok && Until("Face unlock is on", 5);
     Press("Lock now and try it");
     ok = ok && backend.Locked;
@@ -278,7 +301,9 @@ sealed class Fake(string models, bool only = false) : Backend
     // The edition without the notch, which offers its own updates.
     public override bool HasNotch => !only;
     public override bool Updates => only;
-    public override string Version => "1.12";
+    public override string Version => "2.1";
+    public string? Was;
+    public override string? Before => Was;
     public string? Newer;
     public Func<Action<double>, Task<bool>> Getting = _ => Task.FromResult(true);
     public override Task<string?> NewerVersion() => Newer == "?" ? throw new HttpRequestException() : Task.FromResult(Newer);

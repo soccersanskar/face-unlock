@@ -31,10 +31,12 @@ public sealed partial class NotchView
     public void HitAlert() => _alertHit = OnSecond ? 2 : 1;
     int _alertHit;
     const float AlertW = 348, AlertH = 60, ButtonRoom = 66;
-    static float AlertWide(Alert a) => a.Second != "" ? 392 : AlertW;
-    static float ButtonsRoom(Alert a) => a.Button == "" ? 0 : a.Second == "" ? ButtonRoom : ButtonRoom + 60;
+    static float AlertWide(Alert a) => a.Second != "" ? 392 + ButtonWide(a) - 58 : AlertW;
+    static float ButtonsRoom(Alert a) => a.Button == "" ? 0 : ButtonRoom + ButtonWide(a) - 58 + (a.Second == "" ? 0 : 60 + SecondWide(a) - 58);
+    static float ButtonWide(Alert a) => a.Button == "" ? 58 : Math.Max(58, MathF.Ceiling(Text.Width(a.Button, 13, Semi)) + 24);
+    static float SecondWide(Alert a) => a.Second == "" ? 58 : Math.Max(58, MathF.Ceiling(Text.Width(a.Second, 13, Semi)) + 20);
     /// <summary>Whether the pointer is on the pop-up's quieter button, which only sends it away.</summary>
-    public bool OnSecond => Alert is { Second: not "" } a && Pointer is { } p && p.X > AlertWide(a) / 2 - 136 && p.X < AlertWide(a) / 2 - 74;
+    public bool OnSecond => Alert is { Second: not "" } a && Pointer is { } p && p.X < AlertWide(a) / 2 - 16 - ButtonWide(a) && p.X > AlertWide(a) / 2 - 20 - ButtonWide(a) - SecondWide(a);
 
     void DrawAlert(SKCanvas g, Alert a, float w)
     {
@@ -68,7 +70,7 @@ public sealed partial class NotchView
         else Text.Draw(g, title, x, body == "" ? 34.6f : 26.5f, 13.5f, White, seen, Semi, room);
         if (body != "") Text.Draw(g, body.Replace('\n', ' '), x, 44, 12.5f, White, seen * 0.65, room: room);
         if (a.Button == "") return;
-        var at = SKRect.Create(w / 2 - 72, 16, 58, 28);
+        var at = SKRect.Create(w / 2 - 14 - ButtonWide(a), 16, ButtonWide(a), 28);
         double over = Seen("alert over", Alert != null && Pointer != null && !OnSecond, 18), other = Seen("alert other", OnSecond, 18), hit = Seen("alert hit", _alertHit == 1, 30), hit2 = Seen("alert hit 2", _alertHit == 2, 30);
         void Squeeze(double hover, double held) { g.Save(); float s = Calm ? 1 : Lerp(1, 1.03, hover) * Lerp(1, 0.9, held); g.Scale(s, s, at.MidX, at.MidY); }
         Squeeze(over, hit);
@@ -76,7 +78,7 @@ public sealed partial class NotchView
         Text.Draw(g, a.Button, at.MidX - Text.Width(a.Button, 13, Semi) / 2, at.MidY + 4.6f, 13, SKColors.Black, seen, Semi);
         g.Restore();
         if (a.Second == "") return;
-        at.Offset(-62, 0);
+        at = SKRect.Create(at.Left - 4 - SecondWide(a), 16, SecondWide(a), 28);
         Squeeze(other, hit2);
         using (var back = Ink(White, seen * (0.14 + 0.1 * other))) g.DrawRoundRect(at, 14, 14, back);
         Text.Draw(g, a.Second, at.MidX - Text.Width(a.Second, 13, Semi) / 2, at.MidY + 4.6f, 13, White, seen, Semi);

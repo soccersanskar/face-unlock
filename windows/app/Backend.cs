@@ -37,8 +37,11 @@ public abstract class Backend
     public virtual bool HasNotch => true;
     /// <summary>Whether this window offers new versions. Where there is a notch, that does it.</summary>
     public virtual bool Updates => false;
-    /// <summary>The version that is running, and the newer one that can be installed, or null. Throws when the page can't be reached.</summary>
+    /// <summary>The version that is running.</summary>
     public virtual string Version => "";
+    /// <summary>The version that ran before this one was installed, or null when it's the first.</summary>
+    public virtual string? Before => null;
+    /// <summary>The newer version that can be installed, or null. Throws when the page can't be reached.</summary>
     public virtual Task<string?> NewerVersion() => Task.FromResult<string?>(null);
     /// <summary>Gets the newer version and starts its setup, which then closes this program. False when Windows wasn't allowed to.</summary>
     public virtual Task<bool> Update(Action<double> sofar) => Task.FromResult(false);
@@ -57,7 +60,16 @@ public sealed class WindowsBackend : Backend
     readonly Win.Account? _user = Win.CurrentUser();
     string Sid => _user?.Sid ?? throw new InvalidOperationException("Could not work out which account is signed in.");
 
-    public override void Prepare() => Store.Prepare();
+    public override void Prepare()
+    {
+        Store.Prepare();
+        _before = Store.Ran(Version);
+    }
+    public override string Version { get; } = Short(typeof(WindowsBackend).Assembly.GetName().Version!.ToString(3));
+    public override string? Before => _before;
+    string? _before;
+    /// <summary>"1.12.0" is said as 1.12.</summary>
+    static string Short(string v) => v.EndsWith(".0") && v.Count(c => c == '.') == 2 ? v[..^2] : v;
     public override bool HasAccount => _user != null;
     public override Templates? Face
     {
@@ -103,11 +115,7 @@ public sealed class WindowsBackend : Backend
 #if FACEONLY
     public override bool HasNotch => false;
     public override bool Updates => true;
-    public override string Version => Short(Notch.Updates.Mine);
     Notch.Updates.Newer? _newer;
-
-    /// <summary>"1.12.0" is said as 1.12.</summary>
-    static string Short(string v) => v.EndsWith(".0") && v.Count(c => c == '.') == 2 ? v[..^2] : v;
 
     public override async Task<string?> NewerVersion()
     {

@@ -318,6 +318,29 @@ void Reach()
     foreach (var words in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(source.FullName, "notch", "Setup.cs")), "Text\\.Draw\\(g, \"((?:[^\"\\\\]|\\\\.)+)\", L \\+ 4, [0-9]+, 12,").Select(m => m.Groups[1].Value.Replace("\\\"", "\""))) Check($"the setup has room for \"{words}\" ({Text.Width(words, 12, SKFontStyleWeight.Normal):0})", Text.Width(words, 12, SKFontStyleWeight.Normal) <= 396);
     view.Go(Page.Quick); view.MirrorTrouble = "Windows doesn't let apps use the camera"; view.Go(Page.Mirror); Run(1.5); Shot("links-mirror"); Check("the mirror offers the camera settings", Enumerable.Range(0, 480).Any(i => view.HitTest(0, i) == new Hot(Do.Help, 3)));
 }
+// The walkthrough, step by step: dotnet run -- output-folder tour
+void Walks()
+{
+    view = new NotchView { Clock = start, Power = new(82, false, 9000), Volume = (0.7, false), Load = (0.23, 0.48) }; view.Settings.Accent = 0;
+    view.ShowAlert(NotchView.UpdatedAlert("2.1.0"), 20); Run(1); Shot("tour-updated"); Check("the pop-up after an update fits", Fits() && view.Goal.Width <= 460); view.DropAlert(); Run(1);
+    var all = view.Route(); var news = view.Route("2.0.0");
+    Check($"a walkthrough of {all.Count} steps, and {news.Count} are new", all.Count >= 12 && news.Count == NotchView.Stops.Count(s => s.Since == "2.1") && view.Route("99.0").Count == 0);
+    Check("each text has room " + string.Join(", ", all.Where(s => Text.Width(s.Text, 12.5f, SKFontStyleWeight.Normal) > 396).Select(s => s.Title)), all.All(s => Text.Width(s.Text, 12.5f, SKFontStyleWeight.Normal) <= 396));
+    foreach (var (route, name) in new[] { (all, "all"), (news, "new") })
+    {
+        view.Open = true; view.Walk(route); bool fits = true, next = true, row = true;
+        for (int i = 0; i < route.Count; i++)
+        {
+            Run(1.2, () => fits &= Fits()); if (name == "all") Shot($"tour-{i:00}"); fits &= Fits();
+            var hot = Enumerable.Range(0, 60).Select(k => view.HitTest(150, view.Goal.Height - k)).FirstOrDefault(h => h.What == Do.Tour); next &= hot.Which == i + 1 && view.Page == route[i].Page; next &= Enumerable.Range(0, 60).Any(k => view.HitTest(-188, view.Goal.Height - k) == new Hot(Do.Tour, -1));
+            view.TourTo(i + 1);
+        }
+        Check($"every step of the walkthrough is on its page, with Next and Skip ({name})", fits && next && row && !view.Touring);
+    }
+    Run(1.5); double rest = 0; while (view.Moving && rest < 5) { view.Step(1 / 60.0); rest += 1 / 60.0; } Check("and afterwards the page is as before", !view.Moving && view.HitTest(150, view.Goal.Height - 25).What != Do.Tour);
+    view.Settings.CopyBar = false; Check("a page that is off is left out", view.Route().All(s => s.Page != Page.Copy)); view.Settings.CopyBar = true;
+}
+if (args.Contains("tour")) { Walks(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 if (args.Contains("reach")) { Reach(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 // Everything that can be clicked has to answer to the pointer and to a press: dotnet run -- output-folder buttons
 void Buttons()
@@ -373,7 +396,7 @@ void Buttons()
     view.Calm = true; view.Pressed = new(Do.Dark); view.Step(1 / 60.0); Check("without animations nothing moves", !view.Moving); view.Calm = false; view.Pressed = default;
 }
 if (args.Contains("buttons")) { Buttons(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
-var first = view; Flows(); Buttons(); Reach(); Busy();
+var first = view; Flows(); Buttons(); Reach(); Walks(); Busy();
 Fresh(); view = first;
 if (!Edition.Ai) { WithoutAi(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 

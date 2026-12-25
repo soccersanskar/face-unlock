@@ -34,6 +34,20 @@ public static class Store
         if (!dir.Exists) dir.Create(acl); else dir.SetAccessControl(acl);
     }
 
+    /// <summary>Notes the version that runs, and returns the one before it, or null on a first install.</summary>
+    public static string? Ran(string now)
+    {
+        var file = Path.Combine(DataDir, "version");
+        try
+        {
+            // Until 2.0 nothing was noted, but by then there were faces.
+            var before = File.Exists(file) ? File.ReadAllText(file).Trim() : Directory.EnumerateFiles(DataDir, "*.face").Any() ? "2.0" : null;
+            if (before != now) File.WriteAllText(file, now);
+            return Version.TryParse(before, out _) ? before : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     // Machine scope, because the lock screen runs as Windows itself and not as the user.
     static void Save(string path, byte[] plain)
     {

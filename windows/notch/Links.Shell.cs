@@ -14,7 +14,7 @@ sealed partial class Shell
     {
         if (Copies.Text(_hwnd) is var had && Fits(what, had)) { Take(what, had); return; }
         (_awaits, _awaitTill, _view.Awaited) = (what, Now + 900, what);
-        bool setup = _view.Page == Page.Welcome;
+        bool setup = _view.Page == Page.Welcome || _view.Touring;
         if (!setup) Close();
         Start(PageOf(what));
         if (!setup) Show(what == Do.Key ? new("", "Create a key and copy it", "The notch saves it by itself", "awaited:", null, "copy") : new("", "Copy the calendar's secret address", "Pick your calendar, then Integrate calendar", "awaited:", null, "calendar"), 14);

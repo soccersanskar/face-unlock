@@ -112,16 +112,6 @@ sealed partial class Shell(Settings settings)
         try { Loop(); Chime.GiveBack(); Rise(); } finally { FinishRecording(); Chime.GiveBack(); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
     }
 
-    /// <summary>After an update it says so once, when the desktop has settled.</summary>
-    void Updated()
-    {
-        if (settings.Ran == Updates.Mine) return;
-        bool before = settings.Ran != "" || settings.Welcomed;
-        settings.Ran = Updates.Mine;
-        settings.Save();
-        if (before) Task.Delay(3500).ContinueWith(_ => Later(() => { if (!_view.Open) Did("Updated to FaceNotch " + NotchView.Said(Updates.Mine)); }));
-    }
-
     void Loop()
     {
         double last = Now, passed = last;
@@ -267,6 +257,7 @@ sealed partial class Shell(Settings settings)
         Locks();
         Live();
         LookForUpdates();
+        TellNews();
         TellUpdate();
         if (_saveAt > 0 && Now > _saveAt) { _saveAt = -1; if (_view.NoteText.Focused) SaveNote(); }
         if (_settingsAt > 0 && Now > _settingsAt) { _settingsAt = -1; settings.Save(); }
@@ -808,6 +799,7 @@ sealed partial class Shell(Settings settings)
         if (_view.Open && _did != "" && !_locked) _view.Say(_did);
         _did = "";
         _view.Open = false;
+        _view.EndTour();
         _view.ReadingId = null;
         _view.Months = 0;
         _view.Pointer = null;
@@ -837,7 +829,7 @@ sealed partial class Shell(Settings settings)
             }
             return;
         }
-        if (_view.Dropping || _view.Typing != null || _view.Page == Page.Welcome || _view.Ask != null && _view.Page == Page.Claude || _down.What != Do.None || now < _holdUntil) return;
+        if (_view.Dropping || _view.Typing != null || _view.Page == Page.Welcome || _view.Touring || _view.Ask != null && _view.Page == Page.Claude || _down.What != Do.None || now < _holdUntil) return;
         GetCursorPos(out var p);
         var (x, y) = InView(p);
         var (w, h) = _view.Goal;
@@ -961,6 +953,7 @@ sealed partial class Shell(Settings settings)
             if (second) return;
             if (alert.Open == UpdateLink) GetUpdate();
             else if (alert.Open == "awaited:") Start(PageOf(_awaits));
+            else if (alert.Open == "news:") Tour(true);
             else if (alert.Open == "limits:") { if (ClaudeLimits(true) is { } wrong) Trouble(wrong); else _view.Say("Shows after Claude Code's next answer", false, 5); }
             else if (alert.Open.StartsWith("session:")) { Open(Page.Claude, 4); if (_view.Sessions.FirstOrDefault(s => "session:" + s.Id == alert.Open) is { Doing: Doing.Done, Line.Length: > 12 } s) _view.ReadingId = s.Id; }
             else if (alert.Open == "reminder:") { _view.TimerMode = 2; Open(Page.Timer, 4); }
@@ -1084,9 +1077,10 @@ sealed partial class Shell(Settings settings)
                 StopTyping();
                 if (n <= NotchView.LastStep) { _view.WelcomeStep = n; break; }
                 Introduced();
-                if (n > NotchView.LastStep && _view.WelcomeStep > 0) _did = "All set";
+                if (n > NotchView.LastStep && _view.WelcomeStep > 0) { Tour(false); break; }
                 Close();
                 break;
+            case Do.Tour: TourStep(n); break;
             case Do.Connect:
                 settings.ClaudeAsked = true;
                 Link(n == 1);
