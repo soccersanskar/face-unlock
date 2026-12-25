@@ -47,9 +47,11 @@ const macFace = [
 ];
 const macNotch = { h: 'Start the notch', p: `Click <b>Start</b>, then point at the top of the screen. The notch opens. The gear at its right has all the settings.`, scene: [mac('notch-only', [7.4, 87.7, 84.6, 7.3])] };
 
+const macTour = { h: 'Let it show you around', p: `FaceNotch now walks you through the notch, one short step at a time. Click <b>Next</b>, or <b>Skip</b> if you'd rather look around yourself.`, note: `You can open it again under Settings, General.`, scene: [pic('mac-tour-1', [84.5, 81.1, 8.1, 4.6], 'top'), pic('mac-tour-2', undefined, 'top')] };
+
 const steps = {
   windows: { full: [...windowsOpen, ...windowsFace, ...windowsNotch], noai: [...windowsOpen, ...windowsFace, ...windowsNotch], notch: [...windowsOpen, ...windowsNotch], notchnoai: [...windowsOpen, ...windowsNotch], face: [...windowsOpen, ...windowsFace] },
-  mac: { full: [...macOpen, ...macFace], noai: [...macOpen, ...macFace], notch: [...macOpen, macNotch], notchnoai: [...macOpen, macNotch], face: [...macOpen, ...macFace] },
+  mac: { full: [...macOpen, ...macFace, macTour], noai: [...macOpen, ...macFace, macTour], notch: [...macOpen, macNotch, macTour], notchnoai: [...macOpen, macNotch, macTour], face: [...macOpen, ...macFace] },
 };
 const names = { windows: 'Windows', mac: 'Mac', full: 'Full', notch: 'Only notch', face: 'Only face unlock' };
 const fileNames = { windows: { full: 'FaceUnlockSetup.exe', noai: 'FaceUnlockSetup-NoAI.exe', notch: 'FaceNotchSetup-NotchOnly.exe', notchnoai: 'FaceNotchSetup-NotchOnly-NoAI.exe', face: 'FaceNotchSetup-FaceOnly.exe' }, mac: { full: 'FaceNotch-Mac.dmg', noai: 'FaceNotch-Mac-NoAI.dmg', notch: 'FaceNotch-Mac-NotchOnly.dmg', notchnoai: 'FaceNotch-Mac-NotchOnly-NoAI.dmg', face: 'FaceNotch-Mac-FaceOnly.dmg' } };
