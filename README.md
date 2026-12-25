@@ -7,9 +7,9 @@
 
 | | Windows | Mac |
 | --- | --- | --- |
-| **Everything** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.4/FaceNotch-Mac.dmg)** |
-| **Without AI** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.4/FaceNotch-Mac-NoAI.dmg) |
-| **Only the notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.4/FaceNotch-Mac-NotchOnly.dmg) |
+| **Everything** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.5/FaceNotch-Mac.dmg)** |
+| **Without AI** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.5/FaceNotch-Mac-NoAI.dmg) |
+| **Only the notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.5/FaceNotch-Mac-NotchOnly.dmg) |
 | Needs | Windows 10 or 11, 64-bit (Intel or AMD) | macOS 14 or newer, Apple silicon |
 
 - **Not sure?** Take the first row. The AI parts do nothing until you connect them.
@@ -27,6 +27,7 @@ The app was called Face Unlock before, so two of the Windows files still have th
 | <img src="docs/images/windows-home.png" alt="The open notch on Windows with the time, the weather and a music player"> | <img src="docs/images/mac-home.png" alt="The open notch on a Mac with the time, the date and a music player"> |
 | <img src="docs/images/windows-controls.png" alt="The controls page on Windows"> | <img src="docs/images/mac-controls.png" alt="The controls page on a Mac"> |
 | <img src="docs/images/windows-look.png" alt="Settings for the size, color and shape of the notch on Windows"> | <img src="docs/images/mac-look.png" alt="Settings for the size, color and shape of the notch on a Mac"> |
+| <img src="docs/images/windows-setup.png" width="300" alt="The face setup on Windows, with a drawn person in front of the camera"> | <img src="docs/images/mac-setup.png" width="300" alt="The face setup on a Mac, with a drawn person in front of the camera"> |
 
 ## What it does
 
@@ -58,8 +59,8 @@ If the lock screen ever misbehaves, sign in with your PIN or password, then turn
 <details>
 <summary><b>Mac</b></summary>
 
-1. Open the .dmg and drag **FaceNotch** into **Applications**. Then open it from there. macOS blocks it the first time, because it isn't notarized by Apple. Click **Done**.
-2. If you trust this page, go to **System Settings > Privacy & Security** and choose **Open Anyway**. If nothing seems to happen after that, close System Settings: a question from FaceNotch may be waiting behind it. Still nothing? Restart your Mac and open FaceNotch from Applications again.
+1. Open the .dmg and drag **FaceNotch** into **Applications**. If you tried an older version and nothing opened, restart your Mac before you open the new one. Then open it from there. macOS blocks it the first time, because it isn't notarized by Apple. Click **Done**.
+2. If you trust this page, go to **System Settings > Privacy & Security** and choose **Open Anyway**.
 3. Follow the setup: allow the camera, let it learn your face and type your Mac password once.
 4. Let it type at the lock screen when it asks. On macOS 27.3 or newer this step is called **Override System Protections**. It gives the app a lot of control over your Mac, which it uses to type your password at the lock screen.
 
