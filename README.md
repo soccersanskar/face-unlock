@@ -7,11 +7,11 @@
 
 | | Windows | Mac |
 | --- | --- | --- |
-| **Full** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.5/FaceNotch-Mac.dmg)** |
-| **Full, no AI features** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.5/FaceNotch-Mac-NoAI.dmg) |
-| **Only notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.5/FaceNotch-Mac-NotchOnly.dmg) |
-| **Only notch, no AI features** | [FaceNotchSetup-NotchOnly-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly-NoAI.exe) | [FaceNotch-Mac-NotchOnly-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.5/FaceNotch-Mac-NotchOnly-NoAI.dmg) |
-| **Only face unlock** | [FaceNotchSetup-FaceOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-FaceOnly.exe) | [FaceNotch-Mac-FaceOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.5/FaceNotch-Mac-FaceOnly.dmg) |
+| **Full** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v3.0/FaceNotch-Mac.dmg)** |
+| **Full, no AI features** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v3.0/FaceNotch-Mac-NoAI.dmg) |
+| **Only notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v3.0/FaceNotch-Mac-NotchOnly.dmg) |
+| **Only notch, no AI features** | [FaceNotchSetup-NotchOnly-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly-NoAI.exe) | [FaceNotch-Mac-NotchOnly-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v3.0/FaceNotch-Mac-NotchOnly-NoAI.dmg) |
+| **Only face unlock** | [FaceNotchSetup-FaceOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-FaceOnly.exe) | [FaceNotch-Mac-FaceOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v3.0/FaceNotch-Mac-FaceOnly.dmg) |
 | Needs | Windows 10 or 11, 64-bit (Intel or AMD) | macOS 14 or newer, Apple silicon |
 
 - **Not sure?** Take **Full**. The AI parts do nothing until you connect them.
@@ -24,6 +24,8 @@ Installing one replaces the other. Your saved faces and password stay when you s
 The app was called Face Unlock before, so two of the Windows files still have that name. [All versions](https://github.com/soccersanskar/face-unlock/releases)
 
 ## What it looks like
+
+<p align="center"><img src="docs/images/desktop-clock.jpg" width="820" alt="The day, the date and the time in large letters on a desktop with mountains above the clouds"></p>
 
 | Windows | Mac |
 | --- | --- |
@@ -41,9 +43,12 @@ The app was called Face Unlock before, so two of the Windows files still have th
 | Looks for new versions by itself | ✓ | ✓ |
 | A walkthrough after the setup, and "See what's new" after updates | ✓ | ✓ |
 | **The notch** (not in *Only face unlock*) | | |
-| Music, copied items, file shelf, timer, battery | ✓ | ✓ |
-| Volume per app, screen recording, copy text, color picker, profiles | ✓ | ✓ |
+| Music, copied items, files, timer, battery | ✓ | ✓ |
+| Volume per app, screen recording, copy text, color picker | ✓ | ✓ |
 | More than one screen, and a dot while an app uses the microphone or camera | ✓ | ✓ |
+| A clock on the desktop, and wallpapers | ✓ | ✓ |
+| Send a file to your phone over your own Wi-Fi | ✓ | ✓ |
+| Discord: mute and deafen yourself, and see your call if you connect it | ✓ | ✓ |
 | A slim strip while a window fills the screen | ✓ | ✓ |
 | Weather, fonts, own colors, size and see-through | ✓ | ✓ |
 | Search, calendar, notes, reminders, lyrics | ✓ | ✓ |
@@ -83,7 +88,7 @@ If you connected Claude Code, switch that off in FaceNotch before you delete the
 
 **Treat it as a convenience.** It is clearly weaker than Windows Hello or Apple's Face ID.
 
-- A normal webcam can't sense depth, so a good photo or video of you can fool it. In the developer's own hands-on test with photos, a phone screen and videos, 5 of 56 fakes got in. In a recorded test of the Windows version, with 34 clips of photos and screens held up to a camera, 9 got in. The check was tuned on those same clips, so expect it to do worse on others. The Mac version uses the same models, but hasn't been measured on a Mac.
+- A normal webcam can't sense depth, so a good photo or video of you can fool it. In the developer's own hands-on test with photos, a phone screen and videos, 5 of 56 fakes got in. In a recorded test of the Windows version, with 34 clips of photos and screens held up to a camera, 6 got in. The check was tuned on those same clips, so expect it to do worse on others. The Mac version uses the same models, but hasn't been measured on a Mac.
 - **A life-size paper print or mask of your face gets in almost every time.**
 - Your face is kept as numbers on your computer only.
 - The app keeps an encrypted copy of your password, because it needs it to unlock. On Windows, an administrator of the PC could recover it.
