@@ -440,6 +440,12 @@
     ],
     "mac": [
       {
+        "tag": "mac-v2.4",
+        "version": "2.4",
+        "title": "Updates find you sooner",
+        "notes": "- **New versions reach you sooner:** FaceNotch looks for one every 3 hours and after your Mac wakes up, so you don't have to restart it\n- You still choose **Update** or **Later**, and nothing pops up over a full-screen app\n- The licenses of everything inside come along in the app\n- The second weather service is asked less often"
+      },
+      {
         "tag": "mac-v2.3",
         "version": "2.3",
         "title": "Sign in with Google",
