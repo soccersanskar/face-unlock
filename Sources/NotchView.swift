@@ -106,7 +106,15 @@ struct NotchView: View {
         .foregroundStyle(.white)
         .letters(state.style.font).environment(\.style, state.style)
         .environment(\.colorScheme, .dark)
-        .onDrop(of: [.fileURL], delegate: Dropping(state: state))
+        .modifier(Takes(state: state))
+    }
+
+    /// Takes files. A picture for the tests can't have that: SwiftUI paints a yellow sign over all of it instead.
+    private struct Takes: ViewModifier {
+        let state: NotchState
+        @ViewBuilder func body(content: Content) -> some View {
+            if Alive.flat { content } else { content.onDrop(of: [.fileURL], delegate: Dropping(state: state)) }
+        }
     }
 
     /// Files over the notch. Where they are chooses what happens with them.
