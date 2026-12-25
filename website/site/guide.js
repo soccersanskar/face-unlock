@@ -23,6 +23,7 @@ const windowsNotch = [
   { h: 'Make it yours', p: `Pick a font, a color and a shape. The picture at the top shows how it will look. On the next screen you choose what the small notch shows.`, scene: [notch('make-it-yours', [64.5, 77.1, 25.5, 9.3])] },
   { h: 'Choose what goes in', p: `Tap the pages you want, then the pop-ups you want to get. White means on.`, scene: [notch('whats-inside', [64.5, 74.1, 25.5, 11.6])] },
   { h: 'Add your weather', p: `Type your town, or click <b>Find me</b>. Google Calendar is optional. On the last screen, leave <b>Look for new versions</b> on and click <b>Start using it</b>.`, scene: [notch('weather-and-meetings', [64.5, 74.1, 25.5, 11.6])] },
+  { h: 'Let it show you around', p: `FaceNotch now walks you through the notch, one short step at a time. Click <b>Next</b>, or <b>Skip</b> if you'd rather look around yourself.`, note: `You can open it again under Settings, General.`, scene: [notch('tour-1', [71.5, 78, 18.5, 10.3]), notch('tour-2')] },
 ];
 const windowsFace = [
   { h: 'Start the setup', p: `Click <b>Start</b>. Sit where you normally do, with some light on your face.`, scene: [face('welcome'), face('sunrise'), face('open', [7.7, 88.5, 84.6, 7.3])] },

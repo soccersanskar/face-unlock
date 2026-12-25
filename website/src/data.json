@@ -248,6 +248,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v2.1",
+        "version": "2.1",
+        "title": "It shows you around",
+        "notes": "- **Walkthrough:** after the first setup, FaceNotch shows you around, one short step at a time, on the real notch. You can skip it\n- **See what's new:** after an update, a button shows you only the new things. If you don't want it, choose **Not now**\n- Both can be opened again under **Settings > General**. In Only face unlock they are under **More**"
+      },
+      {
         "tag": "v2.0",
         "version": "2.0",
         "title": "More screens, and five editions",
