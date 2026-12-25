@@ -9,6 +9,12 @@ case $1 in
 cutouts)
     xcrun swiftc -Onone -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/FaceNotch.app/$app && codesign -f -s - build/FaceNotch.app && build/FaceNotch.app/$app --test - --cutouts;;
 screens) bash tools/screens.sh;;
+hang)
+    curl -sSfL -o old.dmg https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.4/FaceNotch-Mac.dmg
+    mkdir -p /tmp/old; hdiutil attach old.dmg -mountpoint /tmp/old -nobrowse -quiet; to=/Applications/FaceNotch.app; rm -rf "$to"; ditto build/FaceNotch.app "$to"
+    open -g /tmp/old/FaceNotch.app; sleep 5; open -n "$to"
+    for i in $(seq 1 10); do sleep 2; echo "after $((i * 2)) s:"; ps -axo pid,etime,command | grep "FaceNotch.app/Contents/MacOS" | grep -v grep; done
+    screencapture -x out/hang.png; [ "$(pgrep -f FaceNotch.app/Contents/MacOS | wc -l)" -eq 1 ] && pgrep -f "$to" >/dev/null && echo "ok     the old copy made way" || { echo "FAILED the old copy made way"; exit 1; };;
 rest)
     # Only the closed notch, after the setup, this one next to the public one.
     curl -sSfL -o old.dmg https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.5/FaceNotch-Mac.dmg
