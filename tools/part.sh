@@ -9,6 +9,16 @@ case $1 in
 cutouts)
     xcrun swiftc -Onone -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/FaceNotch.app/$app && codesign -f -s - build/FaceNotch.app && build/FaceNotch.app/$app --test - --cutouts;;
 screens) bash tools/screens.sh;;
+rest)
+    # Only the closed notch, after the setup, this one next to the public one.
+    curl -sSfL -o old.dmg https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.5/FaceNotch-Mac.dmg
+    mkdir -p /tmp/old; hdiutil attach old.dmg -mountpoint /tmp/old -nobrowse -quiet; to=/Applications/FaceNotch.app; id=app.faceunlock.mac
+    defaults write $id setUp -bool true; defaults write $id toured -bool true; defaults write $id face -bool false; defaults write $id updates -bool false
+    used() { ps -axo time,command | grep "$to/Contents/MacOS" | grep -v grep | awk '{n=split($1,t,":"); s=0; for(i=1;i<=n;i++) s=s*60+t[i]; print s; exit}'; }
+    for k in old new old new; do
+        pkill -f "$to"; sleep 1; rm -rf "$to"; if [ $k = old ]; then ditto /tmp/old/FaceNotch.app "$to"; else ditto build/FaceNotch.app "$to"; fi
+        open "$to"; sleep 25; screencapture -x "out/$k.png"; u=$(used); sleep 40; n=$(used); echo "$k at rest: $(echo "($n-$u)/0.4" | bc -l | cut -c1-5)% of one processor, memory $(ps -axo rss,command | grep "$to/Contents/MacOS" | grep -v grep | awk '{print int($1/1024); exit}') MB"
+    done;;
 few)
     c=0
     for k in noai only bare face; do
