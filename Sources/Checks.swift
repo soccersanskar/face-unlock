@@ -158,7 +158,9 @@ enum SelfTest {
         if !Edition.face {
             check(!Camera.allowed && Bundle.main.url(forResource: "Models", withExtension: nil) == nil, "has nothing to know a face with")
             check(Typist.type(Data("x".utf8)) == .notAllowed, "can't type a password")
-            let s = NotchState(); Prefs.ai = false; check(!s.tabs.contains(.claude), "no Claude without the switch")
+            let s = NotchState()
+            guard Edition.chooses else { Prefs.ai = true; check(!s.tabs.contains(.claude) && !Part.shown.contains(.ai), "nothing of Claude, whatever another edition had on"); Prefs.ai = false; return }
+            Prefs.ai = false; check(!s.tabs.contains(.claude), "no Claude without the switch")
             Prefs.ai = true; check(s.tabs.contains(.claude), "and Claude with it"); Prefs.ai = false
         }
     }
@@ -989,7 +991,7 @@ enum Shots {
             step("few-main", .main)
             Prefs.ai = true; n.state.agents.pretend([], [], claude: false)
             w.orderOut(nil)
-            shot("few-settings-ai") { s.settings(.ai); s.isOpen = true }
+            shot("few-settings-ai") { s.settings(Edition.chooses ? .ai : .pages); s.isOpen = true }
             shot("few-home-ai") { s.objectWillChange.send(); s.page = .home; s.isOpen = true }
             Prefs.ai = false; n.state.music.stop(); exit(0)
         }

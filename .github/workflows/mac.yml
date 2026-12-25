@@ -78,6 +78,7 @@ jobs:
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/FaceNotch.app apps/ai.zip
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/noai/FaceNotch.app apps/noai.zip
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/only/FaceNotch.app apps/only.zip
+          ditto -c -k --norsrc --noextattr --noacl --keepParent build/bare/FaceNotch.app apps/bare.zip
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/face/FaceNotch.app apps/face.zip
       - uses: actions/upload-artifact@v4
         with: { name: apps, path: apps, retention-days: 7 }
@@ -96,7 +97,7 @@ jobs:
       - name: Lock this machine and unlock it again
         if: success()
         continue-on-error: true
-        timeout-minutes: 6
+        timeout-minutes: 8
         run: bash tools/lock-test.sh
       - uses: actions/upload-artifact@v4
         if: success() || failure()
@@ -111,7 +112,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: apps, path: apps }
-      - run: for e in "" -NoAI -NotchOnly -FaceOnly; do echo "=== FaceNotch-Mac$e"; bash tools/try.sh "new$e" "apps/FaceNotch-Mac$e.dmg"; done
+      - run: for e in "" -NoAI -NotchOnly -NotchOnly-NoAI -FaceOnly; do echo "=== FaceNotch-Mac$e"; bash tools/try.sh "new$e" "apps/FaceNotch-Mac$e.dmg"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "new-${{ matrix.os }}", path: try, retention-days: 3 }
@@ -130,7 +131,7 @@ jobs:
   last:
     needs: [plan, pack]
     if: contains(needs.plan.outputs.jobs, 'pack')
-    strategy: { fail-fast: false, matrix: { os: [xcode-27, macos-26, macos-15], edition: [FaceNotch-Mac, FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly, FaceNotch-Mac-FaceOnly] } }
+    strategy: { fail-fast: false, matrix: { os: [xcode-27, macos-26, macos-15], edition: [FaceNotch-Mac, FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly, FaceNotch-Mac-NotchOnly-NoAI, FaceNotch-Mac-FaceOnly] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

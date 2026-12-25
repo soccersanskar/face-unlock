@@ -188,7 +188,7 @@ enum Prefs {
     private static let d = UserDefaults.standard
     static func start() { d.register(defaults: ["face": true, "loud": 100, "closed": 0, "copies": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true,
                                                  "quickAsk": true, "pasteOnClick": true, "hideFull": true, "menuIcon": true, "openKeys": true, "copyKeys": true, "wordKeys": true, "tapeKeys": true, "colorKeys": true, "askKeys": true, "followApps": true])
-        #if NOTCHONLY
+        #if NOTCHONLY && !NOAI
         ai = startsWithAI(d.object(forKey: "ai") as? Bool, connected: claude || codex, away: claudeAway)
         #endif
     }

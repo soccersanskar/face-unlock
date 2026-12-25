@@ -2,7 +2,7 @@
 # Only for the build machine: puts the signed files (signed/) into the tested apps and makes the disk images.
 set -euo pipefail
 python3 -m pip install -q --break-system-packages dmgbuild==1.6.7; mkdir -p final
-for e in ai:FaceNotch-Mac noai:FaceNotch-Mac-NoAI only:FaceNotch-Mac-NotchOnly face:FaceNotch-Mac-FaceOnly; do
+for e in ai:FaceNotch-Mac noai:FaceNotch-Mac-NoAI only:FaceNotch-Mac-NotchOnly bare:FaceNotch-Mac-NotchOnly-NoAI face:FaceNotch-Mac-FaceOnly; do
     k=${e%%:*}; w=build/$k; mkdir -p "$w"; ditto -x -k "apps/$k.zip" "$w"; xattr -cr "$w/FaceNotch.app"
     tar -xzf "signed/$k.tgz" -C "$w"; xattr -cr "$w/FaceNotch.app"
     codesign --verify --strict --deep -v "$w/FaceNotch.app"; codesign -d -r- "$w/FaceNotch.app"

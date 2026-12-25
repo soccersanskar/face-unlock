@@ -5,7 +5,7 @@ import SwiftUI
 enum Part: String, CaseIterable {
     case look = "Look", fonts = "Fonts", closed = "Closed", pages = "Pages", ai = "AI", pops = "Pop-ups", general = "General"
     /// The edition with only the notch can switch the AI parts on.
-    static var shown: [Part] { allCases.filter { $0 != .ai || Edition.ai || !Edition.face } }
+    static var shown: [Part] { allCases.filter { $0 != .ai || Edition.ai || Edition.chooses } }
     /// These have the closed notch or the clock above, to see what each row does.
     var preview: Bool { self == .look || self == .fonts || self == .closed }
     /// The subjects, sometimes the picture, and five rows.
@@ -171,7 +171,7 @@ struct SettingsPage: View {
     // MARK: AI and pop-ups
 
     @ViewBuilder private var assistants: some View {
-        if !Edition.face { toggle("Claude and Codex", agents.ai ? "off disconnects both" : "off", Binding(get: { agents.ai }, set: { agents.setAI($0) })).disabled(agents.busy) }
+        if Edition.chooses { toggle("Claude and Codex", agents.ai ? "off disconnects both" : "off", Binding(get: { agents.ai }, set: { agents.setAI($0) })).disabled(agents.busy) }
         if Edition.ai {
             Group {
                 toggle("Ask Claude in the search box", kept({ Prefs.quickAsk }, { Prefs.quickAsk = $0 }))

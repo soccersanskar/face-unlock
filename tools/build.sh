@@ -2,26 +2,28 @@
 # Builds "build/FaceNotch.app" for Apple silicon. Needs Xcode, cmake and python with the packages in the workflow.
 # ./tools/build.sh compile   only compiles, to find mistakes quickly
 # ./tools/build.sh           everything, all editions: build/ has the one with AI, build/noai/ the one without,
-#                          and build/only/ the one with only the notch.
+#                          build/only/ and build/bare/ the ones with only the notch, and build/face/ the one with only face unlock.
 #                          SIGN names the certificate, without it the app is signed for this Mac only
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build out
 exec > >(tee -a out/log.txt) 2>&1
 if [ "${1:-}" = compile ]; then
-    for e in "" "-D NOAI" "-D NOTCHONLY" "-D FACEONLY"; do xcrun swiftc -typecheck $e -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift & p="${p:-} $!"; done; for i in $p; do wait $i; done
+    for e in "" "-D NOAI" "-D NOTCHONLY" "-D NOTCHONLY -D NOAI" "-D FACEONLY"; do xcrun swiftc -typecheck $e -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift & p="${p:-} $!"; done; for i in $p; do wait $i; done
     exit 0
 fi
-xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock
-# The edition without AI
-xcrun swiftc -O -D NOAI -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock-noai
-# The edition with only the notch
-xcrun swiftc -O -D NOTCHONLY -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock-only
-# The edition with only face unlock
-xcrun swiftc -O -D FACEONLY -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock-face
+# Each edition is the same source with other parts left out.
+p=""
+make() { local to=$1; shift; xcrun swiftc -O "$@" -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o "$to" & p="$p $!"; }
+make build/faceunlock
+make build/faceunlock-noai -D NOAI
+make build/faceunlock-only -D NOTCHONLY
+make build/faceunlock-bare -D NOTCHONLY -D NOAI
+make build/faceunlock-face -D FACEONLY
+for i in $p; do wait $i; done
 # What only a debugger needs isn't shipped.
-strip -x build/faceunlock build/faceunlock-noai build/faceunlock-only build/faceunlock-face
-codesign -f -s - build/faceunlock build/faceunlock-noai build/faceunlock-only build/faceunlock-face
+strip -x build/faceunlock build/faceunlock-noai build/faceunlock-only build/faceunlock-bare build/faceunlock-face
+codesign -f -s - build/faceunlock build/faceunlock-noai build/faceunlock-only build/faceunlock-bare build/faceunlock-face
 
 [ -d build/models/yunet.mlpackage ] && [ -f build/models/dim.json ] || python3 tools/models.py build/models
 if [ ! -d build/adapter/MediaRemoteAdapter.framework ]; then
@@ -62,6 +64,11 @@ cp build/faceunlock-only "$only/Contents/MacOS/FaceNotch"
 rm -r "$only/Contents/Resources/Models"
 plutil -replace NSCameraUsageDescription -string "FaceNotch shows you in the mirror. Pictures never leave this Mac." "$only/Contents/Info.plist"
 sed -i '' -E '/^(YuNet |SFace |MiniFASNet|face-antispoof|The Apache 2|The models were|YuNet,|Glance,)/d' "$only/Contents/Resources/Credits.txt"
+# The same without AI
+bare="build/bare/FaceNotch.app"
+rm -rf build/bare; mkdir -p build/bare
+ditto "$only" "$bare"
+cp build/faceunlock-bare "$bare/Contents/MacOS/FaceNotch"
 # Without a notch there's no music, and nothing is asked for but the camera.
 face="build/face/FaceNotch.app"
 rm -rf build/face; mkdir -p build/face
@@ -73,8 +80,9 @@ for k in $(plutil -p "$face/Contents/Info.plist" | sed -n 's/^  "\(NS[A-Za-z]*Us
 plutil -insert FaceNotchEdition -string ai "$app/Contents/Info.plist"
 plutil -insert FaceNotchEdition -string noai "$plain/Contents/Info.plist"
 plutil -insert FaceNotchEdition -string only "$only/Contents/Info.plist"
+plutil -insert FaceNotchEdition -string bare "$bare/Contents/Info.plist"
 plutil -insert FaceNotchEdition -string face "$face/Contents/Info.plist"
-for a in "$app" "$plain" "$only" "$face"; do
+for a in "$app" "$plain" "$only" "$bare" "$face"; do
     codesign -f -s "${SIGN:--}" "$a"
     codesign --verify --strict --deep "$a"
     codesign -d -r- "$a"
@@ -87,6 +95,7 @@ build/faceunlock --cover build/cover
 python3 tools/dmg.py "$app" build/cover/cover.png out/FaceNotch-Mac.dmg
 python3 tools/dmg.py "$plain" build/cover/cover.png out/FaceNotch-Mac-NoAI.dmg
 python3 tools/dmg.py "$only" build/cover/cover.png out/FaceNotch-Mac-NotchOnly.dmg
+python3 tools/dmg.py "$bare" build/cover/cover.png out/FaceNotch-Mac-NotchOnly-NoAI.dmg
 python3 tools/dmg.py "$face" build/cover/cover.png out/FaceNotch-Mac-FaceOnly.dmg
 # The app has to be whole where people get it, not only here.
 for f in out/*.dmg; do
@@ -96,4 +105,4 @@ for f in out/*.dmg; do
     [ -z "$marks" ] || { echo "Marks on the app in $f:"; echo "$marks"; exit 1; }
     hdiutil detach "$m" -force >/dev/null
 done
-ls -l out/*.dmg; du -sk "$app" "$plain" "$only" "$face"
+ls -l out/*.dmg; du -sk "$app" "$plain" "$only" "$bare" "$face"
