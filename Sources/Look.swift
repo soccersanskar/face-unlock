@@ -27,13 +27,28 @@ enum Letters {
 
     static func design(_ i: Int) -> Font.Design? { switch i { case 1: return .rounded; case 2: return .serif; case 3: return .monospaced; default: return nil } }
     static func width(_ i: Int) -> Font.Width? { i == 4 ? .condensed : i == 5 ? .expanded : nil }
+    private struct Cut: Hashable { var i: Int, size: CGFloat, weight: CGFloat }
+    private struct Word: Hashable { var text: String, cut: Cut }
+    private static var fonts: [Cut: NSFont] = [:], widths: [Word: CGFloat] = [:]
+    private static let lock = NSLock()
     static func font(_ i: Int, _ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
         if let n = file(i, weight == .heavy ? .heavy : weight == .light ? .light : .semibold), let f = NSFont(name: n, size: size) { return f }
         let f = NSFont.systemFont(ofSize: size, weight: weight, width: i == 4 ? .condensed : i == 5 ? .expanded : .standard)
         let d: NSFontDescriptor.SystemDesign? = i == 1 ? .rounded : i == 2 ? .serif : i == 3 ? .monospaced : nil
         return d.flatMap { f.fontDescriptor.withDesign($0) }.flatMap { NSFont(descriptor: $0, size: size) } ?? f
     }
-    static func wide(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ i: Int = current) -> CGFloat { ceil((s as NSString).size(withAttributes: [.font: font(i, size, weight)]).width) }
+    /// The notch asks for this many times in every picture of an animation, nearly always about the same few words.
+    static func wide(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ i: Int = current) -> CGFloat {
+        let cut = Cut(i: i, size: size, weight: weight.rawValue), word = Word(text: s, cut: cut)
+        lock.lock(); defer { lock.unlock() }
+        if let w = widths[word] { return w }
+        let f = fonts[cut] ?? font(i, size, weight)
+        fonts[cut] = f
+        let w = ceil((s as NSString).size(withAttributes: [.font: f]).width)
+        if widths.count > 800 { widths.removeAll(keepingCapacity: true) }
+        widths[word] = w
+        return w
+    }
 }
 extension View {
     func letters(_ i: Int) -> some View { fontDesign(Letters.design(i)).fontWidth(Letters.width(i)) }

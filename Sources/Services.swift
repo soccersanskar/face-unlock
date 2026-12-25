@@ -376,25 +376,44 @@ final class Controls: ObservableObject {
     }
     func look() { let d = Private.dark; if d != dark { dark = d } }
 
+    private static let queue = DispatchQueue(label: "controls", qos: .userInitiated)
+    /// Goes up with every change made here, so that an answer from before it is left alone.
+    private var turn = 0
+    /// Asks macOS beside the main thread: sound and Wi-Fi can take their time to answer, and the notch opens meanwhile.
     func refresh() {
-        volume = Self.get(output, Self.main, kAudioDevicePropertyScopeOutput) ?? 0
-        muted = (Self.get(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput) as UInt32? ?? 0) != 0
-        brightness = Private.brightness
-        dark = Private.dark
-        wifi = Radio.wifi
-        micMuted = (Self.get(input, kAudioDevicePropertyMute, kAudioDevicePropertyScopeInput) as UInt32?).map { $0 != 0 }
+        let mine = turn
+        Self.queue.async { [weak self] in
+            let o = Self.device(kAudioHardwarePropertyDefaultOutputDevice), i = Self.device(kAudioHardwarePropertyDefaultInputDevice)
+            let v: Float = Self.get(o, Self.main, kAudioDevicePropertyScopeOutput) ?? 0
+            let m = (Self.get(o, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput) as UInt32? ?? 0) != 0
+            let mic = (Self.get(i, kAudioDevicePropertyMute, kAudioDevicePropertyScopeInput) as UInt32?).map { $0 != 0 }, w = Radio.wifi
+            DispatchQueue.main.async {
+                guard let self, self.turn == mine else { return }
+                // Only what's different, because every change draws the notch anew.
+                let b = Private.brightness
+                if self.volume != v { self.volume = v }
+                if self.muted != m { self.muted = m }
+                if self.brightness != b { self.brightness = b }
+                if self.wifi != w { self.wifi = w }
+                if self.micMuted != mic { self.micMuted = mic }
+                self.look()
+            }
+        }
     }
+    /// At once, for the keys that mute it.
+    func askMic() { micMuted = (Self.get(input, kAudioDevicePropertyMute, kAudioDevicePropertyScopeInput) as UInt32?).map { $0 != 0 } }
     func setVolume(_ v: Float) {
+        turn += 1
         volume = v
         Self.set(output, Self.main, kAudioDevicePropertyScopeOutput, v)
         if v > 0, muted { muted = false; Self.set(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, UInt32(0)) }
     }
-    func toggleMute() { muted.toggle(); Self.set(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, UInt32(muted ? 1 : 0)) }
-    func setBrightness(_ v: Float) { brightness = v; Private.brightness = v }
+    func toggleMute() { turn += 1; muted.toggle(); Self.set(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, UInt32(muted ? 1 : 0)) }
+    func setBrightness(_ v: Float) { turn += 1; brightness = v; Private.brightness = v }
     func toggleDark() { dark.toggle(); Private.dark = dark }
     func toggleMic() {
         guard let m = micMuted else { return }
-        micMuted = !m
+        turn += 1; micMuted = !m
         Self.set(input, kAudioDevicePropertyMute, kAudioDevicePropertyScopeInput, UInt32(m ? 0 : 1))
     }
     func toggleAwake() {
@@ -404,6 +423,7 @@ final class Controls: ObservableObject {
     }
     /// Returns whether macOS let it.
     func toggleWifi() -> Bool {
+        turn += 1
         guard let w = wifi, Radio.setWifi(!w) else { return false }
         wifi = !w
         return true

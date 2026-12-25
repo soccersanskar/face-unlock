@@ -352,13 +352,23 @@ struct Bars: View {
     var body: some View {
         let hears = real && Beat.shared.on
         TimelineView(.animation(minimumInterval: 1 / 24, paused: calm || still)) { t in
-            let now = t.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 2.2) {
-                ForEach(0..<4, id: \.self) { i in
-                    let v = still ? 0 : hears ? Beat.shared[i] : 0.5 + 0.28 * sin(now * (5.1 + Double(i) * 1.3) + Double(i) * 1.7) + 0.22 * sin(now * (8.3 - Double(i)) + Double(i))
-                    Capsule().fill(tint).frame(width: 2.6, height: 3.5 + 10 * max(0, min(1, v)))
-                }
-            }.frame(width: 18, height: 14)
+            Rising(heights: (0..<4).map { still ? 0 : hears ? Double(Beat.shared[$0]) : Self.sway($0, t.date.timeIntervalSinceReferenceDate) }).fill(tint).frame(width: 18, height: 14)
+        }
+    }
+    private static func sway(_ n: Int, _ now: Double) -> Double {
+        let i = Double(n), slow = sin(now * (5.1 + i * 1.3) + i * 1.7), quick = sin(now * (8.3 - i) + i)
+        return 0.5 + 0.28 * slow + 0.22 * quick
+    }
+    /// One shape for all four. Four views that change their size would have the whole notch laid out anew each time.
+    private struct Rising: Shape {
+        var heights: [Double]
+        func path(in r: CGRect) -> Path {
+            var p = Path(), x = r.midX - (4 * 2.6 + 3 * 2.2) / 2
+            for v in heights {
+                let h = 3.5 + 10 * max(0, min(1, v))
+                p.addRoundedRect(in: CGRect(x: x, y: r.midY - h / 2, width: 2.6, height: h), cornerSize: CGSize(width: 1.3, height: 1.3)); x += 4.8
+            }
+            return p
         }
     }
 }

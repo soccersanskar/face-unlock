@@ -33,7 +33,9 @@ final class Vault {
 
     private let service: String, facesFile: URL
     /// Still encrypted. Read once when the app starts, so a question from the keychain can't come up at the lock screen.
-    private var box: Box?
+    private var box: Box? { didSet { known = nil } }
+    /// Whether there is a password. Finding out takes the Secure Enclave a moment, and the notch wants to know each time it opens.
+    private var known: Bool?
     private(set) var faces: [Templates] = []
     private(set) var trouble: String?
     private let lock = NSLock()
@@ -44,7 +46,12 @@ final class Vault {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     }
 
-    var hasPassword: Bool { (try? open())??.password != nil }
+    var hasPassword: Bool {
+        if let known { return known }
+        let k = (try? open())??.password != nil
+        known = k
+        return k
+    }
 
     /// macOS ties what's in the keychain to one exact copy of an app that isn't signed through Apple. So after every update
     /// it asks for the Mac password before the new copy may read it. That question can't be avoided, only explained.

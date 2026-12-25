@@ -23,12 +23,18 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             // that question could be hidden, and then no other copy started until the Mac was restarted.
             Self.end(mine)
         }
-        Vault.shared.load(explain: Self.explain)
-        if !Edition.face, Leftovers.remove() { Log.add("Took away what face unlock had kept"); DispatchQueue.global(qos: .utility).async { Leftovers.returnPermissions() } }
         makeMenu()
         notch.state.openSettings = { [weak self] in self?.notch.close(); self?.open() }
         notch.state.changed = { [weak self] in self?.changed() }
+        notch.appear()
+        // The notch is there first. What the keychain and the Secure Enclave have to do for the rest comes after.
+        DispatchQueue.main.async { [self] in follow(updated) }
+    }
+    private func follow(_ updated: Bool) {
+        Vault.shared.load(explain: Self.explain)
+        if !Edition.face, Leftovers.remove() { Log.add("Took away what face unlock had kept"); DispatchQueue.global(qos: .utility).async { Leftovers.returnPermissions() } }
         notch.start()
+        notch.state.faceReady = Edition.face && Unlocker.missing == nil
         unlocker.onLook = { [weak self] l in self?.notch.show(l) }
         // Also when face unlock is off, the notch has to know that the screen is locked.
         let c = DistributedNotificationCenter.default()
@@ -59,7 +65,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     }
 
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { if moving != nil { askToMove() } else { open() }; return true }
-    func applicationWillTerminate(_ n: Notification) { notch.state.note.save(); notch.state.music.stop() }
+    func applicationWillTerminate(_ n: Notification) { notch.state.note.save(); notch.state.music.stop(); Log.finish() }
     /// A recording isn't lost by quitting.
     func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
         let r = notch.state.recorder
@@ -331,6 +337,7 @@ if CommandLine.arguments.contains("--test") { exit(SelfTest.run()) }
 let app = NSApplication.shared
 if CommandLine.arguments.contains("--icon") { MainActor.assumeIsolated { Icon.write() } }
 if CommandLine.arguments.contains("--cover") { MainActor.assumeIsolated { Icon.cover() } }
+if CommandLine.arguments.contains("--speed") { Speed.start() }
 if CommandLine.arguments.contains("--shots") { Shots.start() } else {
     let delegate = App()
     app.delegate = delegate
