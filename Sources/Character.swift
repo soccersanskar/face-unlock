@@ -224,19 +224,10 @@ struct Glide: View {
         GeometryReader { g in
             let wide = Self.width(text, size, weight), room = g.size.width
             if wide <= room + 0.5 || (still && !Self.always) || room < 20 { words.truncationMode(.tail).frame(width: room, height: g.size.height, alignment: .leading) } else {
-                let way = Double(wide) + Self.gap, soft = min(12, room / 5)
                 // Arabic and Hebrew begin at the right, so they glide the other way.
                 let back = text.unicodeScalars.first { $0.properties.isAlphabetic }.map { (0x0590...0x08FF).contains($0.value) || (0xFB1D...0xFEFC).contains($0.value) } ?? false
-                TimelineView(.animation) { now in
-                    let t = now.date.timeIntervalSince(since).truncatingRemainder(dividingBy: Self.rest + Self.takes(way)) - Self.rest, x = Self.gone(t, way)
-                    let start = min(1, min(x, way - x) / 8), at = back ? Double(room - wide) + x : -x
-                    ZStack(alignment: .leading) {
-                        words.fixedSize().offset(x: at)
-                        words.fixedSize().offset(x: back ? at - way : at + way)
-                    }
-                    .frame(width: room, height: g.size.height, alignment: .leading).clipped()
-                    .mask(LinearGradient(stops: [.init(color: .white.opacity(back ? 0 : 1 - start), location: 0), .init(color: .white, location: soft / room), .init(color: .white, location: 1 - soft / room), .init(color: .white.opacity(back ? 1 - start : 0), location: 1)], startPoint: .leading, endPoint: .trailing))
-                }
+                if Alive.flat { words.frame(width: room, height: g.size.height, alignment: .leading) }
+                else { Gliding(words: words, wide: wide, room: room, tall: g.size.height, back: back, since: since).frame(width: room, height: g.size.height) }
             }
         }
         .frame(height: ceil(size * 1.25)).onChange(of: text) { since = Date() }
@@ -248,8 +239,7 @@ struct RedDot: View {
     var size = 8.0
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 20, paused: still)) { t in
-            Circle().fill(Color.alarm).opacity(still ? 1 : 0.72 + 0.28 * cos(t.date.timeIntervalSinceReferenceDate * 2.6)).frame(width: size, height: size)
-        }
+        let dot = Circle().fill(Color.alarm).frame(width: size, height: size)
+        if still { dot } else { Breathing(low: 0.44, once: 1.2, size: CGSize(width: size, height: size)) { dot } }
     }
 }

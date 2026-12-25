@@ -572,6 +572,9 @@ final class NotchPanel: NSPanel {
 }
 
 final class HostView<V: View>: NSHostingView<V> {
+    /// The window keeps its size, so nobody has to work out how small or large the notch could be. That's a sixth of each step otherwise.
+    required init(rootView: V) { super.init(rootView: rootView); sizingOptions = [] }
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
     // The first click has to work, because this window is never the active one.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var safeAreaInsets: NSEdgeInsets { NSEdgeInsets() }

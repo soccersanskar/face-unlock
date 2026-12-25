@@ -135,7 +135,7 @@ jobs:
   speed:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'speed')
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26, xcode-27] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

@@ -350,16 +350,11 @@ struct Bars: View {
     var still = false
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
-        let hears = real && Beat.shared.on
-        TimelineView(.animation(minimumInterval: 1 / 24, paused: calm && !Glide.always || still)) { t in
-            Rising(heights: (0..<4).map { still ? 0 : hears ? Double(Beat.shared[$0]) : Self.sway($0, t.date.timeIntervalSinceReferenceDate) }).fill(tint).frame(width: 18, height: 14)
-        }
+        let calm = calm && !Glide.always
+        if Alive.flat { Rising(heights: (0..<4).map { still ? 0 : LiveBars.Four.sway($0, 1) }).fill(tint).frame(width: 18, height: 14) }
+        else { LiveBars(tint: tint, real: real && Beat.shared.on, still: still, calm: calm).frame(width: 18, height: 14) }
     }
-    private static func sway(_ n: Int, _ now: Double) -> Double {
-        let i = Double(n), slow = sin(now * (5.1 + i * 1.3) + i * 1.7), quick = sin(now * (8.3 - i) + i)
-        return 0.5 + 0.28 * slow + 0.22 * quick
-    }
-    /// One shape for all four. Four views that change their size would have the whole notch laid out anew each time.
+    /// The same without a window, for pictures.
     private struct Rising: Shape {
         var heights: [Double]
         func path(in r: CGRect) -> Path {

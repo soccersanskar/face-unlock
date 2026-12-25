@@ -12,6 +12,7 @@ enum SelfTest {
     static func run() -> Int32 {
         setvbuf(stdout, nil, _IOLBF, 0)
         let a = CommandLine.arguments, folder = URL(fileURLWithPath: a[a.firstIndex(of: "--test")! + 1])
+        Alive.flat = true
         if a.contains("--lock") { return lock() }
         if a.contains("--tools") { return tools() }
         if a.contains("--plant") { return plant() }
@@ -695,6 +696,7 @@ enum Shots {
     private static func cameras(_ out: String, _ s: NotchState) {
         MainActor.assumeIsolated {
             let was = (s.place, s.isOpen, s.style)
+            Alive.flat = true; defer { Alive.flat = false }
             s.style = Style(); s.pop = nil; s.mark = nil
             for (m, w) in [(0, 1470), (0, 1024), (1, 1710), (2, 1512), (3, 1728), (4, 1512)] as [(Int, CGFloat)] {
                 let mac = SelfTest.macs[m], k = w / mac.dots, cut = CGSize(width: mac.cut.width * k, height: mac.cut.height * k)
