@@ -30,7 +30,7 @@ const missing = data.features.flatMap(g => g.items).filter(i => i[1] === false).
 const faq = () => data.faq.map(g => `<section class="light band" id="${g.id}"><div class="wrap split"><h2>${esc(g.group)}</h2><div>${g.items.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}</div></div></section>`).join('');
 const list = notes => { let h = '', open = false; for (const l of notes.split('\n').filter(x => x.trim())) { const li = l.startsWith('- '); if (li !== open) { h += li ? '<ul>' : '</ul>'; open = li; } h += li ? `<li>${md(l.slice(2))}</li>` : `<p>${md(l)}</p>`; } return h + (open ? '</ul>' : ''); };
 const versions = system => data.versions[system].map((v, i) => `<article class="version"><h3>${v.version}</h3><div><h4>${esc(v.title)}</h4>${list(v.notes)}<a href="https://github.com/soccersanskar/face-unlock/releases/tag/${v.tag}">See it on GitHub</a></div></article>`).join('');
-const parts = { table, faq, windowsVersions: () => versions('windows'), macVersions: () => versions('mac'),
+const parts = { windowsNow: () => `Version ${data.versions.windows[0].version}`, macNow: () => `Version ${data.versions.mac[0].version}`, table, faq, windowsVersions: () => versions('windows'), macVersions: () => versions('mac'),
   macNote: () => missing.length ? `<p class="also"><b>Coming to the Mac next:</b> ${missing.join(', ')}. Everything else is the same on both.</p>` : '<p class="also">On a Mac, notifications of other apps are off until you turn them on, because macOS asks for an extra permission.</p>' };
 
 for (const [file, [title, about, extra]] of Object.entries(pages)) {
