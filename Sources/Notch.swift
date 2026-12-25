@@ -37,7 +37,7 @@ struct Place: Equatable {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, controls, search, weather, claude, calendar, copies, shelf, timer, note, mixer, profiles, mirror, ask, update
+    case home, controls, search, weather, claude, calendar, copies, shelf, timer, note, mixer, profiles, mirror, ask, update, settings
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -55,6 +55,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .mirror: return "person.crop.square"
         case .claude, .ask: return "sparkle"
         case .update: return "arrow.down.circle.fill"
+        case .settings: return "gearshape"
         }
     }
     var name: String {
@@ -74,6 +75,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .claude: return "Claude"
         case .ask: return "Ask Claude"
         case .update: return "Update"
+        case .settings: return "Settings"
         }
     }
     /// The tab it belongs to. Some pages open from another one.
@@ -106,7 +108,15 @@ final class NotchState: ObservableObject {
     @Published var look = Unlocker.Look.off
     @Published var locked = false
     @Published var dropping = false
-    @Published var style = Modes.shared.style { didSet { Letters.current = style.font; Animation.motion = style.motion } }
+    @Published var style = Modes.shared.style { didSet { Letters.current = style.font; Animation.motion = style.motion; if style.spot != oldValue.spot { flowsRight = Self.side(style.spot) > Self.side(oldValue.spot) } } }
+    /// How wide the screen is.
+    var screen: CGFloat = 1440
+    /// Which subject of the settings is open.
+    @Published var part = Part.look
+    func settings(_ p: Part) { withAnimation(.open) { part = p; page = .settings } }
+    /// Something outside of the notch belongs to its settings for a moment, or it's on its way to another place, so it doesn't close.
+    private(set) var stays = Date.distantPast
+    func stay(_ seconds: Double) { stays = Date().addingTimeInterval(seconds) }
     @Published var mark: Mark?
     /// Only for the pictures from the build machine, where nothing points at a tab.
     @Published var named: Page?
@@ -127,7 +137,7 @@ final class NotchState: ObservableObject {
         for p in parts { p.sink { [weak self] in self?.objectWillChange.send() }.store(in: &ears) }
     }
     private var ears: Set<AnyCancellable> = []
-    var openSettings: () -> Void = {}, later: () -> Void = {}, tool: (Tool) -> Void = { _ in }
+    var openSettings: () -> Void = {}, changed: () -> Void = {}, later: () -> Void = {}, tool: (Tool) -> Void = { _ in }
     enum Tool { case record, text, color, ask }
 
     var tabs: [Page] {
@@ -145,7 +155,7 @@ final class NotchState: ObservableObject {
     /// The page it opens on.
     var landing: Page {
         let i = style.opensOn
-        if i == 1 { return page.tab }
+        if i == 1 { return page == .settings ? .home : page.tab }
         let p = Page.landings.indices.contains(i - 2) ? Page.landings[i - 2] : .home
         return tabs.contains(p) ? p : .home
     }
@@ -171,6 +181,28 @@ final class NotchState: ObservableObject {
     static func wide(_ p: Page) -> CGFloat { Letters.wide(p.name, 11.5, .semibold) + 9 }
     /// The widest it can get, for the window around it.
     var widest: CGFloat { inner.real ? max(540, inner.width + 2 * side(busy: true) + 32) : openWidth }
+    /// Whether it grows out of one side of a real notch: 1 to the left, 2 to the right. The camera is at the end of it then.
+    var from: Int { place.real && !locked ? style.spot : 0 }
+    /// -1 is the left, 1 the right.
+    static func side(_ spot: Int) -> CGFloat { spot == 1 ? -1 : spot == 2 ? 1 : 0 }
+    /// Where each edge of the notch is going. They get there one after the other, so it flows over like a drop.
+    var goal: CGFloat { locked ? 0 : Self.side(style.spot) }
+    private(set) var flowsRight = true
+    /// How far a side is from the middle: beside a camera just so far that all of the notch is on one side of it. Without one,
+    /// the closed notch sits where the middle of the open one will be.
+    var reach: CGFloat {
+        if !place.real { return max(0, screen / 2 - 24 - openWidth * style.scale / 2) }
+        return isOpen ? side * style.scale : (size.width - place.width) / 2
+    }
+    var lean: CGFloat { goal * reach }
+    /// How large it may get on a screen, so that nothing of it is outside.
+    func fit(_ screen: CGSize) {
+        self.screen = screen.width
+        Style.most = 1.5
+        var k = min(1.5, (screen.width - 60) / widest, (screen.height - 40) / 560)
+        if place.real, style.spot != 0 { k = min(k, ((screen.width - place.width) / 2 - abs(place.shift) - 20) / (16 + 2 * side(busy: true))) }
+        Style.most = max(0.6, k)
+    }
     /// What's going on with Claude Code, for the closed notch.
     var light: AgentSession.Doing? { Edition.ai && closedStyle != 2 ? agents.light : nil }
 
@@ -206,8 +238,8 @@ final class NotchState: ObservableObject {
     /// The bubbles at the left and at the right, from left to right. Claude is always at the right, and the second thing goes to the left then.
     var bubbles: (left: [Sign], right: [Sign]) {
         let claude: [Sign] = light != nil && !isOpen && !locked && pop?.kind != .card ? [.claude] : [], other = second.map { [$0] } ?? []
-        // At an edge of the screen there's only room at the other side.
-        switch place.real ? 0 : style.spot {
+        // Where the notch grows out of one side of a camera, they go to the free side.
+        switch from {
         case 1: return ([], claude + other)
         case 2: return (other + claude, [])
         default: return claude.isEmpty ? ([], other) : (other, claude)
@@ -332,6 +364,7 @@ final class NotchState: ObservableObject {
             case .claude: body = AgentsPage.height(agents, openWidth - 48)
             case .ask: body = AskPage.height(ask, openWidth - 48)
             case .update: body = UpdatePage.height(Updates.shared)
+            case .settings: body = part.height
             }
             // The row of tabs needs its height too, where the notch is lower than that.
             return CGSize(width: openWidth * style.scale, height: max(h, 30 * style.scale) + body * style.scale)
@@ -491,7 +524,7 @@ final class NotchController {
         watchers = [state.music.$track.receive(on: DispatchQueue.main).sink { [weak self] t in self?.heard(t) },
                     state.$page.combineLatest(state.$isOpen).map { $0 == .mixer && $1 }.removeDuplicates().sink { [weak self] on in self?.state.mixer.follow(on) },
                     state.$page.combineLatest(state.$isOpen).map { $0 == .controls && $1 }.removeDuplicates().sink { [weak self] on in self?.state.monitor.follow(on) },
-                    state.$page.combineLatest(state.$isOpen, state.ask.$hasKey).map { ($0 == .ask && $2 || $0 == .search || $0 == .note || $0 == .timer) && $1 }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.typing(on) }]
+                    state.$page.combineLatest(state.$isOpen, state.ask.$hasKey).map { ($0 == .ask && $2 || $0 == .search || $0 == .note || $0 == .timer || $0 == .settings) && $1 }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.typing(on) }]
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in
             guard let self, e.window === self.panel else { return e }
             if e.keyCode == 53 { self.close(); return nil }
@@ -585,6 +618,8 @@ final class NotchController {
         open(); byKey = true
         if panel.types { panel.makeKey() }
     }
+    /// From the app's window or its menu.
+    func settings() { if state.hidden { hide(false) }; guard !state.locked else { return }; state.settings(state.part); open(); byKey = true; if panel.types { panel.makeKey() } }
     func hide(_ on: Bool? = nil) {
         let h = on ?? !state.hidden
         if h == state.hidden { return }
@@ -678,7 +713,7 @@ final class NotchController {
     func failed(_ why: String) { if state.isOpen, state.page == .update { offered = Date().addingTimeInterval(10) } else { state.did(why, bad: true) } }
 
     /// A request, a question or an answer stays, even if the mouse is somewhere else.
-    private var holds: Bool { state.page == .update && Date() < offered || state.agents.ask != nil && state.page == .claude || state.page == .ask && (byKey || state.ask.holds) || state.page == .search && (byKey || !state.search.typed.isEmpty) || (state.page == .note || state.page == .timer) && keyed && panel.isKeyWindow || byKey && !visited }
+    private var holds: Bool { state.page == .update && Date() < offered || state.agents.ask != nil && state.page == .claude || state.page == .ask && (byKey || state.ask.holds) || state.page == .search && (byKey || !state.search.typed.isEmpty) || state.page == .settings && Date() < state.stays || (state.page == .note || state.page == .timer || state.page == .settings) && keyed && panel.isKeyWindow || byKey && !visited }
     /// The mouse was in it since it opened by its keys, so from then on it closes like always.
     private var visited = false
 
@@ -686,12 +721,11 @@ final class NotchController {
         guard let s = Place.screen else { return }
         at = s
         state.place = Place(s)
-        Style.most = 1.5
-        Style.most = max(0.75, min(1.5, (s.frame.width - 60) / state.widest, (s.frame.height - 40) / 560))
-        let k = max(1, state.style.scale), room = CGSize(width: min(s.frame.width, max(860, state.widest * k + 80)), height: min(s.frame.height, 640 * k))
+        state.fit(s.frame.size)
+        // As wide as the screen, so that it can flow from one side to the other.
+        let k = max(1, state.style.scale), room = CGSize(width: s.frame.width, height: min(s.frame.height, 640 * k))
         NotchPanel.area = room
-        let side = state.place.real ? 0 : state.style.spot
-        panel.setFrame(NSRect(x: side == 1 ? s.frame.minX : side == 2 ? s.frame.maxX - room.width : s.frame.midX + state.place.shift - room.width / 2, y: s.frame.maxY - room.height, width: room.width, height: room.height), display: true)
+        panel.setFrame(NSRect(x: s.frame.midX + state.place.shift - room.width / 2, y: s.frame.maxY - room.height, width: room.width, height: room.height), display: true)
         // Without the last one, macOS leaves it out where an app fills the whole screen.
         var how: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         how.insert(Prefs.hideFull ? .fullScreenNone : .fullScreenAuxiliary)
@@ -700,8 +734,7 @@ final class NotchController {
 
     /// The black shape on the screen, a little larger than it is so that the very edge counts too.
     private var shape: NSRect {
-        let z = state.size, f = panel.frame, side = state.place.real ? 0 : state.style.spot
-        let x = side == 1 ? f.minX + 14 : side == 2 ? f.maxX - 14 - z.width : f.midX - z.width / 2
+        let z = state.size, f = panel.frame, x = f.midX + state.lean - z.width / 2
         return NSRect(x: x - 4, y: f.maxY - z.height - 9, width: z.width + 8, height: z.height + 13)
     }
     /// The small bubble under the mouse. It belongs to the notch, and opens the page of what it shows.

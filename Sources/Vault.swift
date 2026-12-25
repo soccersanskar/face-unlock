@@ -186,7 +186,7 @@ final class Vault {
 
 enum Prefs {
     private static let d = UserDefaults.standard
-    static func start() { d.register(defaults: ["face": true, "closed": 0, "copies": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true,
+    static func start() { d.register(defaults: ["face": true, "loud": 100, "closed": 0, "copies": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true,
                                                  "quickAsk": true, "pasteOnClick": true, "hideFull": true, "menuIcon": true, "openKeys": true, "copyKeys": true, "wordKeys": true, "tapeKeys": true, "colorKeys": true, "askKeys": true, "followApps": true])
         #if NOTCHONLY
         ai = startsWithAI(d.object(forKey: "ai") as? Bool, connected: claude || codex, away: claudeAway)
@@ -212,6 +212,8 @@ enum Prefs {
     static var codex: Bool { get { d.bool(forKey: "codex") } set { d.set(newValue, forKey: "codex") } }
     static var doneSound: Bool { get { d.bool(forKey: "doneSound") } set { d.set(newValue, forKey: "doneSound") } }
     static var updates: Bool { get { d.bool(forKey: "updates") } set { d.set(newValue, forKey: "updates") } }
+    /// How loud the sounds of the notch are, in percent.
+    static var loud: Int { get { d.integer(forKey: "loud") } set { d.set(newValue, forKey: "loud") } }
     static var tone: Int { get { d.integer(forKey: "tone") } set { d.set(newValue, forKey: "tone") } }
     static var model: Int { get { d.integer(forKey: "model") } set { d.set(newValue, forKey: "model") } }
     /// Ask Claude in the search box.

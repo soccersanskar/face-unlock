@@ -544,28 +544,33 @@ enum SelfTest {
             for p in s.tabs { states.append(("the tab \(p.name)", { s.isOpen = true; s.named = p }))
                 states.append(("the tab \(p.name) while taping", { s.isOpen = true; s.named = p; s.recorder.since = Date(); s.recorder.state = .on }))
                 states.append(("the tab \(p.name) with an update", { s.isOpen = true; s.named = p; Updates.shared.pretend(new) })) }
+            for p in Part.shown { states.append(("the settings, \(p.rawValue)", { s.isOpen = true; s.page = .settings; s.part = p })) }
+            states.append(("the settings with a mark", { s.isOpen = true; s.page = .settings; s.part = .general; s.mark = Mark(words: "That didn't work, try it again", bad: true) }))
             var drawn = 0
             for (m, mac) in macs.enumerated() {
                 var bad: [String] = []
-                for w in mac.wide { for (font, size) in [(0, 100), (5, 75), (5, 125)] where font == 0 || w == mac.wide.first || w == mac.wide.last {
-                    s.place = place(m, w); s.style = Style(); s.style.font = font; s.style.size = size
+                for w in mac.wide { for (font, size) in [(0, 100), (5, 75), (5, 125)] where font == 0 || w == mac.wide.first || w == mac.wide.last { for spot in 0...2 where spot == 0 || (w == mac.wide.first || w == mac.wide.last) && size != 75 {
+                    s.place = place(m, w); s.style = Style(); s.style.font = font; s.style.size = size; s.style.spot = spot; s.fit(CGSize(width: w, height: (w * 0.65).rounded()))
                     for (name, set) in states {
                         still(); set()
                         // As wide as the screen, so that the camera is in the middle of the picture.
                         let r = ImageRenderer(content: NotchView(state: s, music: s.music, battery: s.battery, timer: s.timer, recorder: s.recorder, monitor: s.monitor).frame(width: w, height: 90, alignment: .top).background(.white))
                         guard let i = r.cgImage else { bad.append("\(name) can't be drawn"); continue }
                         drawn += 1
-                        let what = "\(name) at \(Int(w)), font \(font), \(size)%"
-                        if s.isOpen, s.size.width > w { bad.append("\(what): wider than the screen") }
+                        let what = "\(name) at \(Int(w)), font \(font), \(size)%, place \(spot)"
+                        if s.size.width / 2 + 14 + abs(s.lean) > w / 2 { bad.append("\(what): outside of the screen") }
+                        // At a side, the camera is at the end of the notch, and all of it is on that side.
+                        if spot != 0, !s.locked, !s.isOpen, abs(abs(s.lean) + s.place.width / 2 - s.size.width / 2) > 0.6 { bad.append("\(what): not beside the camera") }
                         // Around the hole nothing is black while there's nothing to show.
                         if s.size.height < 1 { continue }
                         if light(i, CGRect(x: (w - s.place.width) / 2 + 1, y: 0, width: s.place.width - 2, height: s.place.height - 1)) > 12 { bad.append(what) }
                     }
-                } }
+                } } }
                 check(bad.isEmpty, "\(mac.name): nothing is behind the camera\(bad.isEmpty ? "" : ", but \(bad.count): \(bad.prefix(6))")")
             }
             print("       \(drawn) pictures of the notch looked at")
-            still(); Updates.shared.pretend(old); s.style = was
+            still(); Updates.shared.pretend(old); s.style = was; Style.most = 1.5
+            check(Chime.volume(100) == 1 && Chime.volume(0) == 0 && Chime.volume(50) == 0.25, "the slider for the sounds goes from silent to full")
         }
     }
     /// The lightest dot in a part of a picture, 0 to 255.
@@ -947,8 +952,7 @@ enum Shots {
         NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil)
         func step(_ name: String, _ st: Step, _ change: () -> Void = {}) { m.go(st); shot(name, change) }
         func low(_ name: String, _ by: CGFloat) {
-            m.scene.floor = 206 - Double(by)
-            w.contentView = NSHostingView(rootView: MainPage(s: m).frame(width: 460, height: 2400).offset(y: -by).frame(width: 460, height: 712, alignment: .top).clipped().background { LandscapeView(scene: m.scene, live: true) }.foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea())
+            w.contentView = NSHostingView(rootView: MainPage(s: m).frame(width: 460, height: 2400).offset(y: -by).frame(width: 460, height: 712, alignment: .top).clipped().background { Plain() }.foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea())
             shot(name) {}
         }
         if !few { cameras(out, s) }
@@ -957,12 +961,12 @@ enum Shots {
             step("few-welcome", .welcome)
             step("few-main", .main)
             Prefs.ai = true; n.state.agents.pretend([], [], claude: false)
-            low("few-settings-ai", 330)
             w.orderOut(nil)
+            shot("few-settings-ai") { s.settings(.ai); s.isOpen = true }
             shot("few-home-ai") { s.objectWillChange.send(); s.page = .home; s.isOpen = true }
             Prefs.ai = false; n.state.music.stop(); exit(0)
         }
-        if few { low("few-settings", 560); n.state.music.stop(); exit(0) }
+        if few { step("few-main", .main); w.orderOut(nil); shot("few-settings") { s.settings(.pops); s.isOpen = true }; n.state.music.stop(); exit(0) }
         step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }
         step("21-camera", .camera)
         /// Somebody who doesn't exist, drawn by a computer, for the pictures on the website.
@@ -987,27 +991,47 @@ enum Shots {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); try? vault.setFaces([])
         let list = Visitors(folder: folder.appendingPathComponent("visitors"), vault: vault)
         if let jpg = NSImage(contentsOfFile: photo)?.tiffRepresentation.flatMap({ NSBitmapImageRep(data: $0)?.representation(using: .jpeg, properties: [:]) }) { for h in [0.2, 5, 30, 100] { list.save(jpg, at: Date().addingTimeInterval(-h * 3600)) } }
-        w.contentView = NSHostingView(rootView: VisitorsPage(s: m, list: list).frame(width: 460, height: 712).background { LandscapeView(scene: m.scene, live: true) }.foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea())
+        w.contentView = NSHostingView(rootView: VisitorsPage(s: m, list: list).frame(width: 460, height: 712).background { Plain() }.foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea())
         shot("29-visitors") {}
         vault.deleteAll()
         // The lower half of the settings, which doesn't fit on this small screen.
         AskState.shared.pretend(key: false); Agents.shared.pretend([], [])
         weather.pretend(berlin, sample)
-        low("30-settings-low", 560); low("31-settings-lower", 1050); low("32-settings-lowest", 1500)
-        w.contentView = NSHostingView(rootView: MainWindow(s: m))
-        for (i, p) in Part.allCases.enumerated() { step("36-options-\(i)", .options(p)) }
-        func whole(_ name: String, _ p: Part, _ by: CGFloat) {
-            w.contentView = NSHostingView(rootView: OptionsPage(s: m, part: p).frame(width: 460, height: 1500).offset(y: -by).frame(width: 460, height: 712, alignment: .top).clipped().background { LandscapeView(scene: m.scene, live: true) }.foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea())
-            shot(name) {}
-        }
-        whole("36-options-0b", .closed, 520); whole("36-options-1b", .pages, 480); whole("36-options-3b", .keys, 420)
+        low("30-settings-low", 330)
         w.contentView = NSHostingView(rootView: MainWindow(s: m))
         step("37-tour", .tour)
-        step("33-look", .look)
-        shot("34-look-changed") { Modes.shared.style.accent = 8; Modes.shared.style.font = 1; Modes.shared.style.ground = 2; Modes.shared.style.size = 115; Modes.shared.style.clockColour = true }
-        Modes.shared.style = plainStyle
-        w.contentView = NSHostingView(rootView: LookPage(s: m).frame(width: 460, height: 1300).offset(y: -560).frame(width: 460, height: 712, alignment: .top).clipped().background { LandscapeView(scene: m.scene, live: true) }.foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea())
-        shot("35-look-low") {}
+        w.orderOut(nil)
+        // The settings, in the notch. One half of each subject has to be reached by scrolling.
+        s.place = real; s.style = plainStyle; s.page = .settings; s.isOpen = true
+        for p in Part.shown { shot("33-settings-\(p.rawValue)") { s.part = p } }
+        for p in Part.shown {
+            let v = NSHostingView(rootView: SettingsPage(state: s, tall: true).frame(width: s.openWidth - 48, height: 900, alignment: .top).padding(24).background(.black).foregroundStyle(.white).environment(\.colorScheme, .dark))
+            w.contentView = v; w.setContentSize(NSSize(width: s.openWidth, height: 700)); w.orderFrontRegardless()
+            shot("34-all-\(p.rawValue)") { s.isOpen = false; s.part = p }
+        }
+        w.orderOut(nil)
+        shot("35-look-changed") { s.settings(.look); s.isOpen = true; Modes.shared.style.accent = 8; s.style.accent = 8; s.style.font = 1; s.style.ground = 2; s.style.size = 115; s.style.clockColour = true }
+        Modes.shared.style = plainStyle; s.style = plainStyle
+        // Every place, beside a camera and without one.
+        for (k, place) in [real, Place(width: 60, height: 24, real: false)].enumerated() {
+            let tag = k == 0 ? "camera" : "plain"
+            s.place = place
+            for (i, side) in ["middle", "left", "right"].enumerated() {
+                shot("38-\(tag)-\(side)") { s.isOpen = false; s.style.spot = i }
+                shot("38-\(tag)-\(side)-music") { s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91); s.timer.start(600); s.agents.pretend([AgentSession(id: "a", project: "a", doing: .working, line: "", at: Date())], []) }
+                shot("38-\(tag)-\(side)-open") { s.music.track = nil; s.timer.stop(); s.agents.pretend([], []); s.page = .settings; s.part = .general; s.isOpen = true }
+            }
+            s.isOpen = false; s.style.spot = 1; wait(1.2)
+            // On its way from the left to the right. The pictures are taken beside it, so that it keeps moving.
+            for (i, at) in [0.05, 0.12, 0.2, 0.3, 0.45].enumerated() {
+                s.style.spot = 1; wait(1.2)
+                withAnimation(.open) { s.style.spot = 2 }
+                let path = "\(out)/39-\(tag)-flow-\(i).png"
+                DispatchQueue.global().asyncAfter(deadline: .now() + at) { capture(path) }
+                wait(1.2)
+            }
+        }
+        s.style = plainStyle
         n.state.music.stop()
         exit(0)
     }

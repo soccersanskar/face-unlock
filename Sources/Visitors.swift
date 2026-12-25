@@ -105,7 +105,7 @@ struct VisitorsPage: View, Rows {
                 VStack(alignment: .leading, spacing: 2) { Text("Keep a picture"); Text("When your Mac turns a stranger down").font(.system(size: 11.5)).foregroundStyle(Color.dim) }
                 Spacer()
                 Toggle("", isOn: $keep).labelsHidden().toggleStyle(Switch())
-            }.font(.system(size: 13.5, weight: .medium)).padding(.horizontal, 16).frame(width: 388, height: 58).modifier(Sheet()).onChange(of: keep) { _, v in Prefs.visitors = v }
+            }.font(.system(size: 13.5, weight: .medium)).padding(.horizontal, 16).frame(width: 388, height: 58).modifier(Slab()).onChange(of: keep) { _, v in Prefs.visitors = v }
             Text("It shows anyone who sat there, also family or friends, so tell the people you share this Mac with.").font(.system(size: 11.5)).foregroundStyle(Color.dim).frame(width: 388, alignment: .leading).padding(.top, 10)
             HStack { if !all.isEmpty { Button("Delete all") { sure = true }.buttonStyle(Quiet()) }; Spacer() }.frame(width: 388).padding(.vertical, 14)
         }

@@ -17,11 +17,17 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         // Two at once would type the password twice.
         let mine = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").filter { $0 != .current }
         let updated = CommandLine.arguments.contains("--updated")
-        if !updated, !CommandLine.arguments.contains("--again"), let other = mine.first { other.activate(); NSApp.terminate(nil); return }
+        if !updated, !CommandLine.arguments.contains("--again"), let other = mine.first {
+            if other.isFinishedLaunching, other.bundleURL?.path == Bundle.main.bundlePath { other.activate(); NSApp.terminate(nil); return }
+            // One that never got past its first question, or a copy that lies somewhere else, makes way. Up to version 1.4
+            // that question could be hidden, and then no other copy started until the Mac was restarted.
+            Self.end(mine)
+        }
         Vault.shared.load(explain: Self.explain)
         if !Edition.face, Leftovers.remove() { Log.add("Took away what face unlock had kept"); DispatchQueue.global(qos: .utility).async { Leftovers.returnPermissions() } }
         makeMenu()
         notch.state.openSettings = { [weak self] in self?.notch.close(); self?.open() }
+        notch.state.changed = { [weak self] in self?.changed() }
         notch.start()
         unlocker.onLook = { [weak self] l in self?.notch.show(l) }
         // Also when face unlock is off, the notch has to know that the screen is locked.
@@ -99,7 +105,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         m.removeAllItems()
         func add(_ t: String, _ s: Selector, _ key: String = "") { let x = NSMenuItem(title: t, action: s, keyEquivalent: key); x.keyEquivalentModifierMask = [.control, .option]; x.target = self; m.addItem(x) }
         add("Open the notch", #selector(openNotch), "n"); add("Search", #selector(search), "k"); add("Copies", #selector(copies), "v"); add("Hide or show the notch", #selector(hideNotch), "h"); m.addItem(.separator())
-        add("Settings", #selector(open)); add("Lock Mac", #selector(lock)); m.addItem(.separator())
+        add("Settings of the notch", #selector(settings)); add(Edition.face ? "Face unlock" : "Open FaceNotch", #selector(open)); add("Lock Mac", #selector(lock)); m.addItem(.separator())
         add("Record the screen, or stop", #selector(record), "r"); add("Copy text from the screen", #selector(grab), "t"); add("Pick a color", #selector(pick), "c"); if Edition.ai { add("Ask Claude", #selector(ask), "a") }; m.addItem(.separator()); add("Quit", #selector(quit))
     }
 
@@ -138,6 +144,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         askToMove()
         return true
     }
+    /// Quits other copies. One that hangs in a question doesn't hear that, and has nothing to lose.
+    private static func end(_ all: [NSRunningApplication]) {
+        all.forEach { $0.terminate() }
+        let end = Date().addingTimeInterval(all.contains(where: \.isFinishedLaunching) ? 8 : 2)
+        while Date() < end, all.contains(where: { !$0.isTerminated }) { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        all.filter { !$0.isTerminated }.forEach { $0.forceTerminate() }
+    }
     private func askToMove() {
         NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true)
         moving?.window.orderFrontRegardless(); moving?.window.makeKey()
@@ -146,7 +159,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         moving?.window.orderOut(nil)
         let here = Bundle.main.bundleURL, files = FileManager.default, there = URL(fileURLWithPath: "/Applications/FaceNotch.app")
         do {
-            for old in NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "") where old != .current { old.terminate() }
+            Self.end(NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").filter { $0 != .current })
             if files.fileExists(atPath: there.path) { try files.trashItem(at: there, resultingItemURL: nil) }
             try files.copyItem(at: here, to: there)
             // The person has already allowed it to open. With the mark of a download it would be hidden away again.
@@ -180,6 +193,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     @objc func search() { notch.toggle(.search) }
     @objc func copies() { notch.toggle(.copies) }
     @objc func hideNotch() { notch.hide() }
+    /// Some setting is different now.
+    private func changed() {
+        withAnimation(.open) { notch.state.faceReady = Edition.face && Unlocker.missing == nil }
+        notch.state.copies.start()
+        showIcon(); fillMenu(); notch.put(); notch.readers(); notch.tools.letters()
+    }
+    @objc func settings() { notch.settings() }
     /// The icon in the menu bar can go. Opening the app again brings its window.
     func showIcon() { item?.isVisible = Prefs.menuIcon }
     @objc func quit() { NSApp.terminate(nil) }
@@ -187,12 +207,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     @objc func open() {
         if window == nil {
             let s = Setup()
-            s.changed = { [weak self] in
-                guard let n = self?.notch.state else { return }
-                withAnimation(.open) { n.faceReady = Edition.face && Unlocker.missing == nil }
-                n.copies.start()
-                self?.showIcon(); self?.fillMenu(); self?.notch.put(); self?.notch.readers(); self?.notch.tools.letters()
-            }
+            s.changed = { [weak self] in self?.changed() }
+            s.settings = { [weak self] in self?.notch.settings() }
             s.say = { [weak self] t, bad in self?.notch.state.did(t, bad: bad) }
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Landscape.size.width, height: Landscape.size.height), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
             w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "FaceNotch"; w.isMovableByWindowBackground = true

@@ -26,7 +26,7 @@ struct Style: Codable, Equatable {
     var exact = -1
     /// Calm, normal or lively.
     var motion = 1
-    /// Only where there is no real notch: a notch or an island, and in the middle, left or right.
+    /// A notch or an island, only where there is no real notch. And in the middle, at the left or at the right.
     var shape = 0, spot = 0
     var font = 0, clockFont = 0, dateFont = 0, bold = 1, hours = 0, dateAs = 0
     /// Never, on the home page, or always.

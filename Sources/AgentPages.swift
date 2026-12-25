@@ -73,7 +73,7 @@ struct AgentsPage: View {
     private var offer: some View {
         HStack(spacing: 10) {
             card("terminal", "Claude Code", "See what it's doing, answer its requests and see your limits. This changes its settings.", agents.busy ? "Connecting" : "Connect") { agents.connect(true) }
-            card("sparkle", "Ask Claude", "Short questions and answers, right here. Uses your own API key.", ask.hasKey ? "Ask" : "Add your key") { if ask.hasKey { state.page = .ask } else { state.openSettings() } }
+            card("sparkle", "Ask Claude", "Short questions and answers, right here. Uses your own API key.", ask.hasKey ? "Ask" : "Add your key") { if ask.hasKey { state.page = .ask } else { state.settings(.ai) } }
         }.frame(height: 136)
     }
     private func card(_ symbol: String, _ title: String, _ detail: String, _ button: String, _ go: @escaping () -> Void) -> some View {
@@ -129,7 +129,7 @@ struct AgentsPage: View {
                     if agents.limits.isEmpty { Text("Claude's limits show after its next answer in a terminal").font(.system(size: 11.5)).foregroundStyle(Color.dim).frame(height: 20) }
                 }.padding(.top, 8)
             }
-            Button { if ask.hasKey { state.page = .ask } else { state.openSettings() } } label: {
+            Button { if ask.hasKey { state.page = .ask } else { state.settings(.ai) } } label: {
                 HStack(spacing: 8) { Image(systemName: "sparkle"); Text("Ask Claude"); Spacer() }.font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color.dim).padding(.horizontal, 14).frame(height: 34).background(Capsule().fill(Color.tile))
             }.buttonStyle(Press()).padding(.top, 10)
         }
@@ -188,7 +188,7 @@ struct AskPage: View {
         if !ask.hasKey {
             VStack(spacing: 10) {
                 Empty(symbol: "sparkle", title: "Ask Claude something", detail: "It needs an API key of your own, once.")
-                Pill(title: "Add your key", strong: true) { state.openSettings() }
+                Pill(title: "Add your key", strong: true) { state.settings(.ai) }
             }
         } else {
             GeometryReader { g in

@@ -86,7 +86,7 @@ struct CalendarPage: View {
                     Text("With a button to join, and a word before they start.").font(Letters.face(11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 7) {
                         Chip("Use this Mac's calendars", on: true) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
-                        Chip("Google") { state.openSettings() }
+                        Chip("Google") { state.settings(.pages) }
                     }.padding(.top, 4)
                     Spacer(minLength: 0)
                 } else if agenda.list.isEmpty {

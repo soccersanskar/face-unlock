@@ -8,19 +8,22 @@ enum Chime {
     static let macs = 3, none = 4
     private static var made: [String: Data] = [:], playing: NSSound?
 
-    static func play(_ k: Kind, tone: Int = Prefs.tone) {
-        if tone == none { return }
+    static func play(_ k: Kind, tone: Int = Prefs.tone, loud: Int = Prefs.loud) {
+        if tone == none || loud <= 0 { return }
         let s: NSSound?
         if !(0..<macs).contains(tone) { s = NSSound(named: k == .good ? "Glass" : "Basso") } else {
             let key = "\(tone) \(k)", d = made[key] ?? wave(notes(tone, k))
             made[key] = d
             s = NSSound(data: d)
         }
+        s?.volume = volume(loud)
         playing?.stop(); playing = s
         s?.play()
     }
+    /// Ears hear steps, not sums, so half of the slider is a quarter of the strength.
+    static func volume(_ loud: Int) -> Float { let x = Float(max(0, min(100, loud))) / 100; return x * x }
     /// A timer is always heard.
-    static func ring() { play(.good, tone: Prefs.tone == none ? 0 : Prefs.tone) }
+    static func ring() { play(.good, tone: Prefs.tone == none ? 0 : Prefs.tone, loud: max(40, Prefs.loud)) }
 
     struct Note { var at: Double, pitch: Double, length: Double, loud: Double, over: [(Double, Double)], slide = 1.0 }
     private static func notes(_ tone: Int, _ k: Kind) -> [Note] {
