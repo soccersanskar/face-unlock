@@ -28,6 +28,40 @@ const pages = {
   '404.html': ['Page not found', 'This page does not exist.', []],
 };
 
+/* the notch at the top, see isle.js. Each link of the menu has a panel that opens under it */
+const line = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const BURST = '<path d="M13.2 12.1 21.4 12.7M13 12.7 19.2 16.7M12.6 13.1 16.3 20.1M11.9 13.2 11.1 20.4M11.3 13 6.7 19.900M10.9 12.6 4.3 16.1M10.8 12 2.7 11.8M11 11.4 4.5 7.3M11.5 10.9 7.9 4M12 10.8 12.2 2.5M12.7 11 16.6 4.9M13.1 11.5 20.2 8"/>';
+const PAD = '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8 10.5V7.500a4 4 0 0 1 8 0"/>';
+const FACE = '<path d="M4 8.500V6.500A2.500 2.500 0 0 1 6.500 4h2M15.500 4h2A2.500 2.500 0 0 1 20 6.500v2M20 15.500v2a2.500 2.500 0 0 1-2.500 2.500h-2M8.500 20h-2A2.500 2.500 0 0 1 4 17.500v-2M9.200 9v1.500M14.800 9v1.500M8.800 14.500q3.200 2.600 6.400 0"/>';
+const NOTE = '<path d="M9 17.500V6l10-2v11.500"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/>';
+const PICK = '<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.500 20H6a2 2 0 0 1-2-2v-2.5M8.500 9h7M12 9v6.500"/>';
+const card = (href, top, name, text) => `<a class="i-card" href="${href}">${top}<b>${esc(name)}</b>${esc(text)}</a>`;
+const cards = (n, ...c) => `<div class="i-grid" style="--n:${n}">${c.join('')}</div>`;
+const foot = (...l) => `<div class="i-foot">${l.map(([h, t]) => `<a href="${h}">${esc(t)}</a>`).join('')}</div>`;
+const now = o => data.versions[o][0];
+const panels = {
+  features: () => cards(4, card('features.html#lock', line(FACE), 'Lock screen', 'Opens when you look at it'), card('features.html#everyday', line(NOTE), 'Every day', 'Music, copies, weather'), card('features.html#screen', line(PICK), 'Your screen', 'Record it, copy from it'), card('features.html#ai', line(BURST), 'AI', 'Claude Code and Codex')),
+  guide: () => cards(3, card('guide.html#setup-windows-full', '', 'On Windows', 'Every step with a picture'), card('guide.html#setup-mac-full', '', 'On a Mac', 'With the Open Anyway step'), card('guide.html#help', '', 'Something went wrong?', 'What to do about it')),
+  safety: () => cards(3, card('safety.html', '<strong>5 of 56</strong>', '', 'fake faces got in when the developer tried'), card('privacy.html', '', 'Privacy', 'What it reads, keeps and sends'), card('safety.html#online', '', 'What goes online', 'The whole list')),
+  faq: () => cards(3, ...data.faq.slice(0, 3).map(g => card('faq.html#' + g.id, '', g.group, g.items[0][0]))) + foot(...data.faq.slice(3).map(g => ['faq.html#' + g.id, g.group])),
+  changelog: () => cards(2, card('changelog.html#windows', '', `Windows ${now('windows').version}`, now('windows').title), card('changelog.html#mac', '', `Mac ${now('mac').version}`, now('mac').title)),
+  download: () => cards(2, `<a class="i-card" data-hero="windows" href="download.html"><b>Windows</b>Version ${now('windows').version}, for Windows 10 and 11</a>`, `<a class="i-card" data-hero="mac" href="download.html"><b>Mac</b>Version ${now('mac').version}, for Macs with Apple silicon</a>`) + foot(['download.html', 'Only the notch, only face unlock, or no AI']),
+};
+const isle = file => `<header class="isle" data-state="wide">
+  <nav class="i-body" aria-label="Main">
+    <div class="i-bar">
+      <a class="i-brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch</a>
+      <span class="i-live" aria-hidden="true"><span data-k="music"><i class="i-cover"></i><span class="i-bars"><i></i><i></i><i></i></span></span><span data-k="lock">${line(PAD)}</span><span data-k="ai">${line(BURST)}</span><span data-k="copied">${line('<path d="m5 12.500 4.700 4.700L19.200 7.500"/>')}</span><span data-k="meet">${line('<rect x="4" y="5.500" width="16" height="14.500" rx="2.200"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>')}<b>19 min</b></span><span data-k="record"><i></i><b>0:00</b></span></span>
+      <div class="i-end"><a class="i-get" href="download.html" data-panel="download"${file === 'download.html' ? ' aria-current="page"' : ''}>Download</a><button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button></div>
+    </div>
+    <ul class="i-links" id="menu">${nav.map(([h, n]) => `<li><a href="${h}" data-panel="${h.slice(0, -5)}"${h === file ? ' aria-current="page"' : ''}>${n}</a></li>`).join('')}<li class="i-only"><a href="privacy.html">Privacy</a></li></ul>
+    ${Object.entries(panels).map(([k, f]) => `<div class="i-panel" id="i-${k}">${f()}</div>`).join('\n    ')}
+    <div class="i-scan" aria-hidden="true"><svg class="i-ring" viewBox="-104 -104 208 208" fill="none"></svg><svg class="i-face" viewBox="-14 -14 52 52" fill="none" stroke="#fff" stroke-width="1.300" stroke-linecap="round">${FACE}</svg><svg class="i-tick" viewBox="-14 -14 52 52" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="m5 12.500 4.700 4.700L19.200 7.500"/></svg></div>
+  </nav>
+</header>`;
+// the home page starts at night, once per visit, and only where motion is welcome
+const NIGHT = `<script>if(!matchMedia('(prefers-reduced-motion:reduce)').matches&&!location.hash){let seen;try{seen=sessionStorage.fnSeen;sessionStorage.fnSeen=1}catch(e){}if(!seen)document.documentElement.classList.add('night')}</script>\n`;
+
 const table = () => `<div class="tablewrap" tabindex="0" role="region" aria-label="All features"><table class="all"><thead><tr><th scope="col">Feature</th><th scope="col">Windows</th><th scope="col">Mac</th></tr></thead>${data.features.map(g => `<tbody><tr><th colspan="3" scope="colgroup">${esc(g.group)}</th></tr>${g.items.map(([n, mac = true]) => `<tr><td>${esc(n)}</td><td><i class="yes"><span>Yes</span></i></td><td>${mac ? '<i class="yes"><span>Yes</span></i>' : '<span class="next">Next version</span>'}</td></tr>`).join('')}</tbody>`).join('')}</table></div>`;
 const missing = data.features.flatMap(g => g.items).filter(i => i[1] === false).map(i => i[0][0].toLowerCase() + i[0].slice(1)).map(n => n.replace(/^wi-Fi/, 'Wi-Fi'));
 const faq = () => data.faq.map(g => `<section class="light band" id="${g.id}"><div class="wrap split"><h2>${esc(g.group)}</h2><div>${g.items.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}</div></div></section>`).join('');
@@ -39,7 +73,7 @@ const parts = { windowsNow: () => `Version ${data.versions.windows[0].version}`,
 for (const [file, [title, about, extra]] of Object.entries(pages)) {
   const body = read(`pages/${file}`).replace(/\{\{(\w+)\}\}/g, (_, k) => parts[k]());
   const guide = '<div id="guide" class="guide" hidden></div>';
-  const css = ['base', ...extra, 'site', 'motion'], js = ['downloads', ...extra, 'guide', 'site', 'motion'];
+  const css = ['base', 'isle', ...extra, 'site', 'motion'], js = ['downloads', ...extra, 'guide', 'isle', 'site', 'motion'];
   fs.writeFileSync(path.join(out, file), `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -55,17 +89,10 @@ ${file === 'index.html' ? '<meta name="google-site-verification" content="ipLePy
 <link rel="icon" href="images/icon.png">
 ${css.map(c => `<link rel="stylesheet" href="${fresh(c + '.css')}">`).join('\n')}
 ${js.map(j => `<script src="${fresh(j + '.js')}" defer></script>`).join('\n')}
-</head>
+${file === 'index.html' ? NIGHT : ''}</head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
-<header class="nav">
-  <nav class="wrap" aria-label="Main">
-    <a class="brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch</a>
-    <div class="links" id="menu">${nav.map(([h, n]) => `<a class="navlink" href="${h}"${h === file ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</div>
-    <a class="pill small" href="download.html"${file === 'download.html' ? ' aria-current="page"' : ''}>Download</a>
-    <button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
-  </nav>
-</header>
+${isle(file)}
 ${file === 'guide.html' ? guide.replace(' hidden', ' data-always') : ''}
 <main id="main">
 ${body}

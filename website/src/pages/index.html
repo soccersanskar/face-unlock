@@ -1,30 +1,39 @@
-  <section class="hero" id="demo">
+  <section class="sky" id="top">
+    <picture class="sky-night"><source media="(max-aspect-ratio:4/5)" srcset="images/scene/night-phone.webp"><img src="images/scene/night-tall.webp" alt=""></picture>
+    <picture class="sky-dawn"><source media="(max-aspect-ratio:4/5)" srcset="images/scene/dawn-phone.webp"><img src="images/scene/dawn-tall.webp" alt="" fetchpriority="high"></picture>
     <div class="wrap">
-      <h1>Face unlock for the webcam you already have</h1>
-      <p class="lead">Look at your computer and it opens. Your music, controls and copies wait in a notch at the top.</p>
+      <h1>Look. <span>You're in.</span></h1>
+      <p class="lead">FaceNotch unlocks your PC or Mac with the webcam you already have, and puts your music, controls and copies in a notch at the top.</p>
       <div class="actions">
         <a class="pill" data-hero="windows" href="download.html">Download for Windows</a>
         <a class="pill" data-hero="mac" href="download.html">Download for Mac</a>
       </div>
       <p class="fine">Free and open source. <a href="download.html">Only want a part of it?</a></p>
-      <div id="notch-demo" data-intro></div>
     </div>
+    <button class="again" type="button" data-replay>Watch it unlock again</button>
   </section>
-  <section class="mist" id="more">
+  <section class="light" id="more">
     <div class="wrap">
-      <div class="head"><h2>What the notch does</h2><p>The same on Windows and on the Mac.</p></div>
-      <div class="fp-earn">
-        <div class="fp-panes">
-          <div class="fp-pane" id="earn-day"><h3>Every day</h3><p>Music, copied items, a file shelf, a timer, the weather and the volume of each app.</p><a href="features.html#everyday">More for every day</a></div>
-          <div class="fp-pane" id="earn-screen"><h3>For your screen</h3><p>Record it, copy text out of any picture, or pick a color from under your pointer.</p><a href="features.html#screen">More for your screen</a></div>
-          <div class="fp-pane" id="earn-ai"><h3>If you code with AI</h3><p>See what Claude Code and Codex are doing, and answer Claude's requests from the notch.</p><a href="features.html#ai">More for AI</a></div>
-        </div>
+      <div class="head"><h2>One look. Then everything's at the top.</h2><p>The same on Windows and on the Mac.</p></div>
+      <div class="tiles">
+        <article class="tile t7 night-tile" data-live="lock"><div data-pic="lock"></div><div class="say"><h3>Unlock with a look</h3><p>Sit down, look at the camera, and you're at your desktop. There is nothing to press.</p></div></article>
+        <article class="tile t5" data-live="music"><div data-pic="music"></div><div class="say"><h3>Your music</h3><p>Cover, title and controls for whatever is playing.</p></div></article>
+        <article class="tile t4"><div data-pic="copies"></div><div class="say"><h3>What you copied</h3><p>Click a line to use it again.</p></div></article>
+        <article class="tile t4" data-live="copied"><div data-pic="capture"></div><div class="say"><h3>Text from anything</h3><p>Even from a paused video.</p></div></article>
+        <article class="tile t4"><div data-pic="volume"></div><div class="say"><h3>Volume for each app</h3><p>Turn down the game, not the music.</p></div></article>
+        <article class="tile t5 night-tile" data-live="ai"><div data-pic="ai"></div><div class="say"><h3>If you code with AI</h3><p>See what Claude Code and Codex are doing, and answer Claude's requests from the notch.</p></div></article>
+        <article class="tile t7" data-live="meet"><div data-pic="day"></div><div class="say"><h3>Your Google Calendar, if you like</h3><p>When you sign in with Google, FaceNotch asks to read your calendar events. It only uses them to show your next meetings in the notch and remind you. <a href="privacy.html">Read about your privacy</a></p></div></article>
       </div>
       <p class="more"><a href="features.html">See every feature</a></p>
-      <p class="also"><b>Your Google Calendar, if you like:</b> when you sign in with Google, from version 2.3, FaceNotch asks to read your calendar events. It only uses them to show your next meetings in the notch and remind you. <a href="privacy.html">Read about your privacy</a></p>
     </div>
   </section>
-  <section class="dark" id="safety">
+  <section class="mist" id="demo">
+    <div class="wrap">
+      <div class="head"><h2>Try it right here</h2><p>Click around, or lock it and watch it open. It's a copy of the notch, and your camera stays off.</p></div>
+      <div id="notch-demo"></div>
+    </div>
+  </section>
+  <section class="dark dunes" id="safety" data-live="lock">
     <div class="wrap safety">
       <div>
         <h2>Handy, but not a vault</h2>
@@ -38,5 +47,16 @@
         <div><dt>Your other ways in still work</dt><dd>Your PIN, password or Touch ID stay just as they were.</dd></div>
         <div><dt>You can check all of it</dt><dd>The code is <a href="https://github.com/soccersanskar/face-unlock">public on GitHub</a>, under the MIT license.</dd></div>
       </dl>
+    </div>
+  </section>
+  <section class="sky last">
+    <picture class="sky-dawn"><source media="(max-aspect-ratio:4/5)" srcset="images/scene/dawn-phone.webp"><img src="images/scene/dawn-tall.webp" alt="" loading="lazy"></picture>
+    <div class="wrap">
+      <h2>Your turn.</h2>
+      <p class="lead">Pick your computer. The setup guide opens by itself and shows every step.</p>
+      <div class="actions">
+        <a class="pill" data-hero="windows" href="download.html">Download for Windows</a>
+        <a class="pill" data-hero="mac" href="download.html">Download for Mac</a>
+      </div>
     </div>
   </section>

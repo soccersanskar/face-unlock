@@ -57,9 +57,4 @@ function route() {
 }
 addEventListener('hashchange', route);
 route();
-
-const burger = $('.burger'), menu = $('#menu');
-const toggle = on => { burger.setAttribute('aria-expanded', on); menu.classList.toggle('open', on); };
-burger.addEventListener('click', () => toggle(burger.getAttribute('aria-expanded') !== 'true'));
-addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('open')) { toggle(false); burger.focus(); } });
 }
