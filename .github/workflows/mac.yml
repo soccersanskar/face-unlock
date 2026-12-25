@@ -5,11 +5,12 @@ on:
   push: { branches: [mac-build] }
 permissions:
   contents: read
+  actions: read
 concurrency: { group: mac, cancel-in-progress: true }
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { jobs: "${{ steps.p.outputs.jobs }}" }
+    outputs: { jobs: "${{ steps.p.outputs.jobs }}", run: "${{ steps.p.outputs.run }}" }
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -62,9 +63,9 @@ jobs:
       - name: Keep the apps
         run: |
           mkdir -p apps; cp build/cover/* out/*.dmg apps/
-          ditto -c -k --keepParent build/FaceNotch.app apps/ai.zip
-          ditto -c -k --keepParent build/noai/FaceNotch.app apps/noai.zip
-          ditto -c -k --keepParent build/only/FaceNotch.app apps/only.zip
+          ditto -c -k --norsrc --noextattr --noacl --keepParent build/FaceNotch.app apps/ai.zip
+          ditto -c -k --norsrc --noextattr --noacl --keepParent build/noai/FaceNotch.app apps/noai.zip
+          ditto -c -k --norsrc --noextattr --noacl --keepParent build/only/FaceNotch.app apps/only.zip
       - uses: actions/upload-artifact@v4
         with: { name: apps, path: apps, retention-days: 7 }
       - name: Tests
@@ -96,3 +97,29 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "new-${{ matrix.os }}", path: try, retention-days: 3 }
+  pack:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'pack')
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apps, path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
+      - run: bash tools/pack.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: final, path: final, retention-days: 7 }
+  last:
+    needs: [plan, pack]
+    if: contains(needs.plan.outputs.jobs, 'pack')
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: final, path: apps }
+      - run: for e in "" -NoAI -NotchOnly; do echo "=== FaceNotch-Mac$e"; bash tools/try.sh "last$e" "apps/FaceNotch-Mac$e.dmg"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "last-${{ matrix.os }}", path: try, retention-days: 3 }

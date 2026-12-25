@@ -22,7 +22,12 @@ on run {t}
                 end try
             end repeat
         end repeat
-        return "not there: " & t
+        -- The button is the one that Return presses.
+        set n to count of windows
+        set frontmost to true
+        delay 1
+        key code 36
+        return "pressed Return for " & t & ", windows: " & n
     end tell
 end run
 A
