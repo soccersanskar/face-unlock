@@ -46,7 +46,7 @@ jobs:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'build')
     # On two machines, because the waiting line for one of them can be long.
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
+    strategy: { fail-fast: false, matrix: { os: [xcode-27] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     steps:
