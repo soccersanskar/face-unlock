@@ -47,6 +47,7 @@ The app was called Face Unlock before, so two of the Windows files still have th
 | A slim strip while a window fills the screen | ✓ | ✓ |
 | Weather, fonts, own colors, size and see-through | ✓ | ✓ |
 | Search, calendar, notes, reminders, lyrics | ✓ | ✓ |
+| Sign in with Google for the calendar | ✓ | soon, with 2.3 |
 | Claude Code status and requests, Claude limits, Codex, Ask Claude (not in the two *no AI features* downloads) | ✓ | ✓ |
 
 On a Mac, the volume of each app needs macOS 14.4. Ask Claude needs your own API key, which is paid per question.
