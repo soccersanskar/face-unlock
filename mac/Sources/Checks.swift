@@ -568,12 +568,12 @@ enum SelfTest {
                         drawn += 1
                         let what = "\(name) at \(Int(w)), font \(font), \(size)%, place \(spot)"
                         if s.size.width / 2 + 14 + abs(s.lean) > w / 2 { bad.append("\(what): outside of the screen") }
-                        // At a side, the camera is at the end of the notch, and all of it is on that side.
-                        if spot != 0, !s.locked, !s.isOpen, abs(abs(s.lean) + s.place.width / 2 - s.size.width / 2) > 0.6 { bad.append("\(what): not beside the camera") }
+                        // At a side, it's away from the camera.
+                        if spot != 0, !s.locked, abs(s.lean) - s.size.width / 2 < s.cam.width / 2 { bad.append("\(what): touches the camera") }
                         // At a side the notch ends with the camera, whose own round corner is there. Only what shines counts then.
                         // Around the hole nothing is black while there's nothing to show.
                         if s.size.height < 1 { continue }
-                        if light(i, CGRect(x: (w - s.place.width) / 2 + 1, y: 0, width: s.place.width - 2, height: s.place.height - 1)) > 12 {
+                        if light(i, CGRect(x: (w - s.cam.width) / 2 + 1, y: 0, width: s.cam.width - 2, height: s.cam.height - 1)) > 12 {
                             if bad.isEmpty, let o = ProcessInfo.processInfo.environment["TEST_OUT"] { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(o)/cutout-\(m).png")) }
                             bad.append(what)
                         }
@@ -1041,6 +1041,10 @@ enum Shots {
         w.orderOut(nil)
         // The settings, in the notch. One half of each subject has to be reached by scrolling.
         s.place = real; s.style = plainStyle; s.page = .settings; s.isOpen = true
+        shot("76b-strip") { s.isOpen = false; s.slim = true }
+        shot("76c-strip-left") { s.style.spot = 1 }
+        shot("76d-left") { s.slim = false }
+        s.style.spot = 0; s.isOpen = true; s.page = .settings
         for p in Part.shown { shot("33-settings-\(p.rawValue)") { s.part = p } }
         shot("36-news") { s.page = .news }
         let icon = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }

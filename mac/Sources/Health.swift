@@ -238,7 +238,7 @@ struct HealthRow: View {
                 HStack(spacing: 4) {
                     Text(t).foregroundStyle(Color.dim)
                     Spacer(minLength: 0)
-                    Text(v.map { "\($0)%" } ?? "–").monospacedDigit().contentTransition(.numericText())
+                    Text(v.map { "\($0)%" } ?? "–").monospacedDigit().rolls(v)
                 }.font(Letters.face(11.5, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 Line(part: Double(v ?? 0) / 100, hot: (v ?? 0) >= 90)
             }
@@ -250,6 +250,7 @@ struct HealthRow: View {
         var body: some View {
             GeometryReader { g in
                 ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.16)); Capsule().fill(hot ? Color.orange : style.tint).frame(width: part <= 0 ? 0 : max(4, g.size.width * min(1, part))) }
+                    .animation(.open, value: part)
             }.frame(height: 4)
         }
     }
@@ -267,7 +268,7 @@ struct GadgetRow: View {
                 Spacer(minLength: 4)
                 Button { monitor.disconnect(g) } label: {
                     Text(g.leaving ? "Disconnecting" : "Disconnect").font(Letters.face(11.5, .semibold)).padding(.horizontal, 11).frame(height: 26).background(Capsule().fill(.white.opacity(0.13)))
-                }.buttonStyle(Press()).disabled(g.leaving).opacity(g.leaving ? 0.5 : 1)
+                }.buttonStyle(Press()).disabled(g.leaving).opacity(g.leaving ? 0.5 : 1).animation(.small, value: g.leaving)
             }
         }.frame(height: 42)
     }

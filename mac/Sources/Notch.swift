@@ -105,7 +105,21 @@ struct Pop: Equatable {
 struct Mark: Equatable { let id = UUID(); var words: String; var bad: Bool; var swatch: Color?; var says = false }
 
 final class NotchState: ObservableObject {
-    @Published var place = Place(width: 180, height: 32, real: true)
+    /// What the screen has. At the left or right the notch is away from the camera, so it looks like on a screen without one.
+    @Published var cam = Place(width: 180, height: 32, real: true)
+    var place: Place {
+        get { cam.real && style.spot != 0 && !locked ? Place(width: 60, height: cam.height, real: false) : cam }
+        set { cam = newValue }
+    }
+    /// A window fills the screen, or the pointer is on its way to what's behind the notch in the menu bar.
+    @Published var slim = false
+    @Published var aside = false
+    /// Only a thin strip is left then. What pops up is still shown in full.
+    var thin: Bool { !isOpen && !locked && pop == nil && (aside || slim && !taping) }
+    /// How far it has slid out of the screen on its way to another one, or that it's above the edge.
+    @Published var away: CGFloat = 0
+    @Published var up = false
+    var awayRight = false
     @Published var isOpen = false
     @Published var page = Page.home
     @Published var hover = false
@@ -173,6 +187,7 @@ final class NotchState: ObservableObject {
         if pop != s.pop { pop = s.pop }
         if told != s.told { told = s.told }
         if lingers != s.lingers { lingers = s.lingers }
+        if up != s.up { up = s.up }
     }
 
     // MARK: What has to be fetched somewhere else
@@ -254,30 +269,29 @@ final class NotchState: ObservableObject {
     static func wide(_ p: Page) -> CGFloat { Letters.wide(p.name, 11.5, .semibold) + 9 }
     /// The widest it can get, for the window around it.
     var widest: CGFloat { inner.real ? max(540, inner.width + 2 * side(busy: true) + 32) : openWidth }
-    /// Whether it grows out of one side of a real notch: 1 to the left, 2 to the right. The camera is at the end of it then.
-    var from: Int { place.real && !locked ? style.spot : 0 }
     /// -1 is the left, 1 the right.
     static func side(_ spot: Int) -> CGFloat { spot == 1 ? -1 : spot == 2 ? 1 : 0 }
     /// Where each edge of the notch is going. They get there one after the other, so it flows over like a drop.
     var goal: CGFloat { locked ? 0 : Self.side(style.spot) }
     private(set) var flowsRight = true
-    /// How far a side is from the middle: beside a camera just so far that all of the notch is on one side of it. Without one,
-    /// the closed notch sits where the middle of the open one will be.
+    /// How far a side is from the middle. The outer edge stays where it is, and the notch opens towards the middle.
     var reach: CGFloat {
-        if !place.real { return max(0, screen / 2 - 24 - openWidth * scale / 2) }
-        return isOpen ? side * scale : (size.width - place.width) / 2
+        let b = bubbles, out = [b.left, b.right].map { $0.reduce(0) { $0 + wide($1) + 4 } }.max() ?? 0
+        return max(0, screen / 2 - Self.margin - size.width / 2 - out)
     }
+    static let margin: CGFloat = 24
     var lean: CGFloat { goal * reach }
     /// How large it may get on a screen, so that nothing of it is outside.
     func fit(_ screen: CGSize) {
         self.screen = screen.width
         most = 1.5
         var k = min(1.5, (screen.width - 60) / widest, (screen.height - 40) / 560)
-        if place.real, style.spot != 0 { k = min(k, ((screen.width - place.width) / 2 - abs(place.shift) - 20) / (16 + 2 * side(busy: true))) }
+        // Open at a side it ends before the camera.
+        if cam.real, style.spot != 0 { k = min(k, ((screen.width - cam.width) / 2 - abs(cam.shift) - Self.margin - 14) / max(widest, openWidth)) }
         most = max(0.6, k)
     }
     /// What's going on with Claude Code, for the closed notch.
-    var light: AgentSession.Doing? { Edition.ai && closedStyle != 2 ? agents.light : nil }
+    var light: AgentSession.Doing? { Edition.ai && closedStyle != 2 && !thin ? agents.light : nil }
 
     /// The part of the lock screen animation that needs room under the notch.
     var showsFace: Bool { locked && look != .off && look != .resting }
@@ -304,7 +318,7 @@ final class NotchState: ObservableObject {
     }
     /// And one more in a small bubble next to it.
     var second: Sign? {
-        guard style.split, closedStyle != 2, pop == nil, !isOpen, !locked, going.count > 1 else { return nil }
+        guard style.split, closedStyle != 2, !thin, pop == nil, !isOpen, !locked, going.count > 1 else { return nil }
         return going[1]
     }
 
@@ -388,14 +402,14 @@ final class NotchState: ObservableObject {
             case .done, .wrong: return min(190, max(64, Glide.width(p.right, 12.5, .semibold) + 26))
             }
         }
-        if closedStyle == 2, !taping || !place.real { return 0 }
+        if closedStyle == 2 && (!taping || !place.real) || thin { return 0 }
         let s = sides, most = max(s.0, s.1)
         return most == 0 ? 0 : min(172, max(44, most + 26))
     }
 
     /// The thin line under the closed notch: how far the song is, the timer, or a download.
     var line: (from: Date, part: (Date) -> Double, tint: Color)? {
-        guard pop == nil, !isOpen, !locked, closedStyle != 2 else { return nil }
+        guard pop == nil, !isOpen, !locked, !thin, closedStyle != 2 else { return nil }
         switch sign {
         case .song: guard style.songLine, let t = music.track, t.length > 0 else { return nil }; return (Date(), { t.position($0) / t.length }, music.tint)
         case .timer where style.progress && timer.total > 0: let t = timer; return (Date(), { 1 - t.left($0) / max(1, t.total) }, timer.rest ? .green : .orange)
@@ -444,6 +458,7 @@ final class NotchState: ObservableObject {
         if place.pill, wing == 0 { return CGSize(width: place.width, height: 0) }
         if place.real { return CGSize(width: place.width + 2 * wing, height: h + under + (hover ? 3 : 0)) }
         if pop != nil { return CGSize(width: max(280, 2 * wing + 30), height: h) }
+        if thin { return hover ? CGSize(width: 112, height: 10) : CGSize(width: 104, height: 7) }
         if closedStyle == 2, !taping { return CGSize(width: 90, height: hover ? 8 : 4) }
         let s = sides
         if s.0 + s.1 == 0 { return CGSize(width: 90, height: hover ? 8 : 4) }
@@ -571,7 +586,7 @@ final class NotchController {
     private final class Twin { let state: NotchState, panel = NotchPanel(); init(_ s: NotchState) { state = NotchState(s) } }
     private var twins: [NSNumber: Twin] = [:]
     private var song = "", watchers: [AnyCancellable] = []
-    private var monitors: [Any] = [], poll: Timer?, inside = false, since = Date(), byKey = false, lifted = false, dragCount = 0, openedAt = Date.distantPast, offered = Date.distantPast
+    private var monitors: [Any] = [], poll: Timer?, covers: Timer?, travels = false, trip = 0, inside = false, since = Date(), byKey = false, lifted = false, dragCount = 0, openedAt = Date.distantPast, offered = Date.distantPast
 
     func start() {
         panel.contentView = HostView(rootView: NotchView(state: state, music: state.music, battery: state.battery, timer: state.timer, recorder: state.recorder, monitor: state.monitor))
@@ -579,7 +594,11 @@ final class NotchController {
         if !Edition.notch { state.hidden = true }
         put()
         state.page = state.landing
-        if Edition.notch { panel.orderFrontRegardless() }
+        if Edition.notch {
+            // It comes down from the edge.
+            state.up = true; panel.orderFrontRegardless()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in withAnimation(.open) { self?.state.up = false } }
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.put() }
         if !Edition.notch { return }
         watchers.append(state.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.echo() })
@@ -669,6 +688,7 @@ final class NotchController {
     }
     /// What depends on a setting.
     func readers() {
+        cover()
         state.watch.readNotices(state.style.alerts)
         Beat.shared.follow(state.style.realBars && state.style.closed != 2 && state.music.track?.playing == true)
         Lyrics.shared.follow(state.music.track)
@@ -706,8 +726,9 @@ final class NotchController {
     func hide(_ on: Bool? = nil) {
         let h = on ?? !state.hidden
         if h == state.hidden { return }
-        if h { close() }
+        if h { close() } else { panel.orderFrontRegardless() }
         state.hidden = h
+        if h || !lifted { withAnimation(h ? .close : .open) { state.up = h } }
         DispatchQueue.main.asyncAfter(deadline: .now() + (h ? 0.4 : 0)) { [weak self] in
             guard let self, self.state.hidden == h else { return }
             if h, !self.lifted { self.panel.orderOut(nil) } else { self.panel.orderFrontRegardless() }
@@ -818,9 +839,12 @@ final class NotchController {
     func put() {
         // The lock screen is the same on all of them, and the person looks at the main one.
         guard let s = lifted && Prefs.screen > 1 ? NSScreen.screens.first : Place.screen else { return }
+        if lifted, travels { settle() }
+        if travels { return }
         let moves = at != nil && at != s && NSScreen.screens.contains { $0 == at }
         // Open, it closes first and appears again on the other screen.
         if moves, state.isOpen, !state.locked { close(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.put() }; return }
+        if moves, let at, Prefs.screen != 2, !lifted, !state.hidden, Animation.flows { travel(at, s); return }
         at = s
         NotchPanel.area = lay(state, panel, s)
         if moves, Prefs.screen < 2, !lifted {
@@ -829,10 +853,95 @@ final class NotchController {
         }
         others()
     }
+    /// Out through the edge that faces the other screen, and in through the facing edge there, as if it slid across.
+    private func travel(_ old: NSScreen, _ new: NSScreen) {
+        let a = old.frame, b = new.frame, way: CGFloat = b.minX >= a.maxX - 1 ? 1 : b.maxX <= a.minX + 1 ? -1 : 0
+        travels = true; trip += 1
+        let n = trip
+        state.awayRight = way > 0
+        // It aims well past the edge, so it doesn't slow down there.
+        if way == 0 { withAnimation(.close) { state.up = true } } else { state.away = way * 1.5 * (a.width / 2 - way * state.lean + state.size.width / 2 + 60) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (way == 0 ? 0.3 : 0.24)) { [weak self] in
+            guard let self, self.trip == n else { return }
+            var still = Transaction(); still.disablesAnimations = true
+            withTransaction(still) {
+                self.at = new; NotchPanel.area = self.lay(self.state, self.panel, new)
+                if way != 0 { self.state.away = -way * (b.width / 2 + way * self.state.lean + self.state.size.width / 2 + 60) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+                guard self.trip == n else { return }
+                if way == 0 { withAnimation(.open) { self.state.up = false } } else { self.state.away = 0 }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { if self.trip == n { self.travels = false; self.put() } }
+        }
+    }
+    /// Stops on the way, for the lock screen.
+    private func settle() {
+        trip += 1; travels = false
+        var still = Transaction(); still.disablesAnimations = true
+        withTransaction(still) { state.away = 0; state.up = false }
+    }
+
+    // MARK: What's behind it
+
+    /// Looks twice a second whether the window in front fills its screen. macOS tells nobody when that changes.
+    private func cover() {
+        guard state.style.strip, Edition.notch else { covers?.invalidate(); covers = nil; for s in [state] + twins.values.map(\.state) where s.slim { withAnimation(.close) { s.slim = false } }; return }
+        if covers != nil { return }
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.look() }
+        t.tolerance = 0.15; RunLoop.main.add(t, forMode: .common); covers = t; look()
+    }
+    private func look() {
+        guard !state.locked, !state.hidden, !travels, let first = NSScreen.screens.first else { return }
+        let all: [(NotchState, NSScreen)] = (at.map { [(state, $0)] } ?? []) + twins.values.compactMap { t in t.panel.screen.map { (t.state, $0) } }
+        // The windows are counted from the top left of the first screen.
+        let rooms = all.map { s -> (CGRect, CGSize) in let f = s.1.frame; return (CGRect(x: f.minX, y: first.frame.maxY - f.maxY, width: f.width, height: f.height), s.1.visibleFrame.size) }
+        DispatchQueue.global(qos: .utility).async {
+            let l = Self.windows(), full = rooms.map { Self.fills(l, $0.0, $0.1) }
+            DispatchQueue.main.async { for (s, on) in zip(all.map(\.0), full) where s.slim != on { withAnimation(on ? .close : .open) { s.slim = on } } }
+        }
+    }
+    struct Seen { var layer: Int, box: CGRect }
+    /// The windows of other apps, from front to back.
+    private static func windows() -> [Seen] {
+        let me = Int(ProcessInfo.processInfo.processIdentifier), l = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return l.compactMap { w in
+            guard w[kCGWindowOwnerPID as String] as? Int != me, w[kCGWindowAlpha as String] as? Double ?? 1 > 0, let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b) else { return nil }
+            return Seen(layer: w[kCGWindowLayer as String] as? Int ?? 0, box: r)
+        }
+    }
+    /// Whether the front window of a screen takes all of it. A tiled one keeps a small margin.
+    static func fills(_ l: [Seen], _ screen: CGRect, _ room: CGSize) -> Bool {
+        guard let w = l.first(where: { $0.layer == 0 && $0.box.width > 120 && $0.box.height > 80 && screen.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) })?.box else { return false }
+        return w.width >= room.width - 24 && w.height >= room.height - 24
+    }
+
+    /// At a side the notch covers a part of the menu bar. As soon as the pointer comes along the bar it makes way, and stays
+    /// small while a menu is open. Pointing at it from below opens it like always, and so does resting at the very top.
+    private func makeWay() {
+        guard state.style.spot != 0, !state.isOpen, !state.locked, !state.hidden, !state.aside, inBar, !pointed else { return }
+        withAnimation(.close) { state.aside = true }
+        var gone = 0
+        let t = Timer(timeInterval: 0.2, repeats: true) { [weak self] t in
+            guard let self, self.state.aside, !self.state.isOpen, !self.state.locked else { t.invalidate(); self?.state.aside = false; return }
+            gone = self.inBar ? 0 : gone + 1
+            // 101 is the layer of open menus.
+            if gone < 3 || Self.windows().contains(where: { $0.layer == 101 }) { return }
+            t.invalidate(); withAnimation(.open) { self.state.aside = false }
+        }
+        RunLoop.main.add(t, forMode: .common)
+    }
+    /// The pointer is in the menu bar, on the half where the notch is.
+    private var inBar: Bool {
+        guard let f = at?.frame else { return false }
+        let m = NSEvent.mouseLocation
+        return NSMouseInRect(m, f, false) && m.y > f.maxY - state.cam.height && (m.x > f.midX) == (state.goal > 0)
+    }
+
     /// Gives a notch the shape and the place it has on this screen.
     @discardableResult private func lay(_ state: NotchState, _ panel: NotchPanel, _ s: NSScreen) -> CGSize {
         let p = Place(s)
-        if state.place != p { state.place = p }
+        if state.cam != p { state.cam = p }
         state.fit(s.frame.size)
         // As wide as the screen, so that it can flow from one side to the other.
         let k = max(1, state.scale), room = CGSize(width: s.frame.width, height: min(s.frame.height, 640 * k))
@@ -878,11 +987,15 @@ final class NotchController {
         for b in all.left.reversed() { let w = state.wide(b) + 4; if m.x <= x, m.x > x - w { return b }; x -= w }
         return nil
     }
-    private var pointed: Bool { shape.contains(NSEvent.mouseLocation) || bubble != nil }
+    private var pointed: Bool {
+        // While it makes way, only the very edge of the screen counts.
+        if state.aside, !state.isOpen { return shape.contains(NSEvent.mouseLocation) && NSEvent.mouseLocation.y > panel.frame.maxY - 3 }
+        return shape.contains(NSEvent.mouseLocation) || bubble != nil
+    }
 
     private func moved(_ e: NSEvent) {
         if e.type == .leftMouseDown { dragCount = NSPasteboard(name: .drag).changeCount; if state.isOpen, !shape.contains(NSEvent.mouseLocation), byKey || panel.types, state.guide == nil { close() }; return }
-        guard !state.locked, !state.hidden else { return }
+        guard !state.locked, !state.hidden, !travels else { return }
         if Prefs.screen > 1, !state.isOpen, Date().timeIntervalSince(closedAt) > 0.45, let at, !NSMouseInRect(NSEvent.mouseLocation, at.frame, false) { put() }
         if e.type == .leftMouseDragged, !state.isOpen {
             // Something is being dragged only if the drag pasteboard changed since the button went down.
@@ -891,7 +1004,7 @@ final class NotchController {
             if shape.insetBy(dx: -40, dy: -24).contains(NSEvent.mouseLocation) { state.page = .shelf; open() }
             return
         }
-        check()
+        makeWay(); check()
     }
 
     private func check() {
@@ -913,7 +1026,7 @@ final class NotchController {
         check()
         if inside {
             if state.page == .update, Updates.shared.part != nil { offered = Date().addingTimeInterval(12) }
-            if !state.isOpen, !Prefs.byClick, Date().timeIntervalSince(since) > 0.09, NSEvent.pressedMouseButtons == 0 { open() }
+            if !state.isOpen, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : 0.09), NSEvent.pressedMouseButtons == 0 { open() }
         } else if state.isOpen {
             if Date().timeIntervalSince(since) > 0.3, Date().timeIntervalSince(openedAt) > 0.5, !holds, NSEvent.pressedMouseButtons == 0 { close() }
         } else { poll?.invalidate(); poll = nil }
