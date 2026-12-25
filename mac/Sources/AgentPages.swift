@@ -6,7 +6,7 @@ struct Spark: View {
     var body: some View {
         if doing == .working || doing == .asking {
             // It breathes, but never gets so dark that it's hard to see.
-            mark.phaseAnimator([1, 0.78]) { $0.opacity($1) } animation: { _ in .easeInOut(duration: 1.1) }
+            Breathing(low: 0.78, once: 1.1, size: CGSize(width: size + 3, height: size + 3)) { mark }
         } else { mark }
     }
     private var mark: some View {

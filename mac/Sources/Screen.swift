@@ -239,7 +239,7 @@ final class Tools {
     }
     func mute() {
         guard let s = notch?.state, !s.locked else { return }
-        s.controls.refresh()
+        s.controls.askMic()
         guard s.controls.micMuted != nil else { s.did("This microphone can't be muted", bad: true); return }
         s.controls.toggleMic()
         s.did(s.controls.micMuted == true ? "Mic is off" : "Mic is on", says: true)

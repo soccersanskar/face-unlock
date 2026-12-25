@@ -30,6 +30,9 @@ struct Lesson: Equatable {
             Lesson(title: "Left, middle or right", words: "Put it where you like. At a side, it makes way when you use the menu bar.", symbol: "arrow.left.and.right", page: .settings, part: .general, since: "2.2"),
             Lesson(title: "A slim strip", words: "Under Closed, the notch can shrink while a window fills the screen.", symbol: "minus", page: .settings, part: .closed, since: "2.2"),
             Lesson(title: "More than one screen", words: "Choose the main one, the second, all of them, or the one with the pointer.", symbol: "display.2", page: .settings, part: .general, since: "2.0"),
+            Lesson(title: "From screen to screen", words: "With Follow pointer, the notch slides over to where you are.", symbol: "arrow.right", page: .settings, part: .general, since: "2.2"),
+            Lesson(title: "Everything moves now", words: "What changes fades, rolls or slides into place, on every page.", symbol: "arrow.triangle.2.circlepath", since: "2.2"),
+            Lesson(title: "Faster", words: "It opens right away, and needs far less power while music plays.", symbol: "bolt", since: "2.2"),
         ]
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens.", symbol: "face.smiling")) }
         l.append(Lesson(title: "See this again", words: "Walkthrough and What's new are here, under General.", symbol: "arrow.counterclockwise", page: .settings, part: .general, since: "2.1"))

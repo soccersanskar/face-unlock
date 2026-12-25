@@ -14,7 +14,7 @@ if [ "${1:-}" = compile ]; then
 fi
 # Each edition is the same source with other parts left out.
 p=""
-make() { local to=$1; shift; xcrun swiftc -O "$@" -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o "$to" & p="$p $!"; }
+make() { local to=$1; shift; xcrun swiftc -O -wmo "$@" -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o "$to" & p="$p $!"; }
 make build/faceunlock
 make build/faceunlock-noai -D NOAI
 make build/faceunlock-only -D NOTCHONLY

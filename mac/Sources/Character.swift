@@ -2,9 +2,9 @@ import SwiftUI
 
 extension Animation {
     /// The springs everything in the app moves with.
-    static var open: Animation { motion == 0 ? .easeOut(duration: 0.24) : .spring(response: motion == 2 ? 0.46 : 0.42, dampingFraction: motion == 2 ? 0.62 : 0.78) }
-    static var close: Animation { motion == 0 ? .easeOut(duration: 0.2) : .spring(response: 0.38, dampingFraction: motion == 2 ? 0.82 : 0.95) }
-    static var small: Animation { motion == 0 ? .easeOut(duration: 0.16) : .spring(response: 0.3, dampingFraction: motion == 2 ? 0.6 : 0.75) }
+    static var open: Animation { motion == 0 ? .easeOut(duration: 0.24) : .spring(response: motion == 2 ? 0.4 : 0.34, dampingFraction: motion == 2 ? 0.64 : 0.8) }
+    static var close: Animation { motion == 0 ? .easeOut(duration: 0.2) : .spring(response: 0.3, dampingFraction: motion == 2 ? 0.82 : 0.95) }
+    static var small: Animation { motion == 0 ? .easeOut(duration: 0.16) : .spring(response: 0.24, dampingFraction: motion == 2 ? 0.6 : 0.78) }
     /// The two edges of the notch while it flows to another place, without a bounce. Windows moves the same way.
     static var front: Animation? { flow(16) }
     static var back: Animation? { flow(9.5) }
@@ -224,19 +224,10 @@ struct Glide: View {
         GeometryReader { g in
             let wide = Self.width(text, size, weight), room = g.size.width
             if wide <= room + 0.5 || (still && !Self.always) || room < 20 { words.truncationMode(.tail).frame(width: room, height: g.size.height, alignment: .leading) } else {
-                let way = Double(wide) + Self.gap, soft = min(12, room / 5)
                 // Arabic and Hebrew begin at the right, so they glide the other way.
                 let back = text.unicodeScalars.first { $0.properties.isAlphabetic }.map { (0x0590...0x08FF).contains($0.value) || (0xFB1D...0xFEFC).contains($0.value) } ?? false
-                TimelineView(.animation) { now in
-                    let t = now.date.timeIntervalSince(since).truncatingRemainder(dividingBy: Self.rest + Self.takes(way)) - Self.rest, x = Self.gone(t, way)
-                    let start = min(1, min(x, way - x) / 8), at = back ? Double(room - wide) + x : -x
-                    ZStack(alignment: .leading) {
-                        words.fixedSize().offset(x: at)
-                        words.fixedSize().offset(x: back ? at - way : at + way)
-                    }
-                    .frame(width: room, height: g.size.height, alignment: .leading).clipped()
-                    .mask(LinearGradient(stops: [.init(color: .white.opacity(back ? 0 : 1 - start), location: 0), .init(color: .white, location: soft / room), .init(color: .white, location: 1 - soft / room), .init(color: .white.opacity(back ? 1 - start : 0), location: 1)], startPoint: .leading, endPoint: .trailing))
-                }
+                if Alive.flat { words.frame(width: room, height: g.size.height, alignment: .leading) }
+                else { Gliding(words: words, wide: wide, room: room, tall: g.size.height, back: back, since: since).frame(width: room, height: g.size.height) }
             }
         }
         .frame(height: ceil(size * 1.25)).onChange(of: text) { since = Date() }
@@ -248,8 +239,7 @@ struct RedDot: View {
     var size = 8.0
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 20, paused: still)) { t in
-            Circle().fill(Color.alarm).opacity(still ? 1 : 0.72 + 0.28 * cos(t.date.timeIntervalSinceReferenceDate * 2.6)).frame(width: size, height: size)
-        }
+        let dot = Circle().fill(Color.alarm).frame(width: size, height: size)
+        if still { dot } else { Breathing(low: 0.44, once: 1.2, size: CGSize(width: size, height: size)) { dot } }
     }
 }

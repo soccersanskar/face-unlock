@@ -122,9 +122,15 @@ enum Log {
         if lines.isEmpty, let old = try? String(contentsOf: file, encoding: .utf8) { lines = old.split(separator: "\n").map(String.init) }
         lines.append(clock.string(from: Date()) + "  " + s)
         if lines.count > 400 { lines.removeFirst(lines.count - 400) }
-        try? lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+        // The file is written beside what goes on, which is often an unlock that shouldn't wait.
+        let all = lines
+        queue.async { try? all.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8) }
     }
+    private static let queue = DispatchQueue(label: "log", qos: .utility)
+    /// Waits until everything is in the file.
+    static func finish() { queue.sync {} }
     static var text: String {
+        finish()
         lock.lock(); defer { lock.unlock() }
         let v = ProcessInfo.processInfo.operatingSystemVersionString, app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         return "FaceNotch \(app), macOS \(v)\n" + ((try? String(contentsOf: file, encoding: .utf8)) ?? "")

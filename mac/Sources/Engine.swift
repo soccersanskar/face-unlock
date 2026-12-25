@@ -67,43 +67,59 @@ final class Frame {
         }
         let mx = (0..<w).map { mirror(x + $0, width) * 4 }, my = (0..<h).map { mirror(y + $0, height) * width * 4 }
         // First along the rows, then down the columns.
-        var wide = [Float](repeating: 0, count: size.0 * h * 3)
-        bytes.withUnsafeBufferPointer { src in
-            wide.withUnsafeMutableBufferPointer { dst in
+        let line = size.0 * 3, tall = size.1, across = size.0, row = across * 4
+        var wide = [Float](repeating: 0, count: line * h)
+        bytes.withUnsafeBufferPointer { src in wide.withUnsafeMutableBufferPointer { dst in
+            mx.withUnsafeBufferPointer { mx in xs.k.withUnsafeBufferPointer { ks in xs.at.withUnsafeBufferPointer { at in
                 for r in 0..<h {
-                    for (c, list) in xs.enumerated() {
+                    let base = my[r]
+                    var q = r * line
+                    for c in 0..<across {
+                        let (first, from, n) = at[c]
                         var b: Float = 0, g: Float = 0, d: Float = 0
-                        for (i, k) in list { let p = my[r] + mx[i]; b += Float(src[p]) * k; g += Float(src[p + 1]) * k; d += Float(src[p + 2]) * k }
-                        let q = (r * size.0 + c) * 3
-                        dst[q] = b; dst[q + 1] = g; dst[q + 2] = d
+                        for j in 0..<n { let p = base + mx[first + j], k = ks[from + j]; b += Float(src[p]) * k; g += Float(src[p + 1]) * k; d += Float(src[p + 2]) * k }
+                        dst[q] = b; dst[q + 1] = g; dst[q + 2] = d; q += 3
                     }
                 }
-            }
-        }
-        wide.withUnsafeBufferPointer { src in
-            for (r, list) in ys.enumerated() {
-                for c in 0..<size.0 {
-                    for ch in 0..<3 {
-                        var v: Float = 0
-                        for (i, k) in list { v += src[(i * size.0 + c) * 3 + ch] * k }
-                        out.bytes[(r * size.0 + c) * 4 + ch] = UInt8(max(0, min(255, v.rounded())))
-                    }
+            } } }
+        } }
+        // A whole row at a time, so that the memory is read in its order.
+        var sum = [Float](repeating: 0, count: line)
+        wide.withUnsafeBufferPointer { src in out.bytes.withUnsafeMutableBufferPointer { dst in sum.withUnsafeMutableBufferPointer { sum in
+            for r in 0..<tall {
+                let (first, from, n) = ys.at[r]
+                sum.update(repeating: 0)
+                for j in 0..<n {
+                    let k = ys.k[from + j], p = src.baseAddress! + (first + j) * line
+                    for x in 0..<line { sum[x] += p[x] * k }
+                }
+                var o = r * row, x = 0
+                for _ in 0..<across {
+                    for ch in 0..<3 { dst[o + ch] = UInt8(max(0, min(255, sum[x + ch].rounded()))) }
+                    o += 4; x += 3
                 }
             }
-        }
+        } } }
         return out
     }
 
-    private static func weights(from n: Int, to m: Int, blend: Bool) -> [[(Int, Float)]] {
+    /// For every new point: the first old one it's made of, where its shares begin in the list, and how many there are.
+    private static func weights(from n: Int, to m: Int, blend: Bool) -> (at: [(Int, Int, Int)], k: [Float]) {
         let scale = Double(n) / Double(m)
-        return (0..<m).map { i in
+        var at: [(Int, Int, Int)] = [], k: [Float] = []
+        at.reserveCapacity(m)
+        for i in 0..<m {
             if scale > 1 && !blend {
-                let a = Double(i) * scale, b = min(Double(n), a + scale)
-                return (Int(a)..<min(n, Int(b.rounded(.up)))).map { ($0, Float((min(b, Double($0 + 1)) - max(a, Double($0))) / (b - a))) }
+                let a = Double(i) * scale, b = min(Double(n), a + scale), l = Int(a)..<min(n, Int(b.rounded(.up)))
+                at.append((l.lowerBound, k.count, l.count))
+                for x in l { k.append(Float((min(b, Double(x + 1)) - max(a, Double(x))) / (b - a))) }
+                continue
             }
-            let at = max(0, min(Double(n - 1), (Double(i) + 0.5) * scale - 0.5)), k = Int(at), f = Float(at - Double(k))
-            return k + 1 < n ? [(k, 1 - f), (k + 1, f)] : [(k, Float(1))]
+            let p = max(0, min(Double(n - 1), (Double(i) + 0.5) * scale - 0.5)), x = Int(p), f = Float(p - Double(x))
+            at.append((x, k.count, x + 1 < n ? 2 : 1))
+            k += x + 1 < n ? [1 - f, f] : [1]
         }
+        return (at, k)
     }
 
     /// Red, green and blue in the usual proportions, 0 to 255.
@@ -215,6 +231,10 @@ final class FaceEngine {
         // Core ML may leave gaps between rows, so the strides decide where each number is.
         let shape = a.shape.map(\.intValue), strides = a.strides.map(\.intValue), n = shape.reduce(1, *)
         var out = [Float](repeating: 0, count: n)
+        // Without gaps it's simply all of them in a row.
+        var step = 1, close = a.dataType == .float32
+        for d in shape.indices.reversed() { if shape[d] > 1, strides[d] != step { close = false }; step *= shape[d] }
+        if close { return a.withUnsafeBufferPointer(ofType: Float.self) { Array($0.prefix(n)) } }
         var index = [Int](repeating: 0, count: shape.count)
         func fill(_ at: (Int) -> Float) {
             for i in 0..<n {
@@ -238,14 +258,14 @@ final class FaceEngine {
         let a = try MLMultiArray(shape: [1, 3, NSNumber(value: side), NSNumber(value: side)], dataType: .float32)
         a.withUnsafeMutableBufferPointer(ofType: Float.self) { out, strides in
             out.update(repeating: 0)
-            let sc = strides[1], sy = strides[2], sx = strides[3]
+            let sc = strides[1], sy = strides[2], sx = strides[3], wide = f.width, right = min(side, wide), down = min(side, f.height), first = rgb ? 2 : 0, last = rgb ? 0 : 2
             f.bytes.withUnsafeBufferPointer { src in
-                for y in 0..<min(side, f.height) {
-                    for x in 0..<min(side, f.width) {
-                        let p = (y * f.width + x) * 4, q = y * sy + x * sx
-                        out[q] = Float(src[p + (rgb ? 2 : 0)]) * scale
+                for y in 0..<down {
+                    for x in 0..<right {
+                        let p = (y * wide + x) * 4, q = y * sy + x * sx
+                        out[q] = Float(src[p + first]) * scale
                         out[q + sc] = Float(src[p + 1]) * scale
-                        out[q + 2 * sc] = Float(src[p + (rgb ? 0 : 2)]) * scale
+                        out[q + 2 * sc] = Float(src[p + last]) * scale
                     }
                 }
             }
@@ -310,19 +330,21 @@ final class FaceEngine {
         }
         a /= max(s, 1e-6); b /= max(s, 1e-6)
         let tx = rx - a * mx + b * my, ty = ry - b * mx - a * my, d = max(a * a + b * b, 1e-9)
-        let out = Frame(width: 112, height: 112)
+        let out = Frame(width: 112, height: 112), wide = m.width, high = m.height
+        m.bytes.withUnsafeBufferPointer { src in out.bytes.withUnsafeMutableBufferPointer { dst in
         for y in 0..<112 {
             for x in 0..<112 {
                 let u = Double(x) - tx, v = Double(y) - ty
                 let sx = (a * u + b * v) / d, sy = (a * v - b * u) / d
                 let x0 = Int(sx.rounded(.down)), y0 = Int(sy.rounded(.down)), fx = Float(sx - Double(x0)), fy = Float(sy - Double(y0))
                 for c in 0..<3 {
-                    func at(_ i: Int, _ j: Int) -> Float { i < 0 || j < 0 || i >= m.width || j >= m.height ? 0 : Float(m.bytes[(j * m.width + i) * 4 + c]) }
+                    func at(_ i: Int, _ j: Int) -> Float { i < 0 || j < 0 || i >= wide || j >= high ? 0 : Float(src[(j * wide + i) * 4 + c]) }
                     let top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx, low = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx
-                    out.bytes[(y * 112 + x) * 4 + c] = UInt8(max(0, min(255, (top * (1 - fy) + low * fy).rounded())))
+                    dst[(y * 112 + x) * 4 + c] = UInt8(max(0, min(255, (top * (1 - fy) + low * fy).rounded())))
                 }
             }
         }
+        } }
         return out
     }
 

@@ -25,7 +25,7 @@ final class Unlocker {
         for n in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
             w.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in
                 // Straight after waking macOS may still say that it isn't locked.
-                for wait in [0.05, 0.4, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.didWake() } }
+                for wait in [0.05, 0.15, 0.25, 0.4, 0.7, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.didWake() } }
             }
         }
         // The first look is the slow one, so the models are ready before it's needed.

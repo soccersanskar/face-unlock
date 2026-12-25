@@ -572,6 +572,9 @@ final class NotchPanel: NSPanel {
 }
 
 final class HostView<V: View>: NSHostingView<V> {
+    /// The window keeps its size, so nobody has to work out how small or large the notch could be. That's a sixth of each step otherwise.
+    required init(rootView: V) { super.init(rootView: rootView); sizingOptions = [] }
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
     // The first click has to work, because this window is never the active one.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var safeAreaInsets: NSEdgeInsets { NSEdgeInsets() }
@@ -588,7 +591,11 @@ final class NotchController {
     private var song = "", watchers: [AnyCancellable] = []
     private var monitors: [Any] = [], poll: Timer?, covers: Timer?, travels = false, trip = 0, inside = false, since = Date(), byKey = false, lifted = false, dragCount = 0, openedAt = Date.distantPast, offered = Date.distantPast
 
-    func start() {
+    private var shown = false
+    /// The closed notch itself, before anything it tells about has been asked for.
+    func appear() {
+        if shown { return }
+        shown = true
         panel.contentView = HostView(rootView: NotchView(state: state, music: state.music, battery: state.battery, timer: state.timer, recorder: state.recorder, monitor: state.monitor))
         // Without a notch, all there is to see is the face on the lock screen.
         if !Edition.notch { state.hidden = true }
@@ -599,6 +606,9 @@ final class NotchController {
             state.up = true; panel.orderFrontRegardless()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in withAnimation(.open) { self?.state.up = false } }
         }
+    }
+    func start() {
+        appear()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.put() }
         if !Edition.notch { return }
         watchers.append(state.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.echo() })
@@ -639,7 +649,21 @@ final class NotchController {
         listen()
         Weather.shared.start(); Agenda.shared.start(); state.reminders.start(); state.watch.start(); state.monitor.refresh()
         watchMore()
-        state.music.start(); state.battery.start(); state.copies.start()
+        state.music.start(); state.battery.start(); state.copies.start(); state.controls.refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.warm([.home, .controls, .settings, .weather, .calendar, .copies]) }
+    }
+    /// The first time a page is drawn takes several times as long as every time after. So each is drawn once where nobody sees it, one after the other.
+    private func warm(_ l: [Page]) {
+        guard let p = l.first else { return }
+        if !state.isOpen, !state.locked, p == .home || p == .settings || state.tabs.contains(p) {
+            MainActor.assumeIsolated {
+                let r = ImageRenderer(content: OpenView(page: p, state: state, music: state.music, battery: state.battery, timer: state.timer, recorder: state.recorder)
+                    .frame(width: state.openWidth, height: 380).foregroundStyle(.white).environment(\.style, state.style).environment(\.colorScheme, .dark))
+                r.scale = at?.backingScaleFactor ?? 2
+                _ = r.cgImage
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.warm(Array(l.dropFirst())) }
     }
 
     // MARK: What pops up
@@ -1004,6 +1028,8 @@ final class NotchController {
             if shape.insetBy(dx: -40, dy: -24).contains(NSEvent.mouseLocation) { state.page = .shelf; open() }
             return
         }
+        // Far away from the notch there's nothing to work out, and the pointer is there nearly all the time.
+        if !state.isOpen, !inside, poll == nil, let f = at?.frame, NSEvent.mouseLocation.y < f.maxY - 130 { return }
         makeWay(); check()
     }
 
@@ -1011,6 +1037,7 @@ final class NotchController {
         let now = pointed
         if now != inside {
             inside = now; since = Date()
+            if now, !state.isOpen { DispatchQueue.main.asyncAfter(deadline: .now() + Self.rest + 0.005) { [weak self] in if self?.poll != nil { self?.tick() } } }
             withAnimation(.small) { state.hover = now && !state.isOpen }
             if now { visited = true }
             if Prefs.byClick, !state.isOpen { panel.ignoresMouseEvents = !now }
@@ -1021,12 +1048,14 @@ final class NotchController {
         }
     }
 
+    /// So long the pointer rests on it before it opens, so it doesn't when someone only passes.
+    private static let rest = 0.05
     /// Only runs while the mouse is at the notch.
     private func tick() {
         check()
         if inside {
             if state.page == .update, Updates.shared.part != nil { offered = Date().addingTimeInterval(12) }
-            if !state.isOpen, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : 0.09), NSEvent.pressedMouseButtons == 0 { open() }
+            if !state.isOpen, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : Self.rest), NSEvent.pressedMouseButtons == 0 { open() }
         } else if state.isOpen {
             if Date().timeIntervalSince(since) > 0.3, Date().timeIntervalSince(openedAt) > 0.5, !holds, NSEvent.pressedMouseButtons == 0 { close() }
         } else { poll?.invalidate(); poll = nil }
@@ -1046,11 +1075,16 @@ final class NotchController {
             }
         }
         state.agents.saw()
-        state.controls.refresh(); Weather.shared.refresh()
-        if Edition.face { state.faceReady = Unlocker.missing == nil }
         withAnimation(.open) { state.pop = nil; state.hover = false; state.isOpen = true }
         panel.ignoresMouseEvents = false
-        if Prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+        // It's on its way first. What may have changed since the last time comes right after.
+        DispatchQueue.main.async { [weak self] in
+            if Prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+            guard let s = self?.state else { return }
+            s.controls.refresh(); Weather.shared.refresh()
+            let ready = Edition.face && Unlocker.missing == nil
+            if s.faceReady != ready { s.faceReady = ready }
+        }
         inside = shape.contains(NSEvent.mouseLocation); since = Date()
         if poll == nil {
             let t = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tick() }
