@@ -11,14 +11,14 @@ const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g
 
 const nav = [['features.html', 'Features'], ['guide.html', 'Setup'], ['safety.html', 'Safety'], ['faq.html', 'Questions'], ['changelog.html', "What's new"]];
 const pages = {
-  'index.html': ['FaceNotch', 'Unlock your Windows PC or Mac with the webcam you already have, and get a notch with your music, controls and copies. Free and open source.', ['unlock', 'notch']],
-  'features.html': ['Features of FaceNotch', 'Everything FaceNotch does at the lock screen and in the notch, on Windows and Mac.', ['pics']],
+  'index.html': ['FaceNotch', 'Unlock your Windows PC or Mac with the webcam you already have, and get a notch with your music, controls and copies. Free and open source.', ['notch', 'pics']],
+  'features.html': ['Features of FaceNotch', 'Everything FaceNotch does at the lock screen and in the notch, on Windows and Mac.', ['notch', 'pics']],
   'download.html': ['Download FaceNotch', 'Free downloads of FaceNotch for Windows and Mac: everything, without AI, or only the notch.', []],
   'guide.html': ['Set up FaceNotch', 'Step by step setup with pictures for Windows and Mac, and help when something goes wrong.', []],
-  'safety.html': ['How safe is FaceNotch?', 'How FaceNotch recognizes you, how easily it can be fooled, what it stores and what goes online.', []],
+  'safety.html': ['How safe is FaceNotch?', 'How FaceNotch recognizes you, how easily it can be fooled, what it stores and what goes online.', ['pics']],
   'faq.html': ['Questions about FaceNotch', 'Answers about setup, unlocking, safety, the notch and removing FaceNotch.', []],
   'changelog.html': ["What's new in FaceNotch", 'Every version of FaceNotch for Windows and Mac and what changed.', []],
-  'about.html': ['About FaceNotch', 'Who makes FaceNotch, what it is built on and how to help.', []],
+  'about.html': ['About FaceNotch', 'Who makes FaceNotch, what it is built on and how to help.', ['pics']],
   '404.html': ['Page not found', 'This page does not exist.', []],
 };
 
@@ -40,7 +40,7 @@ for (const [file, [title, about, extra]] of Object.entries(pages)) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
-<meta name="claude:search" content="${file === 'index.html' ? 'Website of FaceNotch, a free app for Windows and Mac that unlocks a computer by webcam and adds a notch at the top of the screen. Visitors watch the unlock animation, try the notch, change its look, pick a download and follow a setup guide with pictures. Several pages in black, white and silver.' : esc(about)}">
+<meta name="claude:search" content="${file === 'index.html' ? 'Website of FaceNotch, a free app for Windows and Mac that unlocks a computer by webcam and adds a notch at the top of the screen. Visitors pick a download, try the unlock and the notch, and follow a setup guide with pictures. Several pages in black, white and silver.' : esc(about)}">
 <meta name="description" content="${esc(about)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(about)}">

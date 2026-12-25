@@ -1,41 +1,24 @@
-  <section class="hero" >
+  <section class="hero" id="demo">
     <div class="wrap">
       <h1>Face unlock for the webcam you already have</h1>
-      <p class="lead">FaceNotch unlocks your computer when it sees you, and puts a notch with your music, controls and copies at the top of the screen.</p>
+      <p class="lead">Look at your computer and it opens. Your music, controls and copies wait in a notch at the top.</p>
       <div class="actions">
-        <a class="pill" id="hero-get" href="download.html">Download FaceNotch</a>
-        <a class="pill ghost" id="hero-other" href="#demo">Try the live demo</a>
+        <a class="pill" data-hero="windows" href="download.html">Download for Windows</a>
+        <a class="pill" data-hero="mac" href="download.html">Download for Mac</a>
       </div>
-      <p class="fine">Free, open source and built by one person. For Windows and Mac.</p>
-      <div id="unlock"></div>
+      <p class="fine">Free and open source. <a href="download.html">Without AI, or only the notch</a></p>
+      <div id="notch-demo" data-intro></div>
     </div>
   </section>
-  <section class="light" id="demo">
-    <div class="wrap">
-      <div class="head">
-        <h2>Try it right here</h2>
-        <p>Lock it, let it look at you, then click through the notch. It's a simulation, so your camera stays off.</p>
-      </div>
-      <div id="notch-demo"></div>
-    </div>
-  </section>
-  <section class="dark" id="look">
-    <div class="wrap">
-      <div class="head">
-        <h2>Make it look like yours</h2>
-        <p>Change the color, the size, the shape and the clock. You see every change right away.</p>
-      </div>
-      <div id="notch-look"></div>
-    </div>
-  </section>
-  <section class="dark say"><div class="wrap"><p>You sit down. It sees you. You're in. And everything you reach for all day is waiting at the top of your screen.</p></div></section>
   <section class="mist" id="more">
     <div class="wrap">
-      <div class="head"><h2>It earns its place at the top</h2><p>The notch replaces a handful of small apps, on Windows and on the Mac.</p></div>
-      <div class="trio">
-        <a href="features.html#everyday"><h3>Every day</h3><p>Music, copied items, a file shelf, a timer, the weather and the volume of each app.</p></a>
-        <a href="features.html#screen"><h3>For your screen</h3><p>Record it, copy text out of any picture, or pick a color from under your pointer.</p></a>
-        <a href="features.html#ai"><h3>If you code with AI</h3><p>See what Claude Code and Codex are doing, and answer Claude's requests from the notch.</p></a>
+      <div class="head"><h2>What the notch does</h2><p>The same on Windows and on the Mac.</p></div>
+      <div class="fp-earn">
+        <div class="fp-panes">
+          <div class="fp-pane" id="earn-day"><h3>Every day</h3><p>Music, copied items, a file shelf, a timer, the weather and the volume of each app.</p><a href="features.html#everyday">More for every day</a></div>
+          <div class="fp-pane" id="earn-screen"><h3>For your screen</h3><p>Record it, copy text out of any picture, or pick a color from under your pointer.</p><a href="features.html#screen">More for your screen</a></div>
+          <div class="fp-pane" id="earn-ai"><h3>If you code with AI</h3><p>See what Claude Code and Codex are doing, and answer Claude's requests from the notch.</p><a href="features.html#ai">More for AI</a></div>
+        </div>
       </div>
       <p class="more"><a href="features.html">See every feature</a></p>
     </div>
@@ -45,7 +28,7 @@
       <div>
         <h2>Handy, but not a vault</h2>
         <p class="big"><strong>5 of 56</strong> fake faces got in when the developer tried to fool it with photos, a phone screen and videos.</p>
-        <p>In a harder test with 34 recorded clips of photos and screens, 9 got in on Windows. The Mac uses the same check, but wasn't measured separately. A life-size print or mask of your face gets in almost every time. A normal webcam can't sense depth, so treat face unlock as a convenience, not as strong protection.</p>
+        <p>A life-size print or mask of your face gets in almost every time, because a normal webcam can't sense depth. Treat face unlock as a convenience, not as strong protection.</p>
         <p class="more"><a href="safety.html">Read how safe it is</a></p>
       </div>
       <dl>
@@ -54,12 +37,5 @@
         <div><dt>Your other ways in still work</dt><dd>Your PIN, password or Touch ID stay just as they were.</dd></div>
         <div><dt>You can check all of it</dt><dd>The code is <a href="https://github.com/soccersanskar/face-unlock">public on GitHub</a>, under the MIT license.</dd></div>
       </dl>
-    </div>
-  </section>
-  <section class="light close">
-    <div class="wrap">
-      <h2>Ready in a few minutes</h2>
-      <p>Download it, follow the pictures, and lock your computer to try it.</p>
-      <div class="actions"><a class="pill" href="download.html">Choose your download</a><a class="pill ghost" href="guide.html">See the setup first</a></div>
     </div>
   </section>
