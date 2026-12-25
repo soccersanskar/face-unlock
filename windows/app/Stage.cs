@@ -54,6 +54,17 @@ public sealed class Stage(TopLevel top)
         (p.Waiting, p.Leaving, p.Gone) = (false, true, gone);
     }
 
+    /// <summary>Something else made room, so this one has moved already: it now glides there from where it was.</summary>
+    public void Glide(Control c, double from)
+    {
+        if (Motion.Reduced) return;
+        var p = For(c);
+        if (p.Waiting) return; // it isn't there yet
+        p.Y.Nudge(from);
+        if (p.Leaving) p.Y.Target += from;
+        Apply(c, p);
+    }
+
     /// <summary>Steps back behind something else, or comes to the front again.</summary>
     public void Dim(Control c, bool back) => For(c).Opacity.Target = back ? 0.22 : 1;
 

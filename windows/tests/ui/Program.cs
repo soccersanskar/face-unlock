@@ -133,7 +133,9 @@ if (args.Contains("--only")) // the edition that is only face unlock: nothing ab
     void Wait(double seconds) { for (double end = clock.Elapsed.TotalSeconds + seconds; clock.Elapsed.TotalSeconds < end && !closed;) Turn(); }
     if (args.Contains("--updated") && args.Contains("--news")) // from 2.0: only what came after it, in the whole window
     {
-        See("See what's new"); Wait(1); Press("See what's new"); See("The rest is under More"); Wait(2);
+        See("See what's new"); Wait(1); Press("See what's new"); for (int i = 0; i < 60 && window.Whole == null; i++) Turn();
+        fine &= closed && window.Whole != null; closed = false; window = window.Whole!;
+        See("The rest is under More"); Wait(2);
         fine &= window.Height == 712; Never(" of ");
         Press("Done"); See("Face unlock is on"); Wait(1); Never("See what's new");
         Console.WriteLine(fine && !closed ? "ok" : "FAIL");
@@ -179,6 +181,51 @@ if (args.Contains("--only")) // the edition that is only face unlock: nothing ab
     Press("Later"); See("Face unlock is on"); Wait(1); Never("2.2");
     window.GetType().GetMethod("TurnOn", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(window, null);
     See("You're all set"); Wait(1); Never("notch");
+    Console.WriteLine(fine ? "ok" : "FAIL");
+    return fine ? 0 : 1;
+}
+if (args.Contains("--smooth")) // nothing on a screen may jump when something else on it comes or goes
+{
+    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+    object Field(string name) => typeof(SetupWindow).GetField(name, Hidden)!.GetValue(window)!;
+    void Call(string name, params object?[] a) => typeof(SetupWindow).GetMethods(Hidden).First(m => m.Name == name && m.GetParameters().Length == a.Length).Invoke(window, a);
+    var stage = (Stage)Field("_stage"); var words = (Control)Field("_words"); var actions = (Panel)Field("_actions");
+    window.GetVisualDescendants().OfType<Scene>().First().IsVisible = false;
+    Motion.Reduced = args.Contains("--calm");
+    bool fine = true;
+    void Rest() { for (int i = 0; i < 12 || stage.Running && i < 400; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Thread.Sleep(8); } }
+    double Y(Control c) => c.TranslatePoint(default, window)!.Value.Y;
+    void Change(string name, Action change, double least)
+    {
+        Rest();
+        var all = actions.Children.Where(c => c.IsVisible).Append(words).ToList();
+        var was = all.ConvertAll(Y); var first = was.ToList();
+        double step = 0; int still = 0;
+        change();
+        for (int i = 0; i < 400 && still < 25; i++)
+        {
+            Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Thread.Sleep(8);
+            for (int k = 0; k < all.Count; k++) { if (!all[k].IsEffectivelyVisible) continue; double y = Y(all[k]); step = Math.Max(step, Math.Abs(y - was[k])); was[k] = y; }
+            still = stage.Running ? 0 : still + 1;
+        }
+        double way = Math.Abs(was[^1] - first[^1]);
+        bool good = way >= least && !stage.Running && (Motion.Reduced || step < Math.Max(3, way * 0.45));
+        fine &= good;
+        Console.WriteLine($"{(good ? "ok  " : "FAIL")} {name}: the title moved {way:0}, at most {step:0.0} in one frame");
+    }
+    backend.Face = Other(); backend.Tested = true; backend.SavePassword("right"); backend.IsOn = true; backend.Was = null; backend.Newer = null;
+    Call("Home"); Rest(); Thread.Sleep(200); Rest();
+    typeof(SetupWindow).GetField("_newer", Hidden)!.SetValue(window, "2.9");
+    Change("a new version turns up", () => ((Action)Field("_offer"))(), 50);
+    Change("Later", () => Press("Later"), 50);
+    Change("copied, two lines", () => Press("Copy lock screen log"), 15);
+    Change("switched off", () => Press("Unlock with my face"), 15);
+    Change("switched on", () => Press("Turn on"), 0);
+    var line = new Border { Height = 40, IsVisible = false };
+    actions.Children.Insert(0, line); Rest();
+    Change("a button that waited", () => Call("Reveal", line), 45);
+    Call("Home", (object)Tour.All); Thread.Sleep(200); Rest();
+    for (int i = 1; i < Tour.All.Length; i++) Change($"walkthrough, step {i + 1}", () => Press("Next"), 0);
     Console.WriteLine(fine ? "ok" : "FAIL");
     return fine ? 0 : 1;
 }

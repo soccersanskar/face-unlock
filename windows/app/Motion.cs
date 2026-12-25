@@ -20,6 +20,8 @@ public sealed class Spring(double value, double response = Spring.Calm, double d
     public double Part => Math.Clamp(Value, 0, 1);
 
     public void Snap(double value) { Value = Target = value; Speed = 0; }
+    /// <summary>Puts it somewhere else on its way, without changing where it goes.</summary>
+    public void Nudge(double by) => Value += by;
     public void Kick(double speed) { if (!Motion.Reduced) Speed += speed; }
 
     public double Step(double dt)

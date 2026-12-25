@@ -36,7 +36,7 @@ public sealed class Scene : Control
     // The door: the shape that is the small face, the mirror and the portrait in turn.
     readonly Spring _x = new(230, 0.55, 0.9), _y = new(74, 0.55, 0.9), _w = new(54, 0.55, 0.9), _h = new(54, 0.55, 0.9), _round = new(1, 0.5, 1, fade: true);
     readonly Spring _appear = new(0, 0.8, 1, fade: true), _sun = new(0, 1.7, 1, fade: true), _shade = new(0.4, 0.6, 1, fade: true), _floor = new(520, 0.6, 1);
-    readonly Spring _picture = new(0, 0.4, 1, fade: true), _face = new(1, 0.3, 1, fade: true), _marks = new(0, 0.4, 1, fade: true), _check = new(0, 0.3, 1, fade: true), _time = new(0, 0.5, 1, fade: true);
+    readonly Spring _picture = new(0, 0.4, 1, fade: true), _face = new(1, 0.3, 1, fade: true), _marks = new(0, 0.4, 1, fade: true), _check = new(0, 0.3, 1, fade: true), _time = new(0, 0.5, 1, fade: true), _ring = new(0, 0.3, 1, fade: true), _minuteIn = new(1, 0.45, 1, fade: true);
     readonly Spring _left = new(0, 0.3, 1, fade: true), _right = new(0, 0.3, 1, fade: true), _turn = new(0, 0.28, 0.8), _middle = new(0, 0.4, 1, fade: true);
     readonly Spring _panX = new(0.5, 0.9, 1), _panY = new(0.5, 0.9, 1), _zoom = new(1, 1.1, 1);
     readonly Spring _open = new(1, 0.28, 0.8), _smile = new(0.5, 0.45, 0.65), _lookX = new(0, 0.4, 0.85), _lookY = new(0, 0.4, 0.85), _driftX = new(0, 0.9, 1), _driftY = new(0, 0.9, 1);
@@ -44,7 +44,12 @@ public sealed class Scene : Control
     SceneMode _mode = SceneMode.Demo;
 
     /// <summary>The camera picture, already mirrored.</summary>
-    public Bitmap? Picture { get; set; }
+    public Bitmap? Picture
+    {
+        get => _shown;
+        set { if (value == null && _shown != null) _leaving = _shown; else if (value != null) _leaving = null; _shown = value; }
+    }
+    Bitmap? _shown;
     /// <summary>Where the face is in that picture, in its own pixels. The mirror follows it, so nobody has to sit just right.</summary>
     public Rect? Seen { get; set; }
     /// <summary>How far to each side of the screen has been learned, 0 to 1.</summary>
@@ -114,14 +119,19 @@ public sealed class Scene : Control
     double DemoTime => (Now - _demoAt) % Round;
 
     bool _moving = true;
-    int _minute;
+    string _minute = "", _minuteOld = "";
+    /// <summary>The tick of the demo. It fades when the demo is left in the middle of it.</summary>
+    double _yes;
+    /// <summary>The last camera picture, only until it has faded out.</summary>
+    Bitmap? _leaving;
 
     void Advance()
     {
         double now = Now, dt = Math.Min(now - _last, 0.1), since = now - _doneAt, demo = DemoTime;
         _last = now;
-        _moving = _mode is not (SceneMode.Small or SceneMode.Lock or SceneMode.Key) || now - _changedAt < 1 || DateTime.Now.Minute != _minute || Motion.Blink(now) > 0;
-        _minute = DateTime.Now.Minute;
+        _moving = _mode is not (SceneMode.Small or SceneMode.Lock or SceneMode.Key) || now - _changedAt < 1 || Motion.Blink(now) > 0;
+        var time = DateTime.Now.ToString("H:mm", CultureInfo.InvariantCulture);
+        if (time != _minute) { (_minuteOld, _minute) = (_minute, time); _minuteIn.Snap(_minuteOld == "" ? 1 : 0); _minuteIn.Target = 1; _moving = true; }
         void To(Spring s, double target) { s.Target = target; _moving |= s.Moving; s.Step(dt); }
 
         bool live = _mode == SceneMode.Camera && Picture != null, done = _mode == SceneMode.Done, red = !done && now < _redUntil;
@@ -145,6 +155,11 @@ public sealed class Scene : Control
         To(_shade, _mode is SceneMode.Small && !Bright || _mode == SceneMode.Key ? 1 : 0);
         To(_time, _mode == SceneMode.Lock || _mode == SceneMode.Demo && !(demo is > YesAt + 0.25 and < ShutAt + 0.5) ? 1 : 0);
         To(_picture, live || done || key ? 1 : 0);
+        To(_ring, done ? 1 : 0);
+        To(_minuteIn, 1);
+        if (_picture.Part < 0.01) _leaving = null;
+        _yes = _mode == SceneMode.Demo ? Motion.Between(demo, YesAt, YesAt + 0.28) * (1 - Motion.Between(demo, ShutAt - 0.4, ShutAt)) : Math.Max(0, _yes - dt / 0.25);
+        _moving |= _yes > 0;
         To(_face, live || done || key ? 0 : 1);
         To(_marks, live || done && since < 0.12 ? 1 : 0);
         To(_check, live && Checking && !red || _mode == SceneMode.Waiting || _mode == SceneMode.Demo && demo is > ChecksAt and < YesAt ? 1 : 0);
@@ -206,13 +221,13 @@ public sealed class Scene : Control
         var shape = new RoundedRect(door, round);
         if (_round.Part > 0.01) g.DrawRectangle(Fill(Colors.Black, 1), null, shape, new BoxShadows(new BoxShadow { Blur = 26, OffsetY = 8, Color = Color.FromArgb(110, 0, 0, 0) }));
         else g.DrawRectangle(Brushes.Black, null, shape);
-        if (Picture is { } pic && _picture.Part > 0.01)
+        if ((Picture ?? _leaving) is { } pic && _picture.Part > 0.01)
             using (g.PushClip(shape))
             using (g.PushOpacity(_picture.Part)) Mirror(g, pic, door);
         if (_face.Part > 0.01) Watcher(g, door, now);
         if (_marks.Part > 0.01) Dial(g, now);
-        if (_mode == SceneMode.Done) Portrait(g, door, now - _doneAt);
-        if (_red.Part > 0.01 && _round.Part > 0.5) g.DrawEllipse(null, Line(Red, _red.Part, 2), door.Center, w / 2 - 4, h / 2 - 4);
+        if (_ring.Part > 0.01) using (g.PushOpacity(_mode == SceneMode.Done ? 1 : _ring.Part)) Portrait(g, door, now - _doneAt);
+        if (_red.Part > 0.01 && _round.Part > 0.5) g.DrawEllipse(null, Line(Red, _red.Part * (2 * _round.Part - 1), 2), door.Center, w / 2 - 4, h / 2 - 4);
     }
 
     /// <summary>The same dunes by night and at sunrise. The light comes in from the left and runs over them.</summary>
@@ -256,12 +271,15 @@ public sealed class Scene : Control
         if (show < 0.01) return;
         double up = -34 * (1 - show);
         var time = DateTime.Now;
+        double fresh = _minuteIn.Part;
         void Write(string text, double size, double y, double alpha, FontWeight weight)
         {
             var words = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Letters, FontStyle.Normal, weight), size, Fill(White, alpha * show));
             g.DrawText(words, new Point(230 - words.Width / 2 - _driftX.Value * 3, y - words.Height / 2 + up));
         }
-        Write(time.ToString("H:mm", CultureInfo.InvariantCulture), 92, 172, 0.96, FontWeight.SemiBold);
+        double rise = Motion.Reduced ? 0 : 10;
+        if (fresh < 0.99) Write(_minuteOld, 92, 172 - rise * fresh, 0.96 * (1 - fresh), FontWeight.SemiBold);
+        Write(_minute, 92, 172 + rise * (1 - fresh), 0.96 * fresh, FontWeight.SemiBold);
         Write(time.ToString("dddd, MMMM d", CultureInfo.InvariantCulture), 17, 236, 0.82, FontWeight.Medium);
     }
 
@@ -312,7 +330,7 @@ public sealed class Scene : Control
     /// <summary>The face that watches on the lock screen, at its real size: asleep, awake, checking, and the tick.</summary>
     void Watcher(DrawingContext g, Rect door, double now)
     {
-        double show = _face.Part, k = Math.Min(door.Width, 90) / 54, yes = _mode == SceneMode.Demo ? Motion.Between(DemoTime, YesAt, YesAt + 0.28) * (1 - Motion.Between(DemoTime, ShutAt - 0.4, ShutAt)) : 0;
+        double show = _face.Part, k = Math.Min(door.Width, 90) / 54, yes = _yes;
         var c = door.Center;
         var ink = Mix(White, Red, _red.Part);
         double r = door.Width / 2 - 5 * k;
@@ -348,7 +366,7 @@ public sealed class Scene : Control
             }
             g.DrawGeometry(null, Line(ink, Lerp(0.5, 0.8, _open.Part) * seen, 2.5 * k), mouth);
         }
-        double tick = _mode != SceneMode.Demo ? 0 : Motion.Reduced ? yes : Motion.Between(DemoTime, YesAt + 0.16, YesAt + 0.42);
+        double tick = _mode != SceneMode.Demo || Motion.Reduced ? yes : Motion.Between(DemoTime, YesAt + 0.16, YesAt + 0.42);
         if (tick > 0 && yes > 0.02) Tick(g, c, 0.36 * k, tick, Fade(Colors.Black, show * yes));
     }
 

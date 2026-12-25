@@ -15,7 +15,7 @@ using Size = Avalonia.Size;
 namespace FaceUnlock;
 
 /// <summary>What the window is there for: everything, or as a small one in the corner to offer a new version or to say that it's installed.</summary>
-public enum Opens { App, Update, Updated }
+public enum Opens { App, Update, Updated, News }
 
 /// <summary>One window for everything: one picture fills it and changes from screen to screen, with the words and buttons at the bottom.</summary>
 public sealed class SetupWindow : Window
@@ -39,7 +39,7 @@ public sealed class SetupWindow : Window
     static readonly CameraChoice[] Cameras =
         [new(0, "DSHOW"), new(1, "DSHOW"), new(2, "DSHOW"), new(3, "DSHOW"), new(0, "MSMF"), new(1, "MSMF"), new(2, "MSMF")];
 
-    Opens _opens;
+    readonly Opens _opens;
 
     public SetupWindow(Backend backend, Opens opens = Opens.App)
     {
@@ -50,10 +50,10 @@ public sealed class SetupWindow : Window
         _title = new SwapText(_stage, () => new TextBlock { FontSize = 30, LineHeight = 36, FontWeight = FontWeight.SemiBold, LetterSpacing = -0.6, TextWrapping = TextWrapping.Wrap });
         _detail = new SwapText(_stage, () => new TextBlock { FontSize = 15, LineHeight = 22, TextWrapping = TextWrapping.Wrap });
         Title = "FaceNotch";
-        Width = 460; Height = opens == Opens.App ? 712 : 372;
+        Width = 460; Height = Small ? 372 : 712;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        if (opens != Opens.App) { ShowActivated = false; Topmost = true; Opened += (_, _) => ToCorner(); }
+        if (Small) { ShowActivated = false; Topmost = true; Opened += (_, _) => ToCorner(); }
         ExtendClientAreaToDecorationsHint = true;
         Background = Ink.Night;
         FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI, Inter, fonts:Inter#Inter");
@@ -62,7 +62,7 @@ public sealed class SetupWindow : Window
         _words.Children.AddRange([_title, _detail]);
         _content.Children.AddRange([_words, _actions]);
         Content = new Panel { Children = { _scene, _content } };
-        _content.LayoutUpdated += (_, _) => _scene.Floor = _content.Bounds.Y;
+        _content.LayoutUpdated += (_, _) => { _scene.Floor = _content.Bounds.Y; Glide(); };
         // The eyes follow the pointer, and the landscape shifts a little with it.
         PointerMoved += (_, e) =>
         {
@@ -84,6 +84,7 @@ public sealed class SetupWindow : Window
         try { _backend.Prepare(); }
         catch (Exception e) { Screen("Something went wrong", e.Message); return; }
         if (_opens == Opens.Updated) { Updated(); return; }
+        if (_opens == Opens.News) { WhatsNew(); return; }
         if (_backend.Updates) _ = LookForUpdate();
         if (_opens == Opens.Update) return;
         if (!_backend.HasAccount) Screen("Can't tell who is signed in", "Sign in to Windows normally, then open FaceNotch again.");
@@ -123,12 +124,39 @@ public sealed class SetupWindow : Window
         Say(title, detail, swap: false);
         _actions.Children.Clear();
         _actions.Children.AddRange(actions);
+        _places.Clear();
         _stage.Arrive(_words, 0.04);
         for (int i = 0; i < actions.Length; i++) _stage.Arrive(actions[i], 0.10 + 0.035 * i, 16);
         _actions.IsHitTestVisible = true;
         (actions.FirstOrDefault(a => a is TextBox) ?? actions.FirstOrDefault(a => a is Press { Risky: false }))?.Focus();
     }
     int _screen;
+    bool Small => _opens is Opens.Update or Opens.Updated;
+
+    /// <summary>Where the words and buttons of this screen stand.</summary>
+    readonly Dictionary<Control, double> _places = [];
+
+    /// <summary>When a line comes or goes, everything above it moves. It glides there instead of jumping.</summary>
+    void Glide()
+    {
+        void Look(Control c, double y)
+        {
+            if (!c.IsVisible) { _places.Remove(c); return; }
+            if (_places.TryGetValue(c, out double was) && Math.Abs(was - y) > 0.5) _stage.Glide(c, was - y);
+            _places[c] = y;
+        }
+        Look(_words, _content.Bounds.Y + _words.Bounds.Y);
+        foreach (var c in _actions.Children) Look(c, _content.Bounds.Y + _actions.Bounds.Y + c.Bounds.Y);
+    }
+
+    /// <summary>Brings in something that waited out of sight.</summary>
+    void Reveal(Control c)
+    {
+        if (c.IsVisible) return;
+        c.IsVisible = true;
+        _stage.Arrive(c, 0.08);
+    }
+
     bool _live;
     /// <summary>The words change while the buttons stay.</summary>
     bool _steady;
@@ -172,20 +200,17 @@ public sealed class SetupWindow : Window
         int visitors = _backend.NewVisitors;
         var main = new Panel();
         // A newer version may turn up while this is open, and then the line for it slides in.
-        var offer = new Border { ClipToBounds = true, Height = 0 };
-        if (!Motion.Reduced) offer.Transitions = [new Avalonia.Animation.DoubleTransition { Property = HeightProperty, Duration = TimeSpan.FromMilliseconds(320), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
+        var offer = new Panel { IsVisible = false };
         _offer = () =>
         {
-            if (tour != null || offer.Child != null) return;
-            void Away() { _stage.Leave(offer.Child!, () => offer.IsVisible = false); offer.Height = 0; }
+            if (tour != null || offer.Children.Count > 0) return;
+            void Away() { offer.IsHitTestVisible = false; _stage.Leave(offer, () => offer.IsVisible = false); }
             Border line;
             if (_newer != null && !_later) line = _parts.Offer($"FaceNotch {_newer} is out", "Later", () => { _later = true; Away(); }, "Update", GetUpdate);
             else if (HasNews) line = _parts.Offer($"Updated to {_backend.Version}", "Not now", () => { _seenNews = true; Away(); }, "See what's new", WhatsNew);
             else return;
-            line.Margin = new Thickness(0, 0, 0, 10);
-            line.VerticalAlignment = VerticalAlignment.Top;
-            (offer.Child, offer.Height) = (line, 60);
-            _stage.Arrive(line, 0.08);
+            offer.Children.Add(line);
+            Reveal(offer);
         };
         _offer();
         var test = _parts.Primary("Lock now and try it", () => Try(_backend.LockNow));
@@ -193,11 +218,17 @@ public sealed class SetupWindow : Window
         main.Children.AddRange([test, turnOn]);
         Press onOff = null!;
 
+        bool shown = false;
         // Asleep when it's off, awake when it's on.
         void Match(bool on)
         {
             (_scene.Open, _scene.Smile, _scene.Sun) = on ? (1, 1, 1) : (0, 0.25, 0);
-            (test.IsVisible, turnOn.IsVisible) = (on, !on);
+            var (comes, goes) = on ? (test, turnOn) : (turnOn, test);
+            (comes.IsHitTestVisible, goes.IsHitTestVisible) = (true, false);
+            if (!shown) { goes.IsVisible = false; shown = true; return; }
+            comes.IsVisible = true;
+            _stage.Arrive(comes, 0.05, 8);
+            _stage.Leave(goes, () => goes.IsVisible = false);
         }
         (string, string) Words(bool on) => on
             ? ("Face unlock is on", visitors == 0 ? "Just look at the camera when your PC is locked." : visitors == 1 ? "Someone else tried to get in." : $"Someone else tried to get in {visitors} times.")
@@ -228,7 +259,8 @@ public sealed class SetupWindow : Window
             return;
         }
         Screen(title, detail,
-            new StackPanel { Children = { offer, main } },
+            offer,
+            main,
             Parts.Group(onOff),
             Parts.Group([here, faces, who, .. notch, more]),
             Parts.Pair(_parts.Quiet("Copy lock screen log", () => Try(CopyLockLog)), _parts.Quiet("Delete my data", ConfirmDelete)));
@@ -273,9 +305,14 @@ public sealed class SetupWindow : Window
         {
             var spot = spots[stops[at].Spot];
             foreach (var c in all) _stage.Dim(c, c != spot);
-            count.Text = stops.Length == 1 ? "" : $"{at + 1} of {stops.Length}";
-            skip.IsVisible = at < stops.Length - 1; // on the last one, Done says the same
-            word.Text = at == stops.Length - 1 ? "Done" : "Next";
+            bool last = at == stops.Length - 1;
+            count.Set(stops.Length == 1 ? "" : $"{at + 1} of {stops.Length}", Ink.Muted, swap ? 0 : null);
+            word.Set(last ? "Done" : "Next", Brushes.Black, swap ? 0 : null);
+            if (last) // Done says the same
+            {
+                skip.IsHitTestVisible = skip.Focusable = false;
+                if (swap) _stage.Leave(skip, () => skip.IsVisible = false); else skip.IsVisible = false;
+            }
             if (swap) Say(stops[at].Title, stops[at].Detail);
             // It looks at what it's talking about.
             _looksAway = true;
@@ -319,7 +356,7 @@ public sealed class SetupWindow : Window
     void Later()
     {
         _later = true;
-        if (_opens == Opens.App) Home(); else Close();
+        if (Small) Close(); else Home();
     }
 
     async void GetUpdate()
@@ -363,19 +400,15 @@ public sealed class SetupWindow : Window
         if (mine == _screen) Close();
     }
 
-    /// <summary>The small window in the corner becomes the whole one.</summary>
+    /// <summary>The whole window takes over from the small one in the corner. Windows opens and closes them with its own animation.</summary>
     void Grow()
     {
-        _opens = Opens.App;
-        (Topmost, Height) = (false, 712);
-        if (Screens.ScreenFromWindow(this) is { } screen)
-        {
-            var room = screen.WorkingArea;
-            Position = new PixelPoint(room.X + (room.Width - (int)(Width * screen.Scaling)) / 2, room.Y + Math.Max(0, (room.Height - (int)(Height * screen.Scaling)) / 2));
-        }
-        Activate();
-        WhatsNew();
+        Whole = new SetupWindow(_backend, Opens.News);
+        Whole.Show();
+        Whole.Activate();
+        Close();
     }
+    public SetupWindow? Whole { get; private set; }
 
     /// <summary>The small window sits at the bottom right, where Windows shows its own messages.</summary>
     void ToCorner()
@@ -592,7 +625,7 @@ public sealed class SetupWindow : Window
                 // The picture is a mirror, so the person's left is the left of the screen.
                 (_scene.LeftFill, _scene.RightFill, _scene.Turn, _scene.Centre) = (enrol.Left, enrol.Right, -enrol.Turn, enrol.Centre);
                 SayLive(enrol.Title, enrol.Hint, o.Time);
-                if (o.Time > 20) copy.IsVisible = true;
+                if (o.Time > 20) Reveal(copy);
             });
             return enrol.Result == null;
         }, again, back);
@@ -669,7 +702,7 @@ public sealed class SetupWindow : Window
                 _scene.Shake();
                 Say(s.Message, "Let's try that again.");
                 _title.Set(s.Message, Ink.Red);
-                if (n >= 3) redo.IsVisible = true;
+                if (n >= 3) Reveal(redo);
             });
             return true;
         }, home ? () => _ = Test(home) : () => _ = Enrol(), home ? Home : Start);

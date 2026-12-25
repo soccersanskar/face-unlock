@@ -203,19 +203,20 @@ sealed class Parts(Stage stage)
     public Press Small(string text, Action click) => new(stage, Label(text, 13, Brushes.Black), click, Ink.Paper, Ink.White, 32) { Padding = new Thickness(14, 0), CornerRadius = new CornerRadius(10) };
 
     /// <summary>The line under a walkthrough: a way out, how far it is, and on to the next.</summary>
-    public (Grid Line, Press Skip, TextBlock Count, TextBlock NextWord, Press Next) Steps(Action skip, Action next)
+    public (Grid Line, Press Skip, SwapText Count, SwapText NextWord, Press Next) Steps(Action skip, Action next)
     {
-        var count = Label("", 13, Ink.Muted, FontWeight.Medium);
-        count.HorizontalAlignment = HorizontalAlignment.Center;
-        var go = Small("Next", next);
+        SwapText Words(double size, FontWeight weight, IBrush ink) => new(stage, () => { var t = Label("", size, ink, weight); t.HorizontalAlignment = HorizontalAlignment.Center; return t; }) { VerticalAlignment = VerticalAlignment.Center };
+        SwapText count = Words(13, FontWeight.Medium, Ink.Muted), word = Words(13, FontWeight.SemiBold, Brushes.Black);
+        var go = Small("", next);
+        go.Content = word;
         go.MinWidth = 72;
-        var g = new Grid { ColumnDefinitions = new("*,Auto,*") };
+        var g = new Grid { ColumnDefinitions = new("*,Auto,*"), MinHeight = 36 };
         Grid.SetColumn(count, 1);
         Grid.SetColumn(go, 2);
         go.HorizontalAlignment = HorizontalAlignment.Right;
         var away = Quiet("Skip", skip);
         g.Children.AddRange([away, count, go]);
-        return (g, away, count, (TextBlock)go.Content!, go);
+        return (g, away, count, word, go);
     }
 
     /// <summary>One line that asks something, with a quiet answer and a clear one.</summary>
