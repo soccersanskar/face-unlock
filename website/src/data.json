@@ -224,11 +224,11 @@
       "items": [
         [
           "How do I connect my calendar?",
-          "Open the calendar page in the notch, choose Sign in and pick your Google account. This is new in version 2.3. The Mac gets it with its own version 2.3. If you'd rather not sign in, choose Use an address and copy your calendar's secret address."
+          "Open the calendar page in the notch, choose Sign in and pick your Google account. This is new in version 2.3. If you'd rather not sign in, choose Use an address (on a Mac: Use a calendar address) and copy your calendar's secret address."
         ],
         [
           "Why does Google say it hasn't verified this app?",
-          "Google reviews apps that read a calendar, and it hasn't reviewed FaceNotch yet. If you trust it, choose Advanced, then Go to FaceNotch. Until that review, Google lets in only 100 people in total. Use an address works for everyone, without signing in."
+          "Google reviews apps that read a calendar, and it hasn't reviewed FaceNotch yet. If you trust it, choose Advanced, then Go to FaceNotch. Until that review, Google lets in only 100 people in total. The way with a calendar address works for everyone, without signing in."
         ],
         [
           "What does FaceNotch do with my calendar?",
@@ -433,6 +433,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v2.3",
+        "version": "2.3",
+        "title": "Sign in with Google",
+        "notes": "- **Sign in with Google:** your Google Calendar connects with a normal Google sign-in. Open the calendar page, choose **Sign in** and pick your account\n- FaceNotch can only read your events, and **Disconnect** takes that back at Google too. So does **Delete my data**\n- Other calendars still work, with **Use a calendar address**\n- Google hasn't reviewed FaceNotch yet, so it shows a warning first. Choose **Advanced**, then **Go to FaceNotch**. Until that review, Google lets in 100 people in total"
+      },
       {
         "tag": "mac-v2.2",
         "version": "2.2",
