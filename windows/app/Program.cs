@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using Microsoft.Win32;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
@@ -44,13 +45,22 @@ static class Program
     }
 
 #if FACEONLY
-    /// <summary>Quietly, right after signing in, when the network may still be on its way.</summary>
+    /// <summary>Quietly, after signing in, when the network may still be on its way, and every 3 hours. The same version is offered once a day at most.</summary>
     static bool IsNewer(WindowsBackend backend)
     {
         for (int i = 0; i < 6; i++)
         {
             if (i > 0) Thread.Sleep(20_000);
-            try { Store.Prepare(); return Task.Run(backend.NewerVersion).Result != null; }
+            try
+            {
+                Store.Prepare();
+                if (Task.Run(backend.NewerVersion).Result is not { } version) return false;
+                using var told = Registry.CurrentUser.CreateSubKey(@"Software\FaceUnlock");
+                if (told.GetValue("Offered") is string had && had.Split(' ') is [var which, var at] && which == version
+                    && long.TryParse(at, out long then) && Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - then) < 24 * 3600) return false;
+                told.SetValue("Offered", $"{version} {DateTimeOffset.UtcNow.ToUnixTimeSeconds()}");
+                return true;
+            }
             catch (Exception) { } // an update is never worth an error message
         }
         return false;

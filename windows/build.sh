@@ -19,6 +19,7 @@ if [ "$1" = notch ] || [ "$1" = notch-noai ]; then
     python3 installer/notch-readme.py $out/plain.md noai > $out/app/README.md
     rm $out/plain.md
   else python3 installer/notch-readme.py README.md > $out/app/README.md; fi
+  python3 installer/licenses.py $out/app
   exec makensis -V2 -DNOTCHONLY $define installer/setup.nsi
 fi
 (cd models && sha256sum -c SHA256SUMS)
@@ -35,5 +36,6 @@ cp provider/FaceUnlockProvider.dll $out/app/
 if [ "$1" = face ]; then python3 installer/face-readme.py README.md > $out/app/README.md
 elif [ "$ai" ]; then python3 installer/plain-readme.py README.md > $out/app/README.md; else cp README.md $out/app/; fi
 cp models/*.onnx $out/app/models/
+python3 installer/licenses.py $out/app
 [ "$1" = face ] || python3 installer/shared.py $out/app $out/shared.nsh
 makensis -V2 $define installer/setup.nsi

@@ -13,7 +13,7 @@ public readonly record struct Sung(double At, string Words);
 public static partial class Lyrics
 {
     static readonly HttpClient Web = Client();
-    static HttpClient Client() { var c = new HttpClient { Timeout = TimeSpan.FromSeconds(15) }; c.DefaultRequestHeaders.UserAgent.ParseAdd("FaceUnlockNotch/" + Updates.Mine); return c; }
+    static HttpClient Client() { var c = new HttpClient { Timeout = TimeSpan.FromSeconds(15) }; c.DefaultRequestHeaders.UserAgent.ParseAdd(Updates.Named); return c; }
 
     /// <summary>Returns the lines with their times, or none if nobody has added them. Throws when it can't get through.</summary>
     public static async Task<IReadOnlyList<Sung>> Read(string title, string artist, double seconds, CancellationToken gone)

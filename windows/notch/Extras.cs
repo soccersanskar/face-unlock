@@ -439,11 +439,11 @@ sealed partial class Shell
     Updates.Newer? _newer;
     bool _updating;
 
-    /// <summary>A moment after starting and then twice a day, or right now when asked.</summary>
+    /// <summary>A moment after starting and then every 3 hours, or right now when asked.</summary>
     void LookForUpdates(bool asked = false)
     {
         if (Updates.Page == "" || _updating || !asked && (!settings.Updates || Now < _updateAt)) return;
-        _updateAt = Now + 12 * 3600;
+        _updateAt = Now + 3 * 3600;
         if (asked) { Close(); _view.Note("Looking for updates", false, 20, "down"); _dirty = true; }
         Task.Run(async () =>
         {
@@ -464,7 +464,7 @@ sealed partial class Shell
         });
     }
 
-    /// <summary>Pops up once after every start, and otherwise once a day. After that it's one line on the home page.</summary>
+    /// <summary>Pops up once for every new version, and again after a start. After that it's one line on the home page.</summary>
     void TellUpdate(bool now = false)
     {
         if (!_tell || _updating || _newer is not { } to || !now && (_view.Alert != null || _view.Quiet)) return;

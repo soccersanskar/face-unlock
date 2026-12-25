@@ -871,6 +871,13 @@ Go(Page.Timer, "79-timer"); view.Volume = (0.6, false); view.Awake = true; Go(Pa
     string Hour(string at, double t, string code, double wet) => $"{{\"time\":\"{at}\",\"data\":{{\"instant\":{{\"details\":{{\"air_temperature\":{t.ToString(CultureInfo.InvariantCulture)}}}}},\"next_1_hours\":{{\"summary\":{{\"symbol_code\":\"{code}\"}},\"details\":{{\"precipitation_amount\":{wet.ToString(CultureInfo.InvariantCulture)}}}}}}}}}";
     var second = "{\"properties\":{\"timeseries\":[" + Hour("2026-12-24T07:00:00Z", 9, "rain", 1) + "," + Hour("2026-12-24T08:00:00Z", 10, "partlycloudy_night", 0) + "," + Hour("2026-12-24T09:00:00Z", 11, "lightrain", 0.4) + "]}}";
     Check("the second weather service tells the same", Weather.Second(second, "Springfield", true, new(2026, 12, 24, 8, 20, 0, DateTimeKind.Utc)) is { Degrees: 50, Day: false, Rain: { Hour: 9 } } w2 && w2.Icon == Weather.Now("""{"current":{"temperature_2m":1,"weather_code":2,"is_day":0}}""", "").Icon);
+    var norway = new Norway(); using (var web = new HttpClient(norway))
+    {
+        DateTimeOffset t = new(2026, 12, 24, 8, 0, 0, TimeSpan.Zero);
+        string Ask(int minutes, string page = "http://norway/a") => Weather.Norwegian(web, page, t.AddMinutes(minutes)).GetAwaiter().GetResult();
+        bool kept = Ask(0) == "1" && Ask(29) == "1" && norway.Asked == 1;
+        Check("the second weather service is asked again only once its forecast expired", kept && Ask(31) == "1" && norway is { Asked: 2, Same: 1 } && Ask(40) == "1" && norway.Asked == 2 && Ask(40, "http://norway/b") == "3");
+    }
     var dir = Directory.CreateTempSubdirectory().FullName; Directory.CreateDirectory(dir + "/2026/12/23"); var log = dir + "/2026/12/23/rollout-2026-12-23T20-00-00-abc.jsonl"; var now = DateTime.UtcNow;
     string At(double s) => now.AddSeconds(s).ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
     File.WriteAllText(log, $$$"""{"timestamp":"{{{At(-9)}}}","type":"session_meta","payload":{"id":"abc","cwd":"C:\\code\\shop"}}""" + "\n" + $$$"""{"timestamp":"{{{At(-8)}}}","type":"event_msg","payload":{"type":"task_started"}}""" + "\n" + $$$"""{"timestamp":"{{{At(-7)}}}","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"npm\",\"test\"]}","call_id":"1"}}""" + "\n{\"timest");
@@ -1296,3 +1303,18 @@ Check("reads what AirPods say", AppleBattery.Read([7, 25, 1, 14, 32, 43, 0x96, 0
 }
 Console.WriteLine(failed == 0 ? "all ok" : failed + " failed");
 return failed;
+
+/// <summary>A pretend weather service with a forecast that holds for half an hour, and nothing newer after that.</summary>
+sealed class Norway : HttpMessageHandler
+{
+    public int Asked, Same;
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage ask, CancellationToken stop)
+    {
+        Asked++;
+        DateTimeOffset from = new(2026, 12, 24, 8, 0, 0, TimeSpan.Zero);
+        bool same = ask.Headers.IfModifiedSince == from; if (same) Same++;
+        var answer = new HttpResponseMessage(same ? System.Net.HttpStatusCode.NotModified : System.Net.HttpStatusCode.OK) { Content = new StringContent(same ? "" : Asked.ToString()) };
+        answer.Content.Headers.Expires = from.AddMinutes(same ? 60 : 30); answer.Content.Headers.LastModified = from;
+        return Task.FromResult(answer);
+    }
+}

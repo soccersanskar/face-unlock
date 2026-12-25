@@ -34,7 +34,7 @@ public static class Weather
         };
         var web = new HttpClient(all) { Timeout = TimeSpan.FromSeconds(8) };
         // The second weather service wants to know which app is asking. This says nothing about the person.
-        web.DefaultRequestHeaders.UserAgent.ParseAdd("FaceUnlockNotch/" + Updates.Mine);
+        web.DefaultRequestHeaders.UserAgent.ParseAdd(Updates.Named);
         return web;
     }
 
@@ -70,8 +70,24 @@ public static class Weather
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException or KeyNotFoundException)
         {
-            return Second(await Web.GetStringAsync(string.Create(CultureInfo.InvariantCulture, $"https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={lat:0.##}&lon={lon:0.##}")), name, fahrenheit, DateTime.UtcNow);
+            return Second(await Norwegian(Web, string.Create(CultureInfo.InvariantCulture, $"https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={lat:0.##}&lon={lon:0.##}"), DateTimeOffset.UtcNow), name, fahrenheit, DateTime.UtcNow);
         }
+    }
+
+    /// <summary>What the Norwegian service said last, until when that holds, and from when it is.</summary>
+    static (string Page, string Said, DateTimeOffset Until, DateTimeOffset? From)? _norwegian;
+
+    /// <summary>That service asks apps to keep a forecast until it expires, and then to ask only whether there is a newer one.</summary>
+    public static async Task<string> Norwegian(HttpClient web, string page, DateTimeOffset now)
+    {
+        var had = _norwegian is { } h && h.Page == page ? _norwegian : null;
+        if (had is { } still && now < still.Until) return still.Said;
+        using var ask = new HttpRequestMessage(HttpMethod.Get, page);
+        ask.Headers.IfModifiedSince = had?.From;
+        using var answer = await web.SendAsync(ask);
+        string said = had is { } same && answer.StatusCode == HttpStatusCode.NotModified ? same.Said : await answer.EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+        _norwegian = (page, said, answer.Content.Headers.Expires ?? now.AddMinutes(30), answer.Content.Headers.LastModified ?? had?.From);
+        return said;
     }
 
     /// <summary>Reads the answer of the Norwegian weather service, which goes by the hour and writes the weather in words.</summary>

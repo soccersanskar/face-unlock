@@ -1,4 +1,4 @@
-# FaceNotch for Windows 2.3
+# FaceNotch for Windows 2.4
 
 Unlocks the Windows lock screen with an ordinary webcam. Inspired by [Glance](https://github.com/jonnyoo/glance) for Mac.
 Needs 64-bit Windows 10 or 11 on an Intel or AMD processor, and an account that has a password.
@@ -98,7 +98,7 @@ Your questions and the answers before them go to Anthropic, and nowhere else. *O
 
 **Lyrics:** off until you switch them on. The title, artist and length of the song that plays then go to lrclib.net, a free collection of lyrics. Not every song is in it.
 
-**Updates:** At every start and twice a day the notch looks on the [app's GitHub page](https://github.com/soccersanskar/face-unlock/releases) for a newer version, and asks whether you want it when there is one. *Update* gets and installs it after Windows asks for permission, and the notch comes back by itself. *Later* leaves a small line on the home page, and it asks again at the next start. It checks that the download is exactly the file on that page. Switch it off under *Settings > General*.
+**Updates:** At every start and every 3 hours the notch looks on the [app's GitHub page](https://github.com/soccersanskar/face-unlock/releases) for a newer version, and asks whether you want it when there is one. *Update* gets and installs it after Windows asks for permission, and the notch comes back by itself. *Later* leaves a small line on the home page, and it asks again at the next start. It checks that the download is exactly the file on that page. Switch it off under *Settings > General*.
 
 **Weather:** off until you type a town under *Settings > Pages*, such as Paris or Paris, TX, and press Enter or *Set*. The box then shows the town it found and the temperature. With the box empty you can choose *Find me* instead. That asks Windows where this PC is. If Windows doesn't know or isn't allowed to tell, it looks up roughly where your internet address is with ipwho.is, or geojs.io if that fails. They see that address, as every website does, and nothing else about you. If the town is wrong, type yours over it. Only a place rounded to about 10 kilometres is kept and sent, or the middle of the town you typed. A typed town is looked up once at open-meteo.com. It then asks open-meteo.com for the weather there, or the Norwegian weather service (met.no) if that doesn't answer. It looks again every 15 minutes, and warns you when rain is coming within the hour.
 
@@ -169,7 +169,7 @@ On Linux with .NET 10, mingw-w64 and NSIS: put `yunet.onnx` and `sface.onnx` (fr
 Tests: `tests/provider/run.sh` (needs Wine), `dotnet run --project tests/core`, `tests/ui`, `tests/pill` and `tests/notch`. `tests/pipe` checks under Windows or Wine that the sign-in animation can't hold up an unlock.
 
 ## License
-FaceNotch is free software under the MIT license. The models, libraries and fonts below have licenses of their own.
+FaceNotch is free software under the MIT license. The models, libraries and fonts below have licenses of their own. All of them are in `Licenses.txt`, where the app is installed.
 `minifas-se.onnx` was probably trained on CelebA-Spoof, a dataset for non-commercial research only. Check that before you sell anything built on it.
 
 ## Credits

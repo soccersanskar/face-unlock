@@ -56,10 +56,10 @@ AutoCloseWindow true
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "2.3.0.0"
+VIProductVersion "2.4.0.0"
 VIAddVersionKey "ProductName" "${TITLE}"
 VIAddVersionKey "FileDescription" "${TITLE} setup"
-VIAddVersionKey "FileVersion" "2.3"
+VIAddVersionKey "FileVersion" "2.4"
 VIAddVersionKey "LegalCopyright" ""
 
 Function .onInit
@@ -129,6 +129,9 @@ FunctionEnd
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{7B0C6A52-3F0E-4C0B-9C55-6E2B5D0F8A41}"
   DeleteRegKey HKLM "Software\Classes\CLSID\{7B0C6A52-3F0E-4C0B-9C55-6E2B5D0F8A41}"
   DeleteRegKey HKLM "Software\FaceUnlock"
+  !ifdef FACEONLY
+  DeleteRegValue HKCU "Software\FaceUnlock" "Offered"
+  !endif
 !macroend
 
 ; Without the notch, nothing else would look for new versions.
@@ -192,14 +195,14 @@ Section
   ${EndIf}
 !endif
 !ifdef FACEONLY
-  ; Looks for a new version a minute after signing in, also on battery. As a file, because that can't be said in the command.
+  ; Looks for a new version a minute after signing in and every 3 hours, also on battery. As a file, because that can't be said in the command.
   FileOpen $1 "$INSTDIR\news-task.xml" w
   FileWriteWord $1 0xFEFF
   !insertmacro Line '<?xml version="1.0" encoding="UTF-16"?>'
   !insertmacro Line '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
-  !insertmacro Line '<Triggers><LogonTrigger><Enabled>true</Enabled><Delay>PT1M</Delay></LogonTrigger></Triggers>'
+  !insertmacro Line '<Triggers><LogonTrigger><Repetition><Interval>PT3H</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition><Enabled>true</Enabled><Delay>PT1M</Delay></LogonTrigger></Triggers>'
   !insertmacro Line '<Principals><Principal id="A"><GroupId>S-1-5-32-544</GroupId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>'
-  !insertmacro Line '<Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit></Settings>'
+  !insertmacro Line '<Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><StartWhenAvailable>true</StartWhenAvailable><ExecutionTimeLimit>PT0S</ExecutionTimeLimit></Settings>'
   !insertmacro Line '<Actions Context="A"><Exec><Command>"$INSTDIR\FaceUnlock.exe"</Command><Arguments>--updates</Arguments></Exec></Actions>'
   !insertmacro Line '</Task>'
   FileClose $1
@@ -236,7 +239,7 @@ Section
   ; Makes Windows show the current icon instead of the one it remembers from an older version.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   WriteRegStr HKLM "${UNINST}" "DisplayName" "${TITLE}"
-  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "2.3"
+  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "2.4"
   WriteRegStr HKLM "${UNINST}" "DisplayIcon" "${MAIN}"
   WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

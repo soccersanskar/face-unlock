@@ -12,13 +12,16 @@ public static class Updates
     public static readonly string Page = typeof(Updates).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "UpdatePage")?.Value ?? "";
     public static readonly string Mine = typeof(Updates).Assembly.GetName().Version is { } v ? $"{v.Major}.{v.Minor}.{v.Build}" : "0.0.0";
 
+    /// <summary>How the app names itself to every service. The weather one wants a page where the makers can be found. It says nothing about the person.</summary>
+    public static string Named => $"FaceNotch/{Mine} (+https://soccersanskar.github.io/face-unlock/)";
+
     public sealed record Newer(string Version, string Address, string Sum);
 
     static readonly HttpClient Web = Client();
     static HttpClient Client()
     {
         var c = new HttpClient { Timeout = TimeSpan.FromMinutes(20) };
-        c.DefaultRequestHeaders.UserAgent.ParseAdd("FaceUnlockNotch/" + Mine);
+        c.DefaultRequestHeaders.UserAgent.ParseAdd(Named);
         return c;
     }
 
