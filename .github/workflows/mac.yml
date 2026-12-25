@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency: { group: mac, cancel-in-progress: true }
+concurrency: { group: "mac-${{ github.sha }}" }
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -112,14 +112,14 @@ jobs:
   last:
     needs: [plan, pack]
     if: contains(needs.plan.outputs.jobs, 'pack')
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
+    strategy: { fail-fast: false, matrix: { os: [xcode-27, macos-26, macos-15], edition: [FaceNotch-Mac, FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: final, path: apps }
-      - run: for e in "" -NoAI -NotchOnly; do echo "=== FaceNotch-Mac$e"; bash tools/try.sh "last$e" "apps/FaceNotch-Mac$e.dmg"; done
+      - run: bash tools/try.sh "${{ matrix.edition }}" "apps/${{ matrix.edition }}.dmg"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "last-${{ matrix.os }}", path: try, retention-days: 3 }
+        with: { name: "last-${{ matrix.os }}-${{ matrix.edition }}", path: try, retention-days: 3 }
