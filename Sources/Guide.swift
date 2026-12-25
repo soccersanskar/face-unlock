@@ -68,7 +68,7 @@ extension NotchState {
         guard !l.isEmpty else { return }
         turn(Guide(lessons: l))
     }
-    func next() { if var g = guide { if g.last { endGuide() } else { g.at += 1; turn(g) } } }
+    func onward() { if var g = guide { if g.last { endGuide() } else { g.at += 1; turn(g) } } }
     func endGuide() { withAnimation(.open) { guide = nil; named = nil; page = .home } }
 
     private func turn(_ g: Guide) {
@@ -107,7 +107,7 @@ struct GuideBar: View {
                 HStack {
                     Button { state.endGuide() } label: { Text("Skip").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.dim).padding(.trailing, 14).frame(height: 28).contentShape(Rectangle()) }.buttonStyle(Press()).opacity(guide.last ? 0 : 1).disabled(guide.last)
                     Spacer()
-                    Button { state.next() } label: { Text(guide.last ? "Done" : "Next").contentTransition(.opacity).font(.system(size: 12, weight: .semibold)).foregroundStyle(.black).padding(.horizontal, 18).frame(height: 28).background(Capsule().fill(.white)) }.buttonStyle(Press())
+                    Button { state.onward() } label: { Text(guide.last ? "Done" : "Next").contentTransition(.opacity).font(.system(size: 12, weight: .semibold)).foregroundStyle(.black).padding(.horizontal, 18).frame(height: 28).background(Capsule().fill(.white)) }.buttonStyle(Press())
                 }
             }.padding(.top, 10)
         }
