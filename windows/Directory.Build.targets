@@ -1,0 +1,9 @@
+<Project>
+  <!-- What only a debugger needs stays out of the setup, and so does Visual Basic. -->
+  <Target Name="LeaveOut" AfterTargets="ResolveRuntimePackAssets">
+    <ItemGroup>
+      <RuntimePackAsset Remove="@(RuntimePackAsset)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('mscordaccore')) Or '%(Filename)' == 'mscordbi' Or '%(Filename)' == 'createdump' Or $([System.String]::Copy('%(Filename)').StartsWith('Microsoft.DiaSymReader')) Or $([System.String]::Copy('%(Filename)').StartsWith('Microsoft.VisualBasic'))" />
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('mscordaccore')) Or '%(Filename)' == 'mscordbi' Or '%(Filename)' == 'createdump' Or $([System.String]::Copy('%(Filename)').StartsWith('Microsoft.DiaSymReader')) Or $([System.String]::Copy('%(Filename)').StartsWith('Microsoft.VisualBasic'))" />
+    </ItemGroup>
+  </Target>
+</Project>

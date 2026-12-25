@@ -1,0 +1,340 @@
+import AppKit
+import CoreAudio
+import IOKit.ps
+import IOKit.pwr_mgt
+import SwiftUI
+
+// MARK: What's playing
+
+struct Track: Equatable {
+    var title = "", artist = "", app = "", playing = false, length = 0.0, at = 0.0, stamp = Date(), rate = 1.0
+    /// How far it is right now, in seconds.
+    func position(_ now: Date = Date()) -> Double {
+        let p = playing ? at + now.timeIntervalSince(stamp) * rate : at
+        return max(0, length > 0 ? min(length, p) : p)
+    }
+}
+
+/// Reads and controls whatever plays, in any app. macOS only tells its own programs about this, so a small helper
+/// runs inside one of them (mediaremote-adapter by Jonas van den Berg, BSD 3-Clause).
+final class Music: ObservableObject {
+    @Published var track: Track?
+    @Published var cover: NSImage?
+    @Published var tint = Color.white
+    private var process: Process?, buffer = Data(), coverText = "", starts = 0
+    private let queue = DispatchQueue(label: "music")
+
+    private var parts: (URL, URL)? {
+        guard let r = Bundle.main.resourceURL else { return nil }
+        let s = r.appendingPathComponent("mediaremote-adapter.pl"), f = Bundle.main.bundleURL.appendingPathComponent("Contents/Frameworks/MediaRemoteAdapter.framework")
+        return FileManager.default.fileExists(atPath: s.path) && FileManager.default.fileExists(atPath: f.path) ? (s, f) : nil
+    }
+
+    func start() {
+        guard let (script, framework) = parts, process == nil else { return }
+        let p = Process(), pipe = Pipe()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        p.arguments = [script.path, framework.path, "stream", "--no-diff", "--debounce=80"]
+        p.standardOutput = pipe
+        p.standardError = FileHandle.nullDevice
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
+            let d = h.availableData
+            if d.isEmpty { h.readabilityHandler = nil; return }
+            self?.queue.async { self?.take(d) }
+        }
+        p.terminationHandler = { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.process = nil; self.track = nil; self.cover = nil
+                // It may be stopped by an update of macOS or a crash, but shouldn't be started for ever.
+                self.starts += 1
+                if self.starts < 6 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(self.starts * 5)) { self.start() } }
+            }
+        }
+        do { try p.run(); process = p } catch { Log.add("The music helper didn't start: \(error.localizedDescription)") }
+    }
+    func stop() { process?.terminationHandler = nil; process?.terminate(); process = nil }
+
+    private func take(_ d: Data) {
+        buffer.append(d)
+        while let end = buffer.firstIndex(of: 10) {
+            let line = buffer[buffer.startIndex..<end]
+            buffer = Data(buffer[(end + 1)...])
+            guard let j = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let p = j["payload"] as? [String: Any] else { continue }
+            let t = Self.track(from: p)
+            let art = p["artworkData"] as? String ?? "", changed = art != coverText
+            coverText = art
+            let image = changed ? Data(base64Encoded: art, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:)) : nil
+            let colour = image.map(Self.average) ?? .white
+            DispatchQueue.main.async {
+                self.track = t
+                if changed || t == nil { self.cover = t == nil ? nil : image; self.tint = colour }
+            }
+        }
+    }
+
+    static func track(from p: [String: Any]) -> Track? {
+        guard let title = p["title"] as? String, !title.isEmpty else { return nil }
+        var t = Track(title: title, artist: p["artist"] as? String ?? "", app: (p["parentApplicationBundleIdentifier"] ?? p["bundleIdentifier"]) as? String ?? "")
+        t.playing = p["playing"] as? Bool ?? false
+        t.length = p["duration"] as? Double ?? 0
+        t.at = p["elapsedTime"] as? Double ?? 0
+        if let r = p["playbackRate"] as? Double, r > 0 { t.rate = r }
+        if let s = p["timestamp"] as? String {
+            let f = ISO8601DateFormatter()
+            if let d = f.date(from: s) { t.stamp = d } else { f.formatOptions.insert(.withFractionalSeconds); if let d = f.date(from: s) { t.stamp = d } }
+        }
+        return t
+    }
+
+    /// A colour that goes with the cover, bright enough to see on black.
+    private static func average(_ i: NSImage) -> Color {
+        guard let c = i.cgImage(forProposedRect: nil, context: nil, hints: nil), let f = Frame(c) else { return .white }
+        let s = f.part(x: 0, y: 0, width: f.width, height: f.height, to: (1, 1))
+        let n = NSColor(srgbRed: CGFloat(s.bytes[2]) / 255, green: CGFloat(s.bytes[1]) / 255, blue: CGFloat(s.bytes[0]) / 255, alpha: 1)
+        return Color(nsColor: NSColor(hue: n.hueComponent, saturation: min(0.65, n.saturationComponent * 1.4), brightness: max(0.85, n.brightnessComponent), alpha: 1))
+    }
+
+    private func send(_ a: [String]) {
+        guard let (script, framework) = parts else { return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        p.arguments = [script.path, framework.path] + a
+        p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        try? p.run()
+    }
+    func toggle() {
+        // Shown at once, and corrected by the player a moment later.
+        if var t = track { t.at = t.position(); t.stamp = Date(); t.playing.toggle(); track = t }
+        send(["send", "2"])
+    }
+    func next() { send(["send", "4"]) }
+    func previous() { send(["send", "5"]) }
+    func seek(_ s: Double) {
+        if var t = track { t.at = s; t.stamp = Date(); track = t }
+        send(["seek", String(Int(s * 1_000_000))])
+    }
+    func openPlayer() {
+        if let a = track?.app, let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: a) { NSWorkspace.shared.open(u) }
+    }
+}
+
+// MARK: Battery
+
+struct Power: Equatable { var percent: Int; var charging: Bool; var plugged: Bool; var minutes: Int? }
+
+final class Battery: ObservableObject {
+    @Published var power: Power?
+    var onPlug: ((Power) -> Void)?, onLow: ((Power) -> Void)?
+    private var source: CFRunLoopSource?
+
+    func start() {
+        read()
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        source = IOPSNotificationCreateRunLoopSource({ c in Unmanaged<Battery>.fromOpaque(c!).takeUnretainedValue().read() }, me)?.takeRetainedValue()
+        if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
+    }
+
+    private func read() {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(), let list = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return }
+        for s in list {
+            guard let d = IOPSGetPowerSourceDescription(info, s)?.takeUnretainedValue() as? [String: Any], d[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
+                  let now = d[kIOPSCurrentCapacityKey] as? Int, let full = d[kIOPSMaxCapacityKey] as? Int, full > 0 else { continue }
+            let plugged = d[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
+            let left = d[plugged ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey] as? Int ?? -1
+            let p = Power(percent: now * 100 / full, charging: d[kIOPSIsChargingKey] as? Bool ?? false, plugged: plugged, minutes: left > 0 ? left : nil), old = power
+            power = p
+            if let old {
+                if p.plugged && !old.plugged { onPlug?(p) }
+                for limit in [20, 10] where !p.plugged && p.percent <= limit && old.percent > limit { onLow?(p) }
+            }
+        }
+    }
+}
+
+// MARK: Copies
+
+struct Copy: Identifiable, Equatable {
+    enum Kind: Equatable { case text(String), link(String), files([URL]), image(Data) }
+    let id = UUID(); let kind: Kind; let at = Date()
+    static func == (a: Copy, b: Copy) -> Bool { a.id == b.id }
+    var words: String {
+        switch kind {
+        case .text(let s), .link(let s): return s.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .files(let f): return f.count == 1 ? f[0].lastPathComponent : "\(f.count) files"
+        case .image: return "Picture"
+        }
+    }
+    var symbol: String {
+        switch kind { case .text: return "text.alignleft"; case .link: return "link"; case .files: return "doc"; case .image: return "photo" }
+    }
+}
+
+/// Remembers the last things that were copied. They stay in memory only and are gone when the app quits.
+final class Copies: ObservableObject {
+    @Published var list: [Copy] = []
+    @Published private(set) var justCopied: UUID?
+    private var timer: Timer?, seen = 0, pinned: Set<UUID> = []
+    // Password managers mark what shouldn't be remembered with these.
+    private static let secret = ["org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType", "org.nspasteboard.AutoGeneratedType", "com.agilebits.onepassword"]
+
+    func start() {
+        stop()
+        guard Prefs.copies else { return }
+        seen = NSPasteboard.general.changeCount
+        timer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in self?.look() }
+        timer?.tolerance = 0.3
+    }
+    func stop() { timer?.invalidate(); timer = nil }
+
+    private func look() {
+        let b = NSPasteboard.general
+        guard b.changeCount != seen else { return }
+        seen = b.changeCount
+        // macOS can refuse this app the clipboard. Asking again and again would only bother.
+        if #available(macOS 15.4, *), b.accessBehavior == .alwaysDeny { return }
+        let types = Set((b.types ?? []).map(\.rawValue))
+        if !types.isDisjoint(with: Self.secret) { return }
+        if let kind = Self.read(b, types) { add(kind) }
+    }
+
+    static func read(_ b: NSPasteboard, _ types: Set<String>) -> Copy.Kind? {
+        if types.contains(NSPasteboard.PasteboardType.fileURL.rawValue),
+           let f = b.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !f.isEmpty { return .files(f) }
+        if let s = b.string(forType: .string), !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if s.utf8.count > 200_000 { return nil }
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            // An API key isn't something to show around.
+            if t.hasPrefix("sk-ant-") { return nil }
+            if !t.contains(where: \.isWhitespace), let u = URL(string: t), ["http", "https"].contains(u.scheme?.lowercased() ?? "") { return .link(t) }
+            return .text(s)
+        }
+        if let d = b.data(forType: .png) ?? b.data(forType: .tiff), d.count < 30_000_000 { return .image(d) }
+        return nil
+    }
+
+    func add(_ kind: Copy.Kind) {
+        list.removeAll { $0.kind == kind }
+        list.insert(Copy(kind: kind), at: 0)
+        if list.count > 30 { list.removeLast(list.count - 30) }
+    }
+    func use(_ c: Copy) {
+        let b = NSPasteboard.general
+        b.clearContents()
+        switch c.kind {
+        case .text(let s), .link(let s): b.setString(s, forType: .string)
+        case .files(let f): b.writeObjects(f as [NSURL])
+        case .image(let d): if let i = NSImage(data: d) { b.writeObjects([i]) }
+        }
+        seen = b.changeCount
+        justCopied = c.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if self.justCopied == c.id { self.justCopied = nil } }
+    }
+    func remove(_ c: Copy) { list.removeAll { $0.id == c.id } }
+    func clear() { list = [] }
+}
+
+// MARK: Shelf
+
+/// Files that were dropped on the notch, to be dragged out again somewhere else. The files stay where they are.
+final class Shelf: ObservableObject {
+    @Published var files: [URL] = []
+    init() { files = (UserDefaults.standard.stringArray(forKey: "shelf") ?? []).map { URL(fileURLWithPath: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) } }
+    func add(_ list: [URL]) { for u in list where !files.contains(u) { files.append(u) }; save() }
+    func remove(_ u: URL) { files.removeAll { $0 == u }; save() }
+    func clear() { files = []; save() }
+    func share() { NSSharingService(named: .sendViaAirDrop)?.perform(withItems: files) }
+    private func save() { UserDefaults.standard.set(files.map(\.path), forKey: "shelf") }
+}
+
+// MARK: Timer
+
+final class Countdown: ObservableObject {
+    @Published private(set) var ends: Date?
+    /// What's left while it stands still.
+    @Published private(set) var held: Double?
+    @Published private(set) var total = 0.0
+    var onDone: (() -> Void)?
+    private var alarm: Timer?
+
+    var active: Bool { ends != nil || held != nil }
+    func left(_ now: Date = Date()) -> Double { max(0, held ?? ends?.timeIntervalSince(now) ?? 0) }
+    func start(_ s: Double) { total = s; held = nil; run(s) }
+    func add(_ s: Double) { let n = left() + s; total = max(total, n); if held != nil { held = n } else { run(n) } }
+    func toggle() { if let h = held { held = nil; run(h) } else if ends != nil { held = left(); ends = nil; alarm?.invalidate() } }
+    func stop() { ends = nil; held = nil; total = 0; alarm?.invalidate() }
+    private func run(_ s: Double) {
+        ends = Date().addingTimeInterval(s)
+        alarm?.invalidate()
+        let t = Timer(fire: ends!, interval: 0, repeats: false) { [weak self] _ in
+            self?.stop()
+            Chime.ring()
+            self?.onDone?()
+        }
+        RunLoop.main.add(t, forMode: .common)
+        alarm = t
+    }
+    static func text(_ s: Double) -> String {
+        let n = Int(s.rounded(.up))
+        return n >= 3600 ? String(format: "%d:%02d:%02d", n / 3600, n / 60 % 60, n % 60) : String(format: "%d:%02d", n / 60, n % 60)
+    }
+}
+
+// MARK: Controls
+
+final class Controls: ObservableObject {
+    @Published var volume: Float = 0
+    @Published var muted = false
+    @Published var brightness: Float?
+    @Published var dark = false
+    @Published var micMuted: Bool?
+    @Published var awake = false
+    private var assertion: IOPMAssertionID = 0
+
+    func refresh() {
+        volume = Self.get(output, Self.main, kAudioDevicePropertyScopeOutput) ?? 0
+        muted = (Self.get(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput) as UInt32? ?? 0) != 0
+        brightness = Private.brightness
+        dark = Private.dark
+        micMuted = (Self.get(input, kAudioDevicePropertyMute, kAudioDevicePropertyScopeInput) as UInt32?).map { $0 != 0 }
+    }
+    func setVolume(_ v: Float) {
+        volume = v
+        Self.set(output, Self.main, kAudioDevicePropertyScopeOutput, v)
+        if v > 0, muted { muted = false; Self.set(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, UInt32(0)) }
+    }
+    func toggleMute() { muted.toggle(); Self.set(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, UInt32(muted ? 1 : 0)) }
+    func setBrightness(_ v: Float) { brightness = v; Private.brightness = v }
+    func toggleDark() { dark.toggle(); Private.dark = dark }
+    func toggleMic() {
+        guard let m = micMuted else { return }
+        micMuted = !m
+        Self.set(input, kAudioDevicePropertyMute, kAudioDevicePropertyScopeInput, UInt32(m ? 0 : 1))
+    }
+    func toggleAwake() {
+        if awake { IOPMAssertionRelease(assertion); awake = false } else {
+            awake = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Stay awake" as CFString, &assertion) == kIOReturnSuccess
+        }
+    }
+    func screenshot() { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app")) }
+
+    // kAudioHardwareServiceDeviceProperty_VirtualMainVolume, which is the slider macOS itself shows.
+    private static let main = AudioObjectPropertySelector(0x766D7663)
+    private var output: AudioObjectID { Self.device(kAudioHardwarePropertyDefaultOutputDevice) }
+    private var input: AudioObjectID { Self.device(kAudioHardwarePropertyDefaultInputDevice) }
+    private static func device(_ which: AudioObjectPropertySelector) -> AudioObjectID {
+        var a = AudioObjectPropertyAddress(mSelector: which, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        var id = AudioObjectID(0), size = UInt32(MemoryLayout<AudioObjectID>.size)
+        AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 0, nil, &size, &id)
+        return id
+    }
+    private static func get<T: Numeric>(_ d: AudioObjectID, _ what: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope) -> T? {
+        var a = AudioObjectPropertyAddress(mSelector: what, mScope: scope, mElement: kAudioObjectPropertyElementMain), v = T.zero, size = UInt32(MemoryLayout<T>.size)
+        guard d != 0, AudioObjectHasProperty(d, &a), AudioObjectGetPropertyData(d, &a, 0, nil, &size, &v) == noErr else { return nil }
+        return v
+    }
+    private static func set<T: Numeric>(_ d: AudioObjectID, _ what: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope, _ value: T) {
+        var a = AudioObjectPropertyAddress(mSelector: what, mScope: scope, mElement: kAudioObjectPropertyElementMain), v = value
+        if d != 0, AudioObjectHasProperty(d, &a) { AudioObjectSetPropertyData(d, &a, 0, nil, UInt32(MemoryLayout<T>.size), &v) }
+    }
+}

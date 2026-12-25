@@ -1,40 +1,46 @@
 <p align="center"><img src="docs/images/icon.png" width="96" alt=""></p>
-<h1 align="center">Face Unlock</h1>
-<p align="center">Unlock your computer by looking at its ordinary webcam,<br>and get a notch full of useful things at the top of the screen.</p>
+<h1 align="center">FaceNotch</h1>
+<p align="center">Unlock your computer by looking at its ordinary webcam,<br>and get a notch full of useful things at the top of the screen.<br>For Windows and Mac. Free, open source and built by one person.</p>
 
 ## Download
 
-| For | Download | Needs |
+| | Windows | Mac |
 | --- | --- | --- |
-| **Windows** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | Windows 10 or 11, 64-bit |
-| **Windows, without AI** | **[FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe)** | Windows 10 or 11, 64-bit |
-| **Mac** (without AI) | **[FaceUnlock-Mac.zip](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.1.0/FaceUnlock-Mac.zip)** | macOS 14 or newer, Apple silicon |
+| **Everything** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.3/FaceNotch-Mac.dmg)** |
+| **Without AI** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.3/FaceNotch-Mac-NoAI.dmg) |
+| **Only the notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.3/FaceNotch-Mac-NotchOnly.dmg) |
+| Needs | Windows 10 or 11, 64-bit (Intel or AMD) | macOS 14 or newer, Apple silicon |
 
-The Mac app needs macOS 14.4 for the volume of each app.
+- **Not sure?** Take the first row. The AI parts do nothing until you connect them.
+- **Without AI** leaves out everything for Claude and Codex. Recognizing your face still uses small models that run only on your computer.
+- **Only the notch** has no face unlock and never asks for your password. Its AI parts are there, but switched off.
 
-**Without AI** means no Ask Claude, Claude Code, Codex or Claude limits. Recognizing your face still uses small models that run only on your computer.
-You can switch between the two Windows versions at any time: installing one replaces the other and keeps your face and settings.
+Installing one replaces the other. The first two keep your face and settings when you switch. *Only the notch* removes your saved faces and password.
 
-Older versions are on the [releases page](https://github.com/soccersanskar/face-unlock/releases).
+The app was called Face Unlock before, so two of the Windows files still have that name. [All versions](https://github.com/soccersanskar/face-unlock/releases)
 
 ## What it looks like
 
 | Windows | Mac |
 | --- | --- |
-| <img src="docs/images/windows-home.png" alt="The open notch on Windows with the time, the date and a music player"> | <img src="docs/images/mac-home.png" alt="The open notch on a Mac with the time, the date and a music player"> |
+| <img src="docs/images/windows-home.png" alt="The open notch on Windows with the time, the weather and a music player"> | <img src="docs/images/mac-home.png" alt="The open notch on a Mac with the time, the date and a music player"> |
 | <img src="docs/images/windows-controls.png" alt="The controls page on Windows"> | <img src="docs/images/mac-controls.png" alt="The controls page on a Mac"> |
+| <img src="docs/images/windows-look.png" alt="Settings for the size, color and shape of the notch on Windows"> | <img src="docs/images/mac-look.png" alt="Settings for the size, color and shape of the notch on a Mac"> |
 
-## What's in each one
+## What it does
 
-| | Windows | Windows, without AI | Mac |
-| --- | :---: | :---: | :---: |
-| Face unlock at the lock screen | ✓ | ✓ | ✓ |
-| Music, copied items, file shelf, timer, battery | ✓ | ✓ | ✓ |
-| Volume per app, screen recording, copy text, color picker, profiles | ✓ | ✓ | ✓ |
-| Pictures of who tried to get in | ✓ | ✓ | ✓ |
-| Search, calendar, weather, notes, reminders, lyrics | ✓ | ✓ | |
-| Looks for new versions by itself | ✓ | ✓ | |
-| Ask Claude, Claude Code and Codex status, Claude limits | ✓ | | |
+| | Windows | Mac |
+| --- | :---: | :---: |
+| Face unlock at the lock screen (not in *Only the notch*) | ✓ | ✓ |
+| Music, copied items, file shelf, timer, battery | ✓ | ✓ |
+| Volume per app, screen recording, copy text, color picker, profiles | ✓ | ✓ |
+| Pictures of who tried to get in (not in *Only the notch*) | ✓ | ✓ |
+| Weather, fonts, own colors, size and see-through | ✓ | ✓ |
+| Looks for new versions by itself | ✓ | ✓ |
+| Search, calendar, notes, reminders, lyrics | ✓ | Coming next |
+| Claude Code status and requests, Claude limits, Codex, Ask Claude (not in *Without AI*) | ✓ | ✓ |
+
+On a Mac, the volume of each app needs macOS 14.4. Ask Claude needs your own API key, which is paid per question.
 
 ## Install it
 
@@ -45,26 +51,37 @@ Older versions are on the [releases page](https://github.com/soccersanskar/face-
 2. Open the installer. It isn't signed, so Windows may show "Windows protected your PC". Choose **More info**, then **Run anyway**, if you trust this page.
 3. Follow the setup, then choose **Lock now and try it** and look at the camera.
 
-If the lock screen ever misbehaves, sign in with your PIN or password, then turn Face Unlock off in the app or uninstall it.
+If the lock screen ever misbehaves, sign in with your PIN or password, then turn face unlock off in the app or uninstall it. [Everything about the Windows app](windows/README.md)
 </details>
 
 <details>
 <summary><b>Mac</b></summary>
 
-1. Open the zip, then open **Face Unlock**. macOS blocks it the first time, because it isn't notarized by Apple.
+1. Open the .dmg, then open **FaceNotch**. macOS blocks it the first time, because it isn't notarized by Apple. Click **Done**.
 2. If you trust this page, go to **System Settings > Privacy & Security** and choose **Open Anyway**.
 3. Follow the setup: allow the camera, let it learn your face and type your Mac password once.
 4. Let it type at the lock screen when it asks. On macOS 27.3 or newer this step is called **Override System Protections**. It gives the app a lot of control over your Mac, which it uses to type your password at the lock screen.
 
 After a restart, macOS always wants your password first.
+After each update, macOS asks once for your Mac password before the app can read your saved face. That is because the app isn't signed through Apple.
+
+*Only the notch* skips steps 3 and 4.
+If you connected Claude Code, switch that off in FaceNotch before you delete the app.
 </details>
 
-## How safe is it?
+## How safe is face unlock?
 
 **Treat it as a convenience.** It is clearly weaker than Windows Hello or Apple's Face ID.
 
-- A normal webcam can't sense depth, so a good photo or video of you can fool it. In a test of the Windows version with 34 clips of photos and screens held up to a camera, 15 got in.
+- A normal webcam can't sense depth, so a good photo or video of you can fool it. In the developer's own hands-on test with photos, a phone screen and videos, 5 of 56 fakes got in. In a recorded test of the Windows version, with 34 clips of photos and screens held up to a camera, 9 got in. The check was tuned on those same clips, so expect it to do worse on others. The Mac version still has the older check, which let 15 of them in.
+- **A life-size paper print or mask of your face gets in almost every time.**
 - Your face is kept as numbers on your computer only.
 - The app keeps an encrypted copy of your password, because it needs it to unlock. On Windows, an administrator of the PC could recover it.
 - When a stranger is turned down, it keeps an encrypted picture on your computer for up to 30 days. You can switch that off.
 - Your PIN and password keep working as before.
+
+You don't have to take our word for it: the code is in [`windows/`](windows) and [`mac/`](mac).
+
+## License
+
+The code is under the [MIT license](LICENSE). The face models, fonts and libraries it uses keep their own licenses: see the credits for [Windows](windows/README.md#credits) and [Mac](mac/Resources/Credits.txt). One of the models that check for photos was probably trained on pictures for non-commercial research only, so check that before you sell anything built on it.

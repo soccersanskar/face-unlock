@@ -1,0 +1,73 @@
+#!/bin/bash
+# Builds "build/FaceNotch.app" for Apple silicon. Needs Xcode, cmake and python with the packages in the workflow.
+# ./tools/build.sh compile   only compiles, to find mistakes quickly
+# ./tools/build.sh           everything, all editions: build/ has the one with AI, build/noai/ the one without,
+#                          and build/only/ the one with only the notch.
+#                          SIGN names the certificate, without it the app is signed for this Mac only
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build out
+exec > >(tee -a out/log.txt) 2>&1
+xcrun swiftc -typecheck -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift
+xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock
+# The edition without AI
+xcrun swiftc -O -D NOAI -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock-noai
+# The edition with only the notch
+xcrun swiftc -O -D NOTCHONLY -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock-only
+[ "${1:-}" = compile ] && exit 0
+# What only a debugger needs isn't shipped.
+strip -x build/faceunlock build/faceunlock-noai build/faceunlock-only
+codesign -f -s - build/faceunlock build/faceunlock-noai build/faceunlock-only
+
+[ -d build/models/yunet.mlpackage ] && [ -f build/models/dim.json ] || python3 tools/models.py build/models
+if [ ! -d build/adapter/MediaRemoteAdapter.framework ]; then
+    rm -rf build/mra
+    git clone -q https://github.com/ungive/mediaremote-adapter build/mra
+    git -C build/mra checkout -q 9e9dcbe4f05e322a35e818c256b3e960c3a74f28
+    cmake -S build/mra -B build/adapter -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 >/dev/null
+    cmake --build build/adapter --target MediaRemoteAdapter >/dev/null
+    cp build/mra/bin/mediaremote-adapter.pl build/adapter/
+fi
+
+app="build/FaceNotch.app"
+rm -rf "$app" build/AppIcon.iconset
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Models" "$app/Contents/Frameworks" build/AppIcon.iconset
+cp build/faceunlock "$app/Contents/MacOS/FaceNotch"
+cp Resources/Info.plist "$app/Contents/"
+cp Resources/Credits.txt build/adapter/mediaremote-adapter.pl "$app/Contents/Resources/"
+ditto build/adapter/MediaRemoteAdapter.framework "$app/Contents/Frameworks/MediaRemoteAdapter.framework"
+for m in yunet sface minifasnet minifas_se; do xcrun coremlc compile build/models/$m.mlpackage "$app/Contents/Resources/Models" >/dev/null; done
+build/faceunlock --icon build/AppIcon.iconset
+iconutil -c icns build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
+
+codesign -f -s "${SIGN:--}" "$app/Contents/Frameworks/MediaRemoteAdapter.framework"
+plain="build/noai/FaceNotch.app"
+rm -rf build/noai; mkdir -p build/noai
+ditto "$app" "$plain"
+cp build/faceunlock-noai "$plain/Contents/MacOS/FaceNotch"
+# Without face unlock it needs no camera, no models and no thanks for them.
+only="build/only/FaceNotch.app"
+rm -rf build/only; mkdir -p build/only
+ditto "$app" "$only"
+cp build/faceunlock-only "$only/Contents/MacOS/FaceNotch"
+rm -r "$only/Contents/Resources/Models"
+plutil -remove NSCameraUsageDescription "$only/Contents/Info.plist"
+sed -i '' -E '/^(YuNet |SFace |MiniFASNet|face-antispoof|The Apache 2|The models were|YuNet,|Glance,)/d' "$only/Contents/Resources/Credits.txt"
+# An update only takes the place of the same edition.
+plutil -insert FaceNotchEdition -string ai "$app/Contents/Info.plist"
+plutil -insert FaceNotchEdition -string noai "$plain/Contents/Info.plist"
+plutil -insert FaceNotchEdition -string only "$only/Contents/Info.plist"
+for a in "$app" "$plain" "$only"; do
+    codesign -f -s "${SIGN:--}" "$a"
+    codesign --verify --strict --deep "$a"
+    codesign -d -r- "$a"
+done
+
+# The disk images people download
+python3 -c 'import dmgbuild' 2>/dev/null || python3 -m pip install -q dmgbuild==1.6.7
+rm -rf build/cover; mkdir -p build/cover
+build/faceunlock --cover build/cover
+python3 tools/dmg.py "$app" build/cover/cover.png out/FaceNotch-Mac.dmg
+python3 tools/dmg.py "$plain" build/cover/cover.png out/FaceNotch-Mac-NoAI.dmg
+python3 tools/dmg.py "$only" build/cover/cover.png out/FaceNotch-Mac-NotchOnly.dmg
+ls -l out/*.dmg; du -sk "$app" "$plain" "$only"
