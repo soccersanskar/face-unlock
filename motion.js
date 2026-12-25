@@ -1,4 +1,4 @@
-// Scroll animations for every page. Uses one observer and, only where needed, one scroll handler.
+// Scroll animations for every page. Uses one observer and no scroll handler.
 {
 const root = document.documentElement;
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
@@ -19,9 +19,8 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
   }
   const wake = box => {
     add(box, '.head, .trio, .cards, .flow, .tests, .systems, .split dl, .safety>div, .safety>dl, .duo, .pairs, .lights, .split>div:not(:has(>dl))', .08);
-    add(box, '.split>h2, article.version, .close .wrap, .verdict, .also, .more, .done', 0);
-    add(box, '#notch-demo, #notch-look, .fig', 0, 'm-big');
-    add(box, '.steps>li>div:first-child', 0);
+    add(box, '.split>h2, article.version, .close .wrap, .verdict, .also, .more', 0);
+    add(box, '#notch-demo, #notch-look', 0, 'm-big');
     box.querySelectorAll('.all .yes').forEach((t, i) => { if (t.getBoundingClientRect().top < innerHeight) return; t.classList.add('m-tick'); t.style.setProperty('--d', (i % 2) * .1 + 's'); seen.observe(t); });
   };
   document.querySelectorAll('.hero h1,.hero .lead,.hero .actions,.hero .fine,.page h1,.page .head p,.page .jump,.page .story').forEach((el, i) => { el.classList.add('m-start'); el.style.setProperty('--d', i * .08 + 's'); });
@@ -29,22 +28,5 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
 
   // following a link into the page or printing shows everything at once
   addEventListener('beforeprint', () => document.querySelectorAll('.m,.m-tick').forEach(el => el.classList.add('m-in', 'm-done')));
-
-  const guide = document.querySelector('#guide');
-  const bar = document.createElement('i'); bar.className = 'm-bar'; bar.hidden = true;
-  document.querySelector('.nav').append(bar);
-  let due = 0;
-  const paint = () => {
-    due = 0;
-    if (guide && !guide.hidden) {
-      const list = guide.querySelector('.steps')?.getBoundingClientRect();
-      if (list) { bar.hidden = false; bar.style.transform = `scaleX(${Math.max(0, Math.min(1, (innerHeight * .6 - list.top) / list.height))})`; }
-    } else bar.hidden = true;
-  };
-  const ask = () => { due ||= requestAnimationFrame(paint); };
-  addEventListener('scroll', ask, { passive: true }); addEventListener('resize', ask);
-  if (guide) new MutationObserver(() => { if (!guide.hidden) wake(guide); ask(); }).observe(guide, { childList: true });
-  if (guide && !guide.hidden) wake(guide);
-  ask();
 }
 }
