@@ -251,7 +251,7 @@
         "tag": "v2.2",
         "version": "2.2",
         "title": "Everything moves",
-        "notes": "- **From screen to screen:** with **Follow pointer**, the notch slides over to the screen you're using, and it follows sooner\n- **Everything moves:** what changes fades, rolls or slides into place, on every page, in the settings, in pop-ups and in the closed notch\n- **See what's new** shows both, and the walkthrough also tells about the slim strip over maximized windows\n- Only face unlock has no notch, so nothing changes there but the number"
+        "notes": "- **From screen to screen:** with **Follow pointer**, the notch slides over to the screen you're using, and it follows sooner\n- **Everything moves:** what changes fades, rolls or slides into place, on every page, in the settings, in pop-ups and in the closed notch\n- **The face unlock window too:** lines, buttons, the clock and the camera picture glide and fade on every screen\n- **See what's new** shows both, and the walkthrough also tells about the slim strip over maximized windows"
       },
       {
         "tag": "v2.1",
@@ -405,6 +405,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v2.2",
+        "version": "2.2",
+        "title": "Faster, and everything moves",
+        "notes": "- Faster: opens right away, checks your face quicker, and rests while music plays\n- Left and right are now at the very edge, and the notch makes way as soon as you use the menu bar there\n- A slim strip shows while a window fills the screen. It's under **Settings > Closed**\n- Everything moves: numbers, pages, lists, and the way from one screen to another with **Follow pointer**\n- A walkthrough shows you everything after the setup, right in the notch, and **See what's new** shows the new things after an update\n- The icon in the menu bar has a new look and a full menu"
+      },
       {
         "tag": "mac-v2.0",
         "version": "2.0",
