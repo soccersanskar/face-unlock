@@ -192,7 +192,7 @@ struct ClosedView: View {
             if let p = state.pop { pop(p) }
             else if state.size.height > 12, !real || state.wing > 0 {
                 let left = HStack(spacing: 7) {
-                    if !song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted) }
+                    if !song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted == true) }
                     if let s = state.sign { mark(s).transition(.blurReplace) }
                     if song { if state.style.songTitle, state.closedStyle == 0, let m = music.track { Glide(text: m.title, size: 12.5) } } else { slot(state.style.left, t.date) }
                 }
@@ -202,7 +202,7 @@ struct ClosedView: View {
                         if real { middle(t.date) }
                         slot(state.style.right, t.date)
                     }
-                    if song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted) }
+                    if song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted == true) }
                 }
                 if real {
                     if song {
