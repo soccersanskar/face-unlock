@@ -230,6 +230,8 @@ struct SettingsPage: View {
         }))
         toggle("Icon in the menu bar", kept({ Prefs.menuIcon }, { Prefs.menuIcon = $0 }))
         toggle("Look for new versions", kept({ Prefs.updates }, { Prefs.updates = $0 }))
+        row("Walkthrough", "everything this can do") { pill("Start") { state.walk(Lesson.all(state.tabs)) } }
+        if !state.news.isEmpty { row("What's new", "in \(Updates.mine)") { pill("Show") { state.walk(state.news) } } }
         toggle("Hide in full screen", kept({ Prefs.hideFull }, { Prefs.hideFull = $0 }))
         toggle("Tap on the trackpad when it opens", kept({ Prefs.haptics }, { Prefs.haptics = $0 }))
         keys("N opens, H hides, K searches", "openKeys")
@@ -356,32 +358,23 @@ struct Sample: View {
     private func put() { var s = style; s.spot = 0; s.size = 100; withAnimation(.open) { model.state.style = s } }
 }
 
-/// What the notch can do, once, before the settings.
+/// The walkthrough of the edition without a notch, in its window.
 struct Tour: View {
     @ObservedObject var s: Setup
     @State var at = 0
-    static let pages: [(String, String, String)] = [
-        ("cursorarrow.rays", "Point at the notch", "It opens by itself and closes when you leave. Control Option N does the same from the keyboard."),
-        ("music.note", "Music comes first", "While something plays, the notch shows the cover and nothing in the way. Everything else comes back when it stops."),
-        ("tray.and.arrow.down", "Drop files on it", "Keep them on the shelf, zip them, or make pictures smaller."),
-        ("magnifyingglass", "Search with Control Option K", "Apps, files and quick sums. Control Option V opens what you've copied."),
-        ("slider.horizontal.3", "Make it yours", "Choose what it shows, which pages it has, and its colors and fonts."),
-    ]
     var body: some View {
-        let p = Self.pages[at]
+        let l = s.lessons, p = l[min(at, l.count - 1)], last = at >= l.count - 1
         VStack(alignment: .leading, spacing: 0) {
-            SmallNotch(style: Modes.shared.style).padding(.top, 60)
             Spacer()
             VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: p.0).font(.system(size: 26, weight: .medium)).frame(height: 38, alignment: .leading).id(at).transition(.blurReplace)
-                Text(p.1).font(.system(size: 30, weight: .semibold)).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.8).id(p.1).transition(.blurReplace)
-                Text(p.2).font(.system(size: 15)).foregroundStyle(.white.opacity(0.8)).lineSpacing(4).frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading).id(p.2).transition(.blurReplace)
+                Image(systemName: p.symbol).font(.system(size: 26, weight: .medium)).frame(height: 38, alignment: .leading).id(at).transition(.blurReplace)
+                Text(p.title).font(.system(size: 30, weight: .semibold)).tracking(-0.6).lineLimit(1).minimumScaleFactor(0.8).id(p.title).transition(.blurReplace)
+                Text(p.words).font(.system(size: 15)).foregroundStyle(.white.opacity(0.8)).lineSpacing(4).frame(maxWidth: .infinity, minHeight: 66, alignment: .topLeading).id(p.words).transition(.blurReplace)
             }.floor().arrives(0)
-            Button(at == Self.pages.count - 1 ? "Done" : "Next") { if at == Self.pages.count - 1 { end() } else { withAnimation(.open) { at += 1 } } }.buttonStyle(Big()).keyboardShortcut(.defaultAction).padding(.top, 14).arrives(1)
-            HStack {
-                Button("Skip") { end() }.buttonStyle(Quiet()).opacity(at == Self.pages.count - 1 ? 0 : 1)
-                Spacer()
-                Text("\(at + 1) of \(Self.pages.count)").font(.system(size: 13.5, weight: .medium)).monospacedDigit().foregroundStyle(.white.opacity(0.63))
+            Button(last ? "Done" : "Next") { if last { end() } else { withAnimation(.open) { at += 1 } } }.buttonStyle(Big()).keyboardShortcut(.defaultAction).padding(.top, 14).arrives(1)
+            ZStack {
+                Dots(count: l.count, at: at)
+                HStack { Button("Skip") { end() }.buttonStyle(Quiet()).opacity(last ? 0 : 1).disabled(last); Spacer() }
             }.padding(.top, 10).arrives(2)
         }.padding(.horizontal, 36).padding(.bottom, 30)
     }

@@ -516,12 +516,14 @@ struct OpenView: View {
                 case .claude: AgentsPage(state: state, agents: state.agents, ask: state.ask).fontDesign(nil).fontWidth(nil)
                 case .ask: AskPage(state: state, ask: state.ask).fontDesign(nil).fontWidth(nil)
                 case .update: UpdatePage(u: updates, later: state.later)
+                case .news: NewsPage(lessons: state.news, show: { state.walk(state.news) }, later: state.later)
                 case .settings: SettingsPage(state: state).fontDesign(nil).fontWidth(nil)
                 }
             }
             .transition(.blurReplace)
             .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            if let g = state.guide { GuideBar(state: state, guide: g).transition(.opacity.combined(with: .move(edge: .bottom))) }
         }
     }
 }

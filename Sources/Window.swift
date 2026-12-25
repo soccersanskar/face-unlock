@@ -33,8 +33,13 @@ final class Setup: ObservableObject {
     private(set) var trying = false
 
     init() { step = !Prefs.setUp ? .welcome : Self.toured ? .main : .tour; paint() }
-    /// Without a notch there's nothing to show around.
-    private static var toured: Bool { Prefs.toured || !Edition.notch }
+    /// With a notch, that shows everything itself.
+    private static var toured: Bool { Prefs.toured || Edition.notch }
+    var walk: () -> Void = {}
+    /// What the walkthrough in this window goes through, and whether an update has just brought something new.
+    private(set) var lessons = Lesson.all([])
+    @Published var updated = false
+    func tour(_ l: [Lesson]) { guard !l.isEmpty else { return }; lessons = l; withAnimation(.open) { updated = false }; go(.tour) }
     /// What the notch would say, where there is none.
     @Published var note: Mark?
     func tell(note t: String, _ bad: Bool) {
@@ -43,7 +48,7 @@ final class Setup: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in if self?.note == m { withAnimation(.close) { self?.note = nil } } }
     }
 
-    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint() }
+    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint(); if s == .main, Edition.notch, !Prefs.toured { walk() } }
 
     /// What the landscape shows on each step. It's day while face unlock is on.
     func paint() {
@@ -57,7 +62,7 @@ final class Setup: ObservableObject {
         case .typing: scene.show(.key, sun: 0)
         case .done: scene.smile = 1; scene.show(.small, sun: 1, bright: true); scene.jump()
         case .main: scene.forget(); (scene.open, scene.smile) = on ? (1, 1) : (0, 0.25); scene.show(.small, sun: day)
-        case .tour: scene.forget(); scene.show(.plain, sun: day, bright: true)
+        case .tour: scene.forget(); scene.smile = 1; scene.show(.small, sun: 1, bright: true)
         case .visitors: scene.floor = 104; scene.show(.plain, sun: day)
         }
     }
@@ -421,6 +426,9 @@ struct MainPage: View, Rows {
                 if !Edition.notch, newest.found != nil, !later {
                     UpdatePage(u: newest) { withAnimation(.close) { later = true } }.frame(height: UpdatePage.height(newest) - 24).padding(16).frame(width: 388).modifier(Slab()).padding(.top, 44).padding(.bottom, -20).transition(.opacity.combined(with: .move(edge: .top)))
                 }
+                if s.updated {
+                    NewsPage(lessons: Lesson.fresh([], after: Prefs.since), show: { s.tour(Lesson.fresh([], after: Prefs.since)) }, later: { withAnimation(.close) { s.updated = false } }).frame(height: NewsPage.height - 30).padding(16).frame(width: 388).modifier(Slab()).padding(.top, 44).padding(.bottom, -20).transition(.opacity.combined(with: .move(edge: .top)))
+                }
                 if Edition.face { faceUnlock } else { head("FaceNotch", "Point at the notch to open it.", awake: true) }
                 group {
                     if Edition.notch { row("Settings of the notch", "chevron.right") { s.settings() }; line }
@@ -434,6 +442,12 @@ struct MainPage: View, Rows {
                         else if let n = newest.found { small("Update to \(n.version)") { newest.go(); s.say("Getting version \(n.version)", false) } }
                         else { small("Look now") { looking = true; newest.look { ok in looking = false; if newest.found == nil { s.say(ok ? "You have the newest" : "No connection right now", !ok) } } } }
                     }.frame(height: 46)
+                }
+                if !Edition.notch {
+                    group {
+                        row("Walkthrough", "chevron.right") { s.tour(Lesson.all([])) }
+                        if !Lesson.fresh([], after: Prefs.since).isEmpty { line; row("What's new", "chevron.right") { s.tour(Lesson.fresh([], after: Prefs.since)) } }
+                    }
                 }
                 HStack(spacing: 18) {
                     Button(copied ? "Copied" : "Copy log") { let b = NSPasteboard.general; b.clearContents(); b.setString(Log.text, forType: .string); copied = true }.buttonStyle(Quiet())

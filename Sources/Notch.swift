@@ -41,7 +41,7 @@ struct Place: Equatable {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, controls, search, weather, claude, calendar, copies, shelf, timer, note, mixer, profiles, mirror, ask, update, settings
+    case home, controls, search, weather, claude, calendar, copies, shelf, timer, note, mixer, profiles, mirror, ask, update, news, settings
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -58,7 +58,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .profiles: return Profile.all[0].0
         case .mirror: return "person.crop.square"
         case .claude, .ask: return "sparkle"
-        case .update: return "arrow.down.circle.fill"
+        case .update, .news: return "arrow.down.circle.fill"
         case .settings: return "gearshape"
         }
     }
@@ -79,11 +79,12 @@ enum Page: String, CaseIterable, Identifiable {
         case .claude: return "Claude"
         case .ask: return "Ask Claude"
         case .update: return "Update"
+        case .news: return "What's new"
         case .settings: return "Settings"
         }
     }
     /// The tab it belongs to. Some pages open from another one.
-    var tab: Page { [.mixer, .profiles, .mirror].contains(self) ? .controls : self == .ask ? .claude : self == .update ? .home : self }
+    var tab: Page { [.mixer, .profiles, .mirror].contains(self) ? .controls : self == .ask ? .claude : self == .update || self == .news ? .home : self }
     /// The pages the notch can open on, after Home and the last one.
     static let landings: [Page] = [.copies, .shelf, .timer, .calendar, .note, .search, .weather]
 }
@@ -127,6 +128,8 @@ final class NotchState: ObservableObject {
     @Published var mark: Mark?
     /// Only for the pictures from the build machine, where nothing points at a tab.
     @Published var named: Page?
+    /// The walkthrough, while someone is in it.
+    @Published var guide: Guide?
     /// Which part of the timer page is open.
     @Published var timerPart = 0
     /// The music has just stopped. Everything else comes back a moment later, so that skipping a song doesn't make it jump.
@@ -429,10 +432,11 @@ final class NotchState: ObservableObject {
             case .claude: body = AgentsPage.height(agents, openWidth - 48)
             case .ask: body = AskPage.height(ask, openWidth - 48)
             case .update: body = UpdatePage.height(Updates.shared)
+            case .news: body = NewsPage.height
             case .settings: body = part.height
             }
             // The row of tabs needs its height too, where the notch is lower than that.
-            return CGSize(width: openWidth * scale, height: max(h, 30 * scale) + body * scale)
+            return CGSize(width: openWidth * scale, height: max(h, 30 * scale) + (body + (guide == nil ? 0 : Guide.height)) * scale)
         }
         if pop?.kind == .card { return CGSize(width: max(place.real ? place.width + 150 : 0, 370), height: (place.real ? h : 12) + 54) }
         let under: CGFloat = line == nil ? 0 : 4
@@ -789,11 +793,25 @@ final class NotchController {
         open(); offered = Date().addingTimeInterval(20)
     }
 
+    /// Shows someone around, after the setup or when they ask for it.
+    func walk(_ l: [Lesson]) {
+        guard !l.isEmpty else { return }
+        if state.hidden { hide(false) }
+        if state.locked || state.taping { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in if self?.state.guide == nil { self?.walk(l) } }; return }
+        state.walk(l); open(); byKey = true
+    }
+    /// After an update, for as long as an update itself is offered.
+    func news() {
+        if state.locked || state.isOpen || state.taping || state.pop != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.news() }; return }
+        withAnimation(.open) { state.page = .news }
+        open(); offered = Date().addingTimeInterval(20)
+    }
+
     /// What went wrong with an update stays to be read, or is said where the notch is closed or shows something else.
     func failed(_ why: String) { if state.isOpen, state.page == .update { offered = Date().addingTimeInterval(10) } else { state.did(why, bad: true) } }
 
     /// A request, a question or an answer stays, even if the mouse is somewhere else.
-    private var holds: Bool { state.page == .update && Date() < offered || state.agents.ask != nil && state.page == .claude || state.page == .ask && (byKey || state.ask.holds) || state.page == .search && (byKey || !state.search.typed.isEmpty) || state.page == .settings && Date() < state.stays || (state.page == .note || state.page == .timer || state.page == .settings) && keyed && panel.isKeyWindow || byKey && !visited }
+    private var holds: Bool { state.guide != nil || (state.page == .update || state.page == .news) && Date() < offered || state.agents.ask != nil && state.page == .claude || state.page == .ask && (byKey || state.ask.holds) || state.page == .search && (byKey || !state.search.typed.isEmpty) || state.page == .settings && Date() < state.stays || (state.page == .note || state.page == .timer || state.page == .settings) && keyed && panel.isKeyWindow || byKey && !visited }
     /// The mouse was in it since it opened by its keys, so from then on it closes like always.
     private var visited = false
 
@@ -863,7 +881,7 @@ final class NotchController {
     private var pointed: Bool { shape.contains(NSEvent.mouseLocation) || bubble != nil }
 
     private func moved(_ e: NSEvent) {
-        if e.type == .leftMouseDown { dragCount = NSPasteboard(name: .drag).changeCount; if state.isOpen, !shape.contains(NSEvent.mouseLocation), byKey || panel.types { close() }; return }
+        if e.type == .leftMouseDown { dragCount = NSPasteboard(name: .drag).changeCount; if state.isOpen, !shape.contains(NSEvent.mouseLocation), byKey || panel.types, state.guide == nil { close() }; return }
         guard !state.locked, !state.hidden else { return }
         if Prefs.screen > 1, !state.isOpen, Date().timeIntervalSince(closedAt) > 0.45, let at, !NSMouseInRect(NSEvent.mouseLocation, at.frame, false) { put() }
         if e.type == .leftMouseDragged, !state.isOpen {
@@ -929,7 +947,7 @@ final class NotchController {
 
     func close() {
         panel.ignoresMouseEvents = true; byKey = false; offered = .distantPast; closedAt = Date()
-        withAnimation(.close) { state.isOpen = false; state.agents.reading = nil; state.dropping = false; state.mark = nil }
+        withAnimation(.close) { state.isOpen = false; state.guide = nil; state.named = nil; state.agents.reading = nil; state.dropping = false; state.mark = nil }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if let s = self?.state, !s.isOpen { s.page = s.landing } }
     }
 

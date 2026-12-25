@@ -1001,6 +1001,7 @@ enum Shots {
         }
         if few, !Edition.notch {
             let new = Release(version: "9.9", notes: ["Settings are now a page inside the notch", "Every button moves"], file: URL(string: "https://example.com")!, size: 1, sum: "")
+            step("few-tour", .tour); Prefs.toured = true; step("few-news", .main) { m.updated = true }; m.updated = false
             step("few-main", .main); Updates.shared.pretend(new); step("few-update", .main); Updates.shared.pretend(nil)
             m.tell(note: "Password saved", false); wait(0.8); capture("\(out)/few-note.png"); exit(0)
         }
@@ -1037,11 +1038,13 @@ enum Shots {
         weather.pretend(berlin, sample)
         low("30-settings-low", 330)
         w.contentView = NSHostingView(rootView: MainWindow(s: m))
-        step("37-tour", .tour)
         w.orderOut(nil)
         // The settings, in the notch. One half of each subject has to be reached by scrolling.
         s.place = real; s.style = plainStyle; s.page = .settings; s.isOpen = true
         for p in Part.shown { shot("33-settings-\(p.rawValue)") { s.part = p } }
+        shot("36-news") { s.page = .news }
+        for (i, l) in Lesson.all(s.tabs).enumerated() { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let p = l.part { s.part = p } } }
+        s.guide = nil; s.page = .settings
         for p in Part.shown {
             let v = NSHostingView(rootView: SettingsPage(state: s, tall: true).frame(width: s.openWidth - 48, height: 900, alignment: .top).padding(24).background(.black).foregroundStyle(.white).environment(\.colorScheme, .dark))
             w.contentView = v; w.setContentSize(NSSize(width: s.openWidth, height: 700)); w.orderFrontRegardless()

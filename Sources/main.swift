@@ -40,7 +40,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         Updates.shared.offer = { [weak self] in if Edition.notch { self?.notch.offer() } else if !Typist.isLocked { self?.open() } }
         Updates.shared.failed = { [weak self] w in if Edition.notch { self?.notch.failed(w) } }
         Updates.shared.start()
-        if updated { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.notch.state.did("Now version \(Updates.mine)") } }
+        let before = Lesson.before(Updates.mine, known: Prefs.known, used: Prefs.setUp && (Prefs.toured || !Edition.notch))
+        Prefs.known = Updates.mine
+        if let before { Prefs.since = before; Prefs.toured = true }
+        if before != nil, !notch.state.news.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.tellNews() } }
+        else if updated { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.notch.state.did("Now version \(Updates.mine)") } }
         // Only in the edition where the AI parts can be switched on and off.
         notch.state.agents.switched = { [weak self] in
             guard let self else { return }
@@ -51,7 +55,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
         if Edition.notch { notch.tools.shortcuts(); notch.state.modes.start(); notch.state.mixer.start() }
         Visitors.shared.tidy()
-        if !Prefs.setUp || Edition.notch && !Prefs.toured || CommandLine.arguments.contains("--again") { open() }
+        if !Prefs.setUp || CommandLine.arguments.contains("--again") { open() } else if Edition.notch, !Prefs.toured { showAround() }
     }
 
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { if moving != nil { askToMove() } else { open() }; return true }
@@ -195,6 +199,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     @objc func search() { notch.toggle(.search) }
     @objc func copies() { notch.toggle(.copies) }
     @objc func hideNotch() { notch.hide() }
+    /// Everything this edition can do, once after the setup.
+    private func showAround() {
+        Prefs.toured = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in
+            guard let s = self else { return }
+            s.window?.close(); s.notch.walk(Lesson.all(s.notch.state.tabs))
+        }
+    }
+    private func tellNews() { if Edition.notch { notch.news() } else { open(); withAnimation(.open) { setup?.updated = true } } }
     /// Some setting is different now.
     private func changed() {
         withAnimation(.open) { notch.state.faceReady = Edition.face && Unlocker.missing == nil }
@@ -211,6 +224,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             let s = Setup()
             s.changed = { [weak self] in self?.changed() }
             s.settings = { [weak self] in self?.notch.settings() }
+            s.walk = { [weak self] in self?.showAround() }
             s.say = { [weak self, weak s] t, bad in if Edition.notch { self?.notch.state.did(t, bad: bad) } else { s?.tell(note: t, bad) } }
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Landscape.size.width, height: Landscape.size.height), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
             w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "FaceNotch"; w.isMovableByWindowBackground = true
