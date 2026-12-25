@@ -18,6 +18,13 @@ extension Animation {
     static var motion = 1
 }
 
+extension View {
+    /// Digits roll to their new value instead of jumping there.
+    func rolls<V: Equatable>(_ v: V) -> some View { contentTransition(.numericText()).animation(.small, value: v) }
+    /// Words that change blur over into the new ones.
+    func turns<V: Hashable>(_ v: V) -> some View { id(v).transition(.blurReplace) }
+}
+
 /// The face that belongs to the app: two eyes and a mouth that change with what's going on.
 struct Eyes: View, Animatable {
     /// 1 is wide awake, 0 has its eyes closed.

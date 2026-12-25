@@ -9,6 +9,7 @@ struct Chip: View {
         Button(action: go) {
             HStack(spacing: 5) { if let symbol { Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold)) }; if !title.isEmpty { Text(title).font(Letters.face(11.5, .semibold)).lineLimit(1).fixedSize() } }
                 .foregroundStyle(on ? .black : .white).padding(.horizontal, 11).frame(height: 26).background(Capsule().fill(on ? Color.white : .white.opacity(0.13)))
+                .animation(.small, value: on).animation(.small, value: title)
         }.buttonStyle(Press())
     }
 }
@@ -23,8 +24,9 @@ struct Box: View {
         HStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.dim).frame(width: 20)
             TextField("", text: $text, prompt: Text(prompt).foregroundColor(.white.opacity(0.4))).textFieldStyle(.plain).font(Letters.face(14)).focused($here).onSubmit(enter)
-            if !text.isEmpty { Button { text = ""; here = true } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(Color.dim) }.buttonStyle(Press()) }
+            if !text.isEmpty { Button { text = ""; here = true } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(Color.dim) }.buttonStyle(Press()).transition(.scale(scale: 0.6).combined(with: .opacity)) }
         }
+        .animation(.small, value: text.isEmpty).animation(.easeOut(duration: 0.16), value: here)
         .padding(.horizontal, 13).frame(height: 38).background(Capsule().fill(.white.opacity(here ? 0.15 : 0.1))).contentShape(Capsule()).onTapGesture { here = true }
         .onAppear { if take { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { here = true } } }
     }
@@ -40,11 +42,11 @@ struct SearchPage: View {
         VStack(spacing: 10) {
             Box(text: $search.typed, prompt: Edition.ai && Prefs.quickAsk ? "Open something, or ask Claude" : "Open an app or a file", symbol: "magnifyingglass") { if search.found.indices.contains(search.chosen) { open(search.found[search.chosen]) } }
             if search.found.isEmpty {
-                Text(search.typed.isEmpty ? "Apps, files and sums. What you open often shows up here." : "Nothing found").font(Letters.face(12.5)).foregroundStyle(Color.dim).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).padding(.leading, 13)
+                Text(search.typed.isEmpty ? "Apps, files and sums. What you open often shows up here." : "Nothing found").font(Letters.face(12.5)).foregroundStyle(Color.dim).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).padding(.leading, 13).transition(.blurReplace)
             } else {
-                VStack(spacing: 0) { ForEach(Array(search.found.enumerated()), id: \.element.id) { row($0.offset, $0.element) } }
+                VStack(spacing: 0) { ForEach(Array(search.found.enumerated()), id: \.element.id) { row($0.offset, $0.element).transition(.blurReplace) } }
                     .background(alignment: .top) { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.13)).frame(height: 38).offset(y: CGFloat(search.chosen) * 40 + 1) }
-                    .animation(.small, value: search.chosen)
+                    .animation(.small, value: search.chosen).animation(.small, value: search.found.map(\.id)).transition(.blurReplace)
             }
         }
     }
@@ -91,14 +93,15 @@ struct CalendarPage: View {
                     if state.errand == .calendar { google.padding(.top, 4) }
                     Spacer(minLength: 0)
                 } else if agenda.list.isEmpty {
-                    Empty(symbol: "calendar", title: agenda.trouble ?? "Nothing coming up", detail: agenda.trouble == nil ? "The next seven days are free." : "It tries again in a few minutes.")
+                    Empty(symbol: "calendar", title: agenda.trouble ?? "Nothing coming up", detail: agenda.trouble == nil ? "The next seven days are free." : "It tries again in a few minutes.").transition(.blurReplace)
                 } else {
                     TimelineView(.periodic(from: .now, by: 20)) { t in
-                        ScrollView { VStack(spacing: 6) { ForEach(agenda.list) { row($0, t.date) } } }.scrollIndicators(.never)
-                    }
+                        ScrollView { VStack(spacing: 6) { ForEach(agenda.list) { row($0, t.date).transition(.blurReplace) } } }.scrollIndicators(.never)
+                    }.transition(.blurReplace)
                 }
                 if agenda.connected { google }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .animation(.open, value: agenda.connected).animation(.open, value: agenda.list.map(\.id)).animation(.open, value: state.errand).animation(.open, value: agenda.hasAddress)
         }
     }
 
@@ -162,8 +165,9 @@ struct NotePage: View {
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(here ? 0.11 : 0.07))
             TextEditor(text: $note.text).font(Letters.face(14)).lineSpacing(3).scrollContentBackground(.hidden).scrollIndicators(.never).focused($here).padding(.horizontal, 10).padding(.vertical, 12)
-            if note.text.isEmpty { Text("Write something down. It stays here.").font(Letters.face(14)).foregroundStyle(Color.dim).padding(.leading, 15).padding(.top, 12).allowsHitTesting(false) }
+            if note.text.isEmpty { Text("Write something down. It stays here.").font(Letters.face(14)).foregroundStyle(Color.dim).padding(.leading, 15).padding(.top, 12).allowsHitTesting(false).transition(.opacity) }
         }
+        .animation(.easeOut(duration: 0.16), value: here).animation(.easeOut(duration: 0.12), value: note.text.isEmpty)
         .onAppear { note.load() }.onDisappear { note.save() }
         .contentShape(Rectangle()).onTapGesture { here = true }
     }
@@ -208,18 +212,18 @@ struct TimerPage: View {
                 HStack(spacing: 24) {
                     ZStack {
                         Circle().stroke(.white.opacity(0.14), lineWidth: 7)
-                        Circle().trim(from: 0, to: timer.total > 0 ? left / timer.total : 0).stroke(style.accent == 0 ? timer.rest ? Color.green : .orange : style.tint, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
+                        Circle().trim(from: 0, to: timer.total > 0 ? left / timer.total : 0).stroke(style.accent == 0 ? timer.rest ? Color.green : .orange : style.tint, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 0.25), value: left)
                         VStack(spacing: 0) {
-                            Text(Countdown.text(left)).font(Letters.face(24, .semibold)).monospacedDigit().contentTransition(.numericText(countsDown: true))
+                            Text(Countdown.text(left)).font(Letters.face(24, .semibold)).monospacedDigit().contentTransition(.numericText(countsDown: true)).animation(.small, value: Countdown.text(left))
                             if timer.rest { Text("Break").font(Letters.face(11, .semibold)).foregroundStyle(Color.dim) }
                         }
                     }.frame(width: 116, height: 116)
                     VStack(spacing: 8) {
                         big(timer.held == nil ? "Pause" : "Go on", timer.held == nil ? "pause.fill" : "play.fill", on: true) { timer.toggle() }
-                        HStack(spacing: 8) { big("1 min", "plus") { timer.add(60) }; big("Stop", "xmark") { timer.stop() } }
-                    }
+                        HStack(spacing: 8) { big("1 min", "plus") { timer.add(60) }; big("Stop", "xmark") { withAnimation(.open) { timer.stop() } } }
+                    }.animation(.small, value: timer.held == nil)
                 }
-            }
+            }.transition(.blurReplace)
         } else {
             VStack(spacing: 9) {
                 ForEach([[1, 3, 5, 10], [15, 25, 45, 60]], id: \.self) { row in
@@ -250,7 +254,7 @@ struct TimerPage: View {
                 ScrollView {
                     VStack(spacing: 5) {
                         ForEach(lapse.rounds.indices.reversed(), id: \.self) { i in
-                            HStack { Text("Round \(i + 1)").foregroundStyle(Color.dim); Spacer(); Text(Lapse.text(lapse.rounds[i] - (i > 0 ? lapse.rounds[i - 1] : 0), fine: true)).monospacedDigit() }.font(Letters.face(12, .semibold))
+                            HStack { Text("Round \(i + 1)").foregroundStyle(Color.dim); Spacer(); Text(Lapse.text(lapse.rounds[i] - (i > 0 ? lapse.rounds[i - 1] : 0), fine: true)).monospacedDigit() }.font(Letters.face(12, .semibold)).transition(.move(edge: .top).combined(with: .opacity))
                         }
                     }
                 }.scrollIndicators(.never).frame(width: 150, height: 112).transition(.opacity)
@@ -258,7 +262,7 @@ struct TimerPage: View {
         }
     }
     private func big(_ t: String, _ s: String, on: Bool = false, go: @escaping () -> Void) -> some View {
-        Button(action: go) { Tile(on: on) { HStack(spacing: 7) { Image(systemName: s); Text(t) }.font(Letters.face(13, .semibold)).lineLimit(1).frame(maxWidth: .infinity) }.frame(height: 46) }.buttonStyle(Press())
+        Button(action: go) { Tile(on: on) { HStack(spacing: 7) { Image(systemName: s).contentTransition(.symbolEffect(.replace)); Text(t).contentTransition(.interpolate) }.font(Letters.face(13, .semibold)).lineLimit(1).frame(maxWidth: .infinity) }.frame(height: 46) }.buttonStyle(Press())
     }
 }
 
@@ -289,11 +293,11 @@ struct RemindersPart: View {
                                     Text(r.text).font(Letters.face(13, .medium)).lineLimit(1)
                                     Spacer(minLength: 8)
                                     Text(r.when(t.date)).font(Letters.face(11.5, .semibold)).foregroundStyle(r.at <= t.date ? .white : Color.dim)
-                                }.padding(.horizontal, 6).frame(height: 34)
+                                }.padding(.horizontal, 6).frame(height: 34).transition(.blurReplace)
                             }
                         }
                     }.scrollIndicators(.never)
-                }.frame(height: Self.height(reminders.list.count) - 8)
+                }.frame(height: Self.height(reminders.list.count) - 8).animation(.open, value: reminders.list.map(\.id)).transition(.blurReplace)
             }
         }
     }

@@ -261,14 +261,17 @@ struct WeatherPage: View {
     var openSettings: () -> Void
 
     var body: some View {
-        if let f = weather.now, let s = weather.spot { full(f, s) }
+        Group { page }.animation(.open, value: weather.now == nil).animation(.open, value: weather.spot).animation(.small, value: weather.busy).animation(.small, value: weather.trouble)
+    }
+    @ViewBuilder private var page: some View {
+        if let f = weather.now, let s = weather.spot { full(f, s).transition(.blurReplace) }
         else if weather.spot == nil {
             VStack(spacing: 10) {
                 Empty(symbol: "cloud.sun", title: weather.busy ? "Looking" : weather.trouble ?? "Where are you?", detail: "Type your town, or let it guess from your internet address.").fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) { pill("Type a town", true, openSettings); pill("Find me", false) { weather.findMe { if let t = $0 { weather.say(t) } } } }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity).transition(.blurReplace)
         } else {
-            Empty(symbol: weather.trouble == nil ? "cloud.sun" : "wifi.slash", title: weather.trouble ?? "Getting the weather", detail: weather.spot?.name ?? "")
+            Empty(symbol: weather.trouble == nil ? "cloud.sun" : "wifi.slash", title: weather.trouble ?? "Getting the weather", detail: weather.spot?.name ?? "").transition(.blurReplace)
         }
     }
 
@@ -282,7 +285,7 @@ struct WeatherPage: View {
         return VStack(spacing: 10) {
             HStack(spacing: 14) {
                 SkyMark(sky: f.sky, size: 34).frame(width: 46)
-                Text(weather.degrees(f.degrees)).font(Letters.face(44, .semibold)).tracking(-1)
+                Text(weather.degrees(f.degrees)).font(Letters.face(44, .semibold)).tracking(-1).rolls(f.degrees)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(f.sky.words).font(Letters.face(15, .semibold))
                     Text(s.name).font(Letters.face(12)).foregroundStyle(Color.dim)

@@ -27,6 +27,8 @@ struct Lesson: Equatable {
             Lesson(title: "Claude Code and Codex", words: "See what they're doing, and answer their requests here.", symbol: "sparkle", page: .claude),
             Lesson(title: "An orange dot", words: "It shows while an app uses your microphone or camera.", symbol: "circle.fill", since: "2.0"),
             Lesson(title: "Make it yours", words: "Colors, fonts, what the closed notch shows and which tabs there are.", symbol: "paintpalette", page: .settings, part: .look),
+            Lesson(title: "Left, middle or right", words: "Put it where you like. At a side, it makes way when you use the menu bar.", symbol: "arrow.left.and.right", page: .settings, part: .general, since: "2.2"),
+            Lesson(title: "A slim strip", words: "Under Closed, the notch can shrink while a window fills the screen.", symbol: "minus", page: .settings, part: .closed, since: "2.2"),
             Lesson(title: "More than one screen", words: "Choose the main one, the second, all of them, or the one with the pointer.", symbol: "display.2", page: .settings, part: .general, since: "2.0"),
         ]
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens.", symbol: "face.smiling")) }

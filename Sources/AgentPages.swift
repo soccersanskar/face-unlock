@@ -64,10 +64,12 @@ struct AgentsPage: View {
     }
 
     var body: some View {
-        if let a = agents.ask { request(a).transition(.opacity) }
-        else if !agents.on { offer.transition(.opacity) }
-        else if let r = agents.reading { whole(r).transition(.opacity) }
-        else { list.transition(.opacity) }
+        Group {
+            if let a = agents.ask { request(a).transition(.blurReplace) }
+            else if !agents.on { offer.transition(.blurReplace) }
+            else if let r = agents.reading { whole(r).transition(.blurReplace) }
+            else { list.transition(.blurReplace) }
+        }.animation(.open, value: agents.ask == nil).animation(.open, value: agents.on)
     }
 
     private var offer: some View {
@@ -121,7 +123,7 @@ struct AgentsPage: View {
 
     private var list: some View {
         VStack(spacing: 0) {
-            if agents.sessions.isEmpty { Empty(symbol: "moon.zzz", title: "All quiet", detail: "Sessions you start from now on show up here.").frame(height: 70) }
+            if agents.sessions.isEmpty { Empty(symbol: "moon.zzz", title: "All quiet", detail: "Sessions you start from now on show up here.").frame(height: 70).transition(.blurReplace) }
             else { VStack(spacing: 6) { ForEach(agents.sessions.prefix(3)) { row($0).transition(.opacity) } }.animation(.open, value: agents.sessions.map(\.id)) }
             if Self.meters(agents) > 0 {
                 VStack(spacing: 0) {
@@ -203,19 +205,19 @@ struct AskPage: View {
                     let r = Self.room(ask, g.size.width)
                     if r > 0 {
                         Group {
-                            if let t = ask.trouble { Text(t).foregroundStyle(AgentSession.Doing.asking.tone) }
-                            else if ask.answer.isEmpty { HStack(spacing: 8) { Spark(doing: .working); Text("Thinking").foregroundStyle(Color.dim) } }
+                            if let t = ask.trouble { Text(t).foregroundStyle(AgentSession.Doing.asking.tone).transition(.blurReplace) }
+                            else if ask.answer.isEmpty { HStack(spacing: 8) { Spark(doing: .working); Text("Thinking").foregroundStyle(Color.dim) }.transition(.blurReplace) }
                             else { ScrollView { Text(visible(ask.answer)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.scrollIndicators(.never) }
                         }
                         .font(.system(size: 13)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.horizontal, 14).padding(.vertical, 10).frame(height: r)
-                        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.tile)).padding(.top, 8)
+                        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.tile)).padding(.top, 8).transition(.blurReplace)
                     }
                     HStack(spacing: 8) {
                         TextField("", text: $ask.question, prompt: Text(ask.asked.isEmpty ? "Ask something" : "Ask something about it").foregroundColor(.white.opacity(0.4))).textFieldStyle(.plain).font(.system(size: 13.5)).focused($here).onSubmit { ask.send(); here = true }
                         Button { ask.send(); here = true } label: { Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)).foregroundStyle(.black).frame(width: 26, height: 26).background(Circle().fill(.white.opacity(ask.question.isEmpty || ask.busy ? 0.35 : 1))) }.buttonStyle(Press())
                     }
                     .padding(.leading, 16).padding(.trailing, 6).frame(height: 38).background(Capsule().fill(.white.opacity(0.12))).padding(.top, r > 0 ? 10 : 8)
-                }
+                }.animation(.open, value: r).animation(.open, value: ask.asked)
             }
             .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { here = true } }
         }

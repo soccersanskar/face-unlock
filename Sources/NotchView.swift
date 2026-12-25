@@ -336,10 +336,10 @@ struct Cover: View {
     var size: CGFloat, corner: CGFloat
     var body: some View {
         Group {
-            if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
+            if let image { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).id(ObjectIdentifier(image)).transition(.opacity) }
             else { ZStack { Color.white.opacity(0.14); Image(systemName: "music.note").font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(Color.dim) } }
         }
-        .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous)).animation(.easeOut(duration: 0.3), value: image.map(ObjectIdentifier.init))
     }
 }
 
@@ -550,8 +550,8 @@ struct TwoLines: View {
         HStack(spacing: 10) {
             Glyph(name: symbol, size: 15, weight: .medium).frame(width: 20)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(Letters.face(12.5, .semibold))
-                Text(detail).font(Letters.face(11)).opacity(0.55)
+                Text(title).font(Letters.face(12.5, .semibold)).rolls(title)
+                Text(detail).font(Letters.face(11)).opacity(0.55).rolls(detail)
             }.lineLimit(1)
         }
     }
@@ -568,7 +568,7 @@ struct HomePage: View {
         VStack(spacing: 14) {
             TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: look.seconds > 0 ? 1 : 60)) { t in
                 HStack(spacing: 16) {
-                    Text(Words.time(t.date, look, seconds: look.seconds > 0)).font(Letters.face(50, look.clockWeight, look.clockLetters)).letters(look.clockLetters).monospacedDigit().tracking(-1.5).foregroundStyle(look.clockTint)
+                    Text(Words.time(t.date, look, seconds: look.seconds > 0)).font(Letters.face(50, look.clockWeight, look.clockLetters)).letters(look.clockLetters).monospacedDigit().tracking(-1.5).foregroundStyle(look.clockTint).rolls(Words.time(t.date, look, seconds: look.seconds > 0))
                         .lineLimit(1).minimumScaleFactor(0.6).layoutPriority(1)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(Words.weekday(t.date)).font(Letters.face(18, .semibold, look.dateLetters))
@@ -580,16 +580,16 @@ struct HomePage: View {
                             HStack(spacing: 9) {
                                 SkyMark(sky: w.sky, size: 24)
                                 VStack(alignment: .leading, spacing: 0) {
-                                    Text(weather.degrees(w.degrees)).font(Letters.face(18, .semibold))
+                                    Text(weather.degrees(w.degrees)).font(Letters.face(18, .semibold)).rolls(w.degrees)
                                     Text(w.rain().map { "Rain at " + Words.time($0, look) } ?? w.sky.words).font(Letters.face(11.5)).foregroundStyle(Color.dim)
                                 }.lineLimit(1).fixedSize()
                             }
-                        }.buttonStyle(Press()).help(weather.spot?.name ?? "")
+                        }.buttonStyle(Press()).help(weather.spot?.name ?? "").transition(.blurReplace)
                     }
-                }.frame(height: 54)
+                }.frame(height: 54).animation(.open, value: weather.now == nil)
             }
             if let t = music.track {
-                player(t)
+                player(t).transition(.blurReplace)
                 if Prefs.lyrics, Lyrics.shared.lines?.isEmpty == false { Singing(track: t).transition(.opacity) }
             } else {
                 TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: timer.active || state.lapse.running ? 1 : 20)) { now in
@@ -599,20 +599,22 @@ struct HomePage: View {
                                 if g.symbol == "face.smiling" { state.openSettings(); return }
                                 if let p = g.part { state.timerPart = p }
                                 state.go(g.page)
-                            } label: { Tile { TwoLines(symbol: g.symbol, title: g.title, detail: g.detail) } }.buttonStyle(Press())
+                            } label: { Tile { TwoLines(symbol: g.symbol, title: g.title, detail: g.detail) } }.buttonStyle(Press()).transition(.blurReplace)
                         }
-                    }
-                }.frame(height: 54)
+                    }.animation(.open, value: Glimpse.all(state, now.date).map(\.id))
+                }.frame(height: 54).transition(.blurReplace)
             }
-        }
+        }.animation(.open, value: music.track == nil)
     }
 
     private func player(_ t: Track) -> some View {
         HStack(spacing: 16) {
             Button { music.openPlayer() } label: { Cover(image: music.cover, size: 104, corner: 16).shadow(color: music.tint.opacity(0.25), radius: 14) }.buttonStyle(Press())
             VStack(alignment: .leading, spacing: 0) {
-                Glide(text: t.title, size: 15)
-                Glide(text: t.artist, size: 12.5, weight: .regular).foregroundStyle(Color.dim).padding(.top, 1)
+                VStack(alignment: .leading, spacing: 0) {
+                    Glide(text: t.title, size: 15)
+                    Glide(text: t.artist, size: 12.5, weight: .regular).foregroundStyle(Color.dim).padding(.top, 1)
+                }.turns(t.title + t.artist)
                 Spacer(minLength: 4)
                 TimelineView(.periodic(from: .now, by: 0.5)) { now in
                     let at = t.position(now.date)
@@ -628,7 +630,7 @@ struct HomePage: View {
                     button("forward.fill", 17) { music.next() }
                 }.frame(maxWidth: .infinity).padding(.top, -6)
             }
-        }.frame(height: 104)
+        }.frame(height: 104).animation(.small, value: t.title + t.artist).animation(.small, value: music.tint)
     }
     private func clock(_ s: Double) -> String { let n = Int(max(0, s)); return n >= 3600 ? String(format: "%d:%02d:%02d", n / 3600, n / 60 % 60, n % 60) : String(format: "%d:%02d", n / 60, n % 60) }
     private func button(_ s: String, _ size: CGFloat, _ go: @escaping () -> Void) -> some View {
@@ -718,7 +720,7 @@ struct ControlsPage: View {
         HStack(spacing: 12) {
             Button(action: tap) { Hop(name: s).font(.system(size: 14, weight: .medium)).frame(width: 22, height: 22) }.buttonStyle(Press())
             Slide(value: v, change: change)
-            Text("\(Int((v * 100).rounded()))").font(Letters.face(12.5, .semibold)).monospacedDigit().frame(width: 28, alignment: .trailing)
+            Text("\(Int((v * 100).rounded()))").font(Letters.face(12.5, .semibold)).monospacedDigit().rolls(Int((v * 100).rounded())).frame(width: 28, alignment: .trailing)
         }
     }
     private func tile(_ s: String, _ t: String, _ on: Bool = false, _ help: String = "", go: @escaping () -> Void) -> some View {
@@ -745,26 +747,26 @@ struct MixerPage: View {
         VStack(spacing: 8) {
             Heading(title: "App volume", back: back)
             if mixer.refused {
-                Empty(symbol: "speaker.slash", title: "macOS doesn't allow it yet", detail: "Switch on FaceNotch under Screen & System Audio Recording.")
+                Empty(symbol: "speaker.slash", title: "macOS doesn't allow it yet", detail: "Switch on FaceNotch under Screen & System Audio Recording.").transition(.blurReplace)
                 Button { Permission.openSettings() } label: { Text("Open the settings").font(Letters.face(12, .semibold)).foregroundStyle(.black).padding(.horizontal, 16).frame(height: 30).background(Capsule().fill(.white)) }.buttonStyle(Press())
             } else if mixer.apps.isEmpty {
-                Empty(symbol: "speaker.wave.2", title: "Nothing is playing", detail: "Apps show up here as soon as they make a sound.")
+                Empty(symbol: "speaker.wave.2", title: "Nothing is playing", detail: "Apps show up here as soon as they make a sound.").transition(.blurReplace)
             } else {
-                ScrollView { VStack(spacing: 5) { ForEach(mixer.apps) { row($0).transition(.opacity) } }.animation(.open, value: mixer.apps.map(\.id)) }.scrollIndicators(.never)
+                ScrollView { VStack(spacing: 5) { ForEach(mixer.apps) { row($0).transition(.opacity) } }.animation(.open, value: mixer.apps.map(\.id)) }.scrollIndicators(.never).transition(.blurReplace)
                 if Permission.sound == .unknown { Text("macOS asks once to record sound. That's how one app can be turned down. Nothing is kept.").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1).minimumScaleFactor(0.85) }
             }
-        }
+        }.animation(.open, value: mixer.refused).animation(.open, value: mixer.apps.isEmpty)
     }
     private func row(_ a: AppVolume) -> some View {
         HStack(spacing: 11) {
             Button { mixer.mute(a.id) } label: {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: a.path)).resizable().frame(width: 28, height: 28).opacity(a.muted ? 0.35 : 1)
-                    .overlay(alignment: .bottomTrailing) { if a.muted { Image(systemName: "speaker.slash.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.black).frame(width: 15, height: 15).background(Circle().fill(.white)) } }
+                    .overlay(alignment: .bottomTrailing) { if a.muted { Image(systemName: "speaker.slash.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.black).frame(width: 15, height: 15).background(Circle().fill(.white)).transition(.scale.combined(with: .opacity)) } }
             }.buttonStyle(Press()).help(a.muted ? "Unmute" : "Mute")
             Text(a.name).font(Letters.face(12.5, .semibold)).lineLimit(1).frame(width: 112, alignment: .leading).opacity(a.playing ? 1 : 0.6)
             Slide(value: a.muted ? 0 : a.level) { mixer.set(a.id, level: $0) }
-            Text("\(Int(((a.muted ? 0 : a.level) * 100).rounded()))").font(Letters.face(12.5, .semibold)).monospacedDigit().frame(width: 28, alignment: .trailing)
-        }.frame(height: 36)
+            Text("\(Int(((a.muted ? 0 : a.level) * 100).rounded()))").font(Letters.face(12.5, .semibold)).monospacedDigit().rolls(Int(((a.muted ? 0 : a.level) * 100).rounded())).frame(width: 28, alignment: .trailing)
+        }.frame(height: 36).animation(.small, value: a.muted).animation(.small, value: a.playing)
     }
 }
 
@@ -819,7 +821,7 @@ struct CopiesPage: View {
     @State private var over: UUID?
     var body: some View {
         if copies.list.isEmpty {
-            Empty(symbol: "doc.on.clipboard", title: Prefs.copies ? "Nothing copied yet" : "Remembering copies is off", detail: Prefs.copies ? "What you copy shows up here. Click it to copy it again." : "You can switch it on in the settings.")
+            Empty(symbol: "doc.on.clipboard", title: Prefs.copies ? "Nothing copied yet" : "Remembering copies is off", detail: Prefs.copies ? "What you copy shows up here. Click it to copy it again." : "You can switch it on in the settings.").transition(.blurReplace)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -830,7 +832,7 @@ struct CopiesPage: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: 9) { ForEach(copies.list) { card($0).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.open, value: copies.list.map(\.id))
                 }.scrollIndicators(.never)
-            }
+            }.transition(.blurReplace)
         }
     }
     private func card(_ c: Copy) -> some View {
@@ -861,7 +863,8 @@ struct CopiesPage: View {
         .overlay(alignment: .bottomTrailing) {
             if over == c.id { Button { withAnimation(.small) { copies.remove(c) } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 22, height: 22) }.buttonStyle(Press()).padding(6) }
         }
-        .onHover { over = $0 ? c.id : over == c.id ? nil : over }
+        .animation(.small, value: done)
+        .onHover { on in withAnimation(.easeOut(duration: 0.14)) { over = on ? c.id : over == c.id ? nil : over } }
     }
 }
 
@@ -871,7 +874,7 @@ struct ShelfPage: View {
     @State private var over: URL?
     var body: some View {
         Group {
-            if shelf.files.isEmpty { Empty(symbol: "tray.and.arrow.down", title: dropping ? "Let go to keep it here" : "Drop files here", detail: "Drag them out again wherever you need them.") }
+            if shelf.files.isEmpty { Empty(symbol: "tray.and.arrow.down", title: dropping ? "Let go to keep it here" : "Drop files here", detail: "Drag them out again wherever you need them.").transition(.blurReplace) }
             else {
                 HStack(spacing: 12) {
                     ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(shelf.files, id: \.self) { file($0).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.open, value: shelf.files).padding(.horizontal, 10) }.scrollIndicators(.never)
@@ -879,12 +882,13 @@ struct ShelfPage: View {
                         small("AirDrop", "dot.radiowaves.left.and.right") { shelf.share() }
                         small("Clear", "xmark") { withAnimation(.small) { shelf.clear() } }
                     }.frame(width: 88).padding(.trailing, 10)
-                }
+                }.transition(.blurReplace)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(dropping ? Color.white.opacity(0.14) : .white.opacity(0.05)))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(dropping ? 0.7 : 0.18), style: StrokeStyle(lineWidth: 1.2, dash: shelf.files.isEmpty ? [6, 5] : [])))
+        .animation(.open, value: shelf.files.isEmpty).animation(.small, value: dropping)
     }
     private func small(_ t: String, _ s: String, go: @escaping () -> Void) -> some View {
         Button(action: go) { HStack(spacing: 5) { Image(systemName: s).font(.system(size: 10.5, weight: .semibold)); Text(t).font(Letters.face(11.5, .semibold)) }.frame(maxWidth: .infinity).frame(height: 32).background(Capsule().fill(Color.tile)) }.buttonStyle(Press())
@@ -896,7 +900,7 @@ struct ShelfPage: View {
         }
         .padding(7).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(over == u ? Color.tile : .clear))
         .overlay(alignment: .topTrailing) { if over == u { Button { withAnimation(.small) { shelf.remove(u) } } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)) }.buttonStyle(Press()).padding(3) } }
-        .onHover { over = $0 ? u : over == u ? nil : over }
+        .onHover { on in withAnimation(.easeOut(duration: 0.14)) { over = on ? u : over == u ? nil : over } }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(u) }
         .onDrag { NSItemProvider(contentsOf: u) ?? NSItemProvider() }
     }

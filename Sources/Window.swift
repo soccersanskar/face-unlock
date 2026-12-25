@@ -414,8 +414,8 @@ struct MainPage: View, Rows {
     private func head(_ t: String, _ d: String, awake: Bool) -> some View {
         VStack(spacing: 0) {
             LivingEyes(open: awake ? 1 : 0, smile: 1, colour: .white.opacity(0.92)).frame(width: 62, height: 62).frame(width: 84, height: 84).modifier(Slab(corner: 26)).padding(.top, 44)
-            Text(t).font(.system(size: 24, weight: .semibold)).tracking(-0.4).padding(.top, 16)
-            Text(d).font(.system(size: 13.5)).foregroundStyle(Color.dim).multilineTextAlignment(.center).padding(.top, 5)
+            Text(t).font(.system(size: 24, weight: .semibold)).tracking(-0.4).turns(t).padding(.top, 16)
+            Text(d).font(.system(size: 13.5)).foregroundStyle(Color.dim).multilineTextAlignment(.center).turns(d).padding(.top, 5)
         }.frame(width: 388)
     }
 
@@ -454,8 +454,9 @@ struct MainPage: View, Rows {
                     Button("Credits") { if let u = Bundle.main.url(forResource: "Credits", withExtension: "txt") { NSWorkspace.shared.open(u) } }.buttonStyle(Quiet())
                     if Edition.face || AskState.kept { Button(Edition.face ? "Delete my data" : "Delete my API key") { sure = true }.buttonStyle(Quiet()) }
                     Button("Quit") { NSApp.terminate(nil) }.buttonStyle(Quiet())
-                }.padding(.vertical, 16)
+                }.padding(.vertical, 16).animation(.small, value: copied)
             }.frame(maxWidth: .infinity)
+            .animation(.open, value: missing).animation(.open, value: s.faces.map(\.id)).animation(.open, value: newest.found == nil).animation(.small, value: looking).animation(.small, value: newest.part == nil)
         }
         .scrollIndicators(.never)
         .confirmationDialog(Edition.face ? "Delete your face and the stored password?" : "Delete your API key?", isPresented: $sure) { Button("Delete", role: .destructive) { s.deleteAll() } } message: { Text(!Edition.face ? "It's the only secret kept here. Your settings stay." : Edition.ai ? "The pictures of who tried to get in and your API key go too." : "The pictures of who tried to get in go too.") }
@@ -476,7 +477,7 @@ struct MainPage: View, Rows {
         }
         if !s.faces.isEmpty || face {
             group {
-                ForEach(s.faces) { f in FaceRow(s: s, f: f); line }
+                ForEach(s.faces) { f in VStack(spacing: 0) { FaceRow(s: s, f: f); line }.transition(.opacity) }
                 if s.faces.count < 5 { row("Add a face", "plus") { s.addFace() }; line }
                 row("Change password", "chevron.right") { s.changePassword() }
                 line
