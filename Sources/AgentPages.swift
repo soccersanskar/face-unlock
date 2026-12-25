@@ -122,7 +122,7 @@ struct AgentsPage: View {
     private var list: some View {
         VStack(spacing: 0) {
             if agents.sessions.isEmpty { Empty(symbol: "moon.zzz", title: "All quiet", detail: "Sessions you start from now on show up here.").frame(height: 70) }
-            else { VStack(spacing: 6) { ForEach(agents.sessions.prefix(3)) { row($0) } } }
+            else { VStack(spacing: 6) { ForEach(agents.sessions.prefix(3)) { row($0).transition(.opacity) } }.animation(.open, value: agents.sessions.map(\.id)) }
             if Self.meters(agents) > 0 {
                 VStack(spacing: 0) {
                     ForEach(agents.limits, id: \.agent) { meter($0) }

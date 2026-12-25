@@ -654,7 +654,7 @@ struct Slide: View {
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { e in let n = max(0, min(1, e.location.x / g.size.width)); held = n; if live { change(n) } }
                 .onEnded { e in let n = max(0, min(1, e.location.x / g.size.width)); change(n); held = nil })
-            .animation(.small, value: held == nil)
+            .animation(.small, value: held == nil).animation(live && held == nil ? .small : nil, value: value)
         }.frame(height: 14)
     }
 }
@@ -699,7 +699,7 @@ struct ControlsPage: View {
                 }
                 HealthRow(monitor: monitor)
                 ForEach(monitor.gadgets.prefix(3)) { GadgetRow(monitor: monitor, g: $0).transition(.opacity) }
-            }.padding(.top, 3)
+            }.padding(.top, 3).animation(.open, value: monitor.gadgets.map(\.id))
         }
     }
     private func row(_ s: String, _ v: Double, tap: @escaping () -> Void = {}, change: @escaping (Double) -> Void) -> some View {
@@ -710,7 +710,7 @@ struct ControlsPage: View {
         }
     }
     private func tile(_ s: String, _ t: String, _ on: Bool = false, _ help: String = "", go: @escaping () -> Void) -> some View {
-        Button(action: go) { Tile(on: on) { HStack(spacing: 9) { Hop(name: s).font(.system(size: 14, weight: .medium)).frame(width: 20); Text(t).font(Letters.face(12.5, .semibold)).lineLimit(1) } }.frame(height: 42) }.buttonStyle(Press()).help(help)
+        Button(action: go) { Tile(on: on) { HStack(spacing: 9) { Hop(name: s).font(.system(size: 14, weight: .medium)).frame(width: 20); Text(t).font(Letters.face(12.5, .semibold)).lineLimit(1).contentTransition(.interpolate) } }.frame(height: 42) }.buttonStyle(Press()).help(help).animation(.small, value: on).animation(.small, value: t)
     }
 }
 
@@ -738,7 +738,7 @@ struct MixerPage: View {
             } else if mixer.apps.isEmpty {
                 Empty(symbol: "speaker.wave.2", title: "Nothing is playing", detail: "Apps show up here as soon as they make a sound.")
             } else {
-                ScrollView { VStack(spacing: 5) { ForEach(mixer.apps) { row($0) } } }.scrollIndicators(.never)
+                ScrollView { VStack(spacing: 5) { ForEach(mixer.apps) { row($0).transition(.opacity) } }.animation(.open, value: mixer.apps.map(\.id)) }.scrollIndicators(.never)
                 if Permission.sound == .unknown { Text("macOS asks once to record sound. That's how one app can be turned down. Nothing is kept.").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1).minimumScaleFactor(0.85) }
             }
         }
@@ -816,7 +816,7 @@ struct CopiesPage: View {
                     Button("Clear") { withAnimation(.small) { copies.clear() } }.buttonStyle(Press()).font(Letters.face(11.5, .semibold)).foregroundStyle(Color.dim)
                 }
                 ScrollView(.horizontal) {
-                    HStack(spacing: 9) { ForEach(copies.list) { card($0) } }
+                    HStack(spacing: 9) { ForEach(copies.list) { card($0).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.open, value: copies.list.map(\.id))
                 }.scrollIndicators(.never)
             }
         }
@@ -862,7 +862,7 @@ struct ShelfPage: View {
             if shelf.files.isEmpty { Empty(symbol: "tray.and.arrow.down", title: dropping ? "Let go to keep it here" : "Drop files here", detail: "Drag them out again wherever you need them.") }
             else {
                 HStack(spacing: 12) {
-                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(shelf.files, id: \.self) { file($0) } }.padding(.horizontal, 10) }.scrollIndicators(.never)
+                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(shelf.files, id: \.self) { file($0).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.open, value: shelf.files).padding(.horizontal, 10) }.scrollIndicators(.never)
                     VStack(spacing: 8) {
                         small("AirDrop", "dot.radiowaves.left.and.right") { shelf.share() }
                         small("Clear", "xmark") { withAnimation(.small) { shelf.clear() } }

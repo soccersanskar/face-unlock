@@ -29,6 +29,18 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "old-${{ matrix.os }}", path: try, retention-days: 3 }
+  # Only looks for mistakes, on whichever machine is free first.
+  check:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'check')
+    strategy: { fail-fast: true, matrix: { os: [macos-15, xcode-27] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$x" ] || export DEVELOPER_DIR=$x
+          bash tools/build.sh compile
   build:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'build')

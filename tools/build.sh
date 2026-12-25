@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build out
 exec > >(tee -a out/log.txt) 2>&1
 if [ "${1:-}" = compile ]; then
-    for e in "" "-D NOAI" "-D NOTCHONLY"; do xcrun swiftc -typecheck $e -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift; done
+    for e in "" "-D NOAI" "-D NOTCHONLY"; do xcrun swiftc -typecheck $e -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift & p="${p:-} $!"; done; for i in $p; do wait $i; done
     exit 0
 fi
 xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock

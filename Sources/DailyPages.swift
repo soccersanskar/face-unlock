@@ -127,7 +127,7 @@ struct CalendarPage: View {
             VStack(spacing: 1) { ForEach(0..<6, id: \.self) { week in HStack(spacing: 2) { ForEach(0..<7, id: \.self) { day in
                     let d = week * 7 + day - first + 1, here = month == 0 && d == c.component(.day, from: today)
                     Text(d > 0 && d <= count ? "\(d)" : "").font(Letters.face(11.5, here ? .bold : .medium)).monospacedDigit().foregroundStyle(here ? .black : .white.opacity(0.85)).frame(width: 24, height: 24).background(Circle().fill(here ? style.tint : .clear)).frame(width: 28)
-            } } } }
+            } } } }.id(month).transition(.blurReplace)
         }
     }
     private func arrow(_ s: String, _ by: Int) -> some View {
