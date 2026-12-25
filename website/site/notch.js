@@ -19,6 +19,7 @@ const P = {
   shot: '<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="3.2"/>',
   text: '<path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5M8.5 9h7M12 9v6.5"/>',
   pick: '<path d="m12.5 7.5 4 4M14 9l2.7-2.7a1.9 1.9 0 0 1 2.7 0l-1.7-1.7a1.9 1.9 0 0 1 1.7 1.7 1.9 1.9 0 0 1 0 2.7L16.5 11.5M13.5 8.5l-8 8L4.5 19.5l3-1 8-8"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>',
   dark: '<path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7z"/>',
   awake: '<path d="M5 10h11v5.5a3.5 3.5 0 0 1-3.5 3.5h-4A3.5 3.5 0 0 1 5 15.5zM16 11.5h1.5a2.25 2.25 0 0 1 0 4.5H16M8.5 4v2.5M12.5 4v2.5"/>',
   mic: '<rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.8"/>',
@@ -86,7 +87,7 @@ function buildDemo(host) {
   const SONGS = [['Paper Boats', 'The Made-Up Band', 242], ['Low Tide', 'The Made-Up Band', 198], ['Window Seat', 'The Made-Up Band', 221]];
   const TILES = [
     ['record', 'Record', 1], ['shot', 'Screenshot', 0, 'Saved'], ['text', 'Copy text', 0, 'Copied'],
-    ['pick', 'Pick color', 0, '#C9CCD1'], ['dark', 'Dark mode', 1], ['awake', 'Stay awake', 1],
+    ['pick', 'Pick color', 0, '#C9CCD1'], ['dark', 'Dark mode', 0, ''], ['awake', 'Stay awake', 1],
     ['mic', 'Mute mic', 1], ['lock', 'Lock', 0, 'Locked'], ['timer', '5 min timer', 0, 'Started']
   ];
   const CLIPS = [['lines', 'Moved to 3:30, same room', 'now'], ['link', 'example.com/paper-boats', '4 min'], ['', '#C9CCD1', '12 min'], ['code', 'npm run build', '1 h']];
@@ -344,9 +345,14 @@ function buildDemo(host) {
       if (k === 'timer') { setMin(5); startTimer(); }
       return tick(b, label, b.dataset.said);
     }
+    // like the app: this button names what it switches to
+    if (k === 'dark') {
+      const dark = stage.classList.toggle('n-dark');
+      $('svg', b).outerHTML = ico(dark ? 'sun' : 'dark');
+      return void (label.textContent = dark ? 'Light mode' : 'Dark mode');
+    }
     const on = b.getAttribute('aria-pressed') !== 'true';
     b.setAttribute('aria-pressed', on);
-    if (k === 'dark') stage.classList.toggle('n-dark', on);
     if (k === 'record') { rec = on ? performance.now() : 0; label.textContent = on ? '0:00' : 'Record'; b.setAttribute('aria-label', 'Record'); loop(); }
   }));
 

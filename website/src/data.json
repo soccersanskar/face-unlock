@@ -242,6 +242,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v1.12",
+        "version": "1.12",
+        "title": "A notch that moves softly",
+        "notes": "- The notch flows to its new place when you choose left, middle or right. On another screen it goes up and comes down there\n- Everything that still jumped now moves: the minute, battery and weather, colors, fonts, size, notch to island, tabs and lists\n- Every button reacts when you point at it and press it\n- The dark mode button knows whether your PC is light or dark and says what it switches to\n- New: **Volume of notifications**, under **Settings > Pop-ups**\n- Nothing is drawn while nothing moves"
+      },
+      {
         "tag": "v1.11",
         "version": "1.11",
         "title": "A new face setup",
