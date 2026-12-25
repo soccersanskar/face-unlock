@@ -7,9 +7,9 @@
 
 | | Windows | Mac |
 | --- | --- | --- |
-| **Everything** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.3/FaceNotch-Mac.dmg)** |
-| **Without AI** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.3/FaceNotch-Mac-NoAI.dmg) |
-| **Only the notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.3/FaceNotch-Mac-NotchOnly.dmg) |
+| **Everything** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.4/FaceNotch-Mac.dmg)** |
+| **Without AI** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.4/FaceNotch-Mac-NoAI.dmg) |
+| **Only the notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.4/FaceNotch-Mac-NotchOnly.dmg) |
 | Needs | Windows 10 or 11, 64-bit (Intel or AMD) | macOS 14 or newer, Apple silicon |
 
 - **Not sure?** Take the first row. The AI parts do nothing until you connect them.
@@ -38,7 +38,7 @@ The app was called Face Unlock before, so two of the Windows files still have th
 | Pictures of who tried to get in (not in *Only the notch*) | ✓ | ✓ |
 | Weather, fonts, own colors, size and see-through | ✓ | ✓ |
 | Looks for new versions by itself | ✓ | ✓ |
-| Search, calendar, notes, reminders, lyrics | ✓ | Coming next |
+| Search, calendar, notes, reminders, lyrics | ✓ | ✓ |
 | Claude Code status and requests, Claude limits, Codex, Ask Claude (not in *Without AI*) | ✓ | ✓ |
 
 On a Mac, the volume of each app needs macOS 14.4. Ask Claude needs your own API key, which is paid per question.
@@ -74,7 +74,7 @@ If you connected Claude Code, switch that off in FaceNotch before you delete the
 
 **Treat it as a convenience.** It is clearly weaker than Windows Hello or Apple's Face ID.
 
-- A normal webcam can't sense depth, so a good photo or video of you can fool it. In the developer's own hands-on test with photos, a phone screen and videos, 5 of 56 fakes got in. In a recorded test of the Windows version, with 34 clips of photos and screens held up to a camera, 9 got in. The check was tuned on those same clips, so expect it to do worse on others. The Mac version still has the older check, which let 15 of them in.
+- A normal webcam can't sense depth, so a good photo or video of you can fool it. In the developer's own hands-on test with photos, a phone screen and videos, 5 of 56 fakes got in. In a recorded test of the Windows version, with 34 clips of photos and screens held up to a camera, 9 got in. The check was tuned on those same clips, so expect it to do worse on others. The Mac version uses the same models, but hasn't been measured on a Mac.
 - **A life-size paper print or mask of your face gets in almost every time.**
 - Your face is kept as numbers on your computer only.
 - The app keeps an encrypted copy of your password, because it needs it to unlock. On Windows, an administrator of the PC could recover it.
