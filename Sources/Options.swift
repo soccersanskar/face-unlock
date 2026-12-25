@@ -126,6 +126,7 @@ struct SettingsPage: View {
             if on { state.stay(30); Permission.askForSound { ok in state.changed(); if !ok { Modes.shared.style.realBars = false; Permission.openSettings(); state.did("Allow it under Screen & System Audio Recording", bad: true) } } }
         }
         toggle("Own bubble for a second thing", style(\.split))
+        toggle("Slim strip over maximized windows", style(\.strip))
         toggle("Line that follows the song", style(\.songLine))
     }
     private static let places: [(Int, String)] = [(0, "Nothing"), (1, "Clock"), (2, "Date"), (3, "Battery"), (4, "Weather")] + (Edition.ai ? [(5, "Claude limit")] : []) + [(7, "Next meeting")]

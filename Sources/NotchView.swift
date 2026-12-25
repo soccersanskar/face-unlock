@@ -55,10 +55,15 @@ struct NotchView: View {
     @ObservedObject var updates = Updates.shared
 
     var body: some View {
-        let right = state.flowsRight
+        let right = state.flowsRight, out = state.awayRight
         // Each edge has a spring of its own. The one in front leaves first, and the other follows.
         Edge(at: state.goal) { l in
-            Edge(at: state.goal) { r in notch(l, r) }.animation(right ? .front : .back, value: state.goal)
+            Edge(at: state.goal) { r in
+                // The same two edges on the way to another screen.
+                Edge(at: state.away) { a in
+                    Edge(at: state.away) { b in notch(l * state.reach + a, r * state.reach + b) }.animation(out ? .front : .back, value: state.away)
+                }.animation(out ? .back : .front, value: state.away)
+            }.animation(right ? .front : .back, value: state.goal)
         }.animation(right ? .back : .front, value: state.goal)
     }
     /// Between two edges that are on their way: 0 is the middle, -1 the left, 1 the right.
@@ -69,8 +74,9 @@ struct NotchView: View {
         var body: some View { content(at) }
     }
 
+    /// Its left and right edge are this far from where they are in the middle.
     private func notch(_ l: CGFloat, _ r: CGFloat) -> some View {
-        let reach = state.reach, apart = abs(r - l) * reach, z = state.size, card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
+        let apart = abs(r - l), z = state.size, card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
         let shape = NotchShape(top: top, bottom: (state.isOpen ? 34 * state.scale : big ? 36 : card ? 24 : min(island ? 16 : 12, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
         return ZStack(alignment: .top) {
             shape.fill(ground(z))
@@ -89,7 +95,7 @@ struct NotchView: View {
                 .fixedSize().alignmentGuide(.leading) { $0[.trailing] }.offset(x: top - 4 - apart / 2, y: island ? 0 : 3)
         }
         .opacity(z.height < 1 ? 0 : 1)
-        .padding(.top, island ? 5 : 0).offset(x: (l + r) / 2 * reach)
+        .padding(.top, island ? 5 : 0).offset(x: (l + r) / 2, y: state.up && !state.locked ? -z.height - 40 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.open, value: state.sign).animation(.open, value: state.second).animation(.open, value: state.light)
         .animation(.open, value: state.search.found.count).animation(.open, value: state.reminders.list.count)
@@ -285,9 +291,9 @@ struct ClosedView: View {
         }.padding(.horizontal, 20).frame(height: 54).padding(.top, state.place.real ? state.place.height - 4 : 6)
     }
     private var gap: some View { Color.clear.frame(width: state.place.real ? state.place.width : 12, height: 1) }
-    /// Both sides of what's shown, with the camera between them, or at the end when the notch grows to one side.
+    /// Both sides of what's shown, with the camera between them.
     private func around<L: View, R: View>(_ l: L, _ r: R) -> some View {
-        HStack(spacing: 0) { if state.from == 2 { gap }; l; if state.from == 0 { gap }; r; if state.from == 1 { gap } }
+        HStack(spacing: 0) { l; gap; r }
     }
 }
 
@@ -450,7 +456,7 @@ struct OpenView: View {
 
     private var camera: some View { Color.clear.frame(width: state.inner.width, height: 1) }
     var body: some View {
-        let real = state.place.real, from = state.from, split = real && from == 0, tabs = state.tabs, first = split ? min(NotchState.beside, tabs.count) : tabs.count, rest = tabs.dropFirst(first)
+        let real = state.place.real, split = real, tabs = state.tabs, first = split ? min(NotchState.beside, tabs.count) : tabs.count, rest = tabs.dropFirst(first)
         // How wide the row beside the camera is, and how many tabs share it with the gear.
         let room = split ? state.side : 2 * state.side, sharing = CGFloat((split ? rest.count : tabs.count) + 1)
         let named = over ?? state.named, recorded = Letters.wide("88:88", 11.5, .semibold) + 5, news = Letters.wide("Update", 11.5, .semibold) + 4
@@ -465,7 +471,6 @@ struct OpenView: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 // Both sides have a fixed width, so whatever is on them, neither can push the other behind the camera.
-                if from == 2 { camera }
                 HStack(spacing: 0) { ForEach(tabs.prefix(covers && !split ? NotchState.beside : first)) { tab($0) }; Spacer(minLength: 0) }.frame(width: split ? state.side : nil)
                 if split { camera }
                 HStack(spacing: 0) {
@@ -495,7 +500,6 @@ struct OpenView: View {
                 else { Button { if page == .settings { state.go(.home) } else { state.settings(state.part) } } label: { Image(systemName: "gearshape").font(.system(size: 12.5, weight: .medium)).foregroundStyle(page == .settings ? .white : Color.dim).frame(width: 29, height: 24).background { if page == .settings { Capsule().fill(.white.opacity(0.16)).matchedGeometryEffect(id: "tab", in: space) } } }
                     .buttonStyle(Press()).help("Settings") }
                 }.frame(width: split ? state.side : nil)
-                if from == 1 { camera }
             }
             .padding(.horizontal, 16).frame(height: max(30, state.inner.height)).padding(.top, 2)
             Group {

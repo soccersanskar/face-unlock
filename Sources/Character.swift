@@ -10,8 +10,10 @@ extension Animation {
     static var back: Animation? { flow(9.5) }
     private static func flow(_ pull: Double) -> Animation? {
         let w = pull / (motion == 0 ? 0.75 : motion == 2 ? 0.5 : 0.6)
-        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !Glide.always ? nil : .spring(Spring(mass: 1, stiffness: w * w, damping: 2 * w))
+        return !flows ? nil : .spring(Spring(mass: 1, stiffness: w * w, damping: 2 * w))
     }
+    /// With reduced motion in macOS' settings nothing travels across the screen.
+    static var flows: Bool { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || Glide.always }
     /// Calm, normal or lively.
     static var motion = 1
 }

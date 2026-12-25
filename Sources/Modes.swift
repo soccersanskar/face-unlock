@@ -8,7 +8,7 @@ struct Style: Codable, Equatable {
     /// What stands at the left, in the middle and at the right. The middle one goes to the right of a real notch.
     var left = 2, middle = 1, right = 3
     /// Music comes first: while it plays, the time leaves too, unless someone wants to keep it.
-    var songTitle = true, songLine = true, keepTime = false, realBars = false
+    var songTitle = true, songLine = true, keepTime = false, realBars = false, strip = false
     var split = true, sensors = true, gadgetSign = true, progress = true
     var copies = true, shelf = true, timer = true, songPop = true, powerPop = true
     var claude = true, calendar = true, note = true, search = true
@@ -56,7 +56,7 @@ extension Style {
         // It was only on or off before.
         if let n = try? c.decodeIfPresent(Int.self, forKey: .seconds) { seconds = n } else if (try? c.decodeIfPresent(Bool.self, forKey: .seconds)) == true { seconds = 1 }
         try get(.clockColour, &clockColour)
-        try get(.left, &left); try get(.middle, &middle); try get(.right, &right); try get(.songTitle, &songTitle); try get(.songLine, &songLine); try get(.keepTime, &keepTime); try get(.realBars, &realBars)
+        try get(.left, &left); try get(.middle, &middle); try get(.right, &right); try get(.songTitle, &songTitle); try get(.songLine, &songLine); try get(.keepTime, &keepTime); try get(.strip, &strip); try get(.realBars, &realBars)
         try get(.split, &split); try get(.sensors, &sensors); try get(.gadgetSign, &gadgetSign); try get(.progress, &progress); try get(.calendar, &calendar); try get(.note, &note); try get(.search, &search)
         try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.alerts, &alerts); try get(.onlyClaude, &onlyClaude); try get(.alertText, &alertText); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
         try get(.breaks, &breaks); try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
