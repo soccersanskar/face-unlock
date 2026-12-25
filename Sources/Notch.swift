@@ -191,7 +191,7 @@ final class NotchState: ObservableObject {
         watch = twin?.watch ?? Watch()
         Letters.current = style.font; Animation.motion = style.motion
         // What these know changes the size of the notch.
-        let parts: [ObservableObjectPublisher] = [lapse.objectWillChange, reminders.objectWillChange, search.objectWillChange, watch.objectWillChange, Agenda.shared.objectWillChange, Lyrics.shared.objectWillChange, Sender.shared.objectWillChange, DiscordCall.shared.resized]
+        let parts: [ObservableObjectPublisher] = [lapse.objectWillChange, reminders.objectWillChange, search.objectWillChange, watch.objectWillChange, Agenda.shared.objectWillChange, Lyrics.shared.objectWillChange, Sender.shared.objectWillChange, DiscordCall.shared.resized, DeskKeeper.shared.resized]
         for p in parts { p.sink { [weak self] in self?.objectWillChange.send() }.store(in: &ears) }
     }
     private var ears: Set<AnyCancellable> = []
@@ -449,7 +449,7 @@ final class NotchState: ObservableObject {
             case .weather: body = Weather.shared.now == nil ? 168 : 238
             case .mixer: body = 236
             case .discord: body = DiscordPage.height(DiscordCall.shared)
-            case .desktop: body = DesktopPage.height(deskPart)
+            case .desktop: body = DesktopPage.height(deskPart, DeskKeeper.shared.screens)
             case .tray, .copies: body = 220
             case .shelf: body = Sender.shared.on ? 246 : 204
             case .timer: body = timerPart == 2 ? 30 + 36 + 9 + 38 + 26 + 4 + RemindersPart.height(reminders.list.count) : 186

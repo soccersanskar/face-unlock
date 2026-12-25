@@ -48,7 +48,8 @@ final class Wallpaper: ObservableObject {
     }
     func drawNow() { for s in Scenery.all { small[s.name] = s.small() } }
 
-    private static func id(_ s: NSScreen) -> String { "\((s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.intValue ?? 0)" }
+    static func number(_ s: NSScreen) -> CGDirectDisplayID? { (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value }
+    private static func id(_ s: NSScreen) -> String { "\(number(s) ?? 0)" }
     private static func ours(_ u: URL?) -> Bool { u?.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path) == true }
     /// What was there before ours.
     private func note() {
@@ -169,7 +170,7 @@ struct DesktopPage: View {
     @ObservedObject var paper = Wallpaper.shared
     @Environment(\.style) private var style
     var back: () -> Void
-    static func height(_ part: Int) -> CGFloat { part == 0 ? 252 : 284 }
+    static func height(_ part: Int, _ screens: Int) -> CGFloat { part == 0 ? 252 + (screens > 1 ? 38 : 0) : 284 }
     private var desk: Desk { keeper.desk }
 
     var body: some View {
@@ -179,7 +180,7 @@ struct DesktopPage: View {
                 Spacer(minLength: 0)
                 if !style.desktop { Button(action: back) { Text("Done").font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).padding(.horizontal, 6).frame(height: 26) }.buttonStyle(Press()) }
             }.frame(height: 26)
-            Group { if state.deskPart == 0 { clock } else { pictures } }.frame(height: state.deskPart == 0 ? 182 : 214).transition(.blurReplace)
+            Group { if state.deskPart == 0 { clock } else { pictures } }.frame(height: state.deskPart == 0 ? (keeper.screens > 1 ? 220 : 182) : 214).transition(.blurReplace)
         }.onAppear { paper.draw() }
     }
 
@@ -198,6 +199,14 @@ struct DesktopPage: View {
                     Spacer(minLength: 0)
                     if desk.on { Chip(keeper.moving ? "Done" : "Move it", keeper.moving ? "checkmark" : "arrow.up.and.down.and.arrow.left.and.right", on: keeper.moving) { keeper.move(!keeper.moving) }.transition(.blurReplace) }
                 }.frame(height: 30)
+                if keeper.screens > 1 {
+                    let n = keeper.screens
+                    HStack(spacing: 8) {
+                        Text("Screen").font(Letters.face(12)).foregroundStyle(Color.dim).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Segments(list: Desk.places(n), value: Binding(get: { desk.screen == 0 ? n : desk.shown(n).lowerBound }, set: { v in keeper.change { $0.screen = v == n ? 0 : v + 1 } }))
+                    }.frame(height: 30).transition(.blurReplace)
+                }
                 Parts(names: Desk.kinds, at: desk.kind) { v in keeper.change { $0.kind = v } }.padding(.leading, -11).frame(height: 30)
                 HStack(spacing: 0) {
                     ForEach(0...Desk.tints.count, id: \.self) { i in

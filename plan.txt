@@ -1,3 +1,2 @@
-jobs=old
+jobs=check build
 run=0
-tag=mac-v3.0

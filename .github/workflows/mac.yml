@@ -48,7 +48,7 @@ jobs:
     # On two machines, because the waiting line for one of them can be long.
     strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - run: x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$x" ] || echo "DEVELOPER_DIR=$x" >> "$GITHUB_ENV"
@@ -101,6 +101,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with: { name: "${{ matrix.os == 'macos-26' && 'out' || 'out-15' }}", path: out, retention-days: 7 }
+      - name: The clock on two screens
+        if: success()
+        continue-on-error: true
+        timeout-minutes: 14
+        run: bash tools/clocks.sh
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with: { name: "${{ matrix.os == 'macos-26' && 'clocks' || 'clocks-15' }}", path: out/clocks, retention-days: 7 }
       - name: Lock this machine and unlock it again
         if: success()
         continue-on-error: true
