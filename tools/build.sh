@@ -41,7 +41,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Models" "$app/Contents/F
 cp build/faceunlock "$app/Contents/MacOS/FaceNotch"
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/scene/*.jpg "$app/Contents/Resources/"
-cp Resources/Credits.txt build/adapter/mediaremote-adapter.pl "$app/Contents/Resources/"
+cp Resources/Credits.txt Resources/Apache-2.0.txt build/adapter/mediaremote-adapter.pl "$app/Contents/Resources/"
 [ -f build/fonts/Pixel-Bold.ttf ] || { python3 -m pip install -q fonttools==4.60.1; python3 tools/fonts.py build/fonts; }
 cp -R build/fonts "$app/Contents/Resources/fonts"
 # What Google knows the app by. Without it, the calendar page offers the calendar's address only.
@@ -63,7 +63,7 @@ only="build/only/FaceNotch.app"
 rm -rf build/only; mkdir -p build/only
 ditto "$app" "$only"
 cp build/faceunlock-only "$only/Contents/MacOS/FaceNotch"
-rm -r "$only/Contents/Resources/Models"
+rm -r "$only/Contents/Resources/Models" "$only/Contents/Resources/Apache-2.0.txt"
 plutil -replace NSCameraUsageDescription -string "FaceNotch shows you in the mirror. Pictures never leave this Mac." "$only/Contents/Info.plist"
 sed -i '' -E '/^(YuNet |SFace |MiniFASNet|face-antispoof|The Apache 2|The models were|YuNet,|Glance,)/d' "$only/Contents/Resources/Credits.txt"
 # The same without AI

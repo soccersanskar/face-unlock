@@ -496,7 +496,7 @@ struct OpenView: View {
                             Image(systemName: "arrow.down.circle.fill").font(.system(size: 13, weight: .medium))
                             if page == .home, free >= 31 + news { Text("Update").font(Letters.face(11.5, .semibold)).fixedSize() }
                         }.foregroundStyle(state.style.tint).padding(.horizontal, 7).frame(height: 24)
-                    }.buttonStyle(Press()).help("Version \(updates.found?.version ?? "") is here")
+                    }.buttonStyle(Press()).help("FaceNotch \(updates.found?.version ?? "") is out")
                 }
                 // What went wrong needs words, a tick doesn't.
                 if let m = state.mark, m.bad || m.says { Glide(text: m.words, size: 12).frame(width: min(spare, Glide.width(m.words, 12, .semibold) + 1)).transition(.opacity) }

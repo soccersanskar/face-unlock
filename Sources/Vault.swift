@@ -219,6 +219,8 @@ enum Prefs {
     static var codex: Bool { get { d.bool(forKey: "codex") } set { d.set(newValue, forKey: "codex") } }
     static var doneSound: Bool { get { d.bool(forKey: "doneSound") } set { d.set(newValue, forKey: "doneSound") } }
     static var updates: Bool { get { d.bool(forKey: "updates") } set { d.set(newValue, forKey: "updates") } }
+    /// When a newer version last came up by itself in the edition without a notch.
+    static var offered: Date { get { d.object(forKey: "offered") as? Date ?? .distantPast } set { d.set(newValue, forKey: "offered") } }
     /// How loud the sounds of the notch are, in percent.
     static var loud: Int { get { d.integer(forKey: "loud") } set { d.set(newValue, forKey: "loud") } }
     static var tone: Int { get { d.integer(forKey: "tone") } set { d.set(newValue, forKey: "tone") } }

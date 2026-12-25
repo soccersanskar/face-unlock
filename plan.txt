@@ -1,2 +1,2 @@
-jobs=swap
+jobs=check
 run=0

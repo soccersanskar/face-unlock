@@ -456,6 +456,7 @@ enum SelfTest {
 
         google()
 
+        check(Updates.wait(0) == 10800 && Updates.wait(1) == 20 && Updates.wait(5) == 20 && Updates.wait(6) == 1800, "looks for a new version every three hours")
         let sung = Lyrics.parse("[00:12.50]One\n[00:15.00][01:15.00]Two\nno time")
         check(sung.map(\.at) == [12.5, 15, 75] && sung.map(\.words) == ["One", "Two", "Two"] && Lyrics.now(sung, 16) == 1, "reads lyrics")
         check(Lyrics.clean("Band - Song (Official Video)", "BandVEVO") == ("Song", "Band"), "cleans titles from video sites")

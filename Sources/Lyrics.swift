@@ -45,7 +45,7 @@ final class Lyrics: ObservableObject {
             c.queryItems = [URLQueryItem(name: "track_name", value: t), URLQueryItem(name: "artist_name", value: a)] + more
             // A plus would be read as a space there.
             c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
-            var r = URLRequest(url: c.url!); r.timeoutInterval = 15; r.setValue("FaceNotch/" + Updates.mine, forHTTPHeaderField: "User-Agent")
+            var r = URLRequest(url: c.url!); r.timeoutInterval = 15; r.setValue(Updates.name, forHTTPHeaderField: "User-Agent")
             guard let (d, h) = try? await URLSession.shared.data(for: r) else { return nil }
             return ((h as? HTTPURLResponse)?.statusCode ?? 0, d)
         }

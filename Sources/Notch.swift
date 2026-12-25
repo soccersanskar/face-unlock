@@ -831,9 +831,11 @@ final class NotchController {
     private final class Leaver: NSPanel { override var canBecomeKey: Bool { true } }
 
     /// Shows that there's a newer version, as soon as nobody is in the middle of something. After a while without an answer it goes away, like after Later.
-    func offer() {
+    /// By itself it never comes up over a full-screen app.
+    func offer(asked: Bool = false) {
         guard Updates.shared.found != nil else { return }
-        if state.locked || state.isOpen || state.taping || state.pop != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.offer() }; return }
+        if !asked, NSApp.currentSystemPresentationOptions.contains(.fullScreen) { DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.offer() }; return }
+        if state.locked || state.isOpen || state.taping || state.pop != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in self?.offer(asked: asked) }; return }
         withAnimation(.open) { state.page = .update }
         open(); offered = Date().addingTimeInterval(20)
     }

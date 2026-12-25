@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import Security
 import SwiftUI
@@ -41,6 +42,8 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
     private static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("FaceNotch update")
 
     static var mine: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
+    /// How the app introduces itself to the services it asks.
+    static let name = "FaceNotch/\(mine) (+https://soccersanskar.github.io/face-unlock/)"
     #if NOTCHONLY && NOAI
     static let edition = "bare", file = "FaceNotch-Mac-NotchOnly-NoAI.dmg"
     #elseif NOTCHONLY
@@ -54,10 +57,27 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
     #endif
 
     func start() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in if Prefs.updates { self?.look() } }
-        timer = Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in if Prefs.updates { self?.look() } }
-        timer?.tolerance = 600
+        next = Date().addingTimeInterval(5)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.tick() }
+        // By the clock on the wall, so the hours a Mac slept count too.
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.tick() }
+        timer?.tolerance = 30
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 15) { self?.tick() } }
     }
+    private var next = Date.distantFuture, missed = 0
+    private func tick() {
+        guard Prefs.updates, Date() >= next else { return }
+        next = Date().addingTimeInterval(60)
+        look { [weak self] ok in
+            guard let self else { return }
+            self.missed = ok ? 0 : self.missed + 1
+            let wait = Self.wait(self.missed)
+            self.next = Date().addingTimeInterval(wait)
+            if wait < 60 { DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.5) { [weak self] in self?.tick() } }
+        }
+    }
+    /// Every three hours. When GitHub can't be reached, a few times shortly after, then every half hour.
+    static func wait(_ missed: Int) -> Double { missed == 0 ? 3 * 3600 : missed <= 5 ? 20 : 1800 }
 
     /// Asks GitHub. Calls back with whether that worked.
     func look(then: @escaping (Bool) -> Void = { _ in }) {
@@ -171,7 +191,7 @@ struct UpdatePage: View {
                 .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
                 .overlay { LivingEyes().frame(width: 52, height: 52) }.frame(width: 58, height: 58)
             VStack(alignment: .leading, spacing: 4) {
-                Text(u.found.map { "FaceNotch \($0.version) is here" } ?? "You have the newest version").font(.system(size: 17, weight: .semibold))
+                Text(u.found.map { "FaceNotch \($0.version) is out" } ?? "You have the newest version").font(.system(size: 17, weight: .semibold))
                 if let n = u.found?.notes, !n.isEmpty { ForEach(n, id: \.self) { Text($0).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1) } }
                 else { Text("You have \(Updates.mine).").font(.system(size: 12)).foregroundStyle(Color.dim) }
                 Spacer(minLength: 0)
@@ -182,7 +202,7 @@ struct UpdatePage: View {
                     } else if u.found != nil {
                         Text(u.trouble ?? "It restarts by itself.").font(.system(size: 11.5)).foregroundStyle(u.trouble == nil ? Color.dim : .orange).lineLimit(1)
                         Spacer(minLength: 0)
-                        pill("Later", false, later); pill(u.trouble == nil ? "Update now" : "Try again", true) { u.go() }
+                        pill("Later", false, later); pill(u.trouble == nil ? "Update" : "Try again", true) { u.go() }
                     }
                 }.frame(height: 30)
             }

@@ -160,7 +160,7 @@ final class Weather: ObservableObject {
     private var timer: Timer?, tried = Date.distantPast, turn = 0
     private static let web: URLSession = {
         let c = URLSessionConfiguration.ephemeral
-        c.timeoutIntervalForRequest = 10; c.httpAdditionalHeaders = ["User-Agent": "FaceNotch/" + (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1")]
+        c.timeoutIntervalForRequest = 10; c.httpAdditionalHeaders = ["User-Agent": Updates.name]
         return URLSession(configuration: c)
     }()
 
@@ -207,7 +207,20 @@ final class Weather: ObservableObject {
         let place = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), s.lat), other = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), s.lon)
         if let d = await get("https://api.open-meteo.com/v1/forecast?latitude=\(place)&longitude=\(other)&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=6&timeformat=unixtime&timezone=auto"), let f = Forecast.first(d) { return f }
         // When the first service is down or has had enough questions, the second one tells.
-        return await get("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=\(place)&lon=\(other)").flatMap { Forecast.second($0, zone: s.time) }
+        return await norway("https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=\(place)&lon=\(other)").flatMap { Forecast.second($0, zone: s.time) }
+    }
+    /// They ask to keep an answer for as long as it's good, and then only to ask whether there's a newer one.
+    @MainActor private static var last: (from: String, answer: Data, till: Date, dated: String?)?
+    @MainActor private static func norway(_ u: String) async -> Data? {
+        let old = last?.from == u ? last : nil
+        if let old, old.till > Date() { return old.answer }
+        var r = URLRequest(url: URL(string: u)!); r.cachePolicy = .reloadIgnoringLocalCacheData
+        if let d = old?.dated { r.setValue(d, forHTTPHeaderField: "If-Modified-Since") }
+        guard let (d, a) = try? await web.data(for: r), let h = a as? HTTPURLResponse, h.statusCode == 200 || h.statusCode == 304 && old != nil else { return nil }
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        let till = h.value(forHTTPHeaderField: "Expires").flatMap { f.date(from: $0) } ?? Date().addingTimeInterval(1800)
+        last = (u, h.statusCode == 304 ? old!.answer : d, till, h.value(forHTTPHeaderField: "Last-Modified") ?? old?.dated)
+        return last?.answer
     }
 
     /// Looks up a town that was typed. Calls back with what went wrong, or nil.

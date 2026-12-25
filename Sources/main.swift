@@ -43,7 +43,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if let s = self { s.notch.show(s.unlocker.look) } }
         }
         if Edition.face { unlocker.start() }
-        Updates.shared.offer = { [weak self] in if Edition.notch { self?.notch.offer() } else if !Typist.isLocked { self?.open() } }
+        Updates.shared.offer = { [weak self] in if Edition.notch { self?.notch.offer() } else { self?.offerWindow() } }
         Updates.shared.failed = { [weak self] w in if Edition.notch { self?.notch.failed(w) } }
         Updates.shared.start()
         let before = Lesson.before(Updates.mine, known: Prefs.known, used: Prefs.setUp && (Prefs.toured || !Edition.notch))
@@ -183,9 +183,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         let s = SMAppService.mainApp
         do { if s.status == .enabled { try s.unregister() } else { try s.register() } } catch { SMAppService.openSystemSettingsLoginItems() }
     }
+    /// Without a notch, the window shows it: at most once a day, and never over a full-screen app or the lock screen.
+    private func offerWindow() {
+        guard Updates.shared.found != nil, Date().timeIntervalSince(Prefs.offered) > 86_400 else { return }
+        if Typist.isLocked || NSApp.currentSystemPresentationOptions.contains(.fullScreen) { DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.offerWindow() }; return }
+        Prefs.offered = Date(); open()
+    }
     @objc private func update() {
         let u = Updates.shared
-        if u.found != nil { if Edition.notch { notch.offer() } else { open() }; u.go(); return }
+        if u.found != nil { if Edition.notch { notch.offer(asked: true) } else { open() }; u.go(); return }
         u.look { [weak self] ok in
             guard let self, !ok || u.found == nil else { return }
             let t = ok ? "You have the newest version" : "Can't reach GitHub"
