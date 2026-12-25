@@ -123,7 +123,8 @@ window.FaceNotchGuide = {
         old.forEach(o => { o.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, delay: same ? 120 : 0, fill: 'forwards' }).onfinish = () => o.remove(); });
       }
       const more = all[at].scene.length > b + 1, img = layer.querySelector('img[class]');
-      const go = () => {
+      const mine = at, go = () => {
+        if (at !== mine) return; // the picture came after the next step was opened
         if (still.matches) { const p = place(b); cursor.classList.remove('on'); ring.classList.toggle('on', !!p); if (more) later(2600, () => beat(b + 1)); return; }
         later(700, () => {
           const p = place(b); cursor.classList.toggle('on', !!p);

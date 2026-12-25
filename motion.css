@@ -1,7 +1,6 @@
 /* Scroll animations. motion.js adds .m-on only when it runs and motion is welcome, so without it everything is simply there. */
 @view-transition{navigation:auto}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.28s}
-.nav{view-transition-name:nav}
 @media(prefers-reduced-motion:no-preference){
 .m-on .m{opacity:0;transform:translateY(36px);transition:opacity .8s var(--ease) var(--d,0s),transform 1s var(--ease) var(--d,0s)}
 .m-on .m.m-big{transform:translateY(56px) scale(.955)}

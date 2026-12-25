@@ -1,0 +1,94 @@
+/* The notch at the top of every page. It is the menu, and moves like the one in the app.
+   Without scripts it is a plain bar with every link in it. */
+:root{--spring:cubic-bezier(.22,1,.36,1)}
+@supports (transition-timing-function:linear(0,1)){:root{--spring:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017 20.5%,1.049 24.7%,1.054 28.5%,1.013 45%,1.003 58%,1)}}
+.isle{--wide:min(780px,100vw - 48px);--w:var(--wide);--h:60px;--r:24px;--ear:14px;position:fixed;z-index:20;top:0;left:50%;width:var(--w);height:var(--h);transform:translateX(-50%);color:#fff;font-size:15px;line-height:1.4;view-transition-name:nav;-webkit-tap-highlight-color:transparent}
+.isle::before,.isle::after{content:"";position:absolute;top:0;width:var(--ear);height:var(--ear);right:calc(100% - .5px);background:radial-gradient(circle at 0 100%,#0000 calc(var(--ear) - .7px),#000 var(--ear))}
+.isle::after{right:auto;left:calc(100% - .5px);transform:scaleX(-1)}
+.i-body{position:absolute;inset:0;overflow:clip;background:#000;border-radius:0 0 var(--r) var(--r);box-shadow:0 18px 44px -14px #0007,0 2px 10px #0003,inset 0 -1px 0 #ffffff29}
+.isle a{text-decoration:none}
+.i-bar{position:absolute;inset:0 0 auto;height:60px;display:flex;align-items:center;justify-content:space-between;padding:0 9px 0 18px;transition:height .5s var(--ease)}
+.i-brand{display:flex;align-items:center;gap:9px;font-weight:600;min-height:44px;letter-spacing:-.01em}
+.i-brand img{border-radius:7px}
+.i-links{position:absolute;left:50%;top:0;height:60px;transform:translateX(-50%);display:flex;align-items:center;list-style:none;margin:0;padding:0}
+.i-links a{display:block;padding:0 14px;line-height:44px;border-radius:22px;color:#c9ccd1;white-space:nowrap;transition:color .2s,background .2s}
+.i-links a:is(:hover,.on){color:#fff;background:#ffffff1c}
+.i-links a[aria-current]{color:#fff;font-weight:600}
+.i-get{display:block;background:#fff;color:#000;font-weight:600;padding:0 18px;line-height:42px;border-radius:21px;transition:background .2s,transform .2s var(--ease),line-height .5s var(--ease)}
+.i-get:hover{background:var(--silver)}.i-get:active{transform:scale(.96)}
+.i-end{display:flex;align-items:center;gap:4px}
+.burger{display:none;width:44px;height:44px;place-items:center}
+.burger span,.burger span::before{display:block;width:18px;height:2px;background:#fff;border-radius:2px;transition:transform .3s var(--ease)}.burger span{transform:translateY(-3px)}.burger span::before{content:"";transform:translateY(7px)}
+.burger[aria-expanded=true] span{transform:rotate(45deg)}.burger[aria-expanded=true] span::before{transform:rotate(-90deg)}
+.isle :focus-visible{outline-offset:-3px;border-radius:22px}
+
+/* a small live thing in the closed notch, like in the app */
+.i-live{position:absolute;right:122px;top:0;height:48px;display:flex;align-items:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.i-live>span{position:absolute;right:0;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;white-space:nowrap;opacity:0;transform:scale(.6);filter:blur(4px);transition:opacity .25s,transform .5s var(--spring),filter .25s}
+.i-live>.on{opacity:1;transform:none;filter:none}
+.i-live svg{width:20px;height:20px;display:block}
+.i-live [data-k=ai]{color:var(--blue)}.i-live [data-k=ai] svg{animation:i-turn 7s linear infinite}
+.i-live [data-k=copied] svg{color:var(--green)}
+.i-live [data-k=record] i{width:9px;height:9px;border-radius:50%;background:var(--red);animation:i-blink 1.6s ease-in-out infinite}
+.i-live [data-k=record] b{font-weight:600;font-variant-numeric:tabular-nums}
+.i-cover{width:24px;height:24px;border-radius:7px;background:radial-gradient(circle at 62% 38%,#ffffffd6 24%,#0000 26%),linear-gradient(135deg,#ff5f45,#3a28a8)}
+.i-bars{display:flex;gap:2.5px;align-items:center;height:14px;color:#ff8a73}.i-bars i{width:2.5px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.3);animation:i-bar .7s ease-in-out infinite alternate}
+.i-bars i:nth-child(2){animation-duration:.52s;animation-delay:-.4s}.i-bars i:nth-child(3){animation-duration:.61s;animation-delay:-.2s}
+.isle:not([data-state=small]) .i-live *{animation-play-state:paused}
+@keyframes i-bar{to{transform:scaleY(1)}}@keyframes i-turn{to{transform:rotate(1turn)}}@keyframes i-blink{50%{opacity:.3}}
+
+/* what opens under the bar */
+.i-panel{display:none}
+.js .i-panel{display:block;position:absolute;top:60px;left:50%;width:var(--wide);transform:translate(-50%,-10px) scale(.97);transform-origin:50% 0;padding:10px 18px 20px;opacity:0;visibility:hidden;filter:blur(6px);transition:opacity .16s,filter .16s,transform .3s ease,visibility 0s .16s}
+.js .i-panel.on{opacity:1;visibility:visible;filter:none;transform:translate(-50%,0);transition:opacity .3s .1s,filter .3s .1s,transform .6s .04s var(--spring),visibility 0s}
+.i-grid{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
+.i-card{display:flex;flex-direction:column;border-radius:18px;background:#1c1c1e;padding:16px 18px;min-height:112px;color:#a1a1a8;transition:background .2s}
+.i-card:hover{background:#2a2a2d}
+.i-card b{color:#fff;font-size:17px;font-weight:600;letter-spacing:-.01em;margin-bottom:2px}
+.i-card svg{width:24px;height:24px;color:#fff;margin-bottom:12px}
+.i-card strong{color:#fff;font-size:44px;line-height:1;letter-spacing:-.05em;font-weight:600;margin-bottom:8px}
+.i-foot{display:flex;flex-wrap:wrap;gap:0 22px;margin:8px 4px -8px}.i-foot a{line-height:44px;color:#c9ccd1;font-weight:500}.i-foot a:hover{color:#fff}
+#i-download .i-card{min-height:132px;background:#1c1c1e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v10m-4.5-4.5L12 15l4.500-4.500M6 19h12'/%3E%3C/svg%3E") right 18px top 18px/24px no-repeat;justify-content:flex-end}
+#i-download .i-card:hover{background-color:#2a2a2d}#i-download .i-card b{font-size:24px;letter-spacing:-.025em}
+#i-download .i-card:not(.ghost){background-color:#fff;color:#43454c;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v10m-4.5-4.5L12 15l4.500-4.500M6 19h12'/%3E%3C/svg%3E")}#i-download .i-card:not(.ghost) b{color:#000}#i-download .i-card:not(.ghost):hover{background-color:var(--silver)}
+
+/* the unlock at the start of the home page */
+.i-scan{position:absolute;left:50%;top:0;width:210px;height:210px;transform:translateX(-50%) scale(.8);opacity:0;visibility:hidden;transition:opacity .2s,transform .5s var(--spring),visibility 0s .2s;pointer-events:none}
+.i-scan svg{position:absolute;inset:0;width:100%;height:100%}
+.i-ring path{stroke:#fff;stroke-width:1.700;stroke-linecap:round;opacity:.22}
+.i-tick{color:#fff;opacity:0}
+.isle[data-state=scan]{--w:236px;--h:216px;--r:44px}
+.isle[data-state=scan] .i-scan{opacity:1;visibility:visible;transform:translateX(-50%);transition:opacity .3s .15s,transform .6s .1s var(--spring)}
+.isle[data-state=scan] :is(.i-bar,.i-links){opacity:0;pointer-events:none}
+.isle[data-state=scan] .i-ring path{animation:i-lit .5s calc(.35s + var(--i)*1.15s) both}
+@keyframes i-lit{0%{opacity:.22}35%{opacity:1;stroke-width:3.400}100%{opacity:.9}}
+.i-scan.done .i-face{opacity:0;transform:scale(.8);transition:opacity .2s,transform .3s}.i-scan.done .i-tick{opacity:1}
+.i-tick path{stroke-dasharray:1;stroke-dashoffset:1}.i-scan.done .i-tick path{stroke-dashoffset:0;transition:stroke-dashoffset .35s .08s ease-out}
+
+/* closed while you read, open again when you scroll up or point at it */
+.js.isle,.js .i-bar,.js .i-links{transition:width .65s var(--spring),height .65s var(--spring),opacity .25s}
+.js .i-body,.js .i-get{transition:border-radius .5s ease,line-height .4s ease,background .2s,transform .2s var(--ease)}
+.isle[data-state=small]{--w:338px;--h:48px;--r:18px;--ear:11px}
+.isle[data-state=small] .i-bar{height:48px;padding-right:6px}
+.isle[data-state=small] .i-get{line-height:36px}
+.isle[data-state=small] .i-links{opacity:0;pointer-events:none;height:48px}
+.isle[data-state=small] .i-live{opacity:1}
+.isle[data-state=open]{--h:calc(60px + var(--ph,200px));--r:32px}
+
+@media(max-width:860px){
+.isle{--wide:calc(100vw - 20px);--h:52px}
+.js.isle{--w:min(292px,100vw - 40px)}
+.i-bar,.isle[data-state=small] .i-bar{height:52px;padding:0 4px 0 14px}.i-get,.isle[data-state=small] .i-get{line-height:38px;padding:0 15px}
+.js .burger{display:grid}
+.i-live{display:none}
+.isle:not(.js) .i-links{display:none}
+.js .i-links,.isle[data-state=small] .i-links{top:52px;left:50%;width:var(--wide);height:auto;flex-direction:column;align-items:stretch;padding:6px 8px 14px;opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
+.isle[data-state=menu] .i-links{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .3s .1s}
+.i-links a{font-size:21px;font-weight:600;line-height:54px;letter-spacing:-.015em;padding:0 14px;border-radius:16px}
+.js.isle:is([data-state=menu],[data-state=open]){--w:var(--wide);--h:calc(52px + var(--ph,300px));--r:30px}
+.js.isle[data-state=scan]{--w:216px;--h:206px}
+.js .i-panel{top:52px;padding:8px 10px 16px}
+.i-grid{gap:8px}#i-download .i-grid{--n:1!important}#i-download .i-card{min-height:96px}
+}
+@media(min-width:861px){.i-only{display:none!important}}
+@media(prefers-reduced-motion:reduce){.isle *{animation:none!important}}

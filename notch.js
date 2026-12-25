@@ -11,7 +11,7 @@ const P = {
   copied: '<rect x="5" y="5" width="14" height="16" rx="2.2"/><path d="M9 7.2V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5v2.7zM9 12h6M9 16h4"/>',
   shelf: '<path d="m3.5 13.5 2.4-7a1.5 1.5 0 0 1 1.4-1h9.4a1.5 1.5 0 0 1 1.4 1l2.4 7V18a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18zM3.5 13.5h5l1.3 2.5h4.4l1.3-2.5h5"/>',
   timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.3 1.6M9.8 3h4.4"/>',
-  ai: '<path fill="currentColor" stroke-width="1" d="M12 3c.8 5.5 3.5 8.2 9 9-5.5.8-8.2 3.5-9 9-.8-5.5-3.5-8.2-9-9 5.5-.8 8.2-3.5 9-9z"/>',
+  ai: '<path d="M13.2 12.1 21.4 12.7M13 12.7 19.2 16.7M12.6 13.1 16.3 20.1M11.9 13.2 11.1 20.4M11.3 13 6.7 19.900M10.9 12.6 4.3 16.1M10.8 12 2.7 11.8M11 11.4 4.5 7.3M11.5 10.9 7.9 4M12 10.8 12.2 2.5M12.7 11 16.6 4.9M13.1 11.5 20.2 8"/>',
   up: '<path d="m6.5 14.5 5.5-5.5 5.5 5.5"/>',
   cloud: '<path d="M7 18.5a4 4 0 0 1-.6-7.95 5.8 5.8 0 0 1 11.2.95A3.6 3.6 0 0 1 17 18.5z"/>',
   vol: '<path d="M4 9.5v5h3.2L12 18.5v-13L7.2 9.5z"/><path class="n-wave" d="M15.3 9.2a4 4 0 0 1 0 5.6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="n-off" d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>',
@@ -481,8 +481,8 @@ function buildLook(host) {
   const seg = (name, label, opts, on) => `<div class="n-line" role="radiogroup" aria-label="${label}"><span aria-hidden="true">${label}</span><div class="n-seg">${opts.map((o, i) => `<label><input type="radio" name="n-${name}" value="${o}" ${i === on ? 'checked' : ''}><span>${o}</span></label>`).join('')}</div></div>`;
   host.innerHTML = `<div class="n-root n-look"><div class="n-lookgrid">
     <div class="n-previews" role="img" aria-label="Preview of the closed and the open notch in your style">
-      <div class="n-stage n-s1">${wall('nx')}<div class="n-notch"><div class="n-body"><div class="n-c"><span class="n-c-left">Wed 23</span><b class="n-lclock">8:41</b>${battery}</div></div></div></div>
-      <div class="n-stage n-s2">${wall('ny')}<div class="n-notch"><div class="n-body"><div class="n-head"><div class="n-tabs"><span class="n-pillbg"></span>${['home', 'controls', 'copied', 'shelf', 'timer', 'ai'].map(k => `<span>${ico(k)}</span>`).join('')}</div>${battery}</div>
+      <div class="n-stage n-s1">${scene('night')}<div class="n-notch"><div class="n-body"><div class="n-c"><span class="n-c-left">Wed 23</span><b class="n-lclock">8:41</b>${battery}</div></div></div></div>
+      <div class="n-stage n-s2">${scene('dawn')}<div class="n-notch"><div class="n-body"><div class="n-head"><div class="n-tabs"><span class="n-pillbg"></span>${['home', 'controls', 'copied', 'shelf', 'timer', 'ai'].map(k => `<span>${ico(k)}</span>`).join('')}</div>${battery}</div>
         <div class="n-top"><div class="n-clock n-lclock">8:41</div><div class="n-date"><b>Wednesday</b><span>December 23</span></div><div class="n-wx"><b>${ico('cloud')}57°</b><span>Partly cloudy</span></div></div>
         <div class="n-lbar"><i></i></div></div></div></div>
     </div>
