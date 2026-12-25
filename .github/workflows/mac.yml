@@ -1,0 +1,82 @@
+# Builds and tests the Mac app. Runs only for pushes to this branch, never for pull requests, and uses no secrets:
+# the apps get a certificate made up on the spot. The real signature is put on elsewhere.
+name: Mac
+on:
+  push: { branches: [mac-build] }
+permissions:
+  contents: read
+concurrency: { group: mac, cancel-in-progress: true }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { jobs: "${{ steps.p.outputs.jobs }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: cat plan.txt >> "$GITHUB_OUTPUT"
+  try:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'try')
+    strategy: { fail-fast: false, matrix: { os: [macos-26, xcode-27] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/try.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "try-${{ matrix.os }}", path: try, retention-days: 3 }
+  build:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'build')
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/build.sh compile
+      - uses: actions/cache@v4
+        with:
+          path: |
+            build/models
+            build/adapter
+          key: parts-${{ hashFiles('tools/models.py') }}
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: test -f build/models/dim.json || pip install -q coremltools==9.0 onnx onnxruntime opencv-python-headless scikit-image
+      - name: A certificate for this run only
+        run: |
+          k="$RUNNER_TEMP/sign.keychain-db"; p=$(uuidgen); c="$RUNNER_TEMP/cert.pem"
+          printf '[req]\ndistinguished_name=d\nx509_extensions=x\nprompt=no\n[d]\nCN=FaceNotch test\n[x]\nbasicConstraints=critical,CA:false\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=critical,codeSigning\n' > "$RUNNER_TEMP/c.cnf"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 30 -config "$RUNNER_TEMP/c.cnf" -keyout "$RUNNER_TEMP/k8.pem" -out "$c" 2>/dev/null
+          openssl rsa -in "$RUNNER_TEMP/k8.pem" -out "$RUNNER_TEMP/key.pem" -traditional 2>/dev/null || openssl rsa -in "$RUNNER_TEMP/k8.pem" -out "$RUNNER_TEMP/key.pem"
+          security create-keychain -p "$p" "$k"; security unlock-keychain -p "$p" "$k"; security set-keychain-settings "$k"
+          security import "$RUNNER_TEMP/key.pem" -k "$k" -T /usr/bin/codesign
+          security import "$c" -k "$k" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$p" "$k" >/dev/null
+          security list-keychains -d user -s "$k" $(security list-keychains -d user | tr -d '"')
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$c"
+          echo "SIGN=$(openssl x509 -in "$c" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)" >> "$GITHUB_ENV"
+      - run: bash tools/build.sh
+      - name: Keep the apps
+        run: |
+          mkdir -p apps; cp build/cover/* apps/
+          ditto -c -k --keepParent build/FaceNotch.app apps/ai.zip
+          ditto -c -k --keepParent build/noai/FaceNotch.app apps/noai.zip
+          ditto -c -k --keepParent build/only/FaceNotch.app apps/only.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: apps, path: apps, retention-days: 7 }
+      - name: Tests
+        run: '"build/FaceNotch.app/Contents/MacOS/FaceNotch" --test build/models'
+      - name: Pictures of every screen
+        if: success() || failure()
+        run: |
+          "build/FaceNotch.app/Contents/MacOS/FaceNotch" --shots out build/models/photo2.png &
+          p=$!; ( sleep 420; kill $p 2>/dev/null ) & wait $p
+      - name: Lock this machine and unlock it again
+        if: success()
+        continue-on-error: true
+        timeout-minutes: 6
+        run: bash tools/lock-test.sh
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with: { name: out, path: out, retention-days: 7 }

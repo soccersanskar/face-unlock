@@ -1,0 +1,1373 @@
+using System.Collections.Concurrent;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using Microsoft.Win32;
+using SkiaSharp;
+using static FaceUnlock.Notch.Native;
+
+namespace FaceUnlock.Notch;
+
+/// <summary>
+/// The window. Each frame is drawn into a picture with see-through parts, which Windows puts on screen in one go
+/// together with the window's new size. Clicks on the see-through parts go to whatever is behind. The window never
+/// takes the focus, so what you were typing in stays active.
+/// </summary>
+sealed partial class Shell(Settings settings)
+{
+    public const string ClassName = "FaceUnlockNotch";
+    public const uint ShowMessage = 0x8001, SetupMessage = 0x8002;
+    const uint WorkMessage = 0x8000;
+
+    readonly NotchView _view = new() { Settings = settings };
+    readonly ConcurrentQueue<Action> _work = new();
+    readonly Copies _copies = new();
+    readonly Stopwatch _clock = Stopwatch.StartNew();
+    readonly Dictionary<string, SKImage?> _icons = [];
+    WndProc _proc = null!; // kept, or it would be cleaned up while Windows still calls it
+    Sound _sound = null!;
+    DropTarget _drop = null!;
+#if WINDOWS
+    Music _music = null!;
+    Bluetooth _bluetooth = null!;
+#endif
+    nint _hwnd, _dc, _bitmap, _arrow, _hand, _monitor;
+    SKSurface? _surface;
+    int _bw, _bh;
+    double _scale = 1;
+    Rc _screen;
+    bool _quit, _dirty = true, _locked, _inside, _menu, _hotkey, _topmost;
+    double _overSince = -1, _outSince = -1, _holdUntil, _pollAt, _soundAt, _loadAt;
+    Hot _down;
+    Pt _downAt;
+    int? _lowWarned;
+    bool? _plugged;
+    string? _song;
+    (long Idle, long All) _cpu;
+    readonly ClaudeState _claude = new();
+    TaskCompletionSource<string>? _answer;
+
+    double Now => _clock.Elapsed.TotalSeconds;
+    void Later(Action a) { _work.Enqueue(a); PostMessageW(_hwnd, WorkMessage, 0, 0); }
+
+    public void Run(bool show)
+    {
+        OleInitialize(0);
+        _arrow = LoadCursorW(0, 32512);
+        _hand = LoadCursorW(0, 32649);
+        _proc = Handle;
+        var c = new WindowClass { Size = Marshal.SizeOf<WindowClass>(), Proc = _proc, Instance = GetModuleHandleW(null), Cursor = _arrow, Name = ClassName };
+        if (RegisterClassExW(ref c) == 0) throw new Win32Exception();
+        // Layered, always on top, not in the taskbar or Alt+Tab, never active.
+        _hwnd = CreateWindowExW(0x80000 | 0x8 | 0x80 | 0x8000000, ClassName, "FaceNotch", 0x80000000, 0, 0, 1, 1, 0, 0, c.Instance, 0);
+        if (_hwnd == 0) throw new Win32Exception();
+        _dc = CreateCompatibleDC(0);
+        _view.Calm = SystemParametersInfoW(0x1042, 0, out int animate, 0) && animate == 0;
+        Place(true);
+        ReadPower();
+        _view.Clock = DateTime.Now;
+        if (settings.FaceAnimation && FaceUsed(60)) _view.PlayFace(0.6, true);
+        // Something is on screen before the slower parts start.
+        Frame(1 / 60.0);
+
+        WTSRegisterSessionNotification(_hwnd, 0);
+        _copies.LoadPins();
+        _view.Clips = _copies.Clips;
+        AddClipboardFormatListener(_hwnd);
+        _drop = new DropTarget(() => settings.Shelf, DraggedOver, p => { int at = _view.ChoiceAt(InView(p).X); if (at != _view.DropOver) { _view.DropOver = at; _dirty = true; } }, Dropped);
+        RegisterDragDrop(_hwnd, _drop);
+        LoadFiles();
+        _sound = new Sound((level, muted) => Later(() => VolumeChanged(level, muted)));
+#if WINDOWS
+        _music = new Music(t => Later(() => SongChanged(t)));
+        _ = Task.Run(_music.Start);
+        _bluetooth = new Bluetooth((all, one, came) => Later(() => GadgetsChanged(all, one, came)));
+        _ = Task.Run(_bluetooth.Start);
+#endif
+        // Whoever follows Claude Code sees its limits as well from now on.
+        bool limitsToo = settings is { Renewed: true, ClaudeCode: true, ClaudeLimits: false };
+        if (settings.ClaudeCode) _ = Task.Run(() =>
+        {
+            lock (_links) { if (_linked != 0) return; Claude.Follow(Exe); }
+            if (limitsToo && Claude.StatusLine(true, ShortPath(Exe)) == null) Later(() => { settings.ClaudeLimits = true; settings.Save(); });
+        });
+        if (settings.LeaveAi) _ = Task.Run(() =>
+        {
+            // Its hooks and its status line are the normal edition's, and would call for something that isn't here.
+            if ((Claude.Connect(false, "") ?? Claude.StatusLine(false, "")) == null) Later(() => { settings.LeaveAi = false; settings.Save(); });
+        });
+        if (Edition.Ai) _ = Task.Run(() => Claude.Listen(e => Later(() => ClaudeSaid(e)), AskHere));
+        try { _view.NoteText.Text = File.ReadAllText(NoteFile); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        _view.Town.Text = settings.Town;
+        _view.Limits = settings.LastLimits;
+        _view.CanAsk = settings.Key != "";
+        if (settings.Renewed) settings.Save();
+        Updated();
+        ReadyToRecord();
+        if (settings.Tray) _tray.Show();
+        Tray.DarkMenus();
+        Keys();
+        if (settings.SetUp < NotchView.SetupVersion) Open(Page.Welcome); else if (show) Open(Page.Home, 3);
+        try { Loop(); } finally { FinishRecording(); Chime.GiveBack(); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
+    }
+
+    /// <summary>After an update it says so once, when the desktop has settled.</summary>
+    void Updated()
+    {
+        if (settings.Ran == Updates.Mine) return;
+        bool before = settings.Ran != "" || settings.Welcomed;
+        settings.Ran = Updates.Mine;
+        settings.Save();
+        if (before) Task.Delay(3500).ContinueWith(_ => Later(() => { if (!_view.Open) Did("Updated to FaceNotch " + NotchView.Said(Updates.Mine)); }));
+    }
+
+    void Loop()
+    {
+        double last = Now, passed = last;
+        while (!_quit)
+        {
+            while (PeekMessageW(out var m, 0, 0, 0, 1)) { if (m.Id == 0x12) return; TranslateMessage(ref m); DispatchMessageW(ref m); }
+            while (_work.TryDequeue(out var a)) { a(); if (_quietly) _quietly = false; else _dirty = true; }
+            double now = Now;
+            _view.Pass(now - passed);
+            if (_view.TicksOn && DateTime.Now.Second != _view.Clock.Second) _dirty = true;
+            passed = now;
+            if (now >= _pollAt) { Poll(); _pollAt = now + 0.5; }
+            Pointing(now);
+            Attend();
+            Grab.Step();
+
+            bool moving = !_locked && (_view.Moving || _dirty);
+            if (moving || _view.Dancing && !_locked)
+            {
+                Frame(_pace.Step(now - last));
+                last = now;
+                if (moving)
+                {
+                    InStep(now, 0);
+                    continue;
+                }
+                // The bars are smoother when there is no battery to save. Sixty times a second is enough for them.
+                if (_view.Power.PluggedIn) InStep(now, 0.012); else Wait(33);
+                continue;
+            }
+            Wait(Math.Min(Math.Min(Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : 500, (int)(_view.Until * 1000) + 5), _view.TicksOn && !_locked ? 1003 - DateTime.Now.Millisecond : 500));
+            last = Now - 1 / 60.0;
+            _pace.Restart();
+        }
+    }
+
+    readonly Pace _pace = new();
+
+    /// <summary>Waits until the screen has shown the frame that began then, and at least this many seconds.</summary>
+    void InStep(double since, double least)
+    {
+        do
+        {
+            double before = Now;
+            DwmFlush();
+            // If Windows doesn't wait here, wait a moment instead.
+            if (Now - since < 0.003) Thread.Sleep(Math.Max(1, (int)(14 - (Now - since) * 1000)));
+            else if (least > 0 && Now - before < 0.0005) Thread.Sleep(1);
+        }
+        while (Now - since < least);
+    }
+
+    static void Wait(int ms) => MsgWaitForMultipleObjectsEx(0, 0, (uint)ms, 0x1CFF, 4);
+
+    // ---- on screen ----
+
+    void Frame(double dt)
+    {
+        _dirty = false;
+        _view.Clock = DateTime.Now;
+        if (_beating) _beat.Read(_levels);
+        _view.Move(dt);
+        bool on = _view.Visible;
+        double s = _scale;
+        var (w, h) = _view.Extent;
+        int half = (int)Math.Ceiling(w * s / 2), pw = half * 2, ph = Math.Max(1, (int)Math.Ceiling(h * s));
+        if (!on) { if (_topmost) { ShowWindow(_hwnd, 0); _topmost = false; } return; }
+        Room(pw, ph);
+        var g = _surface!.Canvas;
+        g.ResetMatrix();
+        g.Save();
+        g.ClipRect(SKRect.Create(pw, ph));
+        g.Clear(SKColors.Transparent);
+        g.Translate(half, 0);
+        g.Scale((float)s);
+        _view.Draw(g);
+        g.Restore();
+        g.Flush();
+
+        var at = new Pt { X = Middle - half, Y = _screen.Top };
+        var size = new Sz { W = pw, H = ph };
+        var from = new Pt();
+        var blend = new Blend { Alpha = 255, Format = 1 };
+        UpdateLayeredWindow(_hwnd, 0, ref at, ref size, _dc, ref from, 0, ref blend, 2);
+        if (!_topmost) { SetWindowPos(_hwnd, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40); _topmost = true; }
+    }
+
+    /// <summary>Makes sure the picture is big enough. It only ever grows.</summary>
+    void Room(int w, int h)
+    {
+        if (w <= _bw && h <= _bh) return;
+        _bw = Math.Max(w, _bw) + 64;
+        _bh = Math.Max(h, _bh) + 32;
+        _surface?.Dispose();
+        var info = new BitmapInfo { Size = 40, Width = _bw, Height = -_bh, Planes = 1, Bits = 32 };
+        nint made = CreateDIBSection(_dc, ref info, 0, out nint bits, 0, 0);
+        if (made == 0) throw new Win32Exception("Could not make the picture for the notch.");
+        SelectObject(_dc, made);
+        if (_bitmap != 0) DeleteObject(_bitmap);
+        _bitmap = made;
+        _surface = SKSurface.Create(new SKImageInfo(_bw, _bh, SKColorType.Bgra8888, SKAlphaType.Premul), bits, _bw * 4);
+    }
+
+    /// <summary>Finds the screen it belongs on, and how large things are there.</summary>
+    void Place(bool always = false)
+    {
+        var p = new Pt();
+        if (settings.Screen == 1) GetCursorPos(out p);
+        nint monitor = MonitorFromPoint(p, 1);
+        var r = MonitorRect(monitor);
+        double scale = (GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 ? dpi / 96.0 : 1) * settings.Scale;
+        // It has to fit a small screen too.
+        if (r.Right > r.Left) scale = Math.Min(scale, (r.Right - r.Left) / 540.0);
+        if (!always && monitor == _monitor && scale == _scale && r.Equals(_screen)) return;
+        (_monitor, _screen, _scale, _dirty) = (monitor, r, scale, true);
+    }
+
+    /// <summary>Where its middle is on the screen. At a side there is just room for the open notch.</summary>
+    int Middle => settings.Place switch
+    {
+        1 => _screen.Left + (int)Math.Ceiling((NotchView.OpenWidth / 2 + 38) * _scale),
+        2 => _screen.Right - (int)Math.Ceiling((NotchView.OpenWidth / 2 + 38) * _scale),
+        _ => (_screen.Left + _screen.Right) / 2
+    };
+    (double X, double Y) InView(Pt p) => ((p.X - Middle) / _scale, (p.Y - _screen.Top) / _scale - _view.Lift);
+
+    // ---- twice a second ----
+
+    int _tone = -1;
+    void Poll()
+    {
+        if (_locked) return;
+        // Also after another profile came on.
+        if (_tone != settings.Tone) Chime.Take(_tone = settings.Tone);
+        if (!_view.Open) Place();
+        var before = (_view.Hidden, _view.Slim, _view.Clock.Minute, _view.Power);
+        nint front = GetForegroundWindow();
+        var (full, large) = Covered(front);
+        _view.Hidden = _away || settings.HideFullScreen && full;
+        _view.Slim = settings.SlimOverMaximised && large && _view.Tape == Taping.No; // a recording has to stay in sight
+        FollowApp(front);
+        ReadPower();
+        if (before != (_view.Hidden, _view.Slim, DateTime.Now.Minute, _view.Power)) _dirty = true;
+        if (_view.Timer.Finish(DateTime.UtcNow)) TimeUp();
+        Locks();
+        Live();
+        LookForUpdates();
+        TellUpdate();
+        if (_saveAt > 0 && Now > _saveAt) { _saveAt = -1; if (_view.NoteText.Focused) SaveNote(); }
+        if (_settingsAt > 0 && Now > _settingsAt) { _settingsAt = -1; settings.Save(); }
+        if (settings.Timer) TellReminders();
+        ReadControls();
+        ReadApps();
+        if (_view.Typing != null) _dirty = true; // the caret blinks
+        if (_view.Timer.Running || _view.Watch.Running || _view.Open && _view.Track is { Playing: true }) _dirty = true;
+
+        if (settings.Codex && Now >= _codexAt && !_codexBusy) { _codexAt = Now + 1.5; ReadCodex(); }
+        if (Now >= _weatherAt) { _weatherAt = Now + 900; ReadWeather(); }
+        if (_view.Sessions.Count > 0) { _view.Sessions = _claude.Sessions(DateTime.UtcNow); if (_view.Open) _dirty = true; }
+
+        if (Now >= _soundAt)
+        {
+            _soundAt = Now + 3;
+            if (_sound.Follow() && _sound.Now is { } v) _view.Volume = v;
+        }
+        if (_view.Open && _view.Page == Page.Quick && Now >= _loadAt) { _loadAt = Now + 1; ReadLoad(); }
+    }
+
+    /// <summary>Whether the window in front fills the notch's screen completely, or is just maximised there.</summary>
+    (bool Full, bool Large) Covered(nint w)
+    {
+        if (w == 0 || w == _hwnd || Grab.Open || !GetWindowRect(w, out var r)) return default;
+        if (r.Left > _screen.Left || r.Top > _screen.Top || r.Right < _screen.Right) return default;
+        // The desktop itself, the Start menu and Task View fill the screen too.
+        if (ClassOf(w) is "#32769" or "Progman" or "WorkerW" or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame") return default;
+        bool title = (GetWindowLongW(w, -16) & 0xC00000) == 0xC00000;
+        bool exact = r.Left == _screen.Left && r.Top == _screen.Top && r.Right == _screen.Right && r.Bottom == _screen.Bottom;
+        return (r.Bottom >= _screen.Bottom && (!title || exact), IsZoomed(w));
+    }
+
+    void TimeUp()
+    {
+        int held = _held;
+        _held = 0;
+        if (_view.OnBreak) { _view.OnBreak = false; _view.Timer.Length = _worked; _view.Note("Break is over", false, 8); }
+        else if (settings.Breaks)
+        {
+            _worked = _view.Timer.Length;
+            _view.OnBreak = true;
+            _view.Timer.Length = TimeSpan.FromMinutes(5);
+            _view.Timer.Start(DateTime.UtcNow);
+            _view.Note(held > 0 ? $"Time for a break, {held} waited" : "Time for a break", true, 8);
+        }
+        else _view.Note(held > 0 ? $"Time's up, {held} waited" : "Time's up", true, 8);
+        Chime.Up(settings.Tone);
+        _dirty = true;
+    }
+    TimeSpan _worked = TimeSpan.FromMinutes(25);
+
+    /// <summary>Tells when Caps Lock or Num Lock goes on or off.</summary>
+    void Locks()
+    {
+        bool caps = Lit(0x14), num = Lit(0x90);
+        if (_locks is { } was && settings.LockKeys && !_view.Open)
+        {
+            if (caps != was.Caps) { _view.Note(caps ? "Caps Lock on" : "Caps Lock off", false, 1.3, "caps"); _dirty = true; }
+            else if (num != was.Num) { _view.Note(num ? "Num Lock on" : "Num Lock off", false, 1.3); _dirty = true; }
+        }
+        _locks = (caps, num);
+    }
+    (bool Caps, bool Num)? _locks;
+
+    /// <summary>Only looks at the lights, so it knows nothing about what is typed.</summary>
+    static bool Lit(int key) { GetAsyncKeyState(key); return (GetKeyState(key) & 1) != 0; }
+
+    void ReadCodex()
+    {
+        _codexBusy = true;
+        Task.Run(() =>
+        {
+            var (events, limits) = _codex.Read(DateTime.UtcNow);
+            Later(() =>
+            {
+                _codexBusy = false;
+                if (!settings.Codex) return;
+                if (limits != null) Used(limits);
+                foreach (var e in events) ClaudeSaid(e);
+            });
+        });
+    }
+    readonly Codex _codex = new();
+    double _codexAt, _weatherAt = 2;
+    bool _codexBusy;
+
+    void Used(Limits l)
+    {
+        List<Limits> all = [.. settings.LastLimits.Where(o => o.Agent != l.Agent).Append(l).OrderBy(o => o.Agent)];
+        if (all.SequenceEqual(settings.LastLimits)) return;
+        _view.Limits = settings.LastLimits = all;
+        _settingsAt = Now + 2;
+        _dirty = true;
+    }
+
+    void NoLimits(string agent) => _view.Limits = settings.LastLimits = [.. settings.LastLimits.Where(l => l.Agent != agent)];
+
+    /// <summary>Claude Code tells its limits through its status line. Returns what went wrong, or null.</summary>
+    string? ClaudeLimits(bool on)
+    {
+        var problem = Claude.StatusLine(on, ShortPath(Exe));
+        settings.ClaudeLimits = on && problem == null;
+        if (!settings.ClaudeLimits) NoLimits("Claude");
+        settings.Save();
+        return problem;
+    }
+
+    bool _townAsked;
+    int _weatherMissed;
+
+    void ReadWeather()
+    {
+        var town = settings.Town.Trim();
+        bool here = settings.Here;
+        if (town == "" && !here) { _view.Weather = null; return; }
+        bool f = settings.Fahrenheit;
+        Task.Run(async () =>
+        {
+            bool Old() => settings.Town.Trim() != town || settings.Here != here || settings.Fahrenheit != f;
+            try
+            {
+                var at = here ? (settings.Lat, settings.Lon, settings.HereName) : settings.TownName != "" ? (settings.TownLat, settings.TownLon, settings.TownName) : await Weather.Find(town);
+                if (at is not { } place) { Later(() => { if (!Old()) { _townAsked = false; TownWrong("Can't find that town"); } }); return; }
+                if (!here) Later(() => { if (Old()) return; (settings.TownLat, settings.TownLon, settings.TownName) = place; settings.Save(); });
+                var w = await Weather.At(place.Item1, place.Item2, place.Item3, f);
+                Later(() =>
+                {
+                    if (Old()) return;
+                    _view.Weather = w;
+                    _view.TownTrouble = "";
+                    _weatherMissed = 0;
+                    if (_townAsked) Did($"{(w.Place == "" ? "Weather" : w.Place.Split(',')[0])}, {w.Degrees:0}°", Row("Weather for")); else RainAhead(w);
+                    _townAsked = false;
+                });
+            }
+            // No connection, or an answer that makes no sense: soon another try, and then less and less often.
+            catch (Exception)
+            {
+                Later(() =>
+                {
+                    if (Old()) return;
+                    _weatherAt = Math.Min(_weatherAt, Now + (_weatherMissed++ switch { 0 => 1.5, 1 => 30, _ => 180 }));
+                    if (_townAsked && _weatherMissed == 2) TownWrong("No weather right now");
+                });
+            }
+        });
+    }
+
+    /// <summary>What went wrong with the town, in its own row if that is on screen.</summary>
+    void TownWrong(string words)
+    {
+        _view.TownTrouble = words;
+        _dirty = true;
+        if (!_view.Open || _view.Page is not (Page.Settings or Page.Welcome)) _view.Say(words, true);
+    }
+
+    static int Row(string label) => Settings.Find(label);
+
+    // ---- saying that something worked ----
+
+    string _did = "";
+
+    /// <summary>Shows that a change took effect: a tick in the open notch, and with a word once it's closed.</summary>
+    void Did(string words, int row = -1)
+    {
+        _dirty = true;
+        if (!_view.Open) { if (!_view.Hidden && !_locked) _view.Say(words); return; }
+        _view.Mark(row);
+        _did = _did == "" || _did == words ? words : "All saved";
+    }
+
+    /// <summary>Says what went wrong, in the setup if that's open.</summary>
+    void Trouble(string words)
+    {
+        _dirty = true;
+        if (_view.Open && _view.Page == Page.Welcome) { _view.SetupTrouble = words; return; }
+        Close();
+        _view.Say(words, true);
+    }
+
+    // ---- what is going on ----
+
+    int _held;
+    /// <summary>During a focus timer pop-ups wait. The timer says how many there were.</summary>
+    bool Waits() { if (_view.Quiet) _held++; return _view.Quiet; }
+
+    bool Show(Alert a, double seconds = 5)
+    {
+        if (_view.Open || _view.Hidden || _locked || Waits()) return false;
+        _view.ShowAlert(a, seconds);
+        return _dirty = true;
+    }
+
+    double _sensorsAt, _agendaAt, _rainSaid = -1e9, _lookAt;
+    bool _sensing, _looking;
+    volatile bool _touched = true;
+    readonly Downloads _downloads = new();
+    FileSystemWatcher? _folder;
+    readonly HashSet<(string, DateTime, bool)> _reminded = [];
+#if WINDOWS
+    Alerts? _alerts;
+    double _alertsAt;
+#endif
+
+    void Live()
+    {
+        if (!settings.Sensors) _view.InUse = default;
+        else if (Now >= _sensorsAt && !_sensing)
+        {
+            _sensorsAt = Now + 1;
+            _sensing = true;
+            Task.Run(() =>
+            {
+                var use = Sensors.Read();
+                bool? muted = use.Mic != null || _view.MicMuted || _view.Open ? Microphones.Muted : false;
+                Later(() => { _sensing = false; _view.InUse = use; _view.MicMuted = muted ?? false; }, use != _view.InUse || (muted ?? false) != _view.MicMuted);
+            });
+        }
+        if (Now >= _agendaAt) { _agendaAt = Now + 300; ReadAgenda(); }
+        if (settings.MeetingPopup) Remind();
+        if (settings.Progress || settings.DownloadPopup) LookAtDownloads(); else _view.Downloading = 0;
+#if WINDOWS
+        if (settings.Alerts && Now >= _alertsAt)
+        {
+            _alertsAt = Now + 1.4;
+            _alerts ??= new(a => Later(() => { if (!settings.OnlyClaude || a.From.Contains("Claude", StringComparison.OrdinalIgnoreCase)) { if (Show(a, 6)) Chime.Came(settings.Tone); } }));
+            _ = Task.Run(_alerts.Look);
+        }
+#endif
+    }
+
+    /// <summary>Only draws again when something is different.</summary>
+    void Later(Action a, bool changed) { if (changed) Later(a); else _work.Enqueue(() => { bool was = _dirty; a(); _quietly = !was; }); }
+    bool _quietly;
+
+    void MuteMic()
+    {
+        bool on = !_view.MicMuted;
+        if (!Microphones.Mute(on)) { if (_view.Open) MessageBeep(0x30); else _view.Say("No microphone found", true); _dirty = true; return; }
+        _view.MicMuted = on;
+        if (!_view.Open) _view.Note(on ? "Microphone is off" : "Microphone is on", false, 1.5, on ? "micoff" : "mic");
+        _dirty = true;
+    }
+
+    void AskForAlerts()
+    {
+        if (!settings.Alerts) return;
+#if WINDOWS
+        _alerts?.Forget();
+        // This runs on the window's own thread, and Windows may show a question.
+        var asked = Alerts.Allowed();
+        asked.ContinueWith(t => Later(() =>
+        {
+            if (!settings.Alerts) return;
+            if (t.Result) { Did("Notifications are on"); return; }
+            settings.Alerts = false;
+            settings.Save();
+            Trouble("Allow it in Windows first, then switch it on again");
+            Start("ms-settings:privacy-notifications");
+        }));
+#else
+        settings.Alerts = false;
+#endif
+    }
+
+    // The calendar's address is as good as a key to it, so it's kept encrypted.
+    string? AgendaAddress
+    {
+        get
+        {
+            return Secret.Open(settings.Agenda);
+        }
+    }
+
+    void SetAgenda(string text)
+    {
+        _view.SetupTrouble = "";
+        if (text == "") { settings.Agenda = ""; settings.Save(); _view.Meetings = []; _view.AgendaState = ""; Did("Calendar disconnected", Row("Google Calendar")); return; }
+        if (Agenda.Address(text) is not { } address) { Trouble("Copy the secret address first. It ends in .ics"); return; }
+        Unlist(text);
+        settings.Agenda = Secret.Close(address);
+        settings.Save();
+        _view.AgendaState = "Connecting";
+        _agendaAsked = true;
+        _agendaAt = Now + 300;
+        ReadAgenda();
+    }
+
+    bool _agendaAsked;
+    void ReadAgenda()
+    {
+        if (AgendaAddress is not { } address) return;
+        var of = settings.Agenda;
+        Task.Run(async () =>
+        {
+            try
+            {
+                var all = await Agenda.Read(address, DateTime.UtcNow);
+                Later(() => { if (settings.Agenda != of) return; (_view.Meetings, _view.AgendaState) = (all, "Connected"); if (_agendaAsked) Did("Calendar connected", Row("Google Calendar")); _agendaAsked = false; });
+            }
+            // What was read before stays. Without a connection there is nothing wrong with the address.
+            catch (Exception e) { Later(() => { if (settings.Agenda == of) _view.AgendaState = e is HttpRequestException { StatusCode: null } or TaskCanceledException ? "Not online" : "Can't read it"; _agendaAt = Math.Min(_agendaAt, Now + 60); }); }
+        });
+    }
+
+    void Remind()
+    {
+        var utc = DateTime.UtcNow;
+        foreach (var m in _view.Meetings)
+        {
+            var left = m.Start - utc;
+            if (left > TimeSpan.FromMinutes(10) || left < TimeSpan.FromMinutes(-2)) continue;
+            bool now = left <= TimeSpan.FromSeconds(5);
+            if (!_reminded.Add((m.Title, m.Start, now)) || _view.Open || _view.Hidden || _locked) continue;
+            // A meeting doesn't wait for a focus timer.
+            _view.ShowAlert(new("", m.Title, now ? "Starts now" : $"Starts in {Math.Ceiling(left.TotalMinutes):0} min", m.Link, null, "calendar", Button: m.Link == "" ? "" : "Join"), now ? 12 : 8);
+            _dirty = true;
+        }
+        if (_reminded.Count > 200) _reminded.Clear();
+    }
+
+    void RainAhead(WeatherNow w)
+    {
+        if (!settings.RainPopup || w.Rain is not { } at || Now - _rainSaid < 3 * 3600 || _view.Open || _view.Hidden || _locked || Waits()) return;
+        double min = (at - DateTime.UtcNow).TotalMinutes;
+        if (min is < 2 or > 65) return;
+        _rainSaid = Now;
+        _view.Note(w.Degrees <= (settings.Fahrenheit ? 33 : 0.5) ? $"Snow in about {Math.Round(min / 5) * 5:0} min" : $"Rain in about {Math.Round(min / 5) * 5:0} min", false, 5, "rain");
+    }
+
+    void LookAtDownloads()
+    {
+        if (_folder == null)
+        {
+            if (Now < _lookAt) return;
+            _lookAt = Now + 60;
+            try
+            {
+                if (DownloadsFolder() is not { } path || !Directory.Exists(path)) return;
+                var w = new FileSystemWatcher(path) { NotifyFilter = NotifyFilters.FileName | NotifyFilters.Size };
+                w.Created += (_, _) => _touched = true; w.Changed += (_, _) => _touched = true;
+                w.Deleted += (_, _) => _touched = true; w.Renamed += (_, _) => _touched = true;
+                w.EnableRaisingEvents = true;
+                (_folder, _lookAt) = (w, 0);
+            }
+            catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { return; }
+        }
+        if (_looking || !_touched && _view.Downloading == 0 || Now < _lookAt) return;
+        (_looking, _touched, _lookAt) = (true, false, Now + 1);
+        var folder = _folder.Path;
+        Task.Run(() =>
+        {
+            (int Coming, List<string> Done) seen = (0, []);
+            try { seen = _downloads.Look(new DirectoryInfo(folder).EnumerateFiles().Select(f => (f.Name, f.Length)), DateTime.UtcNow); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            Later(() =>
+            {
+                _looking = false;
+                _view.Downloading = seen.Coming;
+                if (settings.DownloadPopup && seen.Done.Count > 0)
+                    // Shown in its folder instead of started, because it may be a program.
+                    Show(new("", seen.Done[0], seen.Done.Count > 1 ? $"And {seen.Done.Count - 1} more downloaded" : "Downloaded", Path.Combine(folder, seen.Done[0]), null, "down", Button: "Show"));
+            });
+        });
+    }
+
+    // ---- typing ----
+
+    static string NoteFile => Path.Combine(Settings.Folder, "note.txt");
+    nint _before;
+    double _saveAt = -1, _settingsAt = -1, _typingSince;
+
+    /// <summary>Typing needs the keyboard, so this is the one time the notch becomes the active window. It gives that back afterwards.</summary>
+    void StartTyping(Hot hot, double x, double y)
+    {
+        _view.PutCaret(hot, x, y);
+        _typingSince = Now;
+        if (GetForegroundWindow() is var front && front != _hwnd) { _before = front; SetWindowLongW(_hwnd, -20, GetWindowLongW(_hwnd, -20) & ~0x8000000); SetForegroundWindow(_hwnd); SetFocus(_hwnd); }
+    }
+
+    void StopTyping(bool back = true)
+    {
+        if (_view.Typing == null) return;
+        bool town = _view.Town.Focused;
+        bool note = _view.NoteText.Focused;
+        _view.NoteText.Focused = _view.Town.Focused = _view.Query.Focused = _view.Remind.Focused = false;
+        if (note) SaveNote();
+        if (town && _view.Town.Text.Trim() is var typed && (typed != settings.Town || typed != "" && settings.Here)) TakeTown(typed);
+        SetWindowLongW(_hwnd, -20, GetWindowLongW(_hwnd, -20) | 0x8000000);
+        if (back && _before != 0 && GetForegroundWindow() == _hwnd) SetForegroundWindow(_before);
+        _dirty = true;
+    }
+
+    void TakeTown(string typed)
+    {
+        settings.Here = false;
+        (settings.Town, settings.TownName) = (typed, "");
+        settings.Save();
+        _view.Weather = null;
+        _view.TownTrouble = _view.SetupTrouble = "";
+        (_townAsked, _weatherMissed) = (typed != "", 0);
+        if (typed == "") Did("Weather is off", Row("Weather for"));
+        _weatherAt = _pollAt = 0;
+    }
+
+    void SaveNote()
+    {
+        try
+        {
+            Directory.CreateDirectory(Settings.Folder);
+            File.WriteAllText(NoteFile + ".new", _view.NoteText.Text);
+            File.Move(NoteFile + ".new", NoteFile, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    void Key(int key)
+    {
+        if (_view.Typing is not { } t) return;
+        bool ctrl = (GetKeyState(0x11) & 0x8000) != 0 && (GetKeyState(0x12) & 0x8000) == 0;
+        switch (key)
+        {
+            case 0x1B: Close(); return;
+            case 0x25: t.Left(); break;
+            case 0x27: t.Right(); break;
+            case 0x26 or 0x28 when t == _view.Query: Choose(key == 0x26 ? -1 : 1); return;
+            case 0x26 when t == _view.NoteText: _view.CaretUp(-1); break;
+            case 0x28 when t == _view.NoteText: _view.CaretUp(1); break;
+            case 0x24: t.Home(); break;
+            case 0x23: t.End(); break;
+            case 0x2E: t.Delete(); break;
+            case 'V' when ctrl: t.Type(Copies.Text(_hwnd)); break;
+            default: return;
+        }
+        Typed();
+    }
+
+    void Letter(char c)
+    {
+        if (_view.Typing is not { } t) return;
+        if (c == '\r' && t == _view.Query) { Enter(); return; }
+        if (c == '\r' && t == _view.Remind) { AddReminder(); return; }
+        if (c == '\b') t.Back();
+        else if (c == 0x7F) t.Back(true); // with Ctrl
+        else if (c == '\r') { if (t == _view.Town) { StopTyping(); return; } t.Type("\n"); }
+        // Emoji come in two halves.
+        else if (char.IsHighSurrogate(c)) { _half = c; return; }
+        else if (char.IsLowSurrogate(c)) t.Type(new string([_half, c]));
+        else if (!char.IsControl(c)) t.Type(c.ToString());
+        else return;
+        Typed();
+    }
+    char _half;
+
+    void Typed() { _view.Typed(); if (_view.Query.Focused) LookFor(); else _saveAt = Now + 1; _dirty = true; }
+
+    void ReadPower()
+    {
+        if (!GetSystemPowerStatus(out var s)) return;
+        // Bit 128 means there is no battery.
+        int? percent = (s.Flag & 128) != 0 || s.Percent > 100 ? null : s.Percent;
+        bool plugged = s.Ac == 1;
+        _view.Power = new(percent, plugged, s.Left);
+        if (percent is not { } p) return;
+        if (_plugged == false && plugged) _view.Note("Charging");
+        if (plugged) _lowWarned = null;
+        else if (p <= 20 && (_lowWarned == null || p <= 10 && _lowWarned > 10)) { _lowWarned = p; _view.Note("Battery low", true, 5); }
+        _plugged = plugged;
+    }
+
+    void ReadLoad()
+    {
+        if (GetSystemTimes(out long idle, out long kernel, out long user))
+        {
+            long all = kernel + user; // the kernel's time includes the idle time
+            double cpu = all > _cpu.All && _cpu.All > 0 ? 1 - (idle - _cpu.Idle) / (double)(all - _cpu.All) : _view.Load.Cpu;
+            var m = new MemoryStatus { Size = Marshal.SizeOf<MemoryStatus>() };
+            GlobalMemoryStatusEx(ref m);
+            _view.Load = (Math.Clamp(cpu, 0, 1), m.Load / 100.0);
+            _cpu = (idle, all);
+        }
+        if (!_statsBusy)
+        {
+            _statsBusy = true;
+            Task.Run(() => { var more = _stats.Read(); Later(() => { _statsBusy = false; if (more == default) return; (_view.More, _view.Ssd) = (more, _stats.Ssd); _dirty = true; }); });
+        }
+        _dirty = true;
+    }
+    readonly Stats _stats = new();
+    bool _statsBusy;
+
+    /// <summary>Whether face unlock recognised someone in the last few seconds, as noted by the lock screen part.</summary>
+    static bool FaceUsed(double seconds)
+    {
+        try
+        {
+            using var m = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+            using var k = m.OpenSubKey(@"SOFTWARE\FaceUnlock");
+            return k?.GetValue("LastFace") is long t && (DateTime.UtcNow - DateTime.FromFileTimeUtc(t)).TotalSeconds is var ago && ago >= -2 && ago < seconds;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentOutOfRangeException) { return false; }
+    }
+
+    // ---- opening and closing ----
+
+    /// <summary>The page it opens on when it's pointed at.</summary>
+    Page StartPage => _view.Tape != Taping.No && settings.Quick ? Page.Quick : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Profiles ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, _ => Page.Home };
+
+    void Open(Page? page = null, double hold = 0)
+    {
+        if (_view.Hidden && page != Page.Welcome) return;
+        // Leaving the welcome for anything else, such as a dropped file, counts as having seen it.
+        if (_view.Open && _view.Page == Page.Welcome && page != Page.Welcome) Introduced();
+        if (page is { } p) _view.Go(p);
+        if (!_view.Open) { _loadAt = 0; _view.ScrollToStart(Page.Copy); }
+        _view.Open = true;
+        _holdUntil = Now + hold;
+        _outSince = -1;
+        _dirty = true;
+        if (_view.Page == Page.Find) GetReady(hold > 1); // only pointing at it doesn't take the keyboard away from another window
+    }
+
+    /// <summary>Opens at what the pointer is on.</summary>
+    void OpenHere()
+    {
+        if (_view.OverBubble && _view.LightBubble) Open(Page.Claude);
+        else if (_view.OverBubble && !_view.TapeBubble && settings.Timer) { _view.FollowBubble(); Open(Page.Timer); } else Open(StartPage);
+    }
+
+    void Introduced() { settings.Welcomed = true; settings.SetUp = NotchView.SetupVersion; settings.Save(); }
+
+    void Close()
+    {
+        StopTyping();
+        if (_view.Query.Text != "") { _view.Query.Text = ""; _view.Results = []; }
+        if (_view.Open && _did != "" && !_locked) _view.Say(_did);
+        _did = "";
+        _view.Open = false;
+        _view.ReadingId = null;
+        _view.Months = 0;
+        _view.Pointer = null;
+        _overSince = -1;
+        _down = _view.Pressed = default;
+        _dirty = true;
+        if (!_limitsOffered && !settings.ClaudeLimits && !settings.Codex && new[] { settings.Left, settings.Middle, settings.Right }.Contains(Slot.Limit))
+        {
+            _limitsOffered = true;
+            Show(new("", "Show Claude Code's limits?", "Adds a line to its status line", "limits:", null, "spark", Button: "Turn on"), 9);
+        }
+    }
+    bool _limitsOffered;
+
+    /// <summary>Opens after a short rest on the notch, so passing over it does nothing. Closes when the pointer has left.</summary>
+    void Pointing(double now)
+    {
+        if (_menu || _locked) return;
+        if (!_view.Open)
+        {
+            // A pop-up is there to be read or clicked, so the notch doesn't open over it.
+            if (_view.Alert != null) { if (_inside) { _view.KeepAlert(); _overSince = now; } return; }
+            if (_inside && _overSince >= 0 && settings.OpenOnHover && now - _overSince > 0.12)
+            {
+                // A held button means a window is being dragged past.
+                if ((GetAsyncKeyState(1) & 0x8000) == 0) OpenHere(); else _overSince = now;
+            }
+            return;
+        }
+        if (_view.Dropping || _view.Typing != null || _view.Page == Page.Welcome || _view.Ask != null && _view.Page == Page.Claude || _down.What != Do.None || now < _holdUntil) return;
+        GetCursorPos(out var p);
+        var (x, y) = InView(p);
+        var (w, h) = _view.Goal;
+        if (Math.Abs(x) < w / 2 + 14 && y < h + 14 && y > -1 - _view.Lift) { _outSince = -1; return; }
+        if (_outSince < 0) _outSince = now;
+        else if (now - _outSince > 0.3) { _outSince = -1; Close(); }
+    }
+
+    // ---- what Windows tells it ----
+
+    nint Handle(nint hwnd, uint msg, nint w, nint l)
+    {
+        try
+        {
+            switch (msg)
+            {
+                case 0x21: return 3; // clicking never activates it
+                case 0x20u: SetCursor(_view.Pointer is { } at && _view.HitTest(at.X, at.Y).What != Do.None || _view.Alert != null ? _hand : _arrow); return 1;
+                case 0x200: Moved(Point(l)); return 0;
+                case 0x2A3: _inside = false; _overSince = -1; _view.Pointer = null; _dirty = true; return 0;
+                case 0x201: case 0x203: Pressed(Point(l)); return 0;
+                case 0x202: Released(Point(l)); return 0;
+                case 0x215: _down = _view.Pressed = default; _dirty = true; return 0; // something else took the mouse
+                case 0x205: Menu(false); return 0;
+                case 0x20A: case 0x20E:
+                    if (_view.Open) { _view.Wheel((short)(w >> 16) / 120.0 * (msg == 0x20E ? -1 : 1)); _dirty = true; }
+                    return 0;
+                case 0x312 when w == 2: MuteMic(); return 0;
+                case 0x312 when w is 3 or 4 or 5: Shortcut((int)w); return 0;
+                case 0x312 when w == 6: GrabText(); return 0;
+                case 0x312 when w == 7: PickColor(); return 0;
+                case 0x312 when w == 8: Record(); return 0;
+                case TrayMessage: Trayed((int)(l & 0xFFFF)); return 0;
+                case 0x312:
+                    var asked = w == 1 ? Page.Copy : NotchView.Keyed[(int)w - 10];
+                    if (_view.Open && _view.Page == asked) Close(); else Open(asked, 5);
+                    return 0;
+                case 0x100: Key((int)w); return 0;
+                case 0x102: Letter((char)w); return 0;
+                case 0x08:
+                    // Another window became active. Right after the click it can only be a hiccup, because nothing else was clicked.
+                    if (Now - _typingSince > 0.4) StopTyping(false);
+                    return 0;
+                case 0x31D:
+                    if (settings.CopyBar) { _copies.Changed(hwnd); _view.Clips = _copies.Clips; _dirty = true; }
+                    return 0;
+                case 0x2B1: Session((int)w); return 0;
+                case 0x7E: case 0x2E0: Place(true); return 0;
+                case 0x1A:
+                    _view.Calm = SystemParametersInfoW(0x1042, 0, out int animate, 0) && animate == 0;
+                    return 0;
+                case 0x218: _pollAt = 0; return 1;
+                case ShowMessage: Open(Page.Home, 3); return 0;
+                case SetupMessage: Open(Page.Welcome); _view.WelcomeStep = 1; return 0; // from the app's window
+                case WorkMessage: return 0; // only wakes the loop
+                case 0x10: case 0x16: if (msg == 0x10 || w != 0) _quit = true; return 0;
+            }
+        }
+        catch (Exception e) when (e is Win32Exception or COMException or IOException or UnauthorizedAccessException or InvalidOperationException) { }
+        return DefWindowProcW(hwnd, msg, w, l);
+    }
+
+    Pt Point(nint l)
+    {
+        GetWindowRect(_hwnd, out var r);
+        return new Pt { X = r.Left + (short)l, Y = r.Top + (short)(l >> 16) };
+    }
+
+    void Session(int what)
+    {
+        if (what == 7) { _locked = true; Grab.Cancel(); StopRecording(); _answer?.TrySetResult(""); Close(); ReadApps(); }
+        if (what != 8) return;
+        _locked = false;
+        if (_newer != null && Now - _toldAt > 20 * 3600) _tell = true;
+        _pollAt = 0;
+        _dirty = true;
+        if (_taped is { } told) { _taped = null; Task.Delay(4000).ContinueWith(_ => Later(() => { if (!_view.Open) _view.ShowAlert(told, 9); })); }
+        // Starts once the desktop has faded in.
+        if (settings.FaceAnimation && FaceUsed(20)) _view.PlayFace(0.35, true);
+    }
+
+    // ---- pointer ----
+
+    void Moved(Pt p)
+    {
+        if (!_inside)
+        {
+            _inside = true;
+            _overSince = Now;
+            var t = new Native.Track { Size = Marshal.SizeOf<Native.Track>(), Flags = 2, Hwnd = _hwnd };
+            TrackMouseEvent(ref t);
+        }
+        var (x, y) = InView(p);
+        _view.Pointer = (x, y);
+        _dirty = true;
+        if (_down.What == Do.Volume) SetVolume(x);
+        else if (_down.What == Do.Brightness) SetBrightness(x);
+        else if (_down.What == Do.AppVolume) SetApp(x);
+        else if (_down.What == Do.Slide) Slide(x);
+        else if (_down.What == Do.File && Math.Abs(p.X - _downAt.X) + Math.Abs(p.Y - _downAt.Y) > 6 && _down.Which < _view.Files.Count)
+        {
+            var path = _view.Files[_down.Which].Path;
+            _down = _view.Pressed = default;
+            ReleaseCapture();
+            _drop.Own = true;
+            try { ShelfIcons.DragOut(_hwnd, path); } finally { _drop.Own = false; }
+        }
+    }
+
+    void Pressed(Pt p)
+    {
+        if (!_view.Open && _view.Alert is { } alert)
+        {
+            bool second = _view.OnSecond;
+            _view.DropAlert();
+            _dirty = true;
+            if (second) return;
+            if (alert.Open == UpdateLink) GetUpdate();
+            else if (alert.Open == "limits:") { if (ClaudeLimits(true) is { } wrong) Trouble(wrong); else _view.Say("Shows after Claude Code's next answer", false, 5); }
+            else if (alert.Open.StartsWith("session:")) { Open(Page.Claude, 4); if (_view.Sessions.FirstOrDefault(s => "session:" + s.Id == alert.Open) is { Doing: Doing.Done, Line.Length: > 12 } s) _view.ReadingId = s.Id; }
+            else if (alert.Open == "reminder:") { _view.TimerMode = 2; Open(Page.Timer, 4); }
+            else if (alert.Open == "copied:") Open(settings.CopyBar ? Page.Copy : StartPage, 4);
+            else if (alert.Open == "answer:") Open(Page.Find, 4);
+            else if (alert.Open == "") Open(Page.Calendar, 1.5);
+            else if (alert.Icon is "down" or "record") ShowInFolder(alert.Open);
+            else Start(alert.Open);
+            return;
+        }
+        if (!_view.Open) { OpenHere(); return; }
+        var (x, y) = InView(p);
+        _down = _view.Pressed = _view.HitTest(x, y);
+        _dirty = true;
+        _downAt = p;
+        if (_down.What == Do.None) return;
+        if (_down.What is Do.Type or Do.Town or Do.Query or Do.Remind) { StartTyping(_down, x, y); _down = _view.Pressed = default; return; }
+        SetCapture(_hwnd);
+        if (_down.What == Do.Volume) SetVolume(x); else if (_down.What == Do.Brightness) SetBrightness(x); else if (_down.What == Do.AppVolume) HoldApp(_down.Which, x); else if (_down.What == Do.Slide) Slide(x);
+    }
+
+    void Released(Pt p)
+    {
+        var down = _down;
+        _down = _view.Pressed = default;
+        _dirty = true;
+        if (down.What == Do.None) return;
+        ReleaseCapture();
+        if (down.What == Do.Slide) { Slid(down.Which); return; }
+        var (x, y) = InView(p);
+        if (down.What is Do.Volume or Do.Brightness or Do.AppVolume || _view.HitTest(x, y) != down) return;
+        Act(down, x);
+        _dirty = true;
+    }
+
+    void SetVolume(double x)
+    {
+        double level = NotchView.VolumeAt(x);
+        _view.Volume = (level, false);
+        _sound.Set(level);
+        _sound.Mute(false);
+        _dirty = true;
+    }
+
+    void Act(Hot hot, double x)
+    {
+        int n = hot.Which;
+        switch (hot.What)
+        {
+#if WINDOWS
+            case Do.Previous: _music.Previous(); break;
+            case Do.Next: _music.Next(); break;
+            case Do.Play: _music.Toggle(); break;
+            case Do.Seek: _music.Seek(_view.SeekTo(x)); break;
+#endif
+            case Do.Weather: StopTyping(); _view.GoWeather(n == 1); break;
+            case Do.Unlink: Disconnect(n); break;
+            case Do.Pipette: PickColor(own: true); break;
+            case Do.MuteMic: MuteMic(); break;
+            case Do.Join: if (_view.Next is { Link: not "" } m) { Close(); Start(m.Link); } break;
+            case Do.Agenda: SetAgenda(n == 1 ? Copies.Text(_hwnd) : ""); break;
+            case Do.Help: Start(n switch { 0 => "https://calendar.google.com/calendar/u/0/r/settings", 1 => "ms-settings:notifications", _ => "https://platform.claude.com/settings/keys" }); break;
+            case Do.Key: SetKey(n == 1 ? Copies.Text(_hwnd) : ""); break;
+            case Do.Locate:
+                if (n == 0) { StopTyping(); Locate(); }
+                else if (_view.Typing == _view.Town) StopTyping();
+                else if (!_view.Locating) { _view.TownTrouble = ""; (_townAsked, _weatherMissed) = (true, 0); _weatherAt = _pollAt = 0; }
+                break;
+            case Do.Lyrics: settings.Lyrics = !settings.Lyrics; settings.Save(); ReadLyrics(); Did(settings.Lyrics ? "Lyrics are on" : "Lyrics are off"); break;
+            case Do.Found: _view.Chosen = n; Enter(); break;
+            case Do.NewQuestion: Forget(); GetReady(); break;
+            case Do.StopAnswer: _asking1?.Cancel(); break;
+            case Do.CopyAnswer: if (_copies.Put(_view.Answer, _hwnd)) { Close(); _view.Say("Copied"); } break;
+            case Do.Group: StopTyping(); _view.GoGroup(n); break;
+            case Do.Month: _view.TurnMonth(n); break;
+            case Do.Today: _view.TurnMonth(0); break;
+            case Do.Session: _view.ReadingId = n >= 0 && n < _view.Sessions.Count ? _view.Sessions[n].Id : null; break;
+            case Do.CopyNote: if (_copies.Put(_view.NoteText.Text, _hwnd)) { Close(); _view.Say("Copied"); } break;
+            case Do.ClearNote: _view.NoteText.Text = ""; SaveNote(); break;
+            case Do.Awake: _view.Awake = !_view.Awake; SetThreadExecutionState(_view.Awake ? 0x80000003u : 0x80000000u); Did(_view.Awake ? "Staying awake" : "May sleep again"); break;
+            case Do.Glance: StopTyping(); if (_view.FollowCard(n) && ClaudeLimits(true) is { } why) Trouble(why); _loadAt = 0; _pollAt = 0; break;
+            case Do.Page: StopTyping(); _view.Go((Page)n); _loadAt = 0; _pollAt = 0; if (_view.Page == Page.Find) GetReady(); break;
+            case Do.Clip:
+                if (!_copies.Use(n, _hwnd)) break;
+                Close();
+                if (settings.PasteOnClick) Paste(); else _view.Say("Copied");
+                break;
+            case Do.Pin: _copies.Pin(n); _view.Clips = _copies.Clips; Did("Pin saved"); break;
+            case Do.Forget: _copies.Forget(n); _view.Clips = _copies.Clips; break;
+            case Do.ClearClips: _copies.Clear(); _view.Clips = _copies.Clips; break;
+            case Do.File: if (n < _view.Files.Count) Start(_view.Files[n].Path); break;
+            case Do.Unshelve: if (n < settings.Files.Count) { settings.Files.RemoveAt(n); settings.Save(); LoadFiles(); } break;
+            case Do.ClearShelf: settings.Files.Clear(); settings.Save(); LoadFiles(); break;
+            case Do.Preset: _view.Timer.Length = TimeSpan.FromMinutes(NotchView.Presets[n]); break;
+            case Do.StartTimer: if (_view.Timer.Running) _view.Timer.Pause(DateTime.UtcNow); else _view.Timer.Start(DateTime.UtcNow); break;
+            case Do.ResetTimer: _view.Timer.Reset(); _held = 0; if (_view.OnBreak) { _view.OnBreak = false; _view.Timer.Length = _worked; } break;
+            case Do.Mode: StopTyping(); _view.TimerMode = n; break;
+            case Do.StartWatch: if (_view.Watch.Running) _view.Watch.Pause(DateTime.UtcNow); else _view.Watch.Start(DateTime.UtcNow); break;
+            case Do.Round: if (_view.Watch.Running) _view.Watch.Round(DateTime.UtcNow); else _view.Watch.Reset(); break;
+            case Do.RemindIn: _view.RemindIn = n; break;
+            case Do.AddReminder: AddReminder(); break;
+            case Do.TickOff: if (n < settings.Reminders.Count) { settings.Reminders.RemoveAt(n); settings.Save(); Did("Reminder done"); } break;
+            case Do.Mirror: _view.Go(Page.Mirror); _holdUntil = Now + 20; break; // the eyes are on the picture, not on the pointer
+            case Do.Back: _view.Go(Page.Quick); _holdUntil = 0; break;
+            case Do.Mixer: _view.Go(Page.Mixer); ReadApps(); break;
+            case Do.AppMute: MuteApp(n); break;
+            case Do.Words: GrabText(); break;
+            case Do.Tape: Record(); break;
+            case Do.Color: PickColor(); break;
+            case Do.Profiles: _view.Go(Page.Profiles); break;
+            case Do.Profile: ChooseProfile(n); break;
+            case Do.ProfileApp: ProfileWithApp(n); break;
+            case Do.Wifi: SwitchRadio(false); break;
+            case Do.Bluetooth: SwitchRadio(true); break;
+            case Do.Mute: _sound.Mute(!_view.Volume.Muted); break;
+            case Do.Screenshot: Close(); Start("ms-screenclip:"); break;
+            case Do.Lock: Close(); LockWorkStation(); break;
+            case Do.Dark: Did(SwitchDark() ? "Dark mode is on" : "Dark mode is off"); break;
+            case Do.WindowsSettings: Close(); Start("ms-settings:"); break;
+            case Do.Welcome:
+                StopTyping();
+                if (n <= NotchView.LastStep) { _view.WelcomeStep = n; break; }
+                Introduced();
+                if (n > NotchView.LastStep && _view.WelcomeStep > 0) _did = "All set";
+                Close();
+                break;
+            case Do.Connect:
+                settings.ClaudeAsked = true;
+                Link(n == 1);
+                if (n == 0) _view.Go(Page.Home);
+                break;
+            case Do.Limits: if (ClaudeLimits(true) is { } wrong) Trouble(wrong); else Did("Claude limits are on"); break;
+            case Do.Allow: _answer?.TrySetResult("allow"); break;
+            case Do.Deny: _answer?.TrySetResult("deny"); break;
+            case Do.Later: _answer?.TrySetResult(""); break;
+            case Do.Update: GetUpdate(); break;
+            case Do.Setting: Change(n / 10, n % 10); break;
+        }
+    }
+
+    /// <summary>A slider follows the pointer. The size waits until it's let go, because the slider itself would run away otherwise.</summary>
+    void Slide(double x)
+    {
+        _view.SlideTo(_down.Which, x);
+        _dirty = true;
+    }
+
+    void Slid(int row)
+    {
+        _view.SlideEnd();
+        settings.Save();
+        Place(true);
+        Did("Saved", row);
+    }
+
+    void Change(int row, int value)
+    {
+        _view.SetupTrouble = "";
+        bool fine = true, alerts = settings.Alerts, claude = settings.ClaudeCode, limits = settings.ClaudeLimits, degrees = settings.Fahrenheit;
+        int tone = settings.Tone;
+        Settings.Rows[row].Set(settings, value);
+        if (settings.ClaudeCode != claude) { settings.ClaudeAsked = true; Link(settings.ClaudeCode); }
+        if (settings.ClaudeLimits != limits)
+        {
+            if (ClaudeLimits(settings.ClaudeLimits) is { } problem) { Trouble(problem); fine = false; }
+        }
+        if (settings.Tone != tone) { Chime.Take(_tone = settings.Tone); Chime.Try(settings.Tone); }
+        if (settings.Alerts != alerts) AskForAlerts();
+        if (settings.Tray) _tray.Show(); else _tray.Hide();
+        if (settings.Lyrics && _view.Sung == null) ReadLyrics();
+        if (settings.Fahrenheit != degrees) _weatherAt = 0;
+        if (!settings.Codex) { NoLimits("Codex"); _claude.Forget("Codex"); _view.Sessions = _claude.Sessions(DateTime.UtcNow); }
+        settings.Save();
+        Place(true);
+        Keys();
+        _pollAt = 0;
+        if (!settings.CopyBar) { _copies.Clear(); _view.Clips = _copies.Clips; }
+        // These two only know after a moment whether it worked, and say so then.
+        if (fine && settings.ClaudeCode == claude && (settings.Alerts == alerts || !settings.Alerts)) Did("Saved", row);
+    }
+
+    bool _pageKeys, _micKeys, _openKeys, _wordKeys, _colorKeys, _tapeKeys;
+
+    void Keys()
+    {
+        if (settings.PageKeys != _pageKeys)
+        {
+            _pageKeys = settings.PageKeys;
+            for (int i = 0; i < NotchView.Keyed.Length; i++) if (_pageKeys) RegisterHotKey(_hwnd, 10 + i, 0x1 | 0x2 | 0x4000, (uint)('0' + (i + 1) % 10)); else UnregisterHotKey(_hwnd, 10 + i);
+        }
+        if (settings.OpenKeys != _openKeys)
+        {
+            _openKeys = settings.OpenKeys;
+            foreach (var (id, key) in new[] { (3, 'N'), (4, 'H'), (5, 'K') }) if (!_openKeys) UnregisterHotKey(_hwnd, id); else if (!Letters(key)) RegisterHotKey(_hwnd, id, 0x1 | 0x2 | 0x4000, key);
+        }
+        if (settings.MicKeys != _micKeys) { _micKeys = settings.MicKeys; if (_micKeys) RegisterHotKey(_hwnd, 2, 0x1 | 0x2 | 0x4000, 'M'); else UnregisterHotKey(_hwnd, 2); }
+        if (settings.WordKeys != _wordKeys)
+        {
+            _wordKeys = settings.WordKeys;
+            // On some keyboards these keys together write a letter.
+            if (!_wordKeys) UnregisterHotKey(_hwnd, 6); else if (!Letters('T')) RegisterHotKey(_hwnd, 6, 0x1 | 0x2 | 0x4000, 'T');
+        }
+        void Key(ref bool had, bool want, int id, char key)
+        {
+            if (want == had) return;
+            had = want;
+            if (!want) UnregisterHotKey(_hwnd, id); else if (!Letters(key)) RegisterHotKey(_hwnd, id, 0x1 | 0x2 | 0x4000, key);
+        }
+        Key(ref _colorKeys, settings.ColorKeys, 7, 'C');
+        Key(ref _tapeKeys, settings.TapeKeys, 8, 'R');
+        bool want = settings.CopyBar && settings.CopyKeys;
+        if (want == _hotkey) return;
+        if (want) _hotkey = RegisterHotKey(_hwnd, 1, 0x1 | 0x2 | 0x4000, 'V'); // Ctrl+Alt, no repeat
+        else { UnregisterHotKey(_hwnd, 1); _hotkey = false; }
+    }
+
+    /// <summary>Presses Ctrl+V in the window that has been active all along.</summary>
+    static void Paste()
+    {
+        var keys = new List<Input>();
+        void Key(ushort k, bool up) => keys.Add(new Input { Type = 1, Key = k, Flags = up ? 2u : 0 });
+        // Alt or Shift may still be down from a shortcut.
+        foreach (ushort k in new ushort[] { 0x12, 0x10 }) if ((GetAsyncKeyState(k) & 0x8000) != 0) Key(k, true);
+        Key(0x11, false); Key(0x56, false); Key(0x56, true); Key(0x11, true);
+        SendInput((uint)keys.Count, [.. keys], Marshal.SizeOf<Input>());
+    }
+
+    static void Start(string what)
+    {
+        try { Process.Start(new ProcessStartInfo(what) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception e) when (e is Win32Exception or FileNotFoundException) { MessageBeep(0x30); }
+    }
+
+    static void ShowInFolder(string path)
+    {
+        try { Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose(); }
+        catch (Win32Exception) { MessageBeep(0x30); }
+    }
+
+    static bool SwitchDark()
+    {
+        using var k = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        int light = k.GetValue("AppsUseLightTheme") is 0 ? 1 : 0;
+        k.SetValue("AppsUseLightTheme", light);
+        k.SetValue("SystemUsesLightTheme", light);
+        // Told from another thread, because every open app is asked in turn.
+        Task.Run(() => SendMessageTimeoutW(0xFFFF, 0x1A, 0, "ImmersiveColorSet", 2, 200, out _));
+        return light == 0;
+    }
+
+    // ---- Claude Code ----
+
+    static string Exe => Path.Combine(AppContext.BaseDirectory, "FaceUnlockNotch.exe");
+
+    readonly object _links = new();
+    int _linked;
+
+    void Link(bool on)
+    {
+        bool was = !on;
+        settings.ClaudeCode = on;
+        if (!on) { _claude.Forget("Claude"); _view.Sessions = _claude.Sessions(DateTime.UtcNow); }
+        // It asks Claude Code for its version first, which takes a second.
+        int mine = Interlocked.Increment(ref _linked);
+        Task.Run(() =>
+        {
+            string? problem;
+            // One after the other, and only the last choice counts.
+            lock (_links) { if (mine != Volatile.Read(ref _linked)) return; problem = Claude.Connect(on, Exe); }
+            Later(() =>
+            {
+                if (mine != _linked) return;
+                if (problem != null) settings.ClaudeCode = was;
+                settings.Save();
+                // The limits come along. What goes wrong with them shouldn't stop the rest.
+                if (problem == null) { ClaudeLimits(on); Did(on ? "Claude Code connected" : "Claude Code disconnected", Row("Claude Code")); } else Trouble(problem);
+            });
+        });
+    }
+
+    void ClaudeSaid(ClaudeEvent e)
+    {
+        if (e.Event == Claude.LimitsEvent)
+        {
+            if (settings.ClaudeLimits && JsonSerializer.Deserialize<Limits>(e.Detail) is { } l) { Used(l); _dirty = true; }
+            return;
+        }
+        if (e.Agent == "Codex" ? !settings.Codex : !settings.ClaudeCode) return;
+        bool asked = _view.Sessions.Any(s => s.Id == e.Session && s.Doing == Doing.Asking);
+        var done = _claude.Feed(e);
+        _view.Sessions = _claude.Sessions(DateTime.UtcNow);
+        // Requests open the notch by themselves. Anything else that waits for an answer gets a pop-up.
+        if (!asked && (e.Tool is "AskUserQuestion" or "ExitPlanMode" || !settings.ClaudeAnswers) && _view.Sessions.FirstOrDefault(s => s.Id == e.Session && s.Doing == Doing.Asking) is { } waits)
+            Tell(waits, $"{waits.Agent} needs you in {waits.Project}", "spark");
+        // What was already finished when the notch started is no news.
+        if (done == null || DateTime.UtcNow - done.At > TimeSpan.FromSeconds(20)) return;
+        bool bad = done.Doing == Doing.Failed;
+        if (bad) _view.Sigh(); else _view.Cheer();
+        if (settings.DoneSound && !_view.Quiet) Chime.Went(settings.Tone, !bad);
+        Tell(done, bad ? $"{done.Agent} failed in {done.Project}" : $"{done.Agent} is done with {done.Project}", bad ? "x" : "tick");
+    }
+
+    /// <summary>A pop-up in the colour of how it went. A click opens the whole answer.</summary>
+    void Tell(ClaudeSession s, string title, string icon) => Show(new("", title, s.Line, "session:" + s.Id, null, icon, Tone: _view.Tone(s.Doing)), 6);
+
+    /// <summary>One request at a time. The others wait their turn, for as long as Claude Code waits for them.</summary>
+    readonly SemaphoreSlim _asking = new(1);
+
+    async Task<string> AskHere(ClaudeEvent e, CancellationToken gone)
+    {
+        // These need more than a yes or no.
+        if (!settings.ClaudeCode || !settings.ClaudeAnswers || e.Tool is "AskUserQuestion" or "ExitPlanMode") return "";
+        using var end = CancellationTokenSource.CreateLinkedTokenSource(gone);
+        end.CancelAfter(TimeSpan.FromSeconds(Claude.AskSeconds));
+        try { await _asking.WaitAsync(end.Token); } catch (OperationCanceledException) { return ""; }
+        try
+        {
+            var answer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var stop = end.Token.Register(() => answer.TrySetResult(""));
+            Later(() =>
+            {
+                if (_locked || _view.Hidden) { answer.TrySetResult(""); return; }
+                _answer = answer;
+                _view.Ask = new(e.Session, e.Project, ClaudeState.Wants(e.Tool), e.Detail);
+                Open(Page.Claude);
+            });
+            var said = await answer.Task;
+            Later(() =>
+            {
+                if (_answer != answer) return;
+                _answer = null;
+                _view.Ask = null;
+                if (said != "") _claude.Answered(e.Session, said == "allow");
+                _view.Sessions = _claude.Sessions(DateTime.UtcNow);
+                _holdUntil = Now + 0.6;
+            });
+            return said;
+        }
+        finally { _asking.Release(); }
+    }
+
+    // ---- files, sound and music ----
+
+    void AddFiles(string[] paths)
+    {
+        foreach (var p in paths)
+        {
+            settings.Files.RemoveAll(f => f.Equals(p, StringComparison.OrdinalIgnoreCase));
+            settings.Files.Insert(0, p);
+        }
+        if (settings.Files.Count > 30) settings.Files.RemoveRange(30, settings.Files.Count - 30);
+        settings.Save();
+        _view.ScrollToStart(Page.Shelf);
+        LoadFiles();
+        Open(Page.Shelf, 1.5);
+    }
+
+    void LoadFiles()
+    {
+        _view.Files = [.. settings.Files.Select(f => new ShelfFile(f, _icons.GetValueOrDefault(f)))];
+        _dirty = true;
+        var missing = settings.Files.Where(f => !_icons.ContainsKey(f)).ToArray();
+        if (missing.Length == 0) return;
+        foreach (var f in missing) _icons[f] = null;
+        // Previews can be slow, such as on a network drive.
+        Task.Run(() =>
+        {
+            foreach (var f in missing)
+                if (ShelfIcons.Load(f) is { } icon) Later(() => { _icons[f] = icon; _view.Files = [.. settings.Files.Select(p => new ShelfFile(p, _icons.GetValueOrDefault(p)))]; });
+        });
+    }
+
+    void VolumeChanged(double level, bool muted)
+    {
+        bool same = Math.Abs(level - _view.Volume.Level) < 0.002 && muted == _view.Volume.Muted;
+        _view.Volume = (level, muted);
+        if (settings.VolumePopup && !same && !_view.Open) _view.NoteVolume();
+    }
+
+    /// <param name="one">The device that has just come or gone, if any.</param>
+    void GadgetsChanged(IReadOnlyList<Gadget> all, Gadget? one, bool came)
+    {
+        _view.Gadgets = all;
+        if (_view.Leaving != "" && all.All(d => d.Name != _view.Leaving)) { Did(_view.Leaving + " disconnected"); _view.Leaving = ""; one = null; _dirty = true; }
+        if (!settings.GadgetPopup || _view.Open || _locked || _view.Quiet) return;
+        if (one != null) { _view.NoteGadget(one, came); return; }
+        // Once per device, until it has been charged again.
+        foreach (var d in all)
+            if (d.Battery is > 25) _lowGadgets.Remove(d.Name);
+            else if (d.Battery is <= 15 && _lowGadgets.Add(d.Name)) _view.NoteGadget(d, true);
+    }
+    readonly HashSet<string> _lowGadgets = [];
+
+    void Disconnect(int which)
+    {
+        if (which >= _view.Gadgets.Count || _view.Leaving != "" || _view.Gadgets[which] is not { Address: not "" } d) return;
+        _view.Leaving = d.Name;
+        Task.Run(async () =>
+        {
+            bool asked = Unlink.Go(d.Address);
+            // Windows tells when it's gone, which can take a few seconds.
+            if (asked) await Task.Delay(8000);
+            Later(() => { if (_view.Leaving != d.Name) return; _view.Leaving = ""; Trouble($"Windows didn't disconnect {d.Name}"); });
+        });
+    }
+
+    void SongChanged(Track? t)
+    {
+        var name = t == null ? null : t.Artist == "" ? t.Title : t.Title + ", " + t.Artist;
+        if (settings is { Music: true, SongNames: true } && t is { Playing: true } && name != _song && _song != null && !_view.Open && !_view.Quiet) _view.Note(name!);
+        if (t is { Playing: true } || _song == null) _song = name ?? _song;
+        _view.Track = t;
+        ReadLyrics();
+    }
+}

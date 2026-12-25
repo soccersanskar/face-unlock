@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- The plain build has no Windows media controls. It runs where Windows' own are missing, such as under Wine. -->
+    <TargetFrameworks>net10.0;net10.0-windows10.0.19041.0</TargetFrameworks>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SupportedOSPlatformVersion Condition="'$(TargetFramework)' != 'net10.0'">10.0.17763.0</SupportedOSPlatformVersion>
+    <OutputType>WinExe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>FaceUnlockNotch</AssemblyName>
+    <RootNamespace>FaceUnlock.Notch</RootNamespace>
+    <AssemblyTitle>FaceNotch</AssemblyTitle>
+    <Version>1.11</Version>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../app/app.ico</ApplicationIcon>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DebugType>none</DebugType>
+    <!-- Compiled ahead of time, so it is on screen sooner after signing in. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- Small memory use matters more here than the last bit of speed. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.25.0" Condition="'$(NoAi)' != 'true'" />
+    <!-- The same SkiaSharp that Avalonia brings to the setup app. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="SkiaSharp.HarfBuzz" Version="3.119.4" />
+    <PackageReference Include="HarfBuzzSharp" Version="8.3.1.5" />
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Large, and only used once a question is asked, so it isn't worth compiling ahead of time. -->
+    <PublishReadyToRunExclude Include="Anthropic.dll" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Where new versions are published. -->
+    <AssemblyMetadata Include="UpdatePage" Value="soccersanskar/face-unlock" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The same letters on every PC, so that everything lines up the way it was drawn. -->
+    <EmbeddedResource Include="fonts/*.otf;fonts/*.ttf" LogicalName="%(Filename)" />
+    <Content Include="sounds/*.wav" CopyToOutputDirectory="PreserveNewest" Link="Sounds/%(Filename)%(Extension)" />
+    <Content Include="fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Font licenses.txt" />
+  </ItemGroup>
+  <!-- The edition without AI. -->
+  <PropertyGroup Condition="'$(NoAi)' == 'true'">
+    <DefineConstants>$(DefineConstants);NOAI</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(NoAi)' == 'true'">
+    <Compile Remove="Answers.cs" />
+  </ItemGroup>
+  <!-- The edition that is only the notch, without face unlock. -->
+  <PropertyGroup Condition="'$(NotchOnly)' == 'true'">
+    <DefineConstants>$(DefineConstants);NOTCHONLY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <Compile Remove="Music.cs;Bluetooth.cs;Alerts.cs;Whereabouts.cs;Batteries.cs;Radios.cs;Mirror.cs;Reader.cs;Recorder.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Features of FaceNotch</title>
+<meta name="claude:search" content="Everything FaceNotch does at the lock screen and in the notch, on Windows and Mac.">
+<meta name="description" content="Everything FaceNotch does at the lock screen and in the notch, on Windows and Mac.">
+<meta property="og:title" content="Features of FaceNotch">
+<meta property="og:description" content="Everything FaceNotch does at the lock screen and in the notch, on Windows and Mac.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="images/icon.png">
+<link rel="stylesheet" href="base.css?v=397d39f5">
+<link rel="stylesheet" href="notch.css?v=b6891b2e">
+<link rel="stylesheet" href="pics.css?v=af1ee811">
+<link rel="stylesheet" href="site.css?v=a86a9d3c">
+<link rel="stylesheet" href="motion.css?v=dcd5cbe4">
+<script src="downloads.js?v=9c96be94" defer></script>
+<script src="notch.js?v=085c861c" defer></script>
+<script src="pics.js?v=d0d250d4" defer></script>
+<script src="guide.js?v=a1f972ed" defer></script>
+<script src="site.js?v=cc1d30b7" defer></script>
+<script src="motion.js?v=fa8c8ee7" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="nav">
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch</a>
+    <div class="links" id="menu"><a class="navlink" href="features.html" aria-current="page">Features</a><a class="navlink" href="guide.html">Setup</a><a class="navlink" href="safety.html">Safety</a><a class="navlink" href="faq.html">Questions</a><a class="navlink" href="changelog.html">What's new</a></div>
+    <a class="pill small" href="download.html">Download</a>
+    <button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="dark page">
+    <div class="wrap">
+      <div class="head"><h1>One look unlocks it. The notch does the rest.</h1><p>Everything here is free, and you can switch off whatever you don't need.</p></div>
+      <nav class="jump" aria-label="On this page"><a href="#lock">Lock screen</a><a href="#everyday">Every day</a><a href="#screen">Your screen</a><a href="#ai">AI</a><a href="#yours">Your look</a><a href="#all">Full list</a></nav>
+    </div>
+  </section>
+  <section class="light" id="lock">
+    <div class="wrap">
+      <div class="head"><h2>At the lock screen</h2><p>It works on the real lock screen of Windows and macOS, with any ordinary webcam.</p></div>
+      <div class="cards first"><article><div data-pic="lock"></div><h3>Unlock with a look</h3><p>Sit down, look at the camera, and you're at your desktop. There is nothing to press or click.</p></article><article><div data-pic="faces"></div><h3>More than one face</h3><p>Add yourself with glasses, or someone you trust with your whole account.</p></article><article><div data-pic="visitors"></div><h3>See who tried to get in</h3><p>When it turns a stranger down, it can keep a small picture, on your computer only. You can switch that off.</p></article></div>
+    </div>
+  </section>
+  <section class="mist" id="everyday">
+    <div class="wrap">
+      <div class="head"><h2>Every day</h2><p>Point at the notch and it opens. Move away and it's gone.</p></div>
+      <div class="cards"><article><div data-pic="music"></div><h3>Music</h3><p>Cover, title and controls for whatever is playing, with bars that move to the sound.</p></article><article><div data-pic="copies"></div><h3>Copied items</h3><p>The last things you copied, text and pictures. Click one to use it again.</p></article><article><div data-pic="volume"></div><h3>Volume for each app</h3><p>Make the game quieter without touching your music.</p></article><article><div data-pic="weather"></div><h3>Weather</h3><p>The temperature where you are, and the hours ahead.</p></article><article><div data-pic="day"></div><h3>Your day</h3><p>Your next meeting with a Join button, reminders in plain words, and a place for notes.</p></article></div>
+    </div>
+  </section>
+  <section class="light" id="screen">
+    <div class="wrap">
+      <div class="head"><h2>For your screen</h2><p>Three tools you'd otherwise install one by one.</p></div>
+      <div class="cards two"><article><div data-pic="capture"></div><h3>Copy text from anything</h3><p>Drag a box over words in a picture, a video or a window that won't let you select. Your computer reads them itself, and nothing is sent anywhere.</p></article><article><div data-pic="color"></div><h3>Pick a color</h3><p>A magnifier follows your pointer. Click, and the color is copied.</p></article></div>
+      <dl class="onlight pairs"><div><dt>Record the screen</dt><dd>A film of your screen with the sound of your computer, never your microphone.</dd></div><div><dt>Profiles</dt><dd>Everyday, Work, Gaming and School each remember their own look and settings.</dd></div></dl>
+    </div>
+  </section>
+  <section class="dark" id="ai">
+    <div class="wrap duo">
+      <div><h2>If you code with AI</h2><p class="lead">A small light in the notch tells you how it's going, so you don't have to keep looking at the terminal.</p>
+      <ul class="lights"><li class="blue">Blue while it works</li><li class="green">Green when it's done</li><li class="yellow">Yellow when it needs you</li><li class="red">Red when it failed</li></ul>
+      <p>Allow or deny what Claude Code asks for, see how much of your Claude limits is used, and ask Claude short questions with your own API key, which is paid per question. For Codex you see what it's doing. Don't want any of this? Take the edition without AI.</p></div>
+      <div data-pic="ai"></div>
+    </div>
+  </section>
+  <section class="mist" id="yours">
+    <div class="wrap">
+      <div class="head"><h2>Your own look</h2><p>Fonts, clock styles, any color, size, corners, and how much shines through. Try some of it here.</p></div>
+      <div id="notch-look"></div>
+    </div>
+  </section>
+  <section class="light" id="all">
+    <div class="wrap">
+      <div class="head"><h2>The full list</h2></div>
+      <div class="tablewrap"><table class="all"><thead><tr><th scope="col">Feature</th><th scope="col">Windows</th><th scope="col">Mac</th></tr></thead><tbody><tr><th colspan="3" scope="colgroup">At the lock screen</th></tr><tr><td>Unlock with your face</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Several faces</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Pictures of who tried to get in</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr></tbody><tbody><tr><th colspan="3" scope="colgroup">Every day</th></tr><tr><td>Music player</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Copied text and pictures</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>File shelf</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Timer</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Weather</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Battery</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Volume of each app</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Brightness</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Bluetooth devices and their battery</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Profiles</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Search for apps and files</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Calendar with a Join button</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Notes</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Reminders and stopwatch</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Song lyrics</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Notifications of other apps</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Wi-Fi and Bluetooth switches</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Camera mirror</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr></tbody><tbody><tr><th colspan="3" scope="colgroup">For your screen</th></tr><tr><td>Screen recording</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Copy text from the screen</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Color picker</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Screenshot, dark mode, stay awake, mute the microphone</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>How busy the computer is</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr></tbody><tbody><tr><th colspan="3" scope="colgroup">Your own look</th></tr><tr><td>Fonts and clock styles</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Your own colors</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Size, corners and see-through</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr></tbody><tbody><tr><th colspan="3" scope="colgroup">AI, if you want it</th></tr><tr><td>Claude Code status and requests</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Claude limits</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Codex status</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr><tr><td>Ask Claude</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr></tbody><tbody><tr><th colspan="3" scope="colgroup">Updates</th></tr><tr><td>Tells you about new versions and installs them</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td></tr></tbody></table></div>
+      <p class="also">On a Mac, notifications of other apps are off until you turn them on, because macOS asks for an extra permission.</p>
+    </div>
+  </section>
+
+</main>
+<div id="guide" class="guide" hidden></div>
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch</a><p>Free, open source and built by one person.</p></div>
+      <div><b>App</b><a href="features.html">Features</a><a href="download.html">Download</a><a href="changelog.html">What's new</a></div>
+      <div><b>Help</b><a href="guide.html">Setup guide</a><a href="faq.html">Questions</a><a href="https://github.com/soccersanskar/face-unlock/issues">Report a problem</a></div>
+      <div><b>Project</b><a href="safety.html">Safety</a><a href="about.html">About</a><a href="https://github.com/soccersanskar/face-unlock">Code on GitHub</a></div>
+    </div>
+    <p class="legal">FaceNotch isn't made by or connected to Microsoft, Apple, Anthropic or OpenAI. This site has no trackers and no cookies. To link the newest files, it asks GitHub what is published.</p>
+  </div>
+</footer>
+</body>
+</html>

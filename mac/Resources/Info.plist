@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleExecutable</key><string>FaceNotch</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIdentifier</key><string>app.faceunlock.mac</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>FaceNotch</string>
+	<key>CFBundleDisplayName</key><string>FaceNotch</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>1.4.1</string>
+	<key>CFBundleVersion</key><string>6</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key><string>14.0</string>
+	<key>LSUIElement</key><true/>
+	<key>NSCameraUsageDescription</key><string>FaceNotch looks at your face to unlock this Mac, and shows you in the mirror. Pictures never leave it.</string>
+	<key>NSAudioCaptureUsageDescription</key><string>FaceNotch needs this to change the volume of one app and to move the bars with your music. The sound is never kept.</string>
+	<key>NSScreenCaptureUsageDescription</key><string>FaceNotch records your screen and copies words from it, only when you ask for it.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key><string>FaceNotch needs this to disconnect a Bluetooth device when you click Disconnect.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key><string>FaceNotch shows your next meetings in the notch. They never leave this Mac.</string>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+</dict>
+</plist>

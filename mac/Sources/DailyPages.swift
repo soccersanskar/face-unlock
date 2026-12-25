@@ -1,0 +1,329 @@
+import AppKit
+import SwiftUI
+
+/// A small button, white when it's the one to press.
+struct Chip: View {
+    var title: String, symbol: String?, on = false, go: () -> Void
+    init(_ title: String, _ symbol: String? = nil, on: Bool = false, go: @escaping () -> Void) { (self.title, self.symbol, self.on, self.go) = (title, symbol, on, go) }
+    var body: some View {
+        Button(action: go) {
+            HStack(spacing: 5) { if let symbol { Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold)) }; if !title.isEmpty { Text(title).font(Letters.face(11.5, .semibold)).lineLimit(1).fixedSize() } }
+                .foregroundStyle(on ? .black : .white).padding(.horizontal, 11).frame(height: 26).background(Capsule().fill(on ? Color.white : .white.opacity(0.13)))
+        }.buttonStyle(Press())
+    }
+}
+
+/// A line to type in.
+struct Box: View {
+    @Binding var text: String
+    var prompt: String, symbol: String, enter: () -> Void
+    var take = true
+    @FocusState private var here: Bool
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.dim).frame(width: 20)
+            TextField("", text: $text, prompt: Text(prompt).foregroundColor(.white.opacity(0.4))).textFieldStyle(.plain).font(Letters.face(14)).focused($here).onSubmit(enter)
+            if !text.isEmpty { Button { text = ""; here = true } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(Color.dim) }.buttonStyle(Press()) }
+        }
+        .padding(.horizontal, 13).frame(height: 38).background(Capsule().fill(.white.opacity(here ? 0.15 : 0.1))).contentShape(Capsule()).onTapGesture { here = true }
+        .onAppear { if take { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { here = true } } }
+    }
+}
+
+// MARK: Search
+
+struct SearchPage: View {
+    @ObservedObject var search: Search
+    var open: (Found) -> Void
+    static func height(_ s: Search) -> CGFloat { 30 + 38 + 10 + CGFloat(max(1, s.found.count)) * 40 }
+    var body: some View {
+        VStack(spacing: 10) {
+            Box(text: $search.typed, prompt: Edition.ai && Prefs.quickAsk ? "Open something, or ask Claude" : "Open an app or a file", symbol: "magnifyingglass") { if search.found.indices.contains(search.chosen) { open(search.found[search.chosen]) } }
+            if search.found.isEmpty {
+                Text(search.typed.isEmpty ? "Apps, files and sums. What you open often shows up here." : "Nothing found").font(Letters.face(12.5)).foregroundStyle(Color.dim).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).padding(.leading, 13)
+            } else {
+                VStack(spacing: 0) { ForEach(Array(search.found.enumerated()), id: \.element.id) { row($0.offset, $0.element) } }
+                    .background(alignment: .top) { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.13)).frame(height: 38).offset(y: CGFloat(search.chosen) * 40 + 1) }
+                    .animation(.small, value: search.chosen)
+            }
+        }
+    }
+    private func row(_ i: Int, _ f: Found) -> some View {
+        Button { open(f) } label: {
+            HStack(spacing: 11) {
+                Group {
+                    switch f.kind {
+                    case .app, .file: Image(nsImage: NSWorkspace.shared.icon(forFile: f.open)).resizable()
+                    case .sum: Image(systemName: "equal").font(.system(size: 14, weight: .semibold))
+                    case .ask: Image(systemName: "sparkle").font(.system(size: 14, weight: .semibold))
+                    }
+                }.frame(width: 24, height: 24)
+                Text(f.name).font(Letters.face(13.5, .semibold)).truncationMode(.middle)
+                Spacer(minLength: 10)
+                Text(f.more).font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(maxWidth: 130, alignment: .trailing)
+            }.lineLimit(1).padding(.horizontal, 12).frame(height: 40).contentShape(Rectangle())
+        }.buttonStyle(Press()).onHover { if $0 { search.chosen = i } }
+    }
+}
+
+// MARK: Calendar
+
+struct CalendarPage: View {
+    @ObservedObject var agenda = Agenda.shared
+    var state: NotchState
+    @State private var month = 0
+    @Environment(\.style) private var style
+
+    static func meet(_ m: Meeting) { if let l = m.link { NSWorkspace.shared.open(l) } }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 22) {
+            grid.frame(width: 210)
+            VStack(alignment: .leading, spacing: 7) {
+                if !agenda.connected {
+                    Spacer(minLength: 0)
+                    Text("Your meetings here").font(Letters.face(13, .semibold))
+                    Text("With a button to join, and a word before they start.").font(Letters.face(11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 7) {
+                        Chip("Use this Mac's calendars", on: true) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
+                        Chip("Google") { state.openSettings() }
+                    }.padding(.top, 4)
+                    Spacer(minLength: 0)
+                } else if agenda.list.isEmpty {
+                    Empty(symbol: "calendar", title: agenda.trouble ?? "Nothing coming up", detail: agenda.trouble == nil ? "The next seven days are free." : "It tries again in a few minutes.")
+                } else {
+                    TimelineView(.periodic(from: .now, by: 20)) { t in
+                        ScrollView { VStack(spacing: 6) { ForEach(agenda.list) { row($0, t.date) } } }.scrollIndicators(.never)
+                    }
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private func row(_ m: Meeting, _ now: Date) -> some View {
+        let on = m.start <= now
+        return HStack(spacing: 10) {
+            Capsule().fill(on ? style.tint : .white.opacity(0.3)).frame(width: 3, height: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(m.title).font(Letters.face(12.5, .semibold))
+                Text(on ? "Until " + Words.time(m.end, style) : m.when(now)).font(Letters.face(11)).foregroundStyle(Color.dim)
+            }.lineLimit(1)
+            Spacer(minLength: 4)
+            if m.link != nil { Chip("Join", on: m.start.timeIntervalSince(now) < 600) { Self.meet(m) } }
+        }.padding(.horizontal, 11).frame(height: 46).background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.tile))
+    }
+
+    private var grid: some View {
+        let c = Calendar.current, today = Date(), shown = c.date(byAdding: .month, value: month, to: c.dateInterval(of: .month, for: today)!.start)!
+        let first = (c.component(.weekday, from: shown) - c.firstWeekday + 7) % 7, count = c.range(of: .day, in: .month, for: shown)!.count, names = c.veryShortStandaloneWeekdaySymbols
+        return VStack(spacing: 5) {
+            HStack(spacing: 2) {
+                Button { withAnimation(.small) { month = 0 } } label: { Text(Words.month(shown)).font(Letters.face(13, .semibold)) }.buttonStyle(Press()).help("Back to today")
+                Spacer()
+                arrow("chevron.left", -1); arrow("chevron.right", 1)
+            }.frame(height: 22)
+            // Plain rows. A lazy grid takes a moment to appear the first time.
+            HStack(spacing: 2) { ForEach(0..<7, id: \.self) { Text(names[($0 + c.firstWeekday - 1) % 7]).font(Letters.face(10, .semibold)).foregroundStyle(Color.dim).frame(width: 28, height: 18) } }
+            VStack(spacing: 1) { ForEach(0..<6, id: \.self) { week in HStack(spacing: 2) { ForEach(0..<7, id: \.self) { day in
+                    let d = week * 7 + day - first + 1, here = month == 0 && d == c.component(.day, from: today)
+                    Text(d > 0 && d <= count ? "\(d)" : "").font(Letters.face(11.5, here ? .bold : .medium)).monospacedDigit().foregroundStyle(here ? .black : .white.opacity(0.85)).frame(width: 24, height: 24).background(Circle().fill(here ? style.tint : .clear)).frame(width: 28)
+            } } } }
+        }
+    }
+    private func arrow(_ s: String, _ by: Int) -> some View {
+        Button { withAnimation(.small) { month += by } } label: { Image(systemName: s).font(.system(size: 10.5, weight: .bold)).foregroundStyle(Color.dim).frame(width: 24, height: 22) }.buttonStyle(Press())
+    }
+}
+
+// MARK: Note
+
+struct NotePage: View {
+    @ObservedObject var note: Note
+    @FocusState private var here: Bool
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(here ? 0.11 : 0.07))
+            TextEditor(text: $note.text).font(Letters.face(14)).lineSpacing(3).scrollContentBackground(.hidden).scrollIndicators(.never).focused($here).padding(.horizontal, 10).padding(.vertical, 12)
+            if note.text.isEmpty { Text("Write something down. It stays here.").font(Letters.face(14)).foregroundStyle(Color.dim).padding(.leading, 15).padding(.top, 12).allowsHitTesting(false) }
+        }
+        .onAppear { note.load() }.onDisappear { note.save() }
+        .contentShape(Rectangle()).onTapGesture { here = true }
+    }
+}
+
+// MARK: Timer, stopwatch and reminders
+
+struct TimerPage: View {
+    @ObservedObject var state: NotchState
+    @ObservedObject var timer: Countdown
+    @ObservedObject var lapse: Lapse
+    @ObservedObject var reminders: Reminders
+    @Environment(\.style) private var style
+    @Namespace private var space
+    static let names = ["Timer", "Stopwatch", "Reminders"]
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 4) {
+                ForEach(Self.names.indices, id: \.self) { i in
+                    let on = state.timerPart == i
+                    Button { withAnimation(.open) { state.timerPart = i } } label: {
+                        Text(Self.names[i]).font(Letters.face(11.5, .semibold)).foregroundStyle(on ? .white : Color.dim).padding(.horizontal, 11).frame(height: 24)
+                            .background { if on { Capsule().fill(.white.opacity(0.15)).matchedGeometryEffect(id: "part", in: space) } }
+                    }.buttonStyle(Press())
+                }
+                Spacer()
+                if state.timerPart == 0 {
+                    Chip(style.breaks ? "Break on" : "Break", on: style.breaks) { flip(\.breaks) }.help("5 minutes of break after each timer")
+                    Chip(style.focus ? "Focus on" : "Focus", on: style.focus) { flip(\.focus) }.help("No pop-ups while it runs")
+                }
+            }.frame(height: 26)
+            Group { if state.timerPart == 0 { countdown } else if state.timerPart == 1 { stopwatch } else { RemindersPart(state: state, reminders: reminders) } }.transition(.blurReplace)
+        }
+    }
+    private func flip(_ k: WritableKeyPath<Style, Bool>) { withAnimation(.small) { Modes.shared.style[keyPath: k].toggle() } }
+
+    @ViewBuilder private var countdown: some View {
+        if timer.active {
+            TimelineView(.periodic(from: .now, by: 0.25)) { t in
+                let left = timer.left(t.date)
+                HStack(spacing: 24) {
+                    ZStack {
+                        Circle().stroke(.white.opacity(0.14), lineWidth: 7)
+                        Circle().trim(from: 0, to: timer.total > 0 ? left / timer.total : 0).stroke(style.accent == 0 ? timer.rest ? Color.green : .orange : style.tint, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90))
+                        VStack(spacing: 0) {
+                            Text(Countdown.text(left)).font(Letters.face(24, .semibold)).monospacedDigit().contentTransition(.numericText(countsDown: true))
+                            if timer.rest { Text("Break").font(Letters.face(11, .semibold)).foregroundStyle(Color.dim) }
+                        }
+                    }.frame(width: 116, height: 116)
+                    VStack(spacing: 8) {
+                        big(timer.held == nil ? "Pause" : "Go on", timer.held == nil ? "pause.fill" : "play.fill", on: true) { timer.toggle() }
+                        HStack(spacing: 8) { big("1 min", "plus") { timer.add(60) }; big("Stop", "xmark") { timer.stop() } }
+                    }
+                }
+            }
+        } else {
+            VStack(spacing: 9) {
+                ForEach([[1, 3, 5, 10], [15, 25, 45, 60]], id: \.self) { row in
+                    HStack(spacing: 9) {
+                        ForEach(row, id: \.self) { m in
+                            Button { withAnimation(.open) { timer.start(Double(m * 60)) } } label: {
+                                Tile { VStack(spacing: 0) { Text("\(m)").font(Letters.face(20, .semibold)); Text("min").font(Letters.face(10.5)).opacity(0.55) }.frame(maxWidth: .infinity) }.frame(height: 54)
+                            }.buttonStyle(Press())
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var stopwatch: some View {
+        HStack(spacing: 24) {
+            VStack(spacing: 12) {
+                TimelineView(.animation(minimumInterval: 1 / 15, paused: !lapse.running)) { t in
+                    Text(Lapse.text(lapse.time(lapse.running ? t.date : Date()), fine: true)).font(Letters.face(42, .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
+                }.frame(height: 58)
+                HStack(spacing: 8) {
+                    big(lapse.running ? "Stop" : lapse.active ? "Go on" : "Start", lapse.running ? "pause.fill" : "play.fill", on: true) { withAnimation(.small) { lapse.toggle() } }
+                    if lapse.running { big("Round", "flag") { withAnimation(.small) { lapse.round() } } } else if lapse.active { big("Reset", "arrow.counterclockwise") { withAnimation(.small) { lapse.reset() } } }
+                }
+            }
+            if !lapse.rounds.isEmpty {
+                ScrollView {
+                    VStack(spacing: 5) {
+                        ForEach(lapse.rounds.indices.reversed(), id: \.self) { i in
+                            HStack { Text("Round \(i + 1)").foregroundStyle(Color.dim); Spacer(); Text(Lapse.text(lapse.rounds[i] - (i > 0 ? lapse.rounds[i - 1] : 0), fine: true)).monospacedDigit() }.font(Letters.face(12, .semibold))
+                        }
+                    }
+                }.scrollIndicators(.never).frame(width: 150, height: 112).transition(.opacity)
+            }
+        }
+    }
+    private func big(_ t: String, _ s: String, on: Bool = false, go: @escaping () -> Void) -> some View {
+        Button(action: go) { Tile(on: on) { HStack(spacing: 7) { Image(systemName: s); Text(t) }.font(Letters.face(13, .semibold)).lineLimit(1).frame(maxWidth: .infinity) }.frame(height: 46) }.buttonStyle(Press())
+    }
+}
+
+struct RemindersPart: View {
+    var state: NotchState
+    @ObservedObject var reminders: Reminders
+    @State private var typed = ""
+    @Environment(\.style) private var style
+
+    static func height(_ n: Int) -> CGFloat { n == 0 ? 0 : CGFloat(min(3, n)) * 38 + 8 }
+    private func add(_ at: Date?) {
+        if let wrong = reminders.add(typed, at: at) { state.did(wrong, bad: true) } else { typed = ""; state.did("Reminder set") }
+    }
+    var body: some View {
+        VStack(spacing: 9) {
+            Box(text: $typed, prompt: "Call home at 5", symbol: "bell", enter: { if !typed.isEmpty { add(nil) } })
+            HStack(spacing: 6) {
+                ForEach(Reminder.choices.indices, id: \.self) { i in Chip(Reminder.choices[i]) { if typed.trimmingCharacters(in: .whitespaces).isEmpty { state.did("Write what it's about first", bad: true) } else { add(Reminder.chosen(i, Date())) } } }
+                Spacer(minLength: 0)
+            }
+            if !reminders.list.isEmpty {
+                TimelineView(.periodic(from: .now, by: 20)) { t in
+                    ScrollView {
+                        VStack(spacing: 4) {
+                            ForEach(reminders.list) { r in
+                                HStack(spacing: 10) {
+                                    Button { withAnimation(.open) { reminders.remove(r) } } label: { Image(systemName: "circle").font(.system(size: 15)).foregroundStyle(r.at <= t.date ? style.tint : Color.dim).frame(width: 24, height: 30) }.buttonStyle(Press()).help("Done")
+                                    Text(r.text).font(Letters.face(13, .medium)).lineLimit(1)
+                                    Spacer(minLength: 8)
+                                    Text(r.when(t.date)).font(Letters.face(11.5, .semibold)).foregroundStyle(r.at <= t.date ? .white : Color.dim)
+                                }.padding(.horizontal, 6).frame(height: 34)
+                            }
+                        }
+                    }.scrollIndicators(.never)
+                }.frame(height: Self.height(reminders.list.count) - 8)
+            }
+        }
+    }
+}
+
+// MARK: Files over the notch
+
+struct DropZones: View {
+    var choices: [Converter.Choice], over: Int
+    var body: some View {
+        HStack(spacing: 9) {
+            ForEach(Array(choices.enumerated()), id: \.element.id) { i, c in
+                let on = over == i
+                VStack(spacing: 11) {
+                    Image(systemName: c.symbol).font(.system(size: 27, weight: .regular)).frame(height: 32).offset(y: on ? -2 : 0)
+                    Text(c.name).font(Letters.face(13, .semibold))
+                }
+                .foregroundStyle(on ? .black : .white).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? Color.white : .tile)).scaleEffect(on ? 1.02 : 1)
+            }
+        }.animation(.small, value: over)
+    }
+}
+
+// MARK: Small cards on the home page
+
+struct Glimpse: Identifiable {
+    var id: String { page.rawValue + symbol }
+    var symbol: String, title: String, detail: String, page: Page, part: Int? = nil
+
+    /// What there is to tell right now, the most useful first. There's only room for three.
+    static func all(_ s: NotchState, _ now: Date) -> [Glimpse] {
+        var l: [Glimpse] = []
+        let look = s.style
+        if look.timer {
+            if s.timer.active { l.append(Glimpse(symbol: "timer", title: Countdown.text(s.timer.left(now)), detail: s.timer.held != nil ? "Timer, paused" : s.timer.rest ? "Break" : "Timer", page: .timer, part: 0)) }
+            if s.lapse.active { l.append(Glimpse(symbol: "stopwatch", title: Lapse.text(s.lapse.time(now)), detail: s.lapse.running ? "Stopwatch" : "Stopwatch, paused", page: .timer, part: 1)) }
+            if let r = s.reminders.list.first, r.at.timeIntervalSince(now) < 43_200 { l.append(Glimpse(symbol: "bell", title: r.text, detail: r.when(now), page: .timer, part: 2)) }
+        }
+        if look.calendar, let m = Agenda.shared.list.first, m.start.timeIntervalSince(now) < 43_200 { l.append(Glimpse(symbol: "calendar", title: m.title, detail: m.when(now) == "now" ? "Now" : m.when(now).prefix(1).uppercased() + m.when(now).dropFirst(), page: .calendar)) }
+        if let d = s.watch.loading { l.append(Glimpse(symbol: "arrow.down.circle", title: "Download", detail: d < 0 ? "Coming in" : "\(Int(d * 100))%", page: .shelf)) }
+        if let p = s.battery.power { l.append(Glimpse(symbol: p.plugged ? "bolt.fill" : "battery.75percent", title: "\(p.percent)%", detail: p.minutes.map { "\($0 / 60) h \($0 % 60) min \(p.plugged ? "to full" : "left")" } ?? (p.plugged ? "Plugged in" : "On battery"), page: .controls)) }
+        if let g = s.monitor.gadgets.first(where: \.worn) { l.append(Glimpse(symbol: g.symbol, title: g.name, detail: g.battery.map { "\($0)%" } ?? "Connected", page: .controls)) }
+        if look.shelf, !s.shelf.files.isEmpty { l.append(Glimpse(symbol: "tray", title: s.shelf.files.count == 1 ? "1 file" : "\(s.shelf.files.count) files", detail: "On the shelf", page: .shelf)) }
+        if Edition.face { l.append(Glimpse(symbol: "face.smiling", title: "Face unlock", detail: s.faceReady ? "On" : "Not ready", page: .home)) }
+        if look.timer, !s.timer.active { l.append(Glimpse(symbol: "timer", title: "Timer", detail: "Start one", page: .timer, part: 0)) }
+        if look.copies { l.append(Glimpse(symbol: "doc.on.clipboard", title: "Copied", detail: s.copies.list.isEmpty ? "Nothing yet" : s.copies.list.count == 1 ? "1 thing" : "\(s.copies.list.count) things", page: .copies)) }
+        if look.calendar, !l.contains(where: { $0.page == .calendar }) { l.append(Glimpse(symbol: "calendar", title: "Week \(Calendar(identifier: .iso8601).component(.weekOfYear, from: now))", detail: Words.month(now), page: .calendar)) }
+        return Array(l.prefix(3))
+    }
+}
