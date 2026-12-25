@@ -48,36 +48,28 @@
      "Profiles"
     ],
     [
-     "Search for apps and files",
-     false
+     "Search for apps and files"
     ],
     [
-     "Calendar with a Join button",
-     false
+     "Calendar with a Join button"
     ],
     [
-     "Notes",
-     false
+     "Notes"
     ],
     [
-     "Reminders and stopwatch",
-     false
+     "Reminders and stopwatch"
     ],
     [
-     "Song lyrics",
-     false
+     "Song lyrics"
     ],
     [
-     "Notifications of other apps",
-     false
+     "Notifications of other apps"
     ],
     [
-     "Wi-Fi and Bluetooth switches",
-     false
+     "Wi-Fi and Bluetooth switches"
     ],
     [
-     "Camera mirror",
-     false
+     "Camera mirror"
     ]
    ]
   },
@@ -377,6 +369,12 @@
    }
   ],
   "mac": [
+   {
+    "tag": "mac-v1.4",
+    "version": "1.4",
+    "title": "Everything the Windows version has",
+    "notes": "- Search for apps and files, notes, reminders and a stopwatch\n- Calendar with a Join button, and song lyrics\n- Wi-Fi and Bluetooth switches, and a camera mirror\n- Zip, shrink or convert the files you drop on it\n- Notifications of other apps, if you turn them on\n- More accurate face unlock and a newer photo check\n- Claude keeps to its own small bubble beside the notch"
+   },
    {
     "tag": "mac-v1.3",
     "version": "1.3",

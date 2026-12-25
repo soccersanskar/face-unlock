@@ -5,7 +5,7 @@ window.FaceNotchDownloads = (() => {
   const repo = 'soccersanskar/face-unlock';
   const releases = `https://github.com/${repo}/releases`;
   const win = `${releases}/latest/download/`;
-  const mac = `${releases}/download/mac-v1.3/`; // only used when GitHub can't be asked: change it with each Mac release
+  const mac = `${releases}/download/mac-v1.4/`; // only used when GitHub can't be asked: change it with each Mac release
   const files = {
     windows: {
       full: { name: /^FaceUnlockSetup\.exe$/, url: win + 'FaceUnlockSetup.exe' },
