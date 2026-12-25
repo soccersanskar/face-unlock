@@ -116,6 +116,21 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "new-${{ matrix.os }}", path: try, retention-days: 3 }
+  # Parts of the tests on their own, with the apps of another run.
+  part:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'part')
+    strategy: { fail-fast: false, matrix: { what: [cutouts, screens, few] } }
+    runs-on: ${{ matrix.what == 'screens' && 'macos-26' || 'macos-15' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apps, path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
+      - run: bash tools/part.sh "${{ matrix.what }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "part-${{ matrix.what }}", path: out, retention-days: 3 }
   pack:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'pack')

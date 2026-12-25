@@ -17,6 +17,7 @@ enum SelfTest {
         if a.contains("--plant") { return plant() }
         if a.contains("--update") { return update(URL(fileURLWithPath: a.last!)) }
         if a.contains("--left") { return left() }
+        if a.contains("--cutouts") { cutouts(); return bad == 0 ? 0 : 1 }
         if Edition.face {
             do { try faces(folder) } catch { check(false, "faces: \(error)") }
             scanning(); enrolling()
@@ -572,7 +573,10 @@ enum SelfTest {
                         // At a side the notch ends with the camera, whose own round corner is there. Only what shines counts then.
                         // Around the hole nothing is black while there's nothing to show.
                         if s.size.height < 1 { continue }
-                        if light(i, CGRect(x: (w - s.place.width) / 2 + 1, y: 0, width: s.place.width - 2, height: s.place.height - 1)) > 12 { bad.append(what) }
+                        if light(i, CGRect(x: (w - s.place.width) / 2 + 1, y: 0, width: s.place.width - 2, height: s.place.height - 1)) > 12 {
+                            if bad.isEmpty, let o = ProcessInfo.processInfo.environment["TEST_OUT"] { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(o)/cutout-\(m).png")) }
+                            bad.append(what)
+                        }
                     }
                 } } }
                 check(bad.isEmpty, "\(mac.name): nothing is behind the camera\(bad.isEmpty ? "" : ", but \(bad.count): \(bad.prefix(6))")")

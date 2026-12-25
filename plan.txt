@@ -1,2 +1,2 @@
-jobs=pack old
+jobs=part
 run=51734008089
