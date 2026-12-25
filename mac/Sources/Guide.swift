@@ -33,6 +33,7 @@ struct Lesson: Equatable {
             Lesson(title: "From screen to screen", words: "With Follow pointer, the notch slides over to where you are.", symbol: "arrow.right", page: .settings, part: .general, since: "2.2"),
             Lesson(title: "Everything moves now", words: "What changes fades, rolls or slides into place, on every page.", symbol: "arrow.triangle.2.circlepath", since: "2.2"),
             Lesson(title: "Faster", words: "It opens right away, and needs far less power while music plays.", symbol: "bolt", since: "2.2"),
+            Lesson(title: "New versions find you", words: "It looks for one every few hours, without a restart. You choose when.", symbol: "arrow.down.circle", page: .settings, part: .general, since: "2.4"),
         ]
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens.", symbol: "face.smiling")) }
         l.append(Lesson(title: "See this again", words: "Walkthrough and What's new are here, under General.", symbol: "arrow.counterclockwise", page: .settings, part: .general, since: "2.1"))
@@ -45,6 +46,7 @@ struct Lesson: Equatable {
         Lesson(title: "Who tried to get in", words: "When someone else tries, you find their picture here. It never leaves this Mac.", symbol: "eye"),
         Lesson(title: "Stricter photo check", words: "It's harder to fool with a picture, but slower in poor light. You can switch it on any time.", symbol: "checkmark.shield"),
         Lesson(title: "After a restart", words: "macOS always asks for your password the first time. From then on, your face is enough.", symbol: "power"),
+        Lesson(title: "New versions find you", words: "It looks for one every few hours, without a restart. You choose when.", symbol: "arrow.down.circle", since: "2.4"),
         Lesson(title: "See this again", words: "Walkthrough and What's new are at the bottom of this window.", symbol: "arrow.counterclockwise", since: "2.1"),
     ]
     /// Only what came after a version.

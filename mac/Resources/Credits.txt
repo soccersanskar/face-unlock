@@ -4,7 +4,7 @@ YuNet face detection, by Shiqi Yu and others (MIT)
 SFace face recognition, by Yaoyao Zhong, Weihong Deng and others, from OpenCV Zoo (Apache 2.0)
 MiniFASNet, two models by Minivision AI (Apache 2.0), as converted by garciafido and yakhyo
 face-antispoof-onnx, by facenox (Apache 2.0)
-The Apache 2.0 license: https://www.apache.org/licenses/LICENSE-2.0
+The Apache 2.0 license is in Apache-2.0.txt, next to this file.
 The models were converted to Core ML for this app.
 
 mediaremote-adapter, Copyright (c) 2025, Jonas van den Berg and contributors (BSD 3-Clause)
