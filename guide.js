@@ -32,7 +32,7 @@ const windowsFace = [
   { h: 'Try it', p: `Click <b>Lock now and try it</b> and look at the camera. There is nothing to press.`, note: `If it doesn't open, sign in with your PIN or password as always.`, scene: [face('done', [7.7, 74.2, 84.6, 7.3])] },
 ];
 const macOpen = [
-  { h: 'Drag FaceNotch into Applications', p: `Open <b>${FILE}</b> and drag FaceNotch onto the Applications folder. <b>Do this first</b>, then open it from Applications, not from this window.`, note: `If you tried an older version and nothing opened, restart your Mac before you open the new one.`, scene: [mac('disk-image', [65, 27, 19, 23])] },
+  { h: 'Drag FaceNotch into Applications', p: `Open <b>${FILE}</b> and drag FaceNotch onto the Applications folder. <b>Do this first</b>, then open it from Applications, not from this window.`, scene: [mac('disk-image', [65, 27, 19, 23])] },
   { h: 'macOS blocks it, so click Done', p: `macOS says it can't check the app, because it isn't registered with Apple. Click <b>Done</b>, not Move to Trash.`, scene: [mac('not-opened', [6, 85, 88, 9.5])] },
   { h: 'Choose Open Anyway', p: `If you trust it, open <b>System Settings &gt; Privacy &amp; Security</b> and scroll down. Click <b>Open Anyway</b> next to FaceNotch and type your Mac password. You only do this once.`, note: `Nothing happens after that? Close System Settings and see if FaceNotch is behind it. Still nothing? Restart your Mac and open FaceNotch from Applications again. If the Open Anyway button is gone, open FaceNotch once more.`, scene: [mac('open-anyway', [81, 65, 15, 4.5])] },
 ];
@@ -47,15 +47,18 @@ const macFace = [
 const macNotch = { h: 'Start the notch', p: `Click <b>Start</b>, then point at the top of the screen. The notch opens. The gear at its right has all the settings.`, scene: [mac('notch-only', [7.4, 87.7, 84.6, 7.3])] };
 
 const steps = {
-  windows: { full: [...windowsOpen, ...windowsFace, ...windowsNotch], noai: [...windowsOpen, ...windowsFace, ...windowsNotch], notch: [...windowsOpen, ...windowsNotch] },
-  mac: { full: [...macOpen, ...macFace], noai: [...macOpen, ...macFace], notch: [...macOpen, macNotch] },
+  windows: { full: [...windowsOpen, ...windowsFace, ...windowsNotch], noai: [...windowsOpen, ...windowsFace, ...windowsNotch], notch: [...windowsOpen, ...windowsNotch], notchnoai: [...windowsOpen, ...windowsNotch], face: [...windowsOpen, ...windowsFace] },
+  mac: { full: [...macOpen, ...macFace], noai: [...macOpen, ...macFace], notch: [...macOpen, macNotch], notchnoai: [...macOpen, macNotch], face: [...macOpen, ...macFace] },
 };
-const names = { windows: 'Windows', mac: 'Mac', full: 'Everything', noai: 'Without AI', notch: 'Only the notch' };
-const fileNames = { windows: { full: 'FaceUnlockSetup.exe', noai: 'FaceUnlockSetup-NoAI.exe', notch: 'FaceNotchSetup-NotchOnly.exe' }, mac: { full: 'FaceNotch-Mac.dmg', noai: 'FaceNotch-Mac-NoAI.dmg', notch: 'FaceNotch-Mac-NotchOnly.dmg' } };
+const names = { windows: 'Windows', mac: 'Mac', full: 'Full', notch: 'Only notch', face: 'Only face unlock' };
+const fileNames = { windows: { full: 'FaceUnlockSetup.exe', noai: 'FaceUnlockSetup-NoAI.exe', notch: 'FaceNotchSetup-NotchOnly.exe', notchnoai: 'FaceNotchSetup-NotchOnly-NoAI.exe', face: 'FaceNotchSetup-FaceOnly.exe' }, mac: { full: 'FaceNotch-Mac.dmg', noai: 'FaceNotch-Mac-NoAI.dmg', notch: 'FaceNotch-Mac-NotchOnly.dmg', notchnoai: 'FaceNotch-Mac-NotchOnly-NoAI.dmg', face: 'FaceNotch-Mac-FaceOnly.dmg' } };
 
+const onlyNotch = e => e.startsWith('notch');
+// Without AI the steps are the same, so those two editions share a button with the ones that have it
+const kind = e => ({ noai: 'full', notchnoai: 'notch' })[e] || e;
 // The last page is not a step: it says that it's done, with the notch as it will look
-const end = (s, e) => ({ h: `That's it`, p: `${e === 'notch' ? 'The notch is at the top of your screen. Point at it and it opens.' : `Lock your ${s === 'mac' ? 'Mac' : 'PC'} and look at the camera. The notch opens when you point at the top of the screen.`}${e === 'full' ? ' For the AI parts, open its AI page and connect Claude Code.' : ''}`, note: `Stuck somewhere? <a href="guide.html#help">See what helps</a>, or <a href="${FaceNotchDownloads.releases.replace('releases', 'issues')}">tell us on GitHub</a> which step it was.`,
-  scene: [{ html: `<div class="g-pop"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.500 4.800 4.800L19 7.500"/></svg>${e === 'notch' ? 'Ready' : 'Face unlock is on'}</div>` }] });
+const end = (s, e) => ({ h: `That's it`, p: `${onlyNotch(e) ? 'The notch is at the top of your screen. Point at it and it opens.' : `Lock your ${s === 'mac' ? 'Mac' : 'PC'} and look at the camera.${e === 'face' ? '' : ' The notch opens when you point at the top of the screen.'}`}${e === 'full' ? ' For the AI parts, open its AI page and connect Claude Code.' : ''}`, note: `Stuck somewhere? <a href="guide.html#help">See what helps</a>, or <a href="${FaceNotchDownloads.releases.replace('releases', 'issues')}">tell us on GitHub</a> which step it was.`,
+  scene: [{ html: `<div class="g-pop"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.500 4.800 4.800L19 7.500"/></svg>${onlyNotch(e) ? 'Ready' : 'Face unlock is on'}</div>` }] });
 const list = (s, e) => [...steps[s][e], end(s, e)];
 
 const arrow = d => `<svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -69,8 +72,8 @@ window.FaceNotchGuide = {
     const again = `<a href="${FaceNotchDownloads.files[s][e].url}" data-again>`;
     return `<div class="wrap">
       <div class="g-head"><h1 tabindex="-1">Set up FaceNotch</h1>
-      <nav class="pick" aria-label="Choose your version"><div>${['windows', 'mac'].map(x => link(`${x}-${e}`, x === s, names[x])).join('')}</div><div>${['full', 'noai', 'notch'].map(x => link(`${s}-${x}`, x === e, names[x])).join('')}</div></nav></div>
-      <p class="status">${started ? `Your download is starting. ${again}Download it again</a> if nothing happens.` : `${again}Download the file</a> first, if you haven't yet.`}${s === 'windows' && e !== 'notch' ? ' You need your Windows password, not just your PIN.' : ''}</p>
+      <nav class="pick" aria-label="Choose your version"><div>${['windows', 'mac'].map(x => link(`${x}-${e}`, x === s, names[x])).join('')}</div><div>${['full', 'notch', 'face'].map(x => link(`${s}-${x}`, x === kind(e), names[x])).join('')}</div></nav></div>
+      <p class="status">${started ? `Your download is starting. ${again}Download it again</a> if nothing happens.` : `${again}Download the file</a> first, if you haven't yet.`}${s === 'windows' && !onlyNotch(e) ? ' You need your Windows password, not just your PIN.' : ''}${kind(e) !== e ? ' This is the version with no AI features.' : e !== 'face' ? ' The steps are the same with no AI features.' : ''}</p>
       <div class="g-play">
         <div class="g-screen" aria-hidden="true"><div class="g-scene"></div><div class="g-ring"></div><svg class="g-cursor" viewBox="0 0 24 24" width="30" height="30"><path d="M5 2.500v17l4.600-4.200 2.800 6.200 3-1.400-2.800-6 6.200-.400Z" fill="#000" stroke="#fff" stroke-width="1.500" stroke-linejoin="round"/></svg></div>
         <div class="g-side"><ol class="g-dots">${list(s, e).map((x, i) => `<li><button type="button" aria-label="Step ${i + 1}: ${x.h.replace(/<[^>]*>/g, '')}"></button></li>`).join('')}</ol>

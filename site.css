@@ -51,6 +51,11 @@ dt{font-weight:600;font-size:19px;letter-spacing:-.01em}dd{margin-top:4px;color:
 .get:hover{background:#2a2a2d}
 .get[data-edition=full]{background:#fff;color:#43454c}.get[data-edition=full] b{color:#000}.get[data-edition=full]:hover{background:var(--silver)}
 .get[data-edition=full]::after{background-color:#000}
+.get[data-edition=full]{padding:22px 24px;margin-bottom:0}.get[data-edition=full] b{font-size:22px;letter-spacing:-.02em}
+.or{margin:24px 0 8px;font-size:15px;color:var(--grey)}
+.parts{border-radius:20px;background:#1c1c1e;overflow:hidden;margin-bottom:10px}
+.parts .get{border-radius:0;margin:0;padding:13px 18px;font-size:14px;background:none}.parts .get+.get{box-shadow:inset 0 1px #ffffff14}.parts .get b{font-size:16px}.parts .get:hover{background:#2a2a2d}
+.parts .get::after{width:34px;height:34px;background-size:18px}.parts .get:focus-visible{outline-offset:-3px;border-radius:14px}
 .warn{margin-top:auto;padding-top:14px;font-size:15px;color:var(--silver)}
 .after{margin-top:28px;color:var(--grey-on-light);font-size:16px;max-width:60em}
 .after a{color:#0b0b0c}
