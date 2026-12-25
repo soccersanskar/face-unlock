@@ -248,6 +248,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v2.2",
+        "version": "2.2",
+        "title": "Everything moves",
+        "notes": "- **From screen to screen:** with **Follow pointer**, the notch slides over to the screen you're using, and it follows sooner\n- **Everything moves:** what changes fades, rolls or slides into place, on every page, in the settings, in pop-ups and in the closed notch\n- **See what's new** shows both, and the walkthrough also tells about the slim strip over maximized windows\n- Only face unlock has no notch, so nothing changes there but the number"
+      },
+      {
         "tag": "v2.1",
         "version": "2.1",
         "title": "It shows you around",
