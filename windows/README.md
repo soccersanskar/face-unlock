@@ -1,4 +1,4 @@
-# FaceNotch for Windows 1.10.3
+# FaceNotch for Windows 1.11
 
 Unlocks the Windows lock screen with an ordinary webcam. Inspired by [Glance](https://github.com/jonnyoo/glance) for Mac.
 Needs 64-bit Windows 10 or 11 on an Intel or AMD processor, and an account that has a password.
@@ -10,7 +10,7 @@ It also puts a **notch** at the top of the screen, with music, a copy bar and mo
 ## Set it up
 1. Check that you can sign in with your PIN **and** that you know your Windows password.
 2. Run `FaceUnlockSetup.exe`. It isn't signed, so Windows may warn you: choose *More info > Run anyway*.
-3. The app opens by itself, and is in the Start menu later. Choose *Set up my face*. Look at the camera, then slowly turn your head to each side until your whole portrait is lit. The app walks you through the rest.
+3. The app opens by itself, and is in the Start menu later. Choose *Start*. Look at the camera, then slowly turn your head to each side until all the small marks under your chin are lit. The app walks you through the rest.
 4. Choose **Lock now and try it** and look at the camera. There is nothing to press, pick or click.
 5. Then shut down, start the PC and look at the camera.
 
@@ -161,7 +161,7 @@ It copies numbers only, no pictures. If the wrong camera is showing, choose **Us
       reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{7B0C6A52-3F0E-4C0B-9C55-6E2B5D0F8A41}" /f
 
 ## Build it
-On Linux with .NET 10, mingw-w64 and NSIS: put `yunet.onnx` and `sface.onnx` (from OpenCV Zoo), `minifasnet.onnx` (garciafido/minifasnet-v2-anti-spoofing-onnx on Hugging Face), `minifasnet-se.onnx` (4_0_0_80x80_MiniFASNetV1SE.pth in minivision-ai/Silent-Face-Anti-Spoofing) and `minifas-se.onnx` (models/best/98.20 in facenox/face-antispoof-onnx) in `models/`, then run `./build.sh`. `tools/models.py` makes the half-size `sface.onnx` and turns the MiniFASNetV1SE file into ONNX; `models/SHA256SUMS` has the checksums of the finished files. `./build.sh noai` makes the edition without AI, and `./build.sh notch` the one that is only the notch.
+On Linux with .NET 10, mingw-w64 and NSIS: put `yunet.onnx` and `sface.onnx` (from OpenCV Zoo), `minifasnet.onnx` (garciafido/minifasnet-v2-anti-spoofing-onnx on Hugging Face), `minifasnet-se.onnx` (4_0_0_80x80_MiniFASNetV1SE.pth in minivision-ai/Silent-Face-Anti-Spoofing) and `minifas-se.onnx` (models/best/98.20 in facenox/face-antispoof-onnx) in `models/`, then run `./build.sh`. `tools/models.py` makes the half-size `sface.onnx` and turns the MiniFASNetV1SE file into ONNX; `models/SHA256SUMS` has the checksums of the finished files. `tools/landscape.py` draws the two pictures of the setup, `app/scene/night.jpg` and `dawn.jpg`. `./build.sh noai` makes the edition without AI, and `./build.sh notch` the one that is only the notch.
 Tests: `tests/provider/run.sh` (needs Wine), `dotnet run --project tests/core`, `tests/ui`, `tests/pill` and `tests/notch`. `tests/pipe` checks under Windows or Wine that the sign-in animation can't hold up an unlock.
 
 ## License

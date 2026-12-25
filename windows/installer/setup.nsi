@@ -45,10 +45,10 @@ AutoCloseWindow true
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "1.10.3.0"
+VIProductVersion "1.11.0.0"
 VIAddVersionKey "ProductName" "${TITLE}"
 VIAddVersionKey "FileDescription" "${TITLE} setup"
-VIAddVersionKey "FileVersion" "1.10.3"
+VIAddVersionKey "FileVersion" "1.11"
 VIAddVersionKey "LegalCopyright" ""
 
 Function .onInit
@@ -175,7 +175,7 @@ Section
   ; Makes Windows show the current icon instead of the one it remembers from an older version.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   WriteRegStr HKLM "${UNINST}" "DisplayName" "${TITLE}"
-  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "1.10.3"
+  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "1.11"
   WriteRegStr HKLM "${UNINST}" "DisplayIcon" "${MAIN}"
   WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

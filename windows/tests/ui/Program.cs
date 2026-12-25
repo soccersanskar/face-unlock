@@ -110,8 +110,8 @@ if (args.Contains("--password")) // from the password on, which needs no recorde
     Console.WriteLine(fine && backend.NotchSetUp ? "ok" : "FAIL");
     return fine && backend.NotchSetUp ? 0 : 1;
 }
-bool ok = Until("Unlock with a glance", 5);
-Press("Set up my face");
+bool ok = Until("Your face opens this PC", 5);
+Press("Start");
 ok = ok && Until("Got it", 30) && Until("Now let's try it", 6) && Until("That's you", 60) && Until("Your password, just once", 6);
 if (ok)
 {

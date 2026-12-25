@@ -7,27 +7,13 @@ using Avalonia.Media;
 
 namespace FaceUnlock;
 
-/// <summary>Black glass with a silver edge, lit from above, like the app icon. Red is only for a real problem.</summary>
+/// <summary>White on the dark landscape, without edges or shine of its own. Red is only for a real problem.</summary>
 static class Ink
 {
-    public static readonly IBrush White = Brushes.White, Muted = new SolidColorBrush(Color.FromRgb(152, 154, 162)),
-        Hairline = new SolidColorBrush(Color.FromArgb(20, 255, 255, 255)), Lift = new SolidColorBrush(Color.FromArgb(18, 255, 255, 255)),
-        Selected = new SolidColorBrush(Color.FromArgb(70, 255, 255, 255)),
-        Red = new SolidColorBrush(Color.FromRgb(255, 105, 97));
-    public static readonly IBrush
-        Paper = Down(Color.FromRgb(19, 19, 22), Color.FromRgb(4, 4, 5)),
-        Title = Down(Colors.White, Color.FromRgb(196, 199, 207)),
-        Glass = Down(Color.FromRgb(38, 39, 44), Color.FromRgb(21, 21, 24)), GlassLit = Down(Color.FromRgb(50, 51, 57), Color.FromRgb(29, 29, 33)),
-        Well = Down(Color.FromRgb(11, 11, 13), Color.FromRgb(20, 20, 23)),
-        Edge = Down(Color.FromArgb(120, 196, 199, 207), Color.FromArgb(34, 196, 199, 207)),
-        Silver = Down(Colors.White, Color.FromRgb(205, 208, 215)), SilverLit = Down(Colors.White, Color.FromRgb(228, 230, 235)),
-        SilverEdge = Down(Colors.White, Color.FromRgb(150, 153, 161));
-
-    /// <summary>A soft change from one colour at the top to another at the bottom.</summary>
-    static IBrush Down(Color top, Color bottom) => new LinearGradientBrush
-    {
-        StartPoint = RelativePoint.TopLeft, EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative), GradientStops = { new(top, 0), new(bottom, 1) }
-    }.ToImmutable();
+    public static readonly IBrush White = Brushes.White, Night = Of(255, 8, 9, 12), Red = Of(255, 255, 122, 114),
+        Soft = Of(205, 255, 255, 255), Muted = Of(160, 255, 255, 255), Hairline = Of(22, 255, 255, 255), Lift = Of(20, 255, 255, 255), Selected = Of(80, 255, 255, 255),
+        Sheet = Of(26, 255, 255, 255), SheetLit = Of(44, 255, 255, 255), Field = Of(34, 255, 255, 255), Lit = Of(255, 226, 227, 230), Track = Of(60, 255, 255, 255);
+    static IBrush Of(byte a, byte r, byte g, byte b) => new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromArgb(a, r, g, b));
 }
 
 /// <summary>A button that gives a little under the finger and brightens when pointed at.</summary>
@@ -48,7 +34,7 @@ sealed class Press : Button
         HorizontalAlignment = HorizontalAlignment.Stretch;
         HorizontalContentAlignment = gives ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Center;
-        CornerRadius = new CornerRadius(gives ? height / 2 : 0);
+        CornerRadius = new CornerRadius(gives ? 13 : 0);
         Padding = new Thickness(16, 0);
         Cursor = new Cursor(StandardCursorType.Hand);
         Transitions = [new Avalonia.Animation.BrushTransition { Property = BackgroundProperty, Duration = TimeSpan.FromMilliseconds(140) }];
@@ -130,55 +116,12 @@ sealed class Knob : Control
     {
         double on = _at.Part, squash = Math.Min(Math.Abs(_at.Speed) * 0.5, 4);
         var track = new RoundedRect(new Rect(0.5, 0.5, 45, 27), 13.5);
-        g.DrawRectangle(Ink.Well, new Pen(Ink.Edge), track);
-        using (g.PushOpacity(on)) g.DrawRectangle(Ink.Silver, null, track);
+        g.DrawRectangle(Ink.Track, null, track);
+        using (g.PushOpacity(on)) g.DrawRectangle(Ink.White, null, track);
         double w = 22 + squash, x = 3 + (40 - w) * Math.Clamp(_at.Value, -0.05, 1.05);
         var knob = new RoundedRect(new Rect(x, 3, w, 22), 11);
-        g.DrawRectangle(Ink.Silver, null, knob);
-        using (g.PushOpacity(on)) g.DrawRectangle(Ink.Glass, null, knob);
-    }
-}
-
-/// <summary>Shows how far the setup is: the current step is a longer pill.</summary>
-sealed class Steps : Control
-{
-    const int Count = 4;
-    readonly Spring _at = new(0), _show = new(0, 0.35, 1, fade: true);
-    double _last;
-    bool _running;
-
-    public Steps() => (Height, IsHitTestVisible) = (8, false);
-
-    /// <summary>-1 hides it.</summary>
-    public void Go(int step)
-    {
-        if (step >= 0 && _show.Target < 0.5 && _show.Value < 0.05) _at.Snap(step);
-        if (step >= 0) _at.Target = step;
-        _show.Target = step >= 0 ? 1 : 0;
-        if (!_running && TopLevel.GetTopLevel(this) is { } top) { _running = true; _last = -1; Next(top); }
-    }
-
-    void Next(TopLevel top) => top.RequestAnimationFrame(t =>
-    {
-        double dt = _last < 0 ? 0 : t.TotalSeconds - _last;
-        _last = t.TotalSeconds;
-        _at.Step(dt);
-        _show.Step(dt);
-        InvalidateVisual();
-        if (_at.Moving || _show.Moving) Next(top); else _running = false;
-    });
-
-    public override void Render(DrawingContext g)
-    {
-        if (_show.Part < 0.01) return;
-        double Near(int i) => Math.Max(0, 1 - Math.Abs(_at.Value - i));
-        double width = Enumerable.Range(0, Count).Sum(i => 6 + 16 * Near(i)) + 7 * (Count - 1), x = (Bounds.Width - width) / 2;
-        for (int i = 0; i < Count; i++)
-        {
-            double w = 6 + 16 * Near(i), light = Math.Max(Near(i), i < _at.Value ? 0.55 : 0.22);
-            g.DrawRectangle(new SolidColorBrush(Colors.White, light * _show.Part), null, new RoundedRect(new Rect(x, 1, w, 6), 3));
-            x += w + 7;
-        }
+        g.DrawRectangle(Ink.White, null, knob);
+        using (g.PushOpacity(on)) g.DrawRectangle(Brushes.Black, null, knob);
     }
 }
 
@@ -188,28 +131,28 @@ sealed class Parts(Stage stage)
     static TextBlock Label(string text, double size, IBrush ink, FontWeight weight = FontWeight.SemiBold) =>
         new() { Text = text, FontSize = size, FontWeight = weight, Foreground = ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
 
-    public Press Primary(string text, Action click) => new(stage, Label(text, 15.5, Brushes.Black), click, Ink.Silver, Ink.SilverLit, 50, edge: Ink.SilverEdge);
-    public Press Danger(string text, Action click) => new(stage, Label(text, 15.5, Ink.Red), click, Ink.Glass, Ink.GlassLit, 50, edge: Ink.Edge) { Risky = true };
-    public Press Quiet(string text, Action click) => new(stage, Label(text, 13.5, Ink.Muted), click, Brushes.Transparent, Ink.Lift, 34) { Padding = new Thickness(4, 0) };
+    public Press Primary(string text, Action click) => new(stage, Label(text, 15.5, Brushes.Black), click, Ink.White, Ink.Lit, 52);
+    public Press Danger(string text, Action click) => new(stage, Label(text, 15.5, Ink.Red), click, Ink.Sheet, Ink.SheetLit, 52) { Risky = true };
+    public Press Quiet(string text, Action click) => new(stage, Label(text, 13.5, Ink.Muted), click, Brushes.Transparent, Ink.Lift, 36) { Padding = new Thickness(10, 0), Margin = new Thickness(-10, 0), HorizontalAlignment = HorizontalAlignment.Left };
 
     /// <summary>A box to type in.</summary>
     public static TextBox Box(string hint)
     {
         var box = new TextBox
         {
-            PlaceholderText = hint, SelectionBrush = Ink.Selected, Height = 50, FontSize = 15, Foreground = Ink.White, Background = Ink.Well,
-            BorderThickness = new Thickness(1), BorderBrush = Ink.Edge, CornerRadius = new CornerRadius(25), Padding = new Thickness(20, 0), VerticalContentAlignment = VerticalAlignment.Center
+            PlaceholderText = hint, SelectionBrush = Ink.Selected, Height = 52, FontSize = 15.5, Foreground = Ink.White, Background = Ink.Field,
+            BorderThickness = new Thickness(1.5), BorderBrush = Brushes.Transparent, CornerRadius = new CornerRadius(13), Padding = new Thickness(16, 0), VerticalContentAlignment = VerticalAlignment.Center
         };
-        foreach (var key in new[] { "TextControlBackgroundFocused", "TextControlBackgroundPointerOver", "TextControlBackgroundDisabled" }) box.Resources[key] = Ink.Well;
-        foreach (var key in new[] { "TextControlBorderBrushPointerOver", "TextControlBorderBrushDisabled" }) box.Resources[key] = Ink.Edge;
-        box.Resources["TextControlBorderBrushFocused"] = Ink.SilverEdge;
+        foreach (var key in new[] { "TextControlBackgroundFocused", "TextControlBackgroundPointerOver", "TextControlBackgroundDisabled" }) box.Resources[key] = Ink.Field;
+        foreach (var key in new[] { "TextControlBorderBrushPointerOver", "TextControlBorderBrushDisabled" }) box.Resources[key] = Brushes.Transparent;
+        box.Resources["TextControlBorderBrushFocused"] = Ink.White;
         box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(1.5);
         return box;
     }
 
     public static Grid Pair(Control a, Control b)
     {
-        var g = new Grid { ColumnDefinitions = new("*,8,*") };
+        var g = new Grid { ColumnDefinitions = new("Auto,*,Auto") };
         Grid.SetColumn(b, 2);
         g.Children.AddRange([a, b]);
         return g;
@@ -224,14 +167,14 @@ sealed class Parts(Stage stage)
             if (list.Children.Count > 0) list.Children.Add(new Border { Height = 1, Background = Ink.Hairline, Margin = new Thickness(16, 0, 0, 0) });
             list.Children.Add(r);
         }
-        return new Border { Background = Ink.Glass, BorderBrush = Ink.Edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), ClipToBounds = true, Child = list };
+        return new Border { Background = Ink.Sheet, CornerRadius = new CornerRadius(13), ClipToBounds = true, Child = list };
     }
 
     /// <summary>A picture to press, with a line under it. It fills its frame, so its edges may be cut off.</summary>
     public StackPanel Picture(Avalonia.Media.Imaging.Bitmap? picture, string text, double height, Action click)
     {
-        var press = new Press(stage, new Border { Height = height, Background = picture == null ? Ink.Well : new ImageBrush(picture) { Stretch = Stretch.UniformToFill }, CornerRadius = new CornerRadius(11) },
-            click, Ink.Well, Ink.Well, height + 2, edge: Ink.Edge) { CornerRadius = new CornerRadius(12), Padding = default, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var press = new Press(stage, new Border { Height = height, Background = picture == null ? Ink.Sheet : new ImageBrush(picture) { Stretch = Stretch.UniformToFill }, CornerRadius = new CornerRadius(11) },
+            click, Ink.Sheet, Ink.Sheet, height + 2, edge: Ink.Hairline) { CornerRadius = new CornerRadius(12), Padding = default, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(press, "Picture, " + text);
         var words = Label(text, 11.5, Ink.Muted, FontWeight.Medium);
         words.HorizontalAlignment = HorizontalAlignment.Center;
