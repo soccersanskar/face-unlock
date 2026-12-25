@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 extension Color {
     static let tile = Color.white.opacity(0.09), dim = Color.white.opacity(0.55)
-    static let sensor = Color(red: 1, green: 0.58, blue: 0)
+    static let sensor = Color(red: 1, green: 0.624, blue: 0.039)
     static let alarm = Color(red: 1, green: 0.27, blue: 0.23)
 }
 
@@ -192,6 +192,7 @@ struct ClosedView: View {
             if let p = state.pop { pop(p) }
             else if state.size.height > 12, !real || state.wing > 0 {
                 let left = HStack(spacing: 7) {
+                    if !song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted) }
                     if let s = state.sign { mark(s).transition(.blurReplace) }
                     if song { if state.style.songTitle, state.closedStyle == 0, let m = music.track { Glide(text: m.title, size: 12.5) } } else { slot(state.style.left, t.date) }
                 }
@@ -201,7 +202,7 @@ struct ClosedView: View {
                         if real { middle(t.date) }
                         slot(state.style.right, t.date)
                     }
-                    InUse(watch: state.watch, on: state.style.sensors)
+                    if song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted) }
                 }
                 if real {
                     if song {
@@ -315,12 +316,12 @@ struct SignOf: View {
     }
 }
 
-/// A small orange dot while some app uses the microphone or the camera.
+/// A small orange dot while some app uses the microphone or the camera. It's pale while the microphone is muted.
 struct InUse: View {
     @ObservedObject var watch: Watch
-    var on: Bool
+    var on: Bool, muted = false
     var body: some View {
-        if on, watch.mic || watch.camera { Circle().fill(Color.sensor).frame(width: 7, height: 7).transition(.scale.combined(with: .opacity)).help(watch.camera ? "The camera is in use" : "The microphone is in use") }
+        if on, watch.mic || watch.camera { Circle().fill(muted && !watch.camera ? .white.opacity(0.5) : Color.sensor).frame(width: 6, height: 6).transition(.scale.combined(with: .opacity)).help(watch.camera ? "The camera is in use" : "The microphone is in use") }
     }
 }
 

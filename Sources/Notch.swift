@@ -363,7 +363,7 @@ final class NotchState: ObservableObject {
     var lowGadget: Bool { style.gadgetSign && monitor.gadgets.contains { $0.worn && ($0.battery ?? 100) <= 15 } }
     /// How long each side of the closed notch is in the letters that were chosen.
     private var sides: (CGFloat, CGFloat) {
-        let now = Date(), dot: CGFloat = style.sensors && (watch.mic || watch.camera) ? 7 : 0
+        let now = Date(), dot: CGFloat = style.sensors && (watch.mic || watch.camera) ? 6 : 0
         func add(_ l: [CGFloat]) -> CGFloat { let k = l.filter { $0 > 0 }; return k.reduce(0, +) + 7 * CGFloat(max(0, k.count - 1)) }
         if sign == .song {
             return (add([20, style.songTitle && closedStyle == 0 ? min(100, Glide.width(music.track?.title ?? "", 12.5, .semibold)) : 0]), add([style.keepTime ? wide(1, now) : 0, lowGadget ? 16 : 0, 18, dot]))
@@ -371,7 +371,7 @@ final class NotchState: ObservableObject {
         let s: CGFloat = sign == nil ? 0 : sign == .weather ? 23 + Letters.wide(Weather.shared.degrees(Weather.shared.now?.degrees ?? 0), 12.5, .semibold) : 18
         // A number that runs takes the place of the time.
         let middle = count > 0 ? count : wide(style.middle, now)
-        return (add([s, wide(style.left, now)]), add([middle, wide(style.right, now), dot]))
+        return (add([dot, s, wide(style.left, now)]), add([middle, wide(style.right, now)]))
     }
 
     /// How much is shown at each side of a real notch while it's closed. Both sides are equal, or it would sit crooked.
