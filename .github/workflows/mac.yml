@@ -10,7 +10,7 @@ concurrency: { group: "mac-${{ github.sha }}" }
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { jobs: "${{ steps.p.outputs.jobs }}", run: "${{ steps.p.outputs.run }}" }
+    outputs: { jobs: "${{ steps.p.outputs.jobs }}", run: "${{ steps.p.outputs.run }}", apps: "${{ steps.p.outputs.apps }}" }
     steps:
       - uses: actions/checkout@v4
       - id: p
@@ -167,7 +167,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: apps, path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
+        with: { name: "${{ needs.plan.outputs.apps || 'apps' }}", path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
       - run: bash tools/pack.sh
       - uses: actions/upload-artifact@v4
         with: { name: "final-${{ matrix.os }}", path: final, retention-days: 7 }
