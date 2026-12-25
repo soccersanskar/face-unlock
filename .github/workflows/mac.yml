@@ -98,14 +98,17 @@ jobs:
         continue-on-error: true
         timeout-minutes: 4
         run: bash tools/screens.sh
-      - name: Lock this machine and unlock it again
-        if: success()
-        continue-on-error: true
-        timeout-minutes: 8
-        run: bash tools/lock-test.sh
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with: { name: "${{ matrix.os == 'macos-26' && 'out' || 'out-15' }}", path: out, retention-days: 7 }
+      - name: Lock this machine and unlock it again
+        if: success()
+        continue-on-error: true
+        timeout-minutes: 11
+        run: bash tools/lock-test.sh
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with: { name: "${{ matrix.os == 'macos-26' && 'lock' || 'lock-15' }}", path: out/lock*, retention-days: 7 }
   new:
     needs: [plan, build]
     if: contains(needs.plan.outputs.jobs, 'new')

@@ -43,7 +43,10 @@ final class DiscordCall: ObservableObject {
         look()
     }
     /// After something changed: Discord itself, or the switch in the settings.
+    /// For the pictures there is no Discord to look for.
+    private var acting = false
     func look() {
+        guard !acting else { return }
         let runs = Prefs.discord && NSWorkspace.shared.runningApplications.contains { Self.names.contains($0.bundleIdentifier ?? "") && !$0.isTerminated }
         let kept = FileManager.default.fileExists(atPath: Self.file.path)
         if runs != here { missed = 0; again?.cancel() }
@@ -192,5 +195,5 @@ final class DiscordCall: ObservableObject {
     }
 
     /// Only for the pictures from the build machine.
-    func pretend(here h: Bool, linked l: Bool = false, step s: Step = .none, trouble t: String? = nil, _ n: VoiceNow? = nil) { resized.send(); (here, linked, step, trouble, now) = (h, l, s, t, n); seats = Seats(); people = seats.take(n?.room?.people ?? []) }
+    func pretend(here h: Bool, linked l: Bool = false, step s: Step = .none, trouble t: String? = nil, _ n: VoiceNow? = nil) { acting = h; resized.send(); (here, linked, step, trouble, now) = (h, l, s, t, n); seats = Seats(); people = seats.take(n?.room?.people ?? []) }
 }
