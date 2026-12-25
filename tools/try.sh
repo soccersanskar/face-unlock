@@ -1,28 +1,45 @@
 #!/bin/bash
-# Only for the build machine: the public download, as it is and with a whole signature, copied by Finder like a person does.
-# It never touches passwords or macOS' own security questions; the "opened anyway" mark is set on the file instead.
+# Only for the build machine: the first start like a person sees it, with System Settings in front after "Open Anyway".
+# ./try.sh name file.dmg   It never touches passwords or macOS' own security questions; the mark of an allowed download is set on the file.
 set -uo pipefail
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "Not on your own Mac"; exit 1; }
-sw_vers -productVersion; mkdir -p try; cd try
-f=FaceNotch-Mac
-curl -sSfL -o old.dmg "https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.4/$f.dmg"
-hdiutil convert old.dmg -format UDRW -o rw.dmg >/dev/null; m=$(mktemp -d); hdiutil attach -nobrowse -mountpoint "$m" rw.dmg >/dev/null
-xattr -d com.apple.FinderInfo "$m/FaceNotch.app"; codesign --verify --strict -v "$m/FaceNotch.app"; hdiutil detach "$m" -force >/dev/null
-hdiutil convert rw.dmg -format UDZO -o new.dmg >/dev/null
-n=0; shot() { n=$((n+1)); screencapture -x "$(printf %02d $n)-$1.png"; }
+name=$1; mkdir -p try; cp "$2" try/t.dmg; cd try; sw_vers -productVersion
+shot() { screencapture -x "$name-$1.png"; }
 up() { ps -axo pid,etime,command | grep "FaceNotch.app/Contents/MacOS" | grep -v grep || echo "   NOT RUNNING"; }
-for which in old new; do for mark in none blocked approved; do
-    echo "=== $which, $mark"; cp $which.dmg t.dmg
-    [ $mark = blocked ] && xattr -w com.apple.quarantine "0083;$(printf %x "$(date +%s)");Safari;$(uuidgen)" t.dmg
-    [ $mark = approved ] && xattr -w com.apple.quarantine "01e3;$(printf %x "$(date +%s)");Safari;$(uuidgen)" t.dmg
-    open t.dmg; sleep 5; ls -d /Volumes/FaceNotch
-    osascript -e 'tell application "Finder" to duplicate item "FaceNotch.app" of disk "FaceNotch" to folder "Applications" of startup disk' 2>&1
-    shot $which-$mark-copied
-    if [ -d /Applications/FaceNotch.app ]; then
-        xattr /Applications/FaceNotch.app; codesign --verify --strict -v /Applications/FaceNotch.app 2>&1 | tail -1
-        open /Applications/FaceNotch.app; echo "open: $?"; sleep 7; up; shot $which-$mark-open
-    fi
-    pkill -f FaceNotch.app/Contents/MacOS; sleep 1; sudo rm -rf /Applications/FaceNotch.app; hdiutil detach /Volumes/FaceNotch -force >/dev/null
-done; done
-rm -f ./*.dmg
-sudo log show --last 4m --style compact --predicate '(process == "Finder" OR process == "DesktopServicesHelper" OR process == "syspolicyd" OR process == "amfid") AND (eventMessage CONTAINS[c] "facenotch" OR eventMessage CONTAINS "8058")' 2>/dev/null | cut -c1-500 > system.txt; head -60 system.txt | cut -c1-330
+# What Finder asks of an app that is opened again. Without an answer people read that it isn't running.
+again() { osascript -e 'with timeout of 8 seconds' -e 'tell application id "app.faceunlock.mac" to reopen' -e 'end timeout' 2>&1 && echo "   it answers"; }
+front() { osascript -e 'tell application "System Events" to name of first process whose frontmost is true' 2>&1; }
+press() { osascript - "$1" <<'A' 2>&1
+on run {t}
+    tell application "System Events" to tell process "FaceNotch"
+        repeat with w in windows
+            repeat with e in (entire contents of w)
+                try
+                    if class of e is button and ((name of e is t) or (title of e is t)) then
+                        click e
+                        return "pressed " & t
+                    end if
+                end try
+            end repeat
+        end repeat
+        return "not there: " & t
+    end tell
+end run
+A
+}
+settings() { open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Security"; sleep 5; }
+xattr -w com.apple.quarantine "01e3;$(printf %x "$(date +%s)");Safari;$(uuidgen)" t.dmg
+open t.dmg; sleep 5
+codesign --verify --strict -v /Volumes/FaceNotch/FaceNotch.app 2>&1 | tail -1
+echo "--- from the image, settings in front"; settings; open -g /Volumes/FaceNotch/FaceNotch.app; echo "open: $?"; sleep 6; up; front; shot 1-first
+echo "--- opened again"; again; open /Volumes/FaceNotch/FaceNotch.app; echo "open: $?"; sleep 3; up; shot 2-again
+echo "--- move and open"; settings; press "Move and open"; sleep 9; up; front; shot 3-moved
+[ -d /Applications/FaceNotch.app ] && { xattr -l /Applications/FaceNotch.app; codesign --verify --strict -v /Applications/FaceNotch.app 2>&1 | tail -1; }
+again; open /Applications/FaceNotch.app; echo "open: $?"; sleep 2; up
+pkill -f FaceNotch.app/Contents/MacOS; sleep 2
+echo "--- put there by hand, as a download, settings in front"; sudo rm -rf /Applications/FaceNotch.app; ditto /Volumes/FaceNotch/FaceNotch.app /Applications/FaceNotch.app
+xattr -w com.apple.quarantine "01e3;$(printf %x "$(date +%s)");Safari;$(uuidgen)" /Applications/FaceNotch.app
+settings; open -g /Applications/FaceNotch.app; echo "open: $?"; sleep 7; up; front; shot 4-dragged; again
+pkill -f FaceNotch.app/Contents/MacOS; sleep 2; open /Applications/FaceNotch.app; echo "second start: $?"; sleep 5; up; shot 5-second
+pkill -f FaceNotch.app/Contents/MacOS; sleep 1; sudo rm -rf /Applications/FaceNotch.app; hdiutil detach /Volumes/FaceNotch -force >/dev/null; rm t.dmg
+ls -t ~/Library/Logs/DiagnosticReports/ | grep -i facenotch; true

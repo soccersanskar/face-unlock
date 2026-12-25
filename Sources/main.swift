@@ -7,6 +7,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     let notch = NotchController(), unlocker = Unlocker()
     private var item: NSStatusItem?, window: NSWindow?, setup: Setup?
 
+    /// The question whether to move to Applications, while it's open.
+    private var moving: NSAlert?
+
     func applicationDidFinishLaunching(_ n: Notification) {
         App.shared = self
         if moveToApplications() { return }
@@ -44,7 +47,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         if !Prefs.setUp || !Prefs.toured || CommandLine.arguments.contains("--again") { open() }
     }
 
-    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { open(); return true }
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { if moving != nil { askToMove() } else { open() }; return true }
     func applicationWillTerminate(_ n: Notification) { notch.state.note.save(); notch.state.music.stop() }
     /// A recording isn't lost by quitting.
     func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
@@ -119,17 +122,29 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
     /// macOS runs a downloaded app from a hidden copy that changes its place every time, and a permission given to that
     /// is lost. So the first time it's opened, it puts itself where apps belong and goes on from there.
+    /// The question stays open beside everything else: while an app waits for an answer inside its start, macOS counts it
+    /// as not started, and whoever opens it again is told that it isn't running.
     private func moveToApplications() -> Bool {
-        let here = Bundle.main.bundleURL, files = FileManager.default, there = URL(fileURLWithPath: "/Applications/FaceNotch.app")
+        let here = Bundle.main.bundleURL
         if here.path.hasPrefix("/Applications/") || here.path.hasPrefix(NSHomeDirectory() + "/Applications/") { return false }
         let a = NSAlert()
         a.messageText = "Move FaceNotch to Applications?"; a.informativeText = Edition.face ? "It needs a fixed place to be able to unlock your Mac." : "It needs a fixed place, so macOS remembers what you allow."
-        a.addButton(withTitle: "Move and open"); a.addButton(withTitle: "Quit")
+        a.addButton(withTitle: "Move and open").action = #selector(moveNow); a.addButton(withTitle: "Quit").action = #selector(quit)
+        for b in a.buttons { b.target = self }
+        a.layout()
         // System Settings is still in front after Open Anyway, and would hide the question.
-        NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true)
         a.window.level = .floating; a.window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        a.window.center(); a.window.orderFrontRegardless()
-        guard a.runModal() == .alertFirstButtonReturn else { NSApp.terminate(nil); return true }
+        a.window.center(); moving = a
+        askToMove()
+        return true
+    }
+    private func askToMove() {
+        NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true)
+        moving?.window.orderFrontRegardless(); moving?.window.makeKey()
+    }
+    @objc private func moveNow() {
+        moving?.window.orderOut(nil)
+        let here = Bundle.main.bundleURL, files = FileManager.default, there = URL(fileURLWithPath: "/Applications/FaceNotch.app")
         do {
             for old in NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "") where old != .current { old.terminate() }
             if files.fileExists(atPath: there.path) { try files.trashItem(at: there, resultingItemURL: nil) }
@@ -144,7 +159,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             b.messageText = "That didn't work"; b.informativeText = "Drag FaceNotch into Applications yourself and open it there.\n\n\(error.localizedDescription)"
             b.window.level = .floating; b.runModal(); NSApp.terminate(nil)
         }
-        return true
     }
     /// The copy in Applications didn't start. Without a word it would look as if nothing happened.
     private static func stuck(_ e: Error) {
@@ -189,7 +203,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         // With a window it's an ordinary app in the Dock, without one it only lives in the notch.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        // After Open Anyway macOS keeps System Settings in front, and the window has to be seen.
+        window?.makeKeyAndOrderFront(nil); window?.orderFrontRegardless()
     }
 
     func windowWillClose(_ n: Notification) {
