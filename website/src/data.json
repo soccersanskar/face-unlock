@@ -270,6 +270,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v2.5",
+        "version": "2.5",
+        "title": "Looks for updates after an unlock",
+        "notes": "- **Looks for updates after an unlock:** shortly after you unlock your PC, with your face or your password, FaceNotch looks for a new version. The unlock doesn't wait for it\n- It still looks at every start and every 3 hours, and still asks first. **Look for new versions** in the notch's settings turns it all off"
+      },
+      {
         "tag": "v2.4",
         "version": "2.4",
         "title": "Updates find you sooner",
