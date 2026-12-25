@@ -58,3 +58,13 @@ function route() {
 addEventListener('hashchange', route);
 route();
 }
+
+/* the desktop clock: a button for each style */
+document.querySelectorAll('[data-desk]').forEach(desk => {
+  desk.classList.add('js');
+  const pictures = desk.querySelectorAll('img'), buttons = desk.querySelectorAll('button');
+  buttons.forEach((button, i) => button.addEventListener('click', () => {
+    pictures.forEach((p, n) => p.classList.toggle('on', n === i));
+    buttons.forEach((b, n) => b.setAttribute('aria-pressed', n === i));
+  }));
+});
