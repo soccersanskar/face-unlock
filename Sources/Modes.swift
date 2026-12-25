@@ -19,7 +19,7 @@ struct Style: Codable, Equatable {
     // The light around the notch
     var glow = true, glowBusy = 5, glowDone = 4, glowAsk = 3, glowFail = 1
     // The weather
-    var weather = true, homeWeather = true, closedWeather = false
+    var desktop = true, weather = true, homeWeather = true, closedWeather = false
     // The look
     var accent = 0, own = 0.55, ground = 0, through = 0, corners = 100, size = 100
     /// A color from the screen, as 0xRRGGBB. It goes before the one from the rainbow.
@@ -50,7 +50,7 @@ extension Style {
         func get<T: Decodable>(_ k: CodingKeys, _ v: inout T) throws { v = try c.decodeIfPresent(T.self, forKey: k) ?? v }
         try get(.closed, &closed)
         try get(.copies, &copies); try get(.shelf, &shelf); try get(.timer, &timer); try get(.songPop, &songPop); try get(.powerPop, &powerPop); try get(.claude, &claude)
-        try get(.weather, &weather); try get(.homeWeather, &homeWeather); try get(.closedWeather, &closedWeather)
+        try get(.desktop, &desktop); try get(.weather, &weather); try get(.homeWeather, &homeWeather); try get(.closedWeather, &closedWeather)
         try get(.accent, &accent); try get(.own, &own); try get(.ground, &ground); try get(.through, &through); try get(.corners, &corners); try get(.size, &size)
         try get(.font, &font); try get(.clockFont, &clockFont); try get(.dateFont, &dateFont); try get(.bold, &bold); try get(.hours, &hours); try get(.dateAs, &dateAs)
         // It was only on or off before.

@@ -91,7 +91,7 @@ enum Strokes {
 /// What the clock says.
 enum DeskWords {
     private static func make(_ f: String, plain: Bool = false) -> DateFormatter { let d = DateFormatter(); if plain { d.dateFormat = f } else { d.setLocalizedDateFormatFromTemplate(f) }; return d }
-    private static let day = make("EEEE"), date = make("d MMMM, yyyy", plain: true), month = make("EEEEMMMMd")
+    private static let day = make("EEEE"), date = Locale.current.language.languageCode == .english ? make("d MMMM, yyyy", plain: true) : make("dMMMMyyyy"), month = make("EEEEMMMMd")
     private static let local = make("jmm"), twelve = make("h:mm a", plain: true), all = make("HH:mm", plain: true)
     static func weekday(_ d: Date) -> String { day.string(from: d).uppercased() }
     static func full(_ d: Date) -> String { date.string(from: d).uppercased() }
@@ -144,10 +144,10 @@ struct DeskClock: View {
     }
     private var stacked: some View {
         let p = DeskWords.parts(now, hours)
-        return VStack(spacing: -34 * k) {
+        return VStack(spacing: -58 * k) {
             Text(p.0).font(soft(170, "Bold")).monospacedDigit().contentTransition(.numericText())
             Text(p.1).font(soft(170, "Light")).monospacedDigit().contentTransition(.numericText())
-            VStack(spacing: 8 * k) { line(DeskWords.line(now), 21, 0.5); more }.padding(.top, 40 * k)
+            VStack(spacing: 8 * k) { line(DeskWords.line(now), 21, 0.5); more }.padding(.top, 64 * k)
         }
     }
     private var dial: some View {

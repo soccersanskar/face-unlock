@@ -1033,13 +1033,25 @@ enum Shots {
         shot("06e-apps-empty") { s.page = .mixer }
         s.mixer.follow(false)
         shot("06f-apps") { s.mixer.apps = [AppVolume(id: "a", name: "Music", path: "/System/Applications/Music.app", level: 0.8, playing: true), AppVolume(id: "b", name: "Safari", path: "/Applications/Safari.app", level: 0.35, playing: true), AppVolume(id: "c", name: "FaceTime", path: "/System/Applications/FaceTime.app", muted: true), AppVolume(id: "d", name: "TV", path: "/System/Applications/TV.app")] }
-        s.page = .controls
+        shot("06f-controls-again") { s.page = .controls }
         shot("06g-tools") { s.controlPart = 1 }
         shot("06h-this-mac") { s.controlPart = 2 }
+        shot("06h-main-again") { s.controlPart = 0 }
+        shot("06h-timer") { s.page = .timer }
+        shot("06h-tools-at-once") { s.controlPart = 1; s.page = .controls }
         s.controlPart = 0; Wallpaper.shared.drawNow()
         for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 0; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130 } } }
         shot("06k-wallpapers") { s.deskPart = 1 }
         DeskKeeper.shared.pretend { $0 = Desk() }; s.deskPart = 0
+        // Really on this desktop, and back again.
+        let old = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
+        var took: Bool?
+        shot("06m-real-desktop") { DeskKeeper.shared.change { $0.on = true; $0.size = 70; $0.y = 0.6 }; Wallpaper.shared.choose(Scenery.all[2]) { took = $0 }; wait(4) }
+        let now = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
+        print("wallpaper took: \(took ?? false), is: \(now?.lastPathComponent ?? "-"), was: \(old?.path ?? "-")")
+        shot("06n-real-moving") { DeskKeeper.shared.move(true) }
+        shot("06o-real-back") { DeskKeeper.shared.change { $0 = Desk() }; print("the same came back: \(Wallpaper.shared.putBack())"); wait(3) }
+        print("wallpaper is: \(NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }?.path ?? "-")")
         DeskKeeper.shared.weather = "72° Clear"; DeskKeeper.shared.song = "Paper Boats"
         for (i, k) in Desk.kinds.enumerated() {
             var d = Desk(); d.kind = i; d.extra = i != 1

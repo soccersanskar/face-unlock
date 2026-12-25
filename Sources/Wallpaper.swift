@@ -150,7 +150,7 @@ struct DesktopPage: View {
             HStack(spacing: 0) {
                 Parts(names: ["Clock", "Wallpaper"], at: state.deskPart) { state.deskPart = $0 }
                 Spacer(minLength: 0)
-                Button(action: back) { Text("Done").font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).padding(.horizontal, 6).frame(height: 26) }.buttonStyle(Press())
+                if !style.desktop { Button(action: back) { Text("Done").font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).padding(.horizontal, 6).frame(height: 26) }.buttonStyle(Press()) }
             }.frame(height: 26)
             Group { if state.deskPart == 0 { clock } else { pictures } }.frame(height: 144).transition(.blurReplace)
         }.onAppear { paper.draw() }
@@ -170,7 +170,7 @@ struct DesktopPage: View {
                 }.frame(height: 30)
                 Parts(names: Desk.kinds, at: desk.kind) { v in keeper.change { $0.kind = v } }.padding(.leading, -11).frame(height: 30)
                 HStack(spacing: 9) {
-                    ForEach(Desk.tints.indices, id: \.self) { i in
+                    ForEach(Desk.tints.indices.filter { $0 < 2 || style.accent != 0 }, id: \.self) { i in
                         Button { keeper.change { $0.tint = i } } label: {
                             Circle().fill(i == 0 ? Color.white : i == 1 ? .black : style.tint).overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1)).frame(width: 18, height: 18)
                                 .padding(3).overlay { if desk.tint == i { Circle().strokeBorder(.white, lineWidth: 1.5).transition(.scale(scale: 0.7).combined(with: .opacity)) } }

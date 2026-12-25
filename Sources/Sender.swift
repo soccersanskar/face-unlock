@@ -175,7 +175,7 @@ struct SenderView: View {
     @ObservedObject var sender = Sender.shared
     var body: some View {
         HStack(spacing: 18) {
-            if let c = sender.code { Image(decorative: c, scale: 1).interpolation(.none).resizable().frame(width: 132, height: 132).padding(10).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white)) }
+            if let c = sender.code { Image(decorative: c, scale: 1).interpolation(.none).resizable().frame(width: 126, height: 126).padding(10).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.white)) }
             VStack(alignment: .leading, spacing: 5) {
                 Text(sender.files.count == 1 ? "Send 1 file to your phone" : "Send \(sender.files.count) files to your phone").font(Letters.face(14, .semibold))
                 Text("Point its camera at the code. It has to be in the same Wi-Fi. This ends after 10 minutes.").font(Letters.face(12)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
@@ -185,6 +185,6 @@ struct SenderView: View {
                 }.padding(.top, 7)
             }
             Spacer(minLength: 0)
-        }.padding(.horizontal, 12).frame(maxWidth: .infinity, maxHeight: .infinity).animation(.small, value: sender.sent)
+        }.padding(.horizontal, 12).padding(.vertical, 4).frame(maxWidth: .infinity, maxHeight: .infinity).animation(.small, value: sender.sent)
     }
 }

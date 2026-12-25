@@ -85,7 +85,7 @@ enum Page: String, CaseIterable, Identifiable {
         }
     }
     /// The tab it belongs to. Some pages open from another one.
-    var tab: Page { [.mixer, .mirror, .desktop].contains(self) ? .controls : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self }
+    var tab: Page { [.mixer, .mirror].contains(self) || self == .desktop && !Modes.shared.style.desktop ? .controls : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self }
     /// The pages the notch can open on, after Home and the last one.
     static let landings: [Page] = [.copies, .shelf, .timer, .calendar, .note, .search, .weather]
 }
@@ -247,6 +247,7 @@ final class NotchState: ObservableObject {
         if style.timer { l.append(.timer) }
         if style.calendar { l.append(.calendar) }
         if style.weather { l.append(.weather) }
+        if style.desktop { l.append(.desktop) }
         if Edition.ai, style.claude { l.append(.claude) }
         return l
     }
@@ -447,7 +448,7 @@ final class NotchState: ObservableObject {
             case .mixer: body = 236
             case .desktop: body = DesktopPage.height
             case .tray, .copies: body = 220
-            case .shelf: body = Sender.shared.on ? 236 : 204
+            case .shelf: body = Sender.shared.on ? 246 : 204
             case .timer: body = timerPart == 2 ? 30 + 36 + 9 + 38 + 26 + 4 + RemindersPart.height(reminders.list.count) : 186
             case .search: body = SearchPage.height(search)
             case .calendar: body = 226

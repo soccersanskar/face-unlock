@@ -732,7 +732,7 @@ struct ControlsPage: View {
             HStack(spacing: 8) {
                 tile("eyedropper", "Pick a color", false, "Control Option C") { state.tool(.color) }
                 tile("person.crop.square", "Mirror", false, "See yourself before a call") { state.page = .mirror }
-                tile("macwindow", "Desktop", false, "The clock and the wallpaper") { state.page = .desktop }
+                if !state.style.desktop { tile("macwindow", "Desktop", false, "The clock and the wallpaper") { state.page = .desktop } }
             }
         }
     }

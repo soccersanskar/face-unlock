@@ -67,7 +67,7 @@ struct SettingsPage: View {
     private var real: Bool { state.place.real }
 
     @ViewBuilder private var look: some View {
-        row("Desktop", "clock and wallpaper") { pill("Open") { withAnimation(.open) { state.page = .desktop } } }
+        if !modes.style.desktop { row("Desktop", "clock and wallpaper") { pill("Open") { withAnimation(.open) { state.page = .desktop } } } }
         // The notch would run away from under the pointer, so its size changes when the slider is let go.
         slider("Size", 75...150, \.size, live: false)
         swatches("Color", Style.colours + [mine], style(\.accent))
@@ -142,6 +142,7 @@ struct SettingsPage: View {
         toggle("Search for apps and files", style(\.search))
         toggle("Weather on the home page", style(\.homeWeather))
         toggle("Weather page", style(\.weather))
+        toggle("Desktop page", style(\.desktop))
         row("Weather for") {
             TextField("", text: $town, prompt: Text(weather.spot?.name ?? "Your town").foregroundColor(.white.opacity(weather.spot == nil ? 0.35 : 0.9))).textFieldStyle(.plain).multilineTextAlignment(.trailing).frame(maxWidth: 190).onSubmit(setTown)
             if weather.busy { ProgressView().controlSize(.small) }
@@ -237,7 +238,7 @@ struct SettingsPage: View {
         toggle("Tap on the trackpad when it opens", kept({ Prefs.haptics }, { Prefs.haptics = $0 }))
         keys("N opens, H hides, K searches", "openKeys")
         keys("V opens what I copied", "copyKeys")
-        keys("1 to 8 open a page", "pageKeys")
+        keys("1 to 9 open a page", "pageKeys")
         keys("M mutes the microphone", "micKeys")
         keys("T copies text off the screen", "wordKeys")
         keys("R records the screen", "tapeKeys")

@@ -159,7 +159,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             add(s.hidden ? "Bring the notch back" : "Tuck the notch away", #selector(hideNotch), Prefs.openKeys ? "h" : ""); m.addItem(.separator())
             add("Copy text from the screen", #selector(grab), Prefs.wordKeys ? "t" : ""); add("Pick a color", #selector(pick), Prefs.colorKeys ? "c" : "")
             add(s.taping ? "Stop recording" : "Record the screen", #selector(record), Prefs.tapeKeys ? "r" : "")
-            add("Desktop clock", #selector(clock), on: DeskKeeper.shared.desk.on); m.addItem(.separator())
+            add("Desktop", #selector(desktop)); m.addItem(.separator())
             add("Settings", #selector(settings))
         }
         if Edition.face { add("Face unlock\u{2026}", #selector(open)); add("Lock Mac", #selector(lock)) } else { add("Open FaceNotch\u{2026}", #selector(open)) }
@@ -172,7 +172,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         add(Updates.shared.found.map { "Update to \($0.version)" } ?? "Look for updates", #selector(update), off: Updates.shared.part != nil); m.addItem(.separator())
         add("Restart", #selector(again)); add("Quit", #selector(quit))
     }
-    @objc private func clock() { DeskKeeper.shared.change { $0.on.toggle() }; fillMenu() }
+    @objc private func desktop() { notch.toggle(.desktop) }
     @objc private func screen(_ i: NSMenuItem) { Prefs.screen = i.tag; changed() }
     @objc private func place(_ i: NSMenuItem) { Modes.shared.style.spot = i.tag; changed() }
     @objc private func again() { App.restart(with: "--quiet") }

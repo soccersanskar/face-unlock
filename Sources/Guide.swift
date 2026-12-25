@@ -143,7 +143,7 @@ struct NewsPage: View {
                 .overlay { LivingEyes().frame(width: 52, height: 52) }.frame(width: 58, height: 58)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Updated to FaceNotch \(Updates.mine)").font(.system(size: 17, weight: .semibold))
-                Text(lessons.prefix(3).map(\.title).joined(separator: ", ")).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1)
+                Text((lessons.filter { $0.page == .desktop } + lessons.filter { $0.page != .desktop }).prefix(3).map(\.title).joined(separator: ", ")).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1)
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)
