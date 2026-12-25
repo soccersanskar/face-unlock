@@ -41,7 +41,7 @@ struct Place: Equatable {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, controls, search, weather, claude, calendar, copies, shelf, timer, note, mixer, profiles, mirror, ask, update, news, settings
+    case home, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, mirror, desktop, ask, update, news, settings
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -51,11 +51,11 @@ enum Page: String, CaseIterable, Identifiable {
         case .weather: return "cloud.sun"
         case .calendar: return "calendar"
         case .copies: return "doc.on.clipboard"
-        case .shelf: return "tray"
+        case .shelf, .tray: return "tray"
         case .timer: return "timer"
         case .note: return "square.and.pencil"
         case .mixer: return "speaker.wave.2"
-        case .profiles: return Profile.all[0].0
+        case .desktop: return "macwindow"
         case .mirror: return "person.crop.square"
         case .claude, .ask: return "sparkle"
         case .update, .news: return "arrow.down.circle.fill"
@@ -69,12 +69,13 @@ enum Page: String, CaseIterable, Identifiable {
         case .search: return "Search"
         case .weather: return "Weather"
         case .calendar: return "Calendar"
-        case .copies: return "Copies"
-        case .shelf: return "Shelf"
+        case .tray: return "Tray"
+        case .copies: return "Copied"
+        case .shelf: return "Files"
         case .timer: return "Timer"
         case .note: return "Note"
         case .mixer: return "App volume"
-        case .profiles: return "Profiles"
+        case .desktop: return "Desktop"
         case .mirror: return "Mirror"
         case .claude: return "Claude"
         case .ask: return "Ask Claude"
@@ -84,7 +85,7 @@ enum Page: String, CaseIterable, Identifiable {
         }
     }
     /// The tab it belongs to. Some pages open from another one.
-    var tab: Page { [.mixer, .profiles, .mirror].contains(self) ? .controls : self == .ask ? .claude : self == .update || self == .news ? .home : self }
+    var tab: Page { [.mixer, .mirror, .desktop].contains(self) ? .controls : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self }
     /// The pages the notch can open on, after Home and the last one.
     static let landings: [Page] = [.copies, .shelf, .timer, .calendar, .note, .search, .weather]
 }
@@ -121,7 +122,18 @@ final class NotchState: ObservableObject {
     @Published var up = false
     var awayRight = false
     @Published var isOpen = false
-    @Published var page = Page.home
+    /// The tray is never open itself, only one of its three parts.
+    @Published var page = Page.home { didSet { if page == .tray { page = trayPage } else if page.tab == .tray { lastTray = page } } }
+    private var lastTray = Page.copies
+    /// What the tray has in it, and which part of it opens.
+    var tray: [Page] { (style.copies ? [.copies] : []) + (style.shelf ? [.shelf] : []) + (style.note ? [.note] : []) }
+    var trayPage: Page { tray.contains(lastTray) ? lastTray : tray.first ?? .home }
+    /// Whether a page can be opened at all.
+    func has(_ p: Page) -> Bool { p.tab == .tray && p != .tray ? tray.contains(p) : tabs.contains(p.tab) }
+    /// Which part of the controls is open: Main, Tools or PC.
+    @Published var controlPart = 0
+    /// Which part of the desktop page: the clock or the wallpaper.
+    @Published var deskPart = 0
     @Published var hover = false
     @Published var pop: Pop?
     @Published var look = Unlocker.Look.off
@@ -177,7 +189,7 @@ final class NotchState: ObservableObject {
         watch = twin?.watch ?? Watch()
         Letters.current = style.font; Animation.motion = style.motion
         // What these know changes the size of the notch.
-        let parts: [ObservableObjectPublisher] = [lapse.objectWillChange, reminders.objectWillChange, search.objectWillChange, watch.objectWillChange, Agenda.shared.objectWillChange, Lyrics.shared.objectWillChange]
+        let parts: [ObservableObjectPublisher] = [lapse.objectWillChange, reminders.objectWillChange, search.objectWillChange, watch.objectWillChange, Agenda.shared.objectWillChange, Lyrics.shared.objectWillChange, Sender.shared.objectWillChange]
         for p in parts { p.sink { [weak self] in self?.objectWillChange.send() }.store(in: &ears) }
     }
     private var ears: Set<AnyCancellable> = []
@@ -231,13 +243,11 @@ final class NotchState: ObservableObject {
     var tabs: [Page] {
         var l: [Page] = [.home, .controls]
         if style.search { l.append(.search) }
+        if !tray.isEmpty { l.append(.tray) }
+        if style.timer { l.append(.timer) }
+        if style.calendar { l.append(.calendar) }
         if style.weather { l.append(.weather) }
         if Edition.ai, style.claude { l.append(.claude) }
-        if style.calendar { l.append(.calendar) }
-        if style.copies { l.append(.copies) }
-        if style.shelf { l.append(.shelf) }
-        if style.timer { l.append(.timer) }
-        if style.note { l.append(.note) }
         return l
     }
     /// The page it opens on.
@@ -245,7 +255,7 @@ final class NotchState: ObservableObject {
         let i = style.opensOn
         if i == 1 { return page == .settings ? .home : page.tab }
         let p = Page.landings.indices.contains(i - 2) ? Page.landings[i - 2] : .home
-        return tabs.contains(p) ? p : .home
+        return has(p) ? p : .home
     }
     /// Put away by its keys, until it's asked for again.
     var hidden = false
@@ -412,7 +422,7 @@ final class NotchState: ObservableObject {
         guard pop == nil, !isOpen, !locked, !thin, closedStyle != 2 else { return nil }
         switch sign {
         case .song: guard style.songLine, let t = music.track, t.length > 0 else { return nil }; return (Date(), { t.position($0) / t.length }, music.tint)
-        case .timer where style.progress && timer.total > 0: let t = timer; return (Date(), { 1 - t.left($0) / max(1, t.total) }, timer.rest ? .green : .orange)
+        case .timer where style.progress && timer.total > 0: let t = timer; return (Date(), { 1 - t.left($0) / max(1, t.total) }, .orange)
         case .load: guard let l = watch.loading, l >= 0 else { return nil }; return (Date(), { _ in l }, style.tint)
         default: return nil
         }
@@ -432,16 +442,16 @@ final class NotchState: ObservableObject {
             let body: CGFloat
             switch page {
             case .home: body = music.track != nil ? 208 + (Prefs.lyrics && Lyrics.shared.lines?.isEmpty == false ? 87 : 0) : 156
-            case .controls: body = 344 + CGFloat(min(3, monitor.gadgets.count)) * 50
+            case .controls: body = controlPart == 0 ? 230 + CGFloat(min(3, monitor.gadgets.count)) * 50 : controlPart == 1 ? 166 : 206
             case .weather: body = Weather.shared.now == nil ? 168 : 238
             case .mixer: body = 236
-            case .profiles: body = 252
-            case .copies: body = 184
-            case .shelf: body = 168
+            case .desktop: body = DesktopPage.height
+            case .tray, .copies: body = 220
+            case .shelf: body = Sender.shared.on ? 236 : 204
             case .timer: body = timerPart == 2 ? 30 + 36 + 9 + 38 + 26 + 4 + RemindersPart.height(reminders.list.count) : 186
             case .search: body = SearchPage.height(search)
             case .calendar: body = 226
-            case .note: body = 226
+            case .note: body = 240
             case .mirror: body = 330
             case .claude: body = AgentsPage.height(agents, openWidth - 48)
             case .ask: body = AskPage.height(ask, openWidth - 48)
@@ -519,7 +529,7 @@ final class NotchState: ObservableObject {
 
     func show(_ p: Pop, for seconds: Double = 2.6) {
         guard !isOpen, !locked, !hidden else { return }
-        if style.focus, timer.active, !timer.rest, !p.pressing { return }
+        if style.focus, timer.active, !p.pressing { return }
         // Something small doesn't push away what has to be read.
         if pop?.kind == .card, p.kind != .card, !p.pressing { return }
         withAnimation(.open) { pop = p }
@@ -624,15 +634,12 @@ final class NotchController {
         }) { monitors.append(m) }
         state.battery.onPlug = { [weak self] p in if self?.state.style.powerPop == true { self?.state.show(Pop(symbol: "bolt.fill", left: "Charging", right: "\(p.percent)%", tint: .green)) } }
         state.battery.onLow = { [weak self] p in if self?.state.style.powerPop == true { self?.state.show(Pop(symbol: "battery.25percent", left: "Low battery", right: "\(p.percent)%", tint: .orange), for: 4) } }
-        state.timer.onDone = { [weak self] rest in
+        state.timer.onDone = { [weak self] in
             guard let s = self?.state else { return }
-            if !rest, s.style.breaks { s.timer.start(300, rest: true) }
-            s.show(Pop(symbol: "timer", left: rest ? "Break's over" : "Time's up", right: rest ? "Go on" : s.style.breaks ? "Break" : "0:00", tint: rest ? .green : .orange, page: .timer, part: 0, pressing: true), for: 8)
+            s.show(Pop(symbol: "timer", left: "Time's up", right: "0:00", tint: .orange, page: .timer, part: 0, pressing: true), for: 8)
         }
         state.tool = { [weak self] t in MainActor.assumeIsolated { switch t { case .record: self?.tools.record(); case .text: self?.tools.grab(); case .color: self?.tools.pick(); case .ask: self?.askClaude() } } }
         state.modes.onChange = { [weak self] s in withAnimation(.open) { self?.state.style = s }; self?.put(); self?.readers() }
-        state.modes.onTurn = { [weak self] n in self?.state.did(n) }
-        state.modes.isBusy = { [weak self] in self?.state.isOpen == true || self?.state.locked == true }
         watchers += [state.music.$track.receive(on: DispatchQueue.main).sink { [weak self] t in self?.heard(t) },
                     state.$page.combineLatest(state.$isOpen).map { $0 == .mixer && $1 }.removeDuplicates().sink { [weak self] on in self?.state.mixer.follow(on) },
                     state.$page.combineLatest(state.$isOpen).map { $0 == .controls && $1 }.removeDuplicates().sink { [weak self] on in self?.state.monitor.follow(on) },
@@ -655,7 +662,7 @@ final class NotchController {
     /// The first time a page is drawn takes several times as long as every time after. So each is drawn once where nobody sees it, one after the other.
     private func warm(_ l: [Page]) {
         guard let p = l.first else { return }
-        if !state.isOpen, !state.locked, p == .home || p == .settings || state.tabs.contains(p) {
+        if !state.isOpen, !state.locked, p == .home || p == .settings || state.has(p) {
             MainActor.assumeIsolated {
                 let r = ImageRenderer(content: OpenView(page: p, state: state, music: state.music, battery: state.battery, timer: state.timer, recorder: state.recorder)
                     .frame(width: state.openWidth, height: 380).foregroundStyle(.white).environment(\.style, state.style).environment(\.colorScheme, .dark))
@@ -685,7 +692,7 @@ final class NotchController {
         w.onFile = { [weak self] u in
             guard let s = self?.state, s.style.downloadPop else { return }
             if s.style.shelf { s.shelf.add([u]) }
-            s.show(Pop(symbol: "arrow.down", left: u.lastPathComponent, right: s.style.shelf ? "Downloaded, on the shelf" : "Downloaded", kind: .card, picture: NSWorkspace.shared.icon(forFile: u.path), page: s.style.shelf ? .shelf : nil), for: 6)
+            s.show(Pop(symbol: "arrow.down", left: u.lastPathComponent, right: s.style.shelf ? "Downloaded, in the tray" : "Downloaded", kind: .card, picture: NSWorkspace.shared.icon(forFile: u.path), page: s.style.shelf ? .shelf : nil), for: 6)
         }
         w.onNotice = { [weak self] n in
             guard let s = self?.state, s.style.alerts, !n.app.hasPrefix("FaceNotch"), !s.style.onlyClaude || n.fromClaude else { return }
@@ -741,7 +748,7 @@ final class NotchController {
         guard !state.locked else { return }
         if state.hidden { hide(false) }
         if state.isOpen, p == nil || state.page == p { close(); return }
-        if let p { guard state.tabs.contains(p) || p == .home else { return }; state.go(p) }
+        if let p { guard state.has(p) || p == .home else { return }; state.go(p) }
         open(); byKey = true
         if panel.types { panel.makeKey() }
     }
@@ -1067,7 +1074,7 @@ final class NotchController {
         guard !state.isOpen, !state.locked else { return }
         openedAt = Date(); byKey = false; keyed = false; visited = false
         // What popped up leads to its own page.
-        if let p = state.pop, let to = p.page, to == .controls || state.tabs.contains(to) { state.page = to; if let n = p.part { state.timerPart = n } }
+        if let p = state.pop, let to = p.page, state.has(to) { state.page = to; if let n = p.part { state.timerPart = n } }
         else if let s = bubble {
             switch s {
             case .claude: if state.tabs.contains(.claude) { state.page = .claude }

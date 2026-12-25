@@ -209,7 +209,7 @@ final class Tools {
         }
     }
     /// The pages that Control, Option and a number open.
-    static let numbered: [Page] = [.home, .controls, .search, .copies, .shelf, .timer, .calendar, .note, .weather]
+    static let numbered: [Page] = [.home, .controls, .search, .tray, .timer, .calendar, .weather, .claude]
     private static var wanted: [(Int, Int)] {
         var l: [(Int, Int)] = []
         if Prefs.tapeKeys { l.append((1, kVK_ANSI_R)) }
@@ -219,7 +219,7 @@ final class Tools {
         if Prefs.openKeys { l += [(5, kVK_ANSI_N), (6, kVK_ANSI_H), (7, kVK_ANSI_K)] }
         if Prefs.copyKeys { l.append((8, kVK_ANSI_V)) }
         if Prefs.micKeys { l.append((9, kVK_ANSI_M)) }
-        if Prefs.pageKeys { l += [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9].enumerated().map { (11 + $0.offset, $0.element) } }
+        if Prefs.pageKeys { l += [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8].enumerated().map { (11 + $0.offset, $0.element) } }
         return l
     }
     @MainActor private func pressed(_ n: Int) {

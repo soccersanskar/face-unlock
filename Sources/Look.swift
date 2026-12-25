@@ -22,6 +22,8 @@ enum Letters {
     static func face(_ size: CGFloat, _ weight: Font.Weight = .regular, _ i: Int = current) -> Font {
         file(i, weight).map { Font.custom($0, fixedSize: size) } ?? .system(size: size, weight: weight)
     }
+    /// Round and light, for the clock on the desktop.
+    static func soft(_ size: CGFloat, _ cut: String) -> Font { own["Soft-" + cut].map { Font.custom($0, fixedSize: size) } ?? .system(size: size, weight: cut == "Light" ? .light : cut == "Bold" ? .bold : .medium, design: .rounded) }
     /// The one the whole notch has at the moment, for measuring words.
     static var current = 0
 

@@ -235,6 +235,7 @@ final class Setup: ObservableObject {
         if let i = l.firstIndex(where: { $0.id == f.id }) { l[i].name = n; try? Vault.shared.setFaces(l); faces = l; say("Name saved", false) }
     }
     func deleteAll() {
+        if Edition.notch { Sender.shared.stop(); Wallpaper.shared.putBack() }
         // The calendar is kept with the same key, so it has to go too.
         Agenda.shared.forget()
         if !Edition.face { Vault.shared.deleteAll(); AskState.shared.removeKey(); say("API key deleted", false); objectWillChange.send(); return }

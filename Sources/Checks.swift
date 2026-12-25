@@ -27,7 +27,7 @@ enum SelfTest {
         do { try leaving() } catch { check(false, "leaving: \(error)") }
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
-        profiles(); volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases()
+        looksKept(); try desktop(); volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases()
         do { try agents() } catch { check(false, "agents: \(error)") }
         check((Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil) == Edition.notch, "music helper is there if there's a notch")
         let t = Music.track(from: ["title": "A", "artist": "B", "playing": true, "duration": 200.0, "elapsedTime": 10.0, "timestamp": "2026-12-24T04:00:00Z", "bundleIdentifier": "x"])
@@ -206,23 +206,49 @@ enum SelfTest {
         check(list.all.isEmpty, "all are gone after 30 days")
     }
 
-    private static func profiles() {
-        let m = Modes(nil), word = Profile.App(id: "w", name: "Word"), web = Profile.App(id: "b", name: "Browser")
-        func came(_ a: Profile.App) { m.came(a); m.arrive() }
-        came(word); m.toggleFront(1)
-        check(m.active == 1 && m.kept.chosen == 0, "an app brings its profile")
-        m.style.closed = 2
-        came(web)
-        check(m.active == 0 && m.style.closed == 0, "and it goes again, with its own look")
-        came(word); check(m.style.closed == 2, "each profile keeps its look")
-        m.choose(2); came(word); check(m.active == 2, "a choice by hand wins")
-        came(web); check(m.active == 2, "and stays for other apps")
-        came(word); check(m.active == 1, "until the app comes back")
-        m.toggleFront(1); check(m.active == 2 && m.kept.list[1].apps.isEmpty, "an app can be taken out")
-        let d = UserDefaults(suiteName: "face-unlock-test")!; d.removePersistentDomain(forName: "face-unlock-test"); d.set(1, forKey: "closed")
-        let a = Modes(d); check(a.style.closed == 1, "keeps the look from version 1.0"); a.choose(3)
-        check(Modes(d).active == 3, "profiles come back after a restart")
-        d.removePersistentDomain(forName: "face-unlock-test")
+    /// The look of older versions is kept, and the chosen profile's when there were profiles.
+    private static func looksKept() {
+        let name = "face-unlock-test", d = UserDefaults(suiteName: name)!
+        d.removePersistentDomain(forName: name); d.set(1, forKey: "closed")
+        check(Modes(d).style.closed == 1, "keeps the look from version 1.0")
+        d.removePersistentDomain(forName: name)
+        d.set(Data(#"{"list":[{"style":{"closed":0},"apps":[]},{"style":{"closed":2,"breaks":true},"apps":[]}],"chosen":1}"#.utf8), forKey: "profiles")
+        let m = Modes(d); check(m.style.closed == 2, "keeps the look of the chosen profile"); m.style.closed = 1
+        check(Modes(d).style.closed == 1, "and what's changed later")
+        d.removePersistentDomain(forName: name)
+    }
+
+    /// The clock on the desktop, the pictures, the tray and the way to the phone.
+    private static func desktop() throws {
+        func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        check(Strokes.all.count == 26 && Strokes.wide("WEDNESDAY") != nil && Strokes.wide("DÍA") == nil, "all our letters are there")
+        check(Scenery.all.count == 6 && Scenery.all.allSatisfy { $0.draw(160, 100) != nil }, "all our wallpapers can be drawn")
+        let d = try JSONDecoder().decode(Desk.self, from: Data(#"{"on":true,"kind":2}"#.utf8))
+        check(d.on && d.kind == 2 && d.size == 100, "an older clock opens")
+        let f = CGRect(x: -100, y: 0, width: 1000, height: 600), p = DeskPanel.place(CGSize(width: 400, height: 200), f, x: 0.2, y: 0.2)
+        check(f.contains(p) && p.minX == -100 && p.maxY == 580, "the clock never leaves its screen")
+        let s = NotchState(); s.page = .shelf; s.page = .home; s.page = .tray
+        check(s.page == .shelf, "the tray opens its last part")
+        let h = "192.168.1.5:5000", k = "abc"
+        func ask(_ l: String, _ host: String? = nil) -> Sender.Answer { Sender.answer(l + " HTTP/1.1\r\nHost: " + (host ?? h), host: h, secret: k, count: 2) }
+        check(ask("GET /abc/") == .page && ask("GET /abc/1") == .file(1), "the phone gets the page and the files")
+        check([ask("GET /"), ask("GET /abd/"), ask("GET /abc/2"), ask("GET /abc/../etc"), ask("GET /abc/-1"), ask("POST /abc/"), ask("GET /abc/", "evil.example")].allSatisfy { $0 == .none }, "and nothing else")
+        check(Sender.answer("GET // HTTP/1.1\r\nHost: " + h, host: h, secret: "", count: 2) == .none, "without a secret there's nothing")
+        check(!Sender.page([URL(fileURLWithPath: "/tmp/<b>x.txt")], secret: k).contains("<b><b>x"), "names can't change the page")
+        if Sender.address() != nil {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("send-test.bin"), data = Data((0..<700_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+            try data.write(to: file); defer { try? FileManager.default.removeItem(at: file) }
+            Sender.shared.start([file]); wait(1)
+            var got: Data?
+            if let u = Sender.shared.link {
+                // Another program asks, like the phone would.
+                let to = FileManager.default.temporaryDirectory.appendingPathComponent("send-got.bin"), p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/curl"); p.arguments = ["-s", "-m", "8", "-o", to.path, u + "0"]
+                try p.run(); while p.isRunning { wait(0.05) }
+                got = try? Data(contentsOf: to); try? FileManager.default.removeItem(at: to)
+            }
+            check(got == data, "a file arrives whole"); Sender.shared.stop(); check(!Sender.shared.on && Sender.shared.link == nil, "and it ends")
+        }
     }
 
     private static func agents() throws {
@@ -1006,8 +1032,19 @@ enum Shots {
         shot("06e-apps-empty") { s.page = .mixer }
         s.mixer.follow(false)
         shot("06f-apps") { s.mixer.apps = [AppVolume(id: "a", name: "Music", path: "/System/Applications/Music.app", level: 0.8, playing: true), AppVolume(id: "b", name: "Safari", path: "/Applications/Safari.app", level: 0.35, playing: true), AppVolume(id: "c", name: "FaceTime", path: "/System/Applications/FaceTime.app", muted: true), AppVolume(id: "d", name: "TV", path: "/System/Applications/TV.app")] }
-        s.modes.front = Profile.App(id: "com.apple.Notes", name: "Notes")
-        shot("06g-profiles") { s.page = .profiles }
+        s.page = .controls
+        shot("06g-tools") { s.controlPart = 1 }
+        shot("06h-this-mac") { s.controlPart = 2 }
+        s.controlPart = 0; Wallpaper.shared.drawNow()
+        for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 0; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130 } } }
+        shot("06k-wallpapers") { s.deskPart = 1 }
+        DeskKeeper.shared.pretend { $0 = Desk() }; s.deskPart = 0
+        DeskKeeper.shared.weather = "72° Clear"; DeskKeeper.shared.song = "Paper Boats"
+        for (i, k) in Desk.kinds.enumerated() {
+            var d = Desk(); d.kind = i; d.extra = i != 1
+            let v = ZStack { if let c = Scenery.all[i].draw(1440, 900) { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, own: .orange, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
+            let r = ImageRenderer(content: v); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/06l-clock-\(k.lowercased()).png")) }
+        }
         Glide.always = true
         shot("06h-long-title") { s.page = .home; s.music.track = Track(title: "A Very Long Song Title That Never Fits In One Line (Extended Night Version)", artist: "Someone", app: "", playing: true, length: 243, at: 91) }
         wait(3.5); capture("\(out)/06i-gliding.png")
@@ -1019,6 +1056,9 @@ enum Shots {
         shot("08-copies") {}
         shot("09-shelf-empty") { s.page = .shelf; s.shelf.files = [] }
         shot("10-shelf") { s.shelf.files = [URL(fileURLWithPath: "/System/Applications/Notes.app"), URL(fileURLWithPath: "/etc/hosts"), URL(fileURLWithPath: "/Applications")] }
+        let some = FileManager.default.temporaryDirectory.appendingPathComponent("Trip.txt"); try? Data("Hello".utf8).write(to: some)
+        shot("10b-phone") { s.shelf.files = [some, URL(fileURLWithPath: "/etc/hosts")]; Sender.shared.start(s.shelf.files); wait(0.5) }
+        Sender.shared.stop()
         shot("11-timer") { s.page = .timer; s.shelf.files = [] }
         shot("12-timer-on") { s.timer.start(1500) }
         shot("13-closed-timer") { s.isOpen = false; s.page = .home; s.music.track = nil }
@@ -1124,7 +1164,7 @@ enum Shots {
         let icon = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }
         icon.lockFocus(); App.mark(144).draw(in: NSRect(x: 0, y: 0, width: 144, height: 144)); icon.unlockFocus()
         if let t = icon.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/menu-icon.png")) }
-        for (i, l) in Lesson.all(s.tabs).enumerated() { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let p = l.part { s.part = p } } }
+        for (i, l) in Lesson.all(s.tabs).enumerated() { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let d = l.deskPart { s.deskPart = d }; if let p = l.part { s.part = p } } }
         s.guide = nil; s.page = .settings
         for p in Part.shown {
             let v = NSHostingView(rootView: SettingsPage(state: s, tall: true).frame(width: s.openWidth - 48, height: 900, alignment: .top).padding(24).background(.black).foregroundStyle(.white).environment(\.colorScheme, .dark))

@@ -3,7 +3,7 @@ import SwiftUI
 /// One short step of the walkthrough: where it is, and what to know about it. The words are the same as on Windows.
 struct Lesson: Equatable {
     var title: String, words: String, symbol: String
-    var page = Page.home, part: Part?
+    var page = Page.home, part: Part?, deskPart: Int?
     /// The version it came in, for what's new after an update.
     var since = "1.0"
 
@@ -13,17 +13,18 @@ struct Lesson: Equatable {
         var l = [
             Lesson(title: "This is your notch", words: "Point at the top of the screen and it opens. Move away and it closes.", symbol: "cursorarrow.rays"),
             Lesson(title: "Everything has a tab", words: "Point at a picture above to see its name. Click it to go there.", symbol: "hand.point.up.left"),
-            Lesson(title: "Controls", words: "Volume, brightness, Bluetooth, screenshots, recording and more.", symbol: "slider.horizontal.3", page: .controls),
+            Lesson(title: "Controls", words: "Main has the sound and switches, Tools has screenshots and recording.", symbol: "slider.horizontal.3", page: .controls, since: "3.0"),
             Lesson(title: "Search", words: "Type an app, a file or a sum.", symbol: "magnifyingglass", page: .search),
         ]
         if Edition.ai { l.append(Lesson(title: "Ask Claude", words: "Type a question in the same box. It needs an API key.", symbol: "sparkle", page: .search)) }
         l += [
-            Lesson(title: "Copy bar", words: "What you copied is kept here. Click one to paste it.", symbol: "doc.on.clipboard", page: .copies),
-            Lesson(title: "File shelf", words: "Drop files on the notch to keep them at hand, then drag them out.", symbol: "tray", page: .shelf),
+            Lesson(title: "The tray", words: "What you copied, your files and a note, together in one tab.", symbol: "tray", page: .copies, since: "3.0"),
+            Lesson(title: "Send to your phone", words: "Drop files on the notch, choose Phone and scan the code.", symbol: "iphone", page: .shelf, since: "3.0"),
+            Lesson(title: "A clock on your desktop", words: "Four styles. Choose its place, size and color.", symbol: "clock", page: .desktop, since: "3.0"),
+            Lesson(title: "Wallpapers", words: "Take one of ours or your own picture. Put back brings the old one.", symbol: "photo", page: .desktop, deskPart: 1, since: "3.0"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, since: Google.own == nil ? "2.0" : "2.3"),
             Lesson(title: "Weather", words: "The next hours and days for your town.", symbol: "cloud.sun", page: .weather),
-            Lesson(title: "Note", words: "One note that's always here.", symbol: "square.and.pencil", page: .note),
             Lesson(title: "Claude Code and Codex", words: "See what they're doing, and answer their requests here.", symbol: "sparkle", page: .claude),
             Lesson(title: "An orange dot", words: "It shows while an app uses your microphone or camera.", symbol: "circle.fill", since: "2.0"),
             Lesson(title: "Make it yours", words: "Colors, fonts, what the closed notch shows and which tabs there are.", symbol: "paintpalette", page: .settings, part: .look),
@@ -37,7 +38,7 @@ struct Lesson: Equatable {
         ]
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens.", symbol: "face.smiling")) }
         l.append(Lesson(title: "See this again", words: "Walkthrough and What's new are here, under General.", symbol: "arrow.counterclockwise", page: .settings, part: .general, since: "2.1"))
-        return l.filter { $0.page == .home || $0.page == .settings || tabs.contains($0.page) }
+        return l.filter { $0.page == .home || $0.page == .settings || tabs.contains($0.page.tab) }
     }
     /// The edition without a notch shows these in its window.
     private static let face = [
@@ -80,7 +81,7 @@ extension NotchState {
 
     private func turn(_ g: Guide) {
         let l = g.lesson
-        withAnimation(.open) { named = nil; guide = g; if let p = l.part { part = p }; page = l.page }
+        withAnimation(.open) { named = nil; guide = g; if let p = l.part { part = p }; if let d = l.deskPart { deskPart = d }; if l.page == .controls { controlPart = 0 }; page = l.page }
         // The names of the tabs slide out one after the other, as if somebody pointed at them.
         guard l.title == "Everything has a tab" else { return }
         for (i, p) in (tabs.map { Optional($0) } + [nil]).enumerated() {

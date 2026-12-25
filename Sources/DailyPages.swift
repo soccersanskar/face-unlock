@@ -14,6 +14,22 @@ struct Chip: View {
     }
 }
 
+/// The parts of a page, side by side. What's open has a light behind it, which slides to the next one.
+struct Parts: View {
+    var names: [String], at: Int, go: (Int) -> Void
+    @Namespace private var space
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(names.indices, id: \.self) { i in
+                Button { withAnimation(.open) { go(i) } } label: {
+                    Text(names[i]).font(Letters.face(11.5, .semibold)).lineLimit(1).fixedSize().foregroundStyle(at == i ? .white : Color.dim).padding(.horizontal, 11).frame(height: 24)
+                        .background { if at == i { Capsule().fill(.white.opacity(0.15)).matchedGeometryEffect(id: "part", in: space) } }.contentShape(Capsule())
+                }.buttonStyle(Press())
+            }
+        }
+    }
+}
+
 /// A line to type in.
 struct Box: View {
     @Binding var text: String
@@ -209,22 +225,14 @@ struct TimerPage: View {
     @ObservedObject var lapse: Lapse
     @ObservedObject var reminders: Reminders
     @Environment(\.style) private var style
-    @Namespace private var space
     static let names = ["Timer", "Stopwatch", "Reminders"]
 
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 4) {
-                ForEach(Self.names.indices, id: \.self) { i in
-                    let on = state.timerPart == i
-                    Button { withAnimation(.open) { state.timerPart = i } } label: {
-                        Text(Self.names[i]).font(Letters.face(11.5, .semibold)).foregroundStyle(on ? .white : Color.dim).padding(.horizontal, 11).frame(height: 24)
-                            .background { if on { Capsule().fill(.white.opacity(0.15)).matchedGeometryEffect(id: "part", in: space) } }
-                    }.buttonStyle(Press())
-                }
+                Parts(names: Self.names, at: state.timerPart) { state.timerPart = $0 }
                 Spacer()
                 if state.timerPart == 0 {
-                    Chip(style.breaks ? "Break on" : "Break", on: style.breaks) { flip(\.breaks) }.help("5 minutes of break after each timer")
                     Chip(style.focus ? "Focus on" : "Focus", on: style.focus) { flip(\.focus) }.help("No pop-ups while it runs")
                 }
             }.frame(height: 26)
@@ -240,10 +248,9 @@ struct TimerPage: View {
                 HStack(spacing: 24) {
                     ZStack {
                         Circle().stroke(.white.opacity(0.14), lineWidth: 7)
-                        Circle().trim(from: 0, to: timer.total > 0 ? left / timer.total : 0).stroke(style.accent == 0 ? timer.rest ? Color.green : .orange : style.tint, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 0.25), value: left)
+                        Circle().trim(from: 0, to: timer.total > 0 ? left / timer.total : 0).stroke(style.accent == 0 ? Color.orange : style.tint, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 0.25), value: left)
                         VStack(spacing: 0) {
                             Text(Countdown.text(left)).font(Letters.face(24, .semibold)).monospacedDigit().contentTransition(.numericText(countsDown: true)).animation(.small, value: Countdown.text(left))
-                            if timer.rest { Text("Break").font(Letters.face(11, .semibold)).foregroundStyle(Color.dim) }
                         }
                     }.frame(width: 116, height: 116)
                     VStack(spacing: 8) {
@@ -361,7 +368,7 @@ struct Glimpse: Identifiable {
         var l: [Glimpse] = []
         let look = s.style
         if look.timer {
-            if s.timer.active { l.append(Glimpse(symbol: "timer", title: Countdown.text(s.timer.left(now)), detail: s.timer.held != nil ? "Timer, paused" : s.timer.rest ? "Break" : "Timer", page: .timer, part: 0)) }
+            if s.timer.active { l.append(Glimpse(symbol: "timer", title: Countdown.text(s.timer.left(now)), detail: s.timer.held != nil ? "Timer, paused" : "Timer", page: .timer, part: 0)) }
             if s.lapse.active { l.append(Glimpse(symbol: "stopwatch", title: Lapse.text(s.lapse.time(now)), detail: s.lapse.running ? "Stopwatch" : "Stopwatch, paused", page: .timer, part: 1)) }
             if let r = s.reminders.list.first, r.at.timeIntervalSince(now) < 43_200 { l.append(Glimpse(symbol: "bell", title: r.text, detail: r.when(now), page: .timer, part: 2)) }
         }
@@ -369,7 +376,7 @@ struct Glimpse: Identifiable {
         if let d = s.watch.loading { l.append(Glimpse(symbol: "arrow.down.circle", title: "Download", detail: d < 0 ? "Coming in" : "\(Int(d * 100))%", page: .shelf)) }
         if let p = s.battery.power { l.append(Glimpse(symbol: p.plugged ? "bolt.fill" : "battery.75percent", title: "\(p.percent)%", detail: p.minutes.map { "\($0 / 60) h \($0 % 60) min \(p.plugged ? "to full" : "left")" } ?? (p.plugged ? "Plugged in" : "On battery"), page: .controls)) }
         if let g = s.monitor.gadgets.first(where: \.worn) { l.append(Glimpse(symbol: g.symbol, title: g.name, detail: g.battery.map { "\($0)%" } ?? "Connected", page: .controls)) }
-        if look.shelf, !s.shelf.files.isEmpty { l.append(Glimpse(symbol: "tray", title: s.shelf.files.count == 1 ? "1 file" : "\(s.shelf.files.count) files", detail: "On the shelf", page: .shelf)) }
+        if look.shelf, !s.shelf.files.isEmpty { l.append(Glimpse(symbol: "tray", title: s.shelf.files.count == 1 ? "1 file" : "\(s.shelf.files.count) files", detail: "In the tray", page: .shelf)) }
         if Edition.face { l.append(Glimpse(symbol: "face.smiling", title: "Face unlock", detail: s.faceReady ? "On" : "Not ready", page: .home)) }
         if look.timer, !s.timer.active { l.append(Glimpse(symbol: "timer", title: "Timer", detail: "Start one", page: .timer, part: 0)) }
         if look.copies { l.append(Glimpse(symbol: "doc.on.clipboard", title: "Copied", detail: s.copies.list.isEmpty ? "Nothing yet" : s.copies.list.count == 1 ? "1 thing" : "\(s.copies.list.count) things", page: .copies)) }

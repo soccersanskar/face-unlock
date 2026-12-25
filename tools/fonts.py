@@ -1,4 +1,4 @@
-"""Makes the fonts Digital (Oxanium) and Pixel (Pixelify Sans) from the originals at Google Fonts, one file per weight."""
+"""Makes the fonts Digital (Oxanium), Pixel (Pixelify Sans) and Soft (Quicksand) from the originals at Google Fonts, one file per weight."""
 import hashlib, io, os, sys, urllib.request
 from fontTools import subset, ttLib
 from fontTools.varLib import instancer
@@ -7,6 +7,8 @@ COMMIT = "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9"
 FONTS = {
     "Digital": ("ofl/oxanium/Oxanium%5Bwght%5D.ttf", "2ce01d946e1e1ffc8d7eecfffbda8623bedd63eaf811a20488c4b69af45babb0", {"Light": 300, "Regular": 400, "SemiBold": 600, "Bold": 700}),
     "Pixel": ("ofl/pixelifysans/PixelifySans%5Bwght%5D.ttf", "9ba86cd010a4de309d263ceff8e8044092c9db7efda869620cb9ff1c4389e8a5", {"Regular": 400, "SemiBold": 600, "Bold": 700}),
+    # Quicksand, for the clock on the desktop. Its license keeps that name for the original.
+    "Soft": ("ofl/quicksand/Quicksand%5Bwght%5D.ttf", "39c9b64223561f56aaff6062a6f04063c4fc86809ad6768722c06614d977e1cc", {"Light": 300, "Medium": 500, "Bold": 700}),
 }
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)

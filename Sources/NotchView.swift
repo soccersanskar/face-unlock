@@ -239,7 +239,7 @@ struct ClosedView: View {
     /// The time, or what counts at the moment in its place.
     @ViewBuilder private func middle(_ now: Date) -> some View {
         switch state.sign {
-        case .timer: Text(Countdown.text(timer.left(now))).font(Letters.face(12.5, .semibold)).monospacedDigit().foregroundStyle(timer.rest ? Color.green : .orange).contentTransition(.numericText())
+        case .timer: Text(Countdown.text(timer.left(now))).font(Letters.face(12.5, .semibold)).monospacedDigit().foregroundStyle(Color.orange).contentTransition(.numericText())
         case .watch: Text(Lapse.text(state.lapse.time(now))).monospacedDigit()
         case .tape: Text(Recorder.text(recorder.since, now)).monospacedDigit()
         case .load: if let l = state.watch.loading, l >= 0 { Text("\(Int(l * 100))%").monospacedDigit() }
@@ -319,9 +319,9 @@ struct SignOf: View {
         case .timer:
             if ring, state.timer.total > 0 {
                 TimelineView(.periodic(from: .now, by: 1)) { t in
-                    Circle().trim(from: 0, to: state.timer.left(t.date) / max(1, state.timer.total)).stroke(state.timer.rest ? Color.green : .orange, style: StrokeStyle(lineWidth: 2.4, lineCap: .round)).rotationEffect(.degrees(-90)).frame(width: 15, height: 15)
+                    Circle().trim(from: 0, to: state.timer.left(t.date) / max(1, state.timer.total)).stroke(Color.orange, style: StrokeStyle(lineWidth: 2.4, lineCap: .round)).rotationEffect(.degrees(-90)).frame(width: 15, height: 15)
                 }
-            } else { Image(systemName: "timer").foregroundStyle(state.timer.rest ? Color.green : .orange) }
+            } else { Image(systemName: "timer").foregroundStyle(Color.orange) }
         case .watch: Image(systemName: "stopwatch")
         case .load: Image(systemName: "arrow.down.circle")
         case .device: if let g = state.monitor.gadgets.first(where: \.worn) { Image(systemName: g.symbol).foregroundStyle(g.battery ?? 100 <= 15 ? .orange : .white.opacity(0.8)) }
@@ -518,16 +518,16 @@ struct OpenView: View {
             Group {
                 switch page {
                 case .home: HomePage(state: state, music: music, battery: battery, timer: timer)
-                case .controls: ControlsPage(state: state, c: state.controls, modes: state.modes, recorder: recorder, monitor: state.monitor)
+                case .controls: ControlsPage(state: state, c: state.controls, recorder: recorder, monitor: state.monitor)
                 case .weather: WeatherPage { state.settings(.pages) }
                 case .mixer: MixerPage(mixer: state.mixer) { state.page = .controls }
-                case .profiles: ProfilesPage(modes: state.modes) { state.page = .controls }
-                case .copies: CopiesPage(state: state, copies: state.copies)
-                case .shelf: if state.dropping, state.choices.count > 1 { DropZones(choices: state.choices, over: state.over).transition(.blurReplace) } else { ShelfPage(shelf: state.shelf, dropping: state.dropping) }
+                case .desktop: DesktopPage(state: state) { state.page = .controls }
+                case .tray, .copies: TrayPart(state: state) { CopiesPage(state: state, copies: state.copies) }
+                case .shelf: TrayPart(state: state) { if state.dropping, state.choices.count > 1 { DropZones(choices: state.choices, over: state.over).transition(.blurReplace) } else { ShelfPage(shelf: state.shelf, dropping: state.dropping) } }
                 case .timer: TimerPage(state: state, timer: timer, lapse: state.lapse, reminders: state.reminders)
                 case .search: SearchPage(search: state.search) { state.open($0) }
                 case .calendar: CalendarPage(state: state)
-                case .note: NotePage(note: state.note)
+                case .note: TrayPart(state: state) { NotePage(note: state.note) }
                 case .mirror: MirrorPage(mirror: state.mirror) { state.page = .controls }
                 // These two measure their words to be sure that all of them can be seen, so they keep the normal letters.
                 case .claude: AgentsPage(state: state, agents: state.agents, ask: state.ask).fontDesign(nil).fontWidth(nil)
@@ -689,10 +689,15 @@ struct Slide: View {
 struct ControlsPage: View {
     @ObservedObject var state: NotchState
     @ObservedObject var c: Controls
-    @ObservedObject var modes: Modes
     @ObservedObject var recorder: Recorder
     @ObservedObject var monitor: Monitor
     var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 0) { Parts(names: ["Main", "Tools", "This Mac"], at: state.controlPart) { state.controlPart = $0 }; Spacer(minLength: 0) }.frame(height: 26)
+            Group { switch state.controlPart { case 1: tools; case 2: HealthRow(monitor: monitor); default: main } }.transition(.blurReplace)
+        }
+    }
+    private var main: some View {
         VStack(spacing: 9) {
             HStack(spacing: 12) {
                 row(c.muted || c.volume == 0 ? "speaker.slash" : "speaker.wave.2", Double(c.muted ? 0 : c.volume), tap: { c.toggleMute() }) { c.setVolume(Float($0)) }
@@ -704,29 +709,31 @@ struct ControlsPage: View {
             if let b = c.brightness { row("sun.max", Double(b)) { c.setBrightness(Float($0)) } }
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
-                    tile("lock", "Lock Mac") { Unlocker.lockNow() }
-                    tile("camera.viewfinder", "Screenshot") { c.screenshot() }
-                    tile(state.taping ? "stop.fill" : "record.circle", state.taping ? "Stop" : recorder.state == .saving ? "Saving" : "Record", state.taping, "Record the screen, Control Option R") { state.tool(.record) }
-                }
-                HStack(spacing: 8) {
-                    tile("text.viewfinder", "Copy text", false, "Copy words from the screen, Control Option T") { state.tool(.text) }
-                    tile("eyedropper", "Pick a color", false, "Control Option C") { state.tool(.color) }
-                    tile(Profile.all[modes.active].0, modes.name, false, "Profiles") { state.page = .profiles }
-                }
-                HStack(spacing: 8) {
-                    Button { c.toggleDark(); state.did(c.dark ? "Dark mode is on" : "Light mode is on") } label: { Tile { Daylight(dark: c.dark) }.frame(height: 42) }.buttonStyle(Press()).help("Switch the Mac between dark and light")
-                    tile("cup.and.saucer", "Stay awake", c.awake) { let was = c.awake; c.toggleAwake(); state.did(c.awake ? "Staying awake" : "May sleep again", bad: was == c.awake) }
-                    if c.micMuted != nil { tile(c.micMuted == true ? "mic.slash" : "mic", c.micMuted == true ? "Mic is off" : "Mute mic", c.micMuted == true) { c.toggleMic(); state.did(c.micMuted == true ? "Mic is off" : "Mic is on") } }
-                    else { tile("gearshape", "Settings") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app")) } }
-                }
-                HStack(spacing: 8) {
                     if let w = c.wifi { tile(w ? "wifi" : "wifi.slash", "Wi-Fi", w) { if c.toggleWifi() { state.did(c.wifi == true ? "Wi-Fi is on" : "Wi-Fi is off") } else { state.did("macOS didn't allow it", bad: true) } } }
                     tile("dot.radiowaves.left.and.right", "Bluetooth", monitor.power == true) { monitor.toggleBluetooth() }
-                    tile("person.crop.square", "Mirror", false, "See yourself before a call") { state.page = .mirror }
+                    Button { c.toggleDark(); state.did(c.dark ? "Dark mode is on" : "Light mode is on") } label: { Tile { Daylight(dark: c.dark) }.frame(height: 42) }.buttonStyle(Press()).help("Switch the Mac between dark and light")
                 }
-                HealthRow(monitor: monitor)
+                HStack(spacing: 8) {
+                    if c.micMuted != nil { tile(c.micMuted == true ? "mic.slash" : "mic", c.micMuted == true ? "Mic is off" : "Mute mic", c.micMuted == true) { c.toggleMic(); state.did(c.micMuted == true ? "Mic is off" : "Mic is on") } }
+                    tile("cup.and.saucer", "Stay awake", c.awake) { let was = c.awake; c.toggleAwake(); state.did(c.awake ? "Staying awake" : "May sleep again", bad: was == c.awake) }
+                    tile("lock", "Lock Mac") { Unlocker.lockNow() }
+                }
                 ForEach(monitor.gadgets.prefix(3)) { GadgetRow(monitor: monitor, g: $0).transition(.opacity) }
             }.padding(.top, 3).animation(.open, value: monitor.gadgets.map(\.id))
+        }
+    }
+    private var tools: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                tile("camera.viewfinder", "Screenshot") { c.screenshot() }
+                tile(state.taping ? "stop.fill" : "record.circle", state.taping ? "Stop" : recorder.state == .saving ? "Saving" : "Record", state.taping, "Record the screen, Control Option R") { state.tool(.record) }
+                tile("text.viewfinder", "Copy text", false, "Copy words from the screen, Control Option T") { state.tool(.text) }
+            }
+            HStack(spacing: 8) {
+                tile("eyedropper", "Pick a color", false, "Control Option C") { state.tool(.color) }
+                tile("person.crop.square", "Mirror", false, "See yourself before a call") { state.page = .mirror }
+                tile("macwindow", "Desktop", false, "The clock and the wallpaper") { state.page = .desktop }
+            }
         }
     }
     private func row(_ s: String, _ v: Double, tap: @escaping () -> Void = {}, change: @escaping (Double) -> Void) -> some View {
@@ -783,36 +790,16 @@ struct MixerPage: View {
     }
 }
 
-struct ProfilesPage: View {
-    @ObservedObject var modes: Modes
-    var back: () -> Void
+/// The parts of the tray above what's in the open one.
+struct TrayPart<C: View>: View {
+    @ObservedObject var state: NotchState
+    @ViewBuilder var content: C
     var body: some View {
-        VStack(spacing: 6) {
-            Heading(title: "Profiles", back: back)
-            ForEach(Profile.all.indices, id: \.self) { row($0) }
-        }
-    }
-    private func row(_ i: Int) -> some View {
-        let on = modes.active == i, apps = modes.kept.list[i].apps, has = apps.contains { $0.id == modes.front?.id }
-        return ZStack(alignment: .trailing) {
-            Button { withAnimation(.small) { modes.choose(i) } } label: {
-                HStack(spacing: 11) {
-                    Image(systemName: Profile.all[i].0).font(.system(size: 14, weight: .medium)).frame(width: 22)
-                    VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 6) { Text(Profile.all[i].1).font(Letters.face(12.5, .semibold)); if on { SignMark(size: 13).transition(.opacity) } }
-                        Text(i == 0 ? "When no other one fits" : apps.isEmpty ? "By hand, or add the app you're using" : "With " + apps.map(\.name).joined(separator: ", ")).font(Letters.face(10.5)).foregroundStyle(Color.dim)
-                    }.lineLimit(1)
-                    Spacer(minLength: 130)
-                }
-                .padding(.horizontal, 12).frame(height: 42)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.tile))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(on ? 0.75 : 0.08), lineWidth: on ? 1.3 : 0.8))
-            }.buttonStyle(Press())
-            if i > 0, let f = modes.front {
-                Button { withAnimation(.small) { modes.toggleFront(i) } } label: {
-                    Text((has ? "Remove " : "Add ") + (f.name.count > 13 ? String(f.name.prefix(12)) + "…" : f.name)).font(Letters.face(11.5, .semibold)).padding(.horizontal, 11).frame(height: 26).background(Capsule().fill(.white.opacity(0.13)))
-                }.buttonStyle(Press()).padding(.trailing, 8)
+        VStack(spacing: 10) {
+            if state.tray.count > 1 {
+                HStack(spacing: 0) { Parts(names: state.tray.map(\.name), at: state.tray.firstIndex(of: state.page) ?? 0) { state.page = state.tray[$0] }; Spacer(minLength: 0) }.frame(height: 26)
             }
+            content
         }
     }
 }
@@ -884,17 +871,21 @@ struct CopiesPage: View {
 struct ShelfPage: View {
     @ObservedObject var shelf: Shelf
     var dropping: Bool
+    @ObservedObject var sender = Sender.shared
     @State private var over: URL?
     var body: some View {
         Group {
-            if shelf.files.isEmpty { Empty(symbol: "tray.and.arrow.down", title: dropping ? "Let go to keep it here" : "Drop files here", detail: "Drag them out again wherever you need them.").transition(.blurReplace) }
+            if sender.on { SenderView().transition(.blurReplace) }
+            else if shelf.files.isEmpty { Empty(symbol: "tray.and.arrow.down", title: dropping ? "Let go to keep it here" : "Drop files here", detail: "Drag them out again wherever you need them.").transition(.blurReplace) }
             else {
                 HStack(spacing: 12) {
                     ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(shelf.files, id: \.self) { file($0).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.open, value: shelf.files).padding(.horizontal, 10) }.scrollIndicators(.never)
-                    VStack(spacing: 8) {
+                    VStack(spacing: 7) {
+                        small("Phone", "iphone") { sender.start(shelf.files) }.help("Send them to a phone in the same Wi-Fi")
                         small("AirDrop", "dot.radiowaves.left.and.right") { shelf.share() }
                         small("Clear", "xmark") { withAnimation(.small) { shelf.clear() } }
-                    }.frame(width: 88).padding(.trailing, 10)
+                        if let t = sender.trouble { Text(t).font(Letters.face(10)).foregroundStyle(Color.dim).multilineTextAlignment(.center).transition(.opacity) }
+                    }.frame(width: 92).padding(.trailing, 10)
                 }.transition(.blurReplace)
             }
         }
@@ -904,7 +895,7 @@ struct ShelfPage: View {
         .animation(.open, value: shelf.files.isEmpty).animation(.small, value: dropping)
     }
     private func small(_ t: String, _ s: String, go: @escaping () -> Void) -> some View {
-        Button(action: go) { HStack(spacing: 5) { Image(systemName: s).font(.system(size: 10.5, weight: .semibold)); Text(t).font(Letters.face(11.5, .semibold)) }.frame(maxWidth: .infinity).frame(height: 32).background(Capsule().fill(Color.tile)) }.buttonStyle(Press())
+        Button(action: go) { HStack(spacing: 5) { Image(systemName: s).font(.system(size: 10.5, weight: .semibold)); Text(t).font(Letters.face(11.5, .semibold)) }.frame(maxWidth: .infinity).frame(height: 30).background(Capsule().fill(Color.tile)) }.buttonStyle(Press())
     }
     private func file(_ u: URL) -> some View {
         VStack(spacing: 5) {

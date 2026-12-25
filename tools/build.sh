@@ -41,7 +41,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Models" "$app/Contents/F
 cp build/faceunlock "$app/Contents/MacOS/FaceNotch"
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/scene/*.jpg "$app/Contents/Resources/"
-cp Resources/Credits.txt Resources/Apache-2.0.txt build/adapter/mediaremote-adapter.pl "$app/Contents/Resources/"
+cp Resources/Credits.txt Resources/Apache-2.0.txt Resources/letters.txt Resources/wallpapers.json build/adapter/mediaremote-adapter.pl "$app/Contents/Resources/"
 [ -f build/fonts/Pixel-Bold.ttf ] || { python3 -m pip install -q fonttools==4.60.1; python3 tools/fonts.py build/fonts; }
 cp -R build/fonts "$app/Contents/Resources/fonts"
 # What Google knows the app by. Without it, the calendar page offers the calendar's address only.
