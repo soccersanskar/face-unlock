@@ -322,7 +322,12 @@ enum SelfTest {
 
         let day = folder.appendingPathComponent("sessions/2026/12/24"), log = day.appendingPathComponent("rollout-1.jsonl")
         try files.createDirectory(at: day, withIntermediateDirectories: true)
-        try Data((#"{"timestamp":"2026-12-24T10:00:00.123Z","type":"session_meta","payload":{"id":"c1","cwd":"/a/site"}}"# + "\n" + #"{"timestamp":"2026-12-24T10:00:01.000Z","type":"event_msg","payload":{"type":"task_started"}}"# + "\n" + #"{"timestamp":"2026-12-24T10:00:02.000Z","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"ls\",\"-l\"]}"}}"# + "\n" + #"{"timestamp":"2026-12-24T10:00:03.000Z","type":"event_msg","pay"#).utf8).write(to: log)
+        let lines: [String] = [
+            #"{"timestamp":"2026-12-24T10:00:00.123Z","type":"session_meta","payload":{"id":"c1","cwd":"/a/site"}}"#,
+            #"{"timestamp":"2026-12-24T10:00:01.000Z","type":"event_msg","payload":{"type":"task_started"}}"#,
+            #"{"timestamp":"2026-12-24T10:00:02.000Z","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":[\"ls\",\"-l\"]}"}}"#,
+            #"{"timestamp":"2026-12-24T10:00:03.000Z","type":"event_msg","pay"#]
+        try Data(lines.joined(separator: "\n").utf8).write(to: log)
         let c = Codex(folder.appendingPathComponent("sessions")), first = c.read().0
         check(first.map(\.event) == ["UserPromptSubmit", "PreToolUse"] && first.last?.detail == "ls -l" && first.last?.project == "site", "follows Codex")
         let h = try FileHandle(forWritingTo: log); try h.seekToEnd()
