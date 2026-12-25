@@ -1291,7 +1291,7 @@ public sealed partial class NotchView
                 at[c] = SKRect.Create(x, cy - 12.5f, w, 25);
             }
             using (var rail = Ink(White, seen * 0.12)) g.DrawRoundRect(new SKRect(x, cy - 12.5f, R - 2, cy + 12.5f), 12.5f, 12.5f, rail);
-            double place = _switch[i] = Fade(_switch.GetValueOrDefault(i, now), now, _dt, 16);
+            double place = _switch[i] = Math.Min(Fade(_switch.GetValueOrDefault(i, now), now, _dt, 16), choices.Length - 1);
             int a = (int)Math.Floor(place), b = Math.Min(a + 1, choices.Length - 1);
             var sits = new SKRect(Lerp(at[a].Left, at[b].Left, place - a), at[a].Top, Lerp(at[a].Right, at[b].Right, place - a), at[a].Bottom);
             using (var back = Ink(White, seen)) g.DrawRoundRect(sits, 12.5f, 12.5f, back);

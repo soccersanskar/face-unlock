@@ -175,7 +175,31 @@ public sealed class Settings
     public int DeskOwn { get; set; } = 0x57CFFF;
     [System.Text.Json.Serialization.JsonIgnore]
     public SKColor DeskOwnColour => new(0xFF000000 | (uint)(DeskOwn & 0xFFFFFF));
+    /// <summary>Until 3.0 it was either every screen or the main one.</summary>
     public bool DeskAll { get; set; } = true;
+    /// <summary>The screens it is on: "all", "main", "second", or Windows' name for one of three or more. Empty until it's chosen.</summary>
+    public string DeskScreen { get; set; } = "";
+    /// <summary>Windows' names for the screens that are there now, the main one first.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public static string[] ScreensHere { get; set; } = [""];
+    /// <summary>Which of the screens the clock is on, or one more than there are for all of them. A chosen one that is gone is the main one until it's back.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int DeskOn
+    {
+        get => (DeskScreen != "" ? DeskScreen : DeskAll ? "all" : "main") switch
+        {
+            "all" => ScreensHere.Length,
+            "main" => 0,
+            "second" => Math.Min(1, ScreensHere.Length - 1),
+            var name => Math.Max(0, Array.IndexOf(ScreensHere, name))
+        };
+        set
+        {
+            DeskScreen = value >= ScreensHere.Length ? "all" : value <= 0 ? "main" : ScreensHere.Length == 2 ? "second" : ScreensHere[value];
+            DeskAll = DeskScreen == "all";
+        }
+    }
+    static string[] ScreenWords => ScreensHere.Length <= 2 ? ["Main", "Second", "All"] : ["Main", .. Enumerable.Range(2, ScreensHere.Length - 1).Select(n => n.ToString()), "All"];
     [System.Text.Json.Serialization.JsonIgnore]
     public SKColor DeskInk => DeskColour > Look.Own ? SKColors.Black : DeskColour == Look.Own ? DeskOwnColour : Look.Colour(DeskColour);
     /// <summary>Where it was put by hand: its middle, as a part of the screen.</summary>
@@ -226,6 +250,10 @@ public sealed class Settings
     /// <param name="Swatches">The choices as colours instead of words.</param>
     public sealed record Row(string Group, string Label, string[]? Choices, Func<Settings, int> Get, Action<Settings, int> Set, SKColor[]? Swatches = null)
     {
+        readonly string[]? _choices = Choices;
+        public string[]? Choices { get => Changing?.Invoke() ?? _choices; init => _choices = value; }
+        /// <summary>Choices that depend on the PC, as on how many screens it has.</summary>
+        public Func<string[]>? Changing { get; init; }
         /// <summary>A row to type in instead.</summary>
         public bool Typed { get; init; }
         /// <summary>A button that opens the page with it, and takes what is copied there, or one that starts the walkthrough: the calendar's address, or the API key.</summary>
@@ -286,7 +314,7 @@ public sealed class Settings
         new("Desktop", "Its size", null, s => s.DeskSize, (s, v) => s.DeskSize = v) { Slide = (50, 200) },
         new("Desktop", "Its place", Places, s => s.DeskPlace, (s, v) => s.DeskPlace = v),
         Switch("Desktop", "Weather and music below it", s => s.DeskMore, (s, v) => s.DeskMore = v),
-        Switch("Desktop", "On every screen", s => s.DeskAll, (s, v) => s.DeskAll = v),
+        new("Desktop", "Its screen", null, s => s.DeskOn, (s, v) => s.DeskOn = v) { Changing = () => ScreenWords },
 
         new("Fonts", "Font", Text.Families, s => s.Font, (s, v) => s.Font = v) { Fonts = 0 },
         new("Fonts", "Font of the clock", ["Same", .. Text.Families], s => s.ClockFont, (s, v) => s.ClockFont = v) { Fonts = 1 },

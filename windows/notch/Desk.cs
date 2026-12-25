@@ -9,9 +9,9 @@ public sealed partial class NotchView
     static readonly string[] DeskParts = ["Clock", "Place", "Wallpaper"];
     public int DeskPart { get; set; }
     readonly Parted _desk = new(3);
-    static readonly string[] DeskRows = ["Clock on the desktop", "Its color", "Any other color", "Its size"], PlaceRows = ["Weather and music below it", "On every screen"];
+    static readonly string[] DeskRows = ["Clock on the desktop", "Its color", "Any other color", "Its size"], PlaceRows = ["Weather and music below it", "Its screen"];
     /// <summary>Only worth asking with more than one.</summary>
-    public bool ManyScreens { get; set; }
+    public static bool ManyScreens => Settings.ScreensHere.Length > 1;
     /// <summary>Small pictures of our own wallpapers, once they are drawn.</summary>
     public SKImage?[] Walls { get; set; } = new SKImage?[Wallpapers.Names.Length];
     /// <summary>One is being drawn or put on.</summary>
@@ -20,7 +20,7 @@ public sealed partial class NotchView
     public SKImage? OwnWall { get; set; }
     const float StyleH = 62, StyleTop = 50, WallH = 56;
     const float ShownH = 104, ShownTop = StyleTop + StyleH + 28, RowsAt = ShownTop + ShownH + 6, MapW = 224, MapH = 126;
-    string[] RowsOfPlace => ManyScreens ? PlaceRows : PlaceRows[..1];
+    static string[] RowsOfPlace => ManyScreens ? PlaceRows : PlaceRows[..1];
 
     double DeskHeight => Below + (DeskPart == 0 ? RowsAt + DeskRows.Length * RowH + 8 : DeskPart == 1 ? StyleTop + MapH + 8 + RowsOfPlace.Length * RowH + 32 : StyleTop + 3 * (WallH + 26) + 32);
 

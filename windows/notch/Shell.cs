@@ -887,6 +887,7 @@ sealed partial class Shell(Settings settings)
                 case 0x2B1: Session((int)w); return 0;
                 case 0x7E: case 0x2E0: Place(true); return 0;
                 case 0x1A:
+                    if (w == 0x2F) _deskFresh = true; // the taskbar takes more or less room
                     _view.Calm = SystemParametersInfoW(0x1042, 0, out int animate, 0) && animate == 0;
                     if (_view.Dark != (_view.Dark = IsDark())) _dirty = true;
                     return 0;

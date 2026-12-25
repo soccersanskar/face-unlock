@@ -73,7 +73,7 @@ public sealed partial class NotchView
                 case Page.Mixer: Of(Apps == null, Apps?.Count); foreach (var app in Apps ?? []) Of(app.Muted); break;
                 case Page.Discord: Of(VoiceLooks, DiscordHere); break;
                 case Page.Note: Of(NoteText.Text == ""); break;
-                case Page.Desktop: Of(DeskPart, ManyScreens, Clock.Minute, Clock.Hour, Settings.DeskStyle, Settings.Wall, OwnWall, Settings.WallBefore == "", Settings.DeskColour); break;
+                case Page.Desktop: Of(DeskPart, Settings.ScreensHere.Length, Clock.Minute, Clock.Hour, Settings.DeskStyle, Settings.Wall, OwnWall, Settings.WallBefore == "", Settings.DeskColour); break;
                 case Page.Quick:
                     Of(ControlsPart, DiscordHere, Wifi == null, BluetoothOn == null, CanTape, Brightness == null, More.Gpu == null, More.Disk == null, Ssd, InUse);
                     foreach (var d in Gadgets.Take(3)) Of(d.Name, d.Battery, d.Address);

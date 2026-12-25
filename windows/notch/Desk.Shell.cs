@@ -10,14 +10,20 @@ sealed unsafe partial class Shell
     const string DeskClass = ClassName + "Desk";
     const int Through = 0x20, KeepPlace = 0x1 | 0x2 | 0x10; // no other size, no other place, not active
 
+    /// <summary>A drawn clock. Screens of the same size show the same one.</summary>
+    sealed class DeskPicture(SKImage image)
+    {
+        public readonly SKImage Image = image;
+        int _shown;
+        public DeskPicture Take() { _shown++; return this; }
+        public void Drop() { if (--_shown == 0) Image.Dispose(); }
+    }
+
     sealed class DeskWindow(nint hwnd, nint monitor)
     {
-        public readonly nint Hwnd = hwnd, Monitor = monitor, Dc = CreateCompatibleDC(0);
-        public nint Bitmap;
-        public SKSurface? Surface;
-        public int Wide, High;
+        public readonly nint Hwnd = hwnd, Monitor = monitor;
         /// <summary>What it shows, and what it showed until just now.</summary>
-        public SKImage? New, Old;
+        public DeskPicture? New, Old;
         public (DeskLook Look, double Scale)? Is;
         public double Mix = 1, Seen, X = double.NaN, Y, ToX, ToY;
         public bool Goes, Painted;
@@ -25,11 +31,8 @@ sealed unsafe partial class Shell
 
         public void Dispose()
         {
-            New?.Dispose();
-            Old?.Dispose();
-            Surface?.Dispose();
-            DeleteDC(Dc);
-            if (Bitmap != 0) DeleteObject(Bitmap);
+            New?.Drop();
+            Old?.Drop();
             DestroyWindow(Hwnd);
         }
     }
@@ -41,6 +44,12 @@ sealed unsafe partial class Shell
     readonly List<DeskWindow> _desks = [];
     WndProc? _deskProc;
     FrontChanged? _front;
+    /// <summary>All clocks are painted on this one, one after the other. It's only there while one of them changes.</summary>
+    (nint Dc, nint Bitmap, SKSurface? Surface, int Wide, int High) _easel;
+    (DeskPicture New, DeskPicture? Old, double Mix, bool Moving)? _onEasel;
+    List<nint> _screens = [];
+    double _screensAt;
+    object? _arranged;
     bool _deskMoves, _desktopUp, _deskFresh;
     double _deskAt, _deskLast, _movingTill = -1;
     DeskWindow? _dragged;
@@ -53,6 +62,29 @@ sealed unsafe partial class Shell
         return GetMonitorInfoW(monitor, ref info) ? info.Work : default;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct NamedMonitor { public int Size; public Rc All, Work; public int Flags; public fixed char Name[32]; }
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] static extern bool NameOf(nint monitor, NamedMonitor* info);
+
+    /// <summary>Which screens there are, the main one first.</summary>
+    void ReadScreens()
+    {
+        var all = new List<(nint Monitor, bool Main, string Name)>();
+        foreach (var m in Monitors())
+        {
+            var info = new NamedMonitor { Size = sizeof(NamedMonitor) };
+            if (NameOf(m, &info)) all.Add((m, (info.Flags & 1) != 0, new string(info.Name)));
+        }
+        if (all.Count == 0) all.Add((MonitorFromPoint(new Pt(), 1), true, ""));
+        // A row of buttons has room for eight.
+        all = [.. all.OrderByDescending(m => m.Main).Take(8)];
+        _screens = [.. all.Select(m => m.Monitor)];
+        string[] names = [.. all.Select(m => m.Name)];
+        if (names.SequenceEqual(Settings.ScreensHere)) return;
+        Settings.ScreensHere = names;
+        _dirty = true;
+    }
+
     /// <summary>Brings the clocks to what they should be. Cheap when there is nothing to do.</summary>
     void Desks(double now)
     {
@@ -60,7 +92,7 @@ sealed unsafe partial class Shell
         double dt = Math.Clamp(now - _deskLast, 0.001, 0.05);
         _deskLast = now;
         if (MovingDesk && (now > _movingTill && _dragged == null || !settings.Desk || _quit)) StopMoving(settings.Desk);
-        if (now >= _deskAt || _deskFresh) { _deskAt = now + 0.25; _deskFresh = false; if (!_locked) Arrange(); }
+        if ((now >= _deskAt || _deskFresh) && !_locked) { _deskAt = now + 0.25; Arrange(now); _deskFresh = false; }
         _deskMoves = false;
         for (int i = _desks.Count - 1; i >= 0; i--)
         {
@@ -72,21 +104,29 @@ sealed unsafe partial class Shell
             if (d.Goes && seen <= 0) { _desks.RemoveAt(i); d.Dispose(); continue; }
             if (!moves) continue;
             _deskMoves = true;
-            if (mix >= 1) { d.Old?.Dispose(); d.Old = null; }
+            if (mix >= 1) { d.Old?.Drop(); d.Old = null; }
             PaintDesk(d);
         }
+        if (!_deskMoves && !MovingDesk) ClearEasel();
         double Toward(double a, double b, double step) => _view.Calm ? b : a < b ? Math.Min(b, a + step) : Math.Max(b, a - step);
         double Near(double a, double b, double dt) => _view.Calm || _dragged != null || Math.Abs(a - b) < 0.4 ? b : b + (a - b) * Math.Exp(-11 * dt);
     }
 
     /// <summary>Which screens have one, what it shows and where.</summary>
-    void Arrange()
+    void Arrange(double now)
     {
-        var screens = !settings.Desk ? [] : settings.DeskAll ? Monitors() : [MonitorFromPoint(new Pt(), 1)];
-        foreach (var d in _desks) if (d.Goes == screens.Contains(d.Monitor) && !(d.Goes && _desks.Any(o => o != d && !o.Goes && o.Monitor == d.Monitor))) d.Goes = !d.Goes;
-        foreach (var m in screens) if (_desks.All(d => d.Monitor != m)) AddDesk(m);
+        // Windows tells when a screen comes or goes. Now and then it's looked up all the same.
+        bool looks = _deskFresh || now >= _screensAt;
+        if (looks) { _screensAt = now + 10; ReadScreens(); }
         var time = DateTime.Now;
         var look = _view.DeskLook with { Clock = new(time.Year, time.Month, time.Day, time.Hour, time.Minute, 0) };
+        object wanted = (look, settings.Desk, settings.DeskOn, settings.DeskSize, settings.DeskPlace, settings.DeskX, settings.DeskY);
+        if (!looks && _dragged == null && wanted.Equals(_arranged)) { KeepBehind(); return; }
+        _arranged = wanted;
+        int on = settings.DeskOn;
+        List<nint> screens = !settings.Desk ? [] : on >= _screens.Count ? _screens : [_screens[on]];
+        foreach (var d in _desks) if (d.Goes == screens.Contains(d.Monitor) && !(d.Goes && _desks.Any(o => o != d && !o.Goes && o.Monitor == d.Monitor))) d.Goes = !d.Goes;
+        foreach (var m in screens) if (_desks.All(d => d.Monitor != m)) AddDesk(m);
         var natural = DeskClock.Room(look);
         foreach (var d in _desks)
         {
@@ -99,10 +139,10 @@ sealed unsafe partial class Shell
             if (d.Is != (look, scale))
             {
                 // Another size is taken at once, as it follows a slider. Everything else blends over.
-                d.Old?.Dispose();
+                d.Old?.Drop();
                 d.Old = d.Is is { } was && was.Scale == scale ? d.New : null;
-                if (d.Old == null) d.New?.Dispose();
-                d.New = Draw(look, natural, scale);
+                if (d.Old == null) d.New?.Drop();
+                d.New = (_desks.Find(o => o != d && o.New != null && o.Is == (look, scale))?.New ?? new(Draw(look, natural, scale))).Take();
                 d.Mix = d.Old == null ? 1 : 0;
                 d.Is = (look, scale);
                 d.Painted = false;
@@ -168,46 +208,67 @@ sealed unsafe partial class Shell
 
     void PaintDesk(DeskWindow d)
     {
-        if (d.New is not { } now) return;
-        int w = Math.Max(now.Width, d.Old?.Width ?? 0), h = Math.Max(now.Height, d.Old?.Height ?? 0);
-        if (w > d.Wide || h > d.High)
+        if (d.New is not { } shown) return;
+        var now = shown.Image;
+        var old = d.Old?.Image;
+        int w = Math.Max(now.Width, old?.Width ?? 0), h = Math.Max(now.Height, old?.Height ?? 0);
+        // Two screens of the same size change in the same way, so it's painted once for both.
+        if (_onEasel != (shown, d.Old, d.Mix, MovingDesk))
         {
-            (d.Wide, d.High) = (Math.Max(w, d.Wide), Math.Max(h, d.High));
-            d.Surface?.Dispose();
-            var info = new BitmapInfo { Size = 40, Width = d.Wide, Height = -d.High, Planes = 1, Bits = 32 };
-            nint made = CreateDIBSection(d.Dc, ref info, 0, out nint bits, 0, 0);
-            if (made == 0) { (d.Wide, d.High, d.Surface) = (0, 0, null); return; }
-            SelectObject(d.Dc, made);
-            if (d.Bitmap != 0) DeleteObject(d.Bitmap);
-            d.Bitmap = made;
-            d.Surface = SKSurface.Create(new SKImageInfo(d.Wide, d.High, SKColorType.Bgra8888, SKAlphaType.Premul), bits, d.Wide * 4);
+            if (!Easel(w, h)) return;
+            var g = _easel.Surface!.Canvas;
+            g.Clear(SKColors.Transparent);
+            if (MovingDesk)
+            {
+                // Something to hold on to.
+                var all = new SKRect(1.5f, 1.5f, w - 1.5f, h - 1.5f);
+                using var back = new SKPaint { Color = SKColors.Black.WithAlpha(90), IsAntialias = true };
+                using var line = new SKPaint { Color = SKColors.White.WithAlpha(200), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
+                g.DrawRoundRect(all, 22, 22, back);
+                g.DrawRoundRect(all, 22, 22, line);
+            }
+            double mix = d.Mix * d.Mix * (3 - 2 * d.Mix);
+            void Put(SKImage picture, double much)
+            {
+                using var p = new SKPaint { Color = SKColors.White.WithAlpha((byte)Math.Round(255 * much)), BlendMode = SKBlendMode.Plus };
+                g.DrawImage(picture, (w - picture.Width) / 2, (h - picture.Height) / 2, SKSamplingOptions.Default, p);
+            }
+            if (MovingDesk) { using var p = new SKPaint(); g.DrawImage(now, (w - now.Width) / 2, (h - now.Height) / 2, SKSamplingOptions.Default, p); }
+            else { if (old != null) Put(old, 1 - mix); Put(now, old == null ? 1 : mix); }
+            g.Flush();
+            _onEasel = (shown, d.Old, d.Mix, MovingDesk);
         }
-        var g = d.Surface!.Canvas;
-        g.Clear(SKColors.Transparent);
-        if (MovingDesk)
-        {
-            // Something to hold on to.
-            var all = new SKRect(1.5f, 1.5f, w - 1.5f, h - 1.5f);
-            using var back = new SKPaint { Color = SKColors.Black.WithAlpha(90), IsAntialias = true };
-            using var line = new SKPaint { Color = SKColors.White.WithAlpha(200), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
-            g.DrawRoundRect(all, 22, 22, back);
-            g.DrawRoundRect(all, 22, 22, line);
-        }
-        double mix = d.Mix * d.Mix * (3 - 2 * d.Mix);
-        void Put(SKImage picture, double much)
-        {
-            using var p = new SKPaint { Color = SKColors.White.WithAlpha((byte)Math.Round(255 * much)), BlendMode = SKBlendMode.Plus };
-            g.DrawImage(picture, (w - picture.Width) / 2, (h - picture.Height) / 2, SKSamplingOptions.Default, p);
-        }
-        if (MovingDesk) { using var p = new SKPaint(); g.DrawImage(now, (w - now.Width) / 2, (h - now.Height) / 2, SKSamplingOptions.Default, p); }
-        else { if (d.Old != null) Put(d.Old, 1 - mix); Put(now, d.Old == null ? 1 : mix); }
-        g.Flush();
         var at = new Pt { X = (int)Math.Round(d.X - w / 2.0), Y = (int)Math.Round(d.Y - h / 2.0) };
         var size = new Sz { W = w, H = h };
         var from = new Pt();
         var blend = new Blend { Alpha = (byte)Math.Round(255 * d.Seen * d.Seen * (3 - 2 * d.Seen)), Format = 1 };
-        UpdateLayeredWindow(d.Hwnd, 0, ref at, ref size, d.Dc, ref from, 0, ref blend, 2);
+        UpdateLayeredWindow(d.Hwnd, 0, ref at, ref size, _easel.Dc, ref from, 0, ref blend, 2);
         if (!d.Painted) { SetWindowPos(d.Hwnd, 0, 0, 0, 0, 0, KeepPlace | 0x4 | 0x40); d.Painted = true; }
+    }
+
+    /// <summary>Makes the one all clocks are painted on, or a larger one.</summary>
+    bool Easel(int w, int h)
+    {
+        if (_easel.Surface != null && w <= _easel.Wide && h <= _easel.High) return true;
+        (w, h) = (Math.Max(w, _easel.Wide), Math.Max(h, _easel.High));
+        ClearEasel();
+        nint dc = CreateCompatibleDC(0);
+        var info = new BitmapInfo { Size = 40, Width = w, Height = -h, Planes = 1, Bits = 32 };
+        nint made = CreateDIBSection(dc, ref info, 0, out nint bits, 0, 0);
+        if (made == 0) { DeleteDC(dc); return false; }
+        SelectObject(dc, made);
+        _easel = (dc, made, SKSurface.Create(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul), bits, w * 4), w, h);
+        return true;
+    }
+
+    void ClearEasel()
+    {
+        _onEasel = null;
+        if (_easel.Surface == null) return;
+        _easel.Surface.Dispose();
+        DeleteDC(_easel.Dc);
+        DeleteObject(_easel.Bitmap);
+        _easel = default;
     }
 
     // ---- putting it somewhere else ----
@@ -257,7 +318,7 @@ sealed unsafe partial class Shell
                     (_dragged, _dragFrom) = (desk, new Pt { X = p.X - (int)desk.X, Y = p.Y - (int)desk.Y });
                     SetCapture(hwnd);
                     return 0;
-                case 0x200 when _dragged == desk && desk.New is { } picture:
+                case 0x200 when _dragged == desk && desk.New?.Image is { } picture:
                     int wide = desk.Room.Right - desk.Room.Left, high = desk.Room.Bottom - desk.Room.Top;
                     desk.ToX = desk.Room.Left + Within(p.X - _dragFrom.X - desk.Room.Left, picture.Width, wide);
                     desk.ToY = desk.Room.Top + Within(p.Y - _dragFrom.Y - desk.Room.Top, picture.Height, high);
@@ -287,7 +348,7 @@ sealed unsafe partial class Shell
     /// <summary>What the page needs, once it's looked at.</summary>
     void ReadDesktop()
     {
-        _view.ManyScreens = Monitors().Count > 1;
+        ReadScreens();
         if (_wallsDrawn) return;
         _wallsDrawn = true;
         ReadOwn();

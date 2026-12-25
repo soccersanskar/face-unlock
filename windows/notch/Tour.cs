@@ -36,6 +36,7 @@ public sealed partial class NotchView
         new("2.3", Page.Calendar, "Sign in with Google", "Your calendar connects by itself now. Nothing to copy.", "Google Calendar", s => Google.Ours != null, OnlyNew: true),
         new("1.0", Page.Weather, "Weather", "The next hours and days for your town."),
         new("3.0", Page.Desktop, "A clock on your desktop", "Pick one of four, in any color and size, wherever you like."),
+        new("3.1", Page.Desktop, "Clock on the screens you choose", "With two or more: the main one, another one, or all of them.", Row: "Its screen", If: _ => ManyScreens, Part: 1),
         new("3.0", Page.Desktop, "Wallpapers", "Eleven photos, and the plus is for any picture of your own.", Part: 2),
         .. Edition.Ai ? [new Stop("1.0", Page.Claude, "Claude Code and Codex", "See what they're doing, and answer their requests from here.", If: s => s.ClaudeCode || s.Codex || Edition.OffersAi)] : Array.Empty<Stop>(),
         new("2.1", Page.Settings, "The orange dot", "It shows while an app uses your microphone or camera.", "Mic and camera in use"),
