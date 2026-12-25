@@ -657,7 +657,7 @@ enum SelfTest {
         let g = Google(who!, web: URLSession(configuration: conf)) { page = URLComponents(url: $0, resolvingAgainstBaseURL: false) }
         func sign(_ q: @escaping () -> [String]) -> Result<String, Google.Wrong>? {
             page = nil; pages = []; var r: Result<String, Google.Wrong>?
-            MainActor.assumeIsolated { g.signIn { r = $0 } }
+            g.signIn { r = $0 }
             until { page != nil }; let l = q(); for (i, x) in l.enumerated() { get(x); until { pages.count > i } }
             until { r != nil }; return r
         }

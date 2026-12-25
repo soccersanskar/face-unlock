@@ -34,7 +34,7 @@ final class Google {
     // MARK: Signing in
 
     /// Opens Google's page and waits for the browser to come back, for ten minutes at most. Gives the key to keep.
-    @MainActor func signIn(then: @escaping (Result<String, Wrong>) -> Void) {
+    func signIn(then: @escaping (Result<String, Wrong>) -> Void) {
         stop()
         turn += 1
         let mine = turn, state = Self.random(), proof = Self.random()

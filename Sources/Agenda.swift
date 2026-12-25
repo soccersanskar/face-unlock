@@ -253,7 +253,7 @@ final class Agenda: ObservableObject {
     private static func kept(_ at: URL) -> String? { (try? Data(contentsOf: at)).flatMap { try? Vault.shared.unseal($0) }.map { String(decoding: $0, as: UTF8.self) } }
 
     /// Google's page opens in the browser, and the calendar is there when the person comes back.
-    @MainActor func signIn(then: @escaping (String?) -> Void) {
+    func signIn(then: @escaping (String?) -> Void) {
         guard let google else { return }
         let was = without
         link = .waiting
@@ -270,13 +270,17 @@ final class Agenda: ObservableObject {
     func cancelSignIn() { google?.stop(); link = without }
     /// What it is again if nothing comes of it.
     private var without: Link { FileManager.default.fileExists(atPath: Self.googleFile.path) ? .again : .off }
+    /// Before the key that opens them is deleted.
+    func forget() { if link != .off { signOut() }; if hasAddress { removeAddress() } }
     func signOut() {
         if let k = Self.kept(Self.googleFile) { google?.leave(k) }
         try? FileManager.default.removeItem(at: Self.googleFile)
         link = .off; signed = []; linkTrouble = nil; look()
     }
     private func readGoogle() {
-        guard link == .on, !reading, let google, let k = Self.kept(Self.googleFile) else { return }
+        guard link == .on, !reading, let google else { return }
+        // After starting over, nothing can open it any more.
+        guard let k = Self.kept(Self.googleFile) else { link = .again; return }
         reading = true; readAt = Date()
         Task { @MainActor in
             do { let l = try await google.meetings(k, Date()); if self.link == .on { self.signed = l; self.linkTrouble = nil } }

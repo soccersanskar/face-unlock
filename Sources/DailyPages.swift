@@ -87,7 +87,7 @@ struct CalendarPage: View {
                     Text("Your meetings here").font(Letters.face(13, .semibold))
                     Text("With a button to join, and a word before they start.").font(Letters.face(11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 7) {
-                        if agenda.google != nil, agenda.link == .off, state.errand != .calendar { Chip("Sign in with Google", on: true, go: signIn) }
+                        if agenda.google != nil, agenda.link == .off, state.errand != .calendar { Chip("Google Calendar: sign in", on: true, go: signIn) }
                         if agenda.link != .waiting {
                             Chip(agenda.google == nil ? "This Mac\u{2019}s calendars" : "This Mac\u{2019}s", on: agenda.google == nil) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
                             if agenda.google == nil, state.errand != .calendar { Chip("Connect Google") { state.fetch(.calendar) } }
@@ -128,7 +128,7 @@ struct CalendarPage: View {
                 }
                 Chip("Open again") { state.fetch(.calendar) }
             }
-            else if agenda.google != nil { address; Chip("Sign in with Google", go: signIn) }
+            else if agenda.google != nil { address; Chip("Sign in", go: signIn) }
             else { Chip("Connect") { state.fetch(.calendar) } }
         }.frame(height: 26)
     }
@@ -137,7 +137,7 @@ struct CalendarPage: View {
         case .waiting: return "Finish in your browser"
         case .again: return "Google signed you out"
         case .on: return agenda.trouble ?? "Google Calendar"
-        case .off: return agenda.hasAddress ? agenda.trouble ?? "Google Calendar" : state.errand == .calendar ? "Copy its secret address" : agenda.google == nil ? "Google Calendar" : ""
+        case .off: return agenda.hasAddress ? agenda.trouble ?? "Google Calendar" : state.errand == .calendar ? "Copy its secret address" : "Google Calendar"
         }
     }
     /// For other calendars, and for whoever doesn't want to sign in.
