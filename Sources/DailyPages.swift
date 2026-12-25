@@ -70,7 +70,7 @@ struct SearchPage: View {
 
 struct CalendarPage: View {
     @ObservedObject var agenda = Agenda.shared
-    var state: NotchState
+    @ObservedObject var state: NotchState
     @State private var month = 0
     @Environment(\.style) private var style
 
@@ -86,8 +86,9 @@ struct CalendarPage: View {
                     Text("With a button to join, and a word before they start.").font(Letters.face(11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 7) {
                         Chip("Use this Mac's calendars", on: true) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
-                        Chip("Google") { state.fetch(.calendar) }
+                        if state.errand != .calendar { Chip("Google") { state.fetch(.calendar) } }
                     }.padding(.top, 4)
+                    if state.errand == .calendar { google.padding(.top, 4) }
                     Spacer(minLength: 0)
                 } else if agenda.list.isEmpty {
                     Empty(symbol: "calendar", title: agenda.trouble ?? "Nothing coming up", detail: agenda.trouble == nil ? "The next seven days are free." : "It tries again in a few minutes.")
@@ -96,8 +97,25 @@ struct CalendarPage: View {
                         ScrollView { VStack(spacing: 6) { ForEach(agenda.list) { row($0, t.date) } } }.scrollIndicators(.never)
                     }
                 }
+                if agenda.connected { google }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+    }
+
+    /// Google Calendar is connected and removed here, where its meetings are.
+    private var google: some View {
+        HStack(spacing: 7) {
+            Text(agenda.hasAddress ? agenda.trouble ?? "Google Calendar" : state.errand == .calendar ? "Copy the secret iCal address" : "Google Calendar").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1)
+            Spacer(minLength: 4)
+            if agenda.hasAddress { Chip("Remove") { agenda.removeAddress(); state.did("Calendar removed") } }
+            else if state.errand == .calendar {
+                Chip("Paste") {
+                    let t = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    if t.isEmpty { state.did("Copy it first", bad: true) } else { state.take(t) }
+                }
+                Chip("Open again") { state.fetch(.calendar) }
+            } else { Chip("Connect") { state.fetch(.calendar) } }
+        }.frame(height: 26)
     }
 
     private func row(_ m: Meeting, _ now: Date) -> some View {

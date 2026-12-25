@@ -1,2 +1,2 @@
-jobs=check build new
+jobs=check
 run=

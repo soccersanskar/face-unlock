@@ -772,6 +772,8 @@ enum Shots {
         shot("86b-search-closing") { s.page = .search; RunLoop.main.run(until: Date().addingTimeInterval(0.8)); s.isOpen = false }
         s.page = .calendar; s.isOpen = true; RunLoop.main.run(until: Date().addingTimeInterval(0.5))
         shot("87-calendar-empty") { Agenda.shared.pretend([]) }
+        shot("87b-calendar-google") { s.errand = .calendar }
+        s.errand = nil
         s.note.load()
         shot("88-note") { s.page = .note; s.note.text = "Things for Thursday\n- Bread\n- Call the bank" }
         s.note.text = ""
