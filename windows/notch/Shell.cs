@@ -924,6 +924,7 @@ sealed partial class Shell(Settings settings)
         if (_taped is { } told) { _taped = null; Task.Delay(4000).ContinueWith(_ => Later(() => { if (!_view.Open) _view.ShowAlert(told, 9); })); }
         // Starts once the desktop has faded in.
         if (settings.FaceAnimation && FaceUsed(20)) _view.PlayFace(0.35, true);
+        LookAfterUnlock();
     }
 
     // ---- pointer ----

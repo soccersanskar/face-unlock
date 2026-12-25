@@ -432,14 +432,14 @@ sealed partial class Shell
 
     // ---- updates ----
 
-    double _updateAt = 6, _toldAt = -1e9;
+    double _updateAt = 6, _toldAt = -1e9, _lookedAt = -1e9;
     int _updateTries;
     /// <summary>There is something to tell, as soon as nothing is in the way.</summary>
     bool _tell;
     Updates.Newer? _newer;
     bool _updating;
 
-    /// <summary>A moment after starting and then every 3 hours, or right now when asked.</summary>
+    /// <summary>A moment after starting then every 3 hours and after an unlock, or right now when asked.</summary>
     void LookForUpdates(bool asked = false)
     {
         if (Updates.Page == "" || _updating || !asked && (!settings.Updates || Now < _updateAt)) return;
@@ -453,6 +453,7 @@ sealed partial class Shell
                 var found = await Updates.Look();
                 Later(() =>
                 {
+                    _lookedAt = Now;
                     bool news = found != null && found.Version != _newer?.Version;
                     _newer = found ?? _newer;
                     _view.Newer = _newer?.Version ?? "";
@@ -463,6 +464,9 @@ sealed partial class Shell
             catch (Exception) { Later(() => { _updateAt = Math.Min(_updateAt, Now + (++_updateTries < 6 ? 20 : 1800)); if (asked) _view.Say("Can't reach the update page", true, 4); }); }
         });
     }
+
+    /// <summary>Soon after an unlock it looks as well, once the desktop is there, so the unlock doesn't wait for it. Not again within a quarter of an hour.</summary>
+    void LookAfterUnlock() { if (Now - _lookedAt > 15 * 60) _updateAt = Math.Min(_updateAt, Now + 20); }
 
     /// <summary>Pops up once for every new version, and again after a start. After that it's one line on the home page.</summary>
     void TellUpdate(bool now = false)

@@ -56,10 +56,10 @@ AutoCloseWindow true
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "2.4.0.0"
+VIProductVersion "2.5.0.0"
 VIAddVersionKey "ProductName" "${TITLE}"
 VIAddVersionKey "FileDescription" "${TITLE} setup"
-VIAddVersionKey "FileVersion" "2.4"
+VIAddVersionKey "FileVersion" "2.5"
 VIAddVersionKey "LegalCopyright" ""
 
 Function .onInit
@@ -131,6 +131,7 @@ FunctionEnd
   DeleteRegKey HKLM "Software\FaceUnlock"
   !ifdef FACEONLY
   DeleteRegValue HKCU "Software\FaceUnlock" "Offered"
+  DeleteRegValue HKCU "Software\FaceUnlock" "Looked"
   !endif
 !macroend
 
@@ -195,18 +196,23 @@ Section
   ${EndIf}
 !endif
 !ifdef FACEONLY
-  ; Looks for a new version a minute after signing in and every 3 hours, also on battery. As a file, because that can't be said in the command.
+  ; Looks for a new version a minute after signing in, half a minute after an unlock and every 3 hours, also on battery. As a file, because that can't be said in the command.
   FileOpen $1 "$INSTDIR\news-task.xml" w
   FileWriteWord $1 0xFEFF
   !insertmacro Line '<?xml version="1.0" encoding="UTF-16"?>'
   !insertmacro Line '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
-  !insertmacro Line '<Triggers><LogonTrigger><Repetition><Interval>PT3H</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition><Enabled>true</Enabled><Delay>PT1M</Delay></LogonTrigger></Triggers>'
+  !insertmacro Line '<Triggers><LogonTrigger><Repetition><Interval>PT3H</Interval><StopAtDurationEnd>false</StopAtDurationEnd></Repetition><Delay>PT1M</Delay></LogonTrigger><SessionStateChangeTrigger><Delay>PT30S</Delay><StateChange>SessionUnlock</StateChange></SessionStateChangeTrigger></Triggers>'
   !insertmacro Line '<Principals><Principal id="A"><GroupId>S-1-5-32-544</GroupId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>'
   !insertmacro Line '<Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><StartWhenAvailable>true</StartWhenAvailable><ExecutionTimeLimit>PT0S</ExecutionTimeLimit></Settings>'
   !insertmacro Line '<Actions Context="A"><Exec><Command>"$INSTDIR\FaceUnlock.exe"</Command><Arguments>--updates</Arguments></Exec></Actions>'
   !insertmacro Line '</Task>'
   FileClose $1
   nsExec::Exec 'schtasks /create /tn "${NEWS}" /xml "$INSTDIR\news-task.xml" /f'
+  Pop $1
+  ${If} $1 != 0 ; better only after signing in than never
+    nsExec::Exec 'schtasks /create /tn "${NEWS}" /sc onlogon /rl highest /tr "\"$INSTDIR\FaceUnlock.exe\" --updates" /f'
+    Pop $1
+  ${EndIf}
   Delete "$INSTDIR\news-task.xml"
 !else
   ; The notch opens at every sign-in, and now. Through Explorer, so that it doesn't run as administrator.
@@ -239,7 +245,7 @@ Section
   ; Makes Windows show the current icon instead of the one it remembers from an older version.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   WriteRegStr HKLM "${UNINST}" "DisplayName" "${TITLE}"
-  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "2.4"
+  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "2.5"
   WriteRegStr HKLM "${UNINST}" "DisplayIcon" "${MAIN}"
   WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

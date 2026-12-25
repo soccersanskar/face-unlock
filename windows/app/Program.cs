@@ -45,7 +45,7 @@ static class Program
     }
 
 #if FACEONLY
-    /// <summary>Quietly, after signing in, when the network may still be on its way, and every 3 hours. The same version is offered once a day at most.</summary>
+    /// <summary>Quietly, after signing in, when the network may still be on its way, after an unlock, and every 3 hours. Not twice within a quarter of an hour, and the same version is offered once a day at most.</summary>
     static bool IsNewer(WindowsBackend backend)
     {
         for (int i = 0; i < 6; i++)
@@ -54,11 +54,15 @@ static class Program
             try
             {
                 Store.Prepare();
-                if (Task.Run(backend.NewerVersion).Result is not { } version) return false;
                 using var told = Registry.CurrentUser.CreateSubKey(@"Software\FaceUnlock");
+                long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+                if (told.GetValue("Looked") is string last && long.TryParse(last, out long before) && Math.Abs(now - before) < 15 * 60) return false;
+                var newer = Task.Run(backend.NewerVersion).Result;
+                told.SetValue("Looked", now.ToString());
+                if (newer is not { } version) return false;
                 if (told.GetValue("Offered") is string had && had.Split(' ') is [var which, var at] && which == version
-                    && long.TryParse(at, out long then) && Math.Abs(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - then) < 24 * 3600) return false;
-                told.SetValue("Offered", $"{version} {DateTimeOffset.UtcNow.ToUnixTimeSeconds()}");
+                    && long.TryParse(at, out long then) && Math.Abs(now - then) < 24 * 3600) return false;
+                told.SetValue("Offered", $"{version} {now}");
                 return true;
             }
             catch (Exception) { } // an update is never worth an error message
