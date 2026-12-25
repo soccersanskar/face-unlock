@@ -467,6 +467,18 @@ enum SelfTest {
             check(small.made.first.flatMap { NSImageRep(contentsOf: $0)?.pixelsWide } == 2048 && jpg.made[0].lastPathComponent == "big.jpg" && zip.made[0].lastPathComponent == "Files.zip" && files.fileExists(atPath: png.path), "shrinks, converts and zips: \(small.words)")
         } catch { check(false, "files: \(error)") }
 
+        // The picture follows the song, also when it comes later than the title.
+        func song(_ t: String, _ app: String = "a") -> Track { Track(title: t, artist: "x", app: app, playing: true) }
+        var v = Sleeve()
+        check(v.take(song("1"), "A") && v.art == "A" && v.sure, "the first song shows its picture")
+        check(v.take(song("2"), "A") && v.art == "A" && !v.sure, "a new song with the old picture keeps looking")
+        check(!v.take(song("2"), "B") && v.art == "B" && v.sure, "and takes the new picture when it comes")
+        _ = v.take(song("2"), "A"); check(v.art == "B", "a late notice doesn't bring the old one back")
+        _ = v.take(song("3"), "B"); check(v.art == "B", "two songs of one album share it")
+        _ = v.take(song("4"), ""); check(v.art == "B", "a song without a picture waits a moment"); v.none(); check(v.art.isEmpty, "and then shows none")
+        _ = v.take(song("4"), "B"); check(v.art == "B", "it can still come later")
+        _ = v.take(song("5", "b"), ""); check(v.art.isEmpty, "another player never shows the last one's")
+        _ = v.take(nil, ""); check(v.art.isEmpty && v.take(song("5"), "C") && v.art == "C", "and it starts fresh after a stop")
         // Music comes first. The time, the date and the battery make room for it.
         let s = NotchState(), was = s.style; s.style = Style(); s.place = Place(width: 187, height: 32, real: true); s.battery.power = Power(percent: 80, charging: false, plugged: false, minutes: 100)
         check(s.shows(1) && s.shows(2) && s.shows(3), "all three places without music")

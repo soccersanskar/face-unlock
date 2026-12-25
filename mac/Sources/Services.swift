@@ -15,13 +15,39 @@ struct Track: Equatable {
     }
 }
 
+/// Decides which picture belongs to the song. Some players change the title first and the picture a moment later,
+/// sometimes without a word about it, so the picture that comes with a new song may still be that of the last one.
+struct Sleeve {
+    private(set) var art = ""
+    /// The song has a picture that isn't the last song's, so there's nothing left to look for.
+    private(set) var sure = false
+    private var song = "", app = "", last = ""
+
+    /// Takes what a player says, and tells if this is another song.
+    mutating func take(_ t: Track?, _ new: String) -> Bool {
+        guard let t else { self = Sleeve(); return false }
+        let name = t.title + "\n" + t.artist, other = name != song
+        if other {
+            // Another player's picture has nothing to do with this song.
+            if !t.app.isEmpty, !app.isEmpty, t.app != app { art = "" }
+            song = name; last = art; sure = false
+        }
+        if !t.app.isEmpty { app = t.app }
+        // Once the right one is there, a late notice can't bring the old one back.
+        if !new.isEmpty, new != art, !(sure && new == last) { art = new; sure = true }
+        return other
+    }
+    /// The song had its time and came without a picture of its own.
+    mutating func none() { if !sure { art = "" } }
+}
+
 /// Reads and controls whatever plays, in any app. macOS only tells its own programs about this, so a small helper
 /// runs inside one of them (mediaremote-adapter by Jonas van den Berg, BSD 3-Clause).
 final class Music: ObservableObject {
     @Published var track: Track?
     @Published var cover: NSImage?
     @Published var tint = Color.white
-    private var process: Process?, buffer = Data(), coverText = "", starts = 0
+    private var process: Process?, buffer = Data(), sleeve = Sleeve(), shown = "", looks = 0, starts = 0
     private let queue = DispatchQueue(label: "music")
 
     private var parts: (URL, URL)? {
@@ -46,6 +72,7 @@ final class Music: ObservableObject {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.process = nil; self.track = nil; self.cover = nil
+                self.queue.async { self.buffer = Data(); self.sleeve = Sleeve(); self.shown = ""; self.looks += 1 }
                 // It may be stopped by an update of macOS or a crash, but shouldn't be started for ever.
                 self.starts += 1
                 if self.starts < 6 { DispatchQueue.main.asyncAfter(deadline: .now() + Double(self.starts * 5)) { self.start() } }
@@ -62,14 +89,54 @@ final class Music: ObservableObject {
             buffer = Data(buffer[(end + 1)...])
             guard let j = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let p = j["payload"] as? [String: Any] else { continue }
             let t = Self.track(from: p)
-            let art = p["artworkData"] as? String ?? "", changed = art != coverText
-            coverText = art
-            let image = changed ? Data(base64Encoded: art, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:)) : nil
-            let colour = image.map(Self.average) ?? .white
-            DispatchQueue.main.async {
-                self.track = t
-                if changed || t == nil { self.cover = t == nil ? nil : image; self.tint = colour }
+            let art = p["artworkData"] as? String ?? "", other = sleeve.take(t, art)
+            DispatchQueue.main.async { self.track = t }
+            show()
+            if t == nil { looks += 1 } else if other { looks += 1; look(looks, t!, had: !art.isEmpty) }
+        }
+    }
+
+    /// Brings the picture on the screen, if it's another one.
+    private func show() {
+        guard sleeve.art != shown else { return }
+        shown = sleeve.art
+        let image = Data(base64Encoded: shown, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:)), colour = image.map(Self.average) ?? .white
+        DispatchQueue.main.async { self.cover = image; self.tint = colour }
+    }
+
+    /// Looks for the picture of a new song a few more times, until one comes that isn't the last song's.
+    private func look(_ n: Int, _ t: Track, had: Bool) {
+        for wait in [0.4, 1.2, 2.5, 4.5, 8] {
+            queue.asyncAfter(deadline: .now() + wait) { [weak self] in
+                guard let self, self.looks == n, !self.sleeve.sure else { return }
+                self.ask { p in
+                    guard self.looks == n, let p, let now = Self.track(from: p), now.title == t.title, now.artist == t.artist else { return }
+                    let art = p["artworkData"] as? String ?? ""
+                    _ = self.sleeve.take(now, art)
+                    if art.isEmpty, wait > 2 { self.sleeve.none() }
+                    self.show()
+                }
             }
+        }
+        // Without any picture, the last song's only stays for a moment.
+        if !had { queue.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, self.looks == n else { return }
+            self.sleeve.none(); self.show()
+        } }
+    }
+
+    /// What plays right now, asked for once.
+    private func ask(_ done: @escaping ([String: Any]?) -> Void) {
+        guard let (script, framework) = parts else { return }
+        DispatchQueue.global(qos: .utility).async {
+            let p = Process(), pipe = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+            p.arguments = [script.path, framework.path, "get"]
+            p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+            guard (try? p.run()) != nil else { return }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 4) { if p.isRunning { p.terminate() } }
+            let d = pipe.fileHandleForReading.readDataToEndOfFile()
+            self.queue.async { done((try? JSONSerialization.jsonObject(with: d)) as? [String: Any]) }
         }
     }
 
