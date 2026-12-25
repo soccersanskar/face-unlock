@@ -143,6 +143,21 @@ jobs:
       - run: bash tools/pack.sh
       - uses: actions/upload-artifact@v4
         with: { name: final, path: final, retention-days: 7 }
+  # The start tests once more, with the finished files of another run.
+  again:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'again')
+    strategy: { fail-fast: false, matrix: { os: [macos-26], edition: [FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly, FaceNotch-Mac-NotchOnly-NoAI], include: [{ os: xcode-27, edition: FaceNotch-Mac-NotchOnly-NoAI }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: final, path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
+      - run: bash tools/try.sh "${{ matrix.edition }}" "apps/${{ matrix.edition }}.dmg"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "again-${{ matrix.os }}-${{ matrix.edition }}", path: try, retention-days: 3 }
   last:
     needs: [plan, pack]
     if: contains(needs.plan.outputs.jobs, 'pack')
