@@ -16,7 +16,7 @@ function links() {
     const files = D.files[box.dataset.system];
     for (const a of box.querySelectorAll('.get')) outside(a, files[a.dataset.edition].url);
     const { version, size } = files.full;
-    box.querySelector('.version').textContent = version ? `Version ${version}, ${size}` : '';
+    if (version) box.querySelector('.version').textContent = `Version ${version}, ${size}`; // else the page's own number stays
   }
   if (!phone) for (const a of heroes) outside(a, D.files[a.dataset.hero].full.url); // a phone goes to the download page instead
 }
