@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          curl -sSfL -o old.dmg https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.4/FaceNotch-Mac.dmg
+          curl -sSfL -o old.dmg https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.5/FaceNotch-Mac.dmg
           bash tools/try.sh old old.dmg
       - uses: actions/upload-artifact@v4
         if: always()

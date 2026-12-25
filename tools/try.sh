@@ -46,5 +46,14 @@ echo "--- put there by hand, as a download, settings in front"; sudo rm -rf /App
 xattr -w com.apple.quarantine "01e3;$(printf %x "$(date +%s)");Safari;$(uuidgen)" /Applications/FaceNotch.app
 settings; open -g /Applications/FaceNotch.app; echo "open: $?"; sleep 7; up; front; shot 4-dragged; again
 pkill -f FaceNotch.app/Contents/MacOS; sleep 2; open /Applications/FaceNotch.app; echo "second start: $?"; sleep 5; up; shot 5-second
+# How much of one processor it takes while nothing happens, after a moment to settle.
+sleep 15; used() { ps -axo time,command | grep "FaceNotch.app/Contents/MacOS" | grep -v grep | awk '{n=split($1,t,":"); s=0; for(i=1;i<=n;i++) s=s*60+t[i]; print s; exit}'; }
+u=$(used); sleep 30; echo "at rest: $(echo "($(used)-$u)/0.3" | bc -l | cut -c1-5)% of one processor"
+if curl -sSfL -o old.dmg https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.4/FaceNotch-Mac.dmg; then
+  echo "--- an old copy hangs in its first question, and this one is opened from Applications"
+  pkill -f FaceNotch.app/Contents/MacOS; sleep 1; mkdir -p /tmp/old; hdiutil attach old.dmg -mountpoint /tmp/old -nobrowse -quiet
+  open -g /tmp/old/FaceNotch.app; sleep 5; up; open -n /Applications/FaceNotch.app; sleep 8; up; shot 6-old
+  hdiutil detach /tmp/old -force >/dev/null 2>&1; rm -f old.dmg
+fi
 pkill -f FaceNotch.app/Contents/MacOS; sleep 1; sudo rm -rf /Applications/FaceNotch.app; hdiutil detach /Volumes/FaceNotch -force >/dev/null; rm t.dmg
 ls -t ~/Library/Logs/DiagnosticReports/ | grep -i facenotch; true
