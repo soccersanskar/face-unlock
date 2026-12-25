@@ -45,6 +45,8 @@ for m in yunet sface minifasnet minifasnet_se minifas_se; do xcrun coremlc compi
 build/faceunlock --icon build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 
+# Xcode's tools leave marks on some files, and nothing but the app should travel.
+xattr -cr "$app"
 codesign -f -s "${SIGN:--}" "$app/Contents/Frameworks/MediaRemoteAdapter.framework"
 plain="build/noai/FaceNotch.app"
 rm -rf build/noai; mkdir -p build/noai
@@ -79,7 +81,8 @@ python3 tools/dmg.py "$only" build/cover/cover.png out/FaceNotch-Mac-NotchOnly.d
 for f in out/*.dmg; do
     m=$(mktemp -d); hdiutil attach -nobrowse -readonly -mountpoint "$m" "$f" >/dev/null
     codesign --verify --strict --deep "$m/FaceNotch.app"
-    [ -z "$(xattr -r "$m/FaceNotch.app" | grep -v com.apple.provenance)" ]
+    marks=$(xattr -r "$m/FaceNotch.app" | grep -v com.apple.provenance || true)
+    [ -z "$marks" ] || { echo "Marks on the app in $f:"; echo "$marks"; exit 1; }
     hdiutil detach "$m" -force >/dev/null
 done
 ls -l out/*.dmg; du -sk "$app" "$plain" "$only"

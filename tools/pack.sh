@@ -8,7 +8,7 @@ for e in ai:FaceNotch-Mac noai:FaceNotch-Mac-NoAI only:FaceNotch-Mac-NotchOnly; 
     codesign --verify --strict --deep -v "$w/FaceNotch.app"; codesign -d -r- "$w/FaceNotch.app"
     python3 tools/dmg.py "$w/FaceNotch.app" apps/cover.png "final/${e#*:}.dmg"
     m=$(mktemp -d); hdiutil attach -nobrowse -readonly -mountpoint "$m" "final/${e#*:}.dmg" >/dev/null
-    codesign --verify --strict --deep -v "$m/FaceNotch.app"; xattr -r "$m/FaceNotch.app" | grep -v com.apple.provenance && exit 1
+    codesign --verify --strict --deep -v "$m/FaceNotch.app"; xattr -r "$m/FaceNotch.app" | grep -v com.apple.provenance && { echo "Marks on the app"; exit 1; }
     hdiutil detach "$m" -force >/dev/null
 done
 shasum -a 256 final/*.dmg; ls -l final
