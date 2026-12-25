@@ -106,6 +106,7 @@ public sealed class Settings
     /// <summary>What was last heard, so that it's still there after a restart.</summary>
     public List<Limits> LastLimits { get; set; } = [];
     public int Tone { get; set; }               // one of Tones
+    public int ToneVolume { get; set; } = 100;  // in percent
     public static readonly string[] Tones = ["Soft", "Glass", "Drop", "Windows", "None"];
     public const int WindowsTone = 3, NoTone = 4;
     public bool DoneSound { get; set; } = true;
@@ -334,6 +335,7 @@ public sealed class Settings
 
         .. Edition.Face ? [Switch("Pop-ups", "Face unlock animation", s => s.FaceAnimation, (s, v) => s.FaceAnimation = v)] : Array.Empty<Row>(),
         new("Pop-ups", "Sound of notifications", Tones, s => s.Tone, (s, v) => s.Tone = v),
+        new("Pop-ups", "Volume of notifications", null, s => s.ToneVolume, (s, v) => s.ToneVolume = v) { Slide = (0, 100) },
         Switch("Pop-ups", "Volume", s => s.VolumePopup, (s, v) => s.VolumePopup = v),
         Switch("Pop-ups", "Bluetooth devices", s => s.GadgetPopup, (s, v) => s.GadgetPopup = v),
         Switch("Pop-ups", "Notifications of other apps", s => s.Alerts, (s, v) => s.Alerts = v),

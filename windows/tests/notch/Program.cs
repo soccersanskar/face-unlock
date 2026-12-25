@@ -145,10 +145,10 @@ if (args.Contains("closed")) { Busy(); return failed; }
 void Fresh()
 {
     view = new NotchView { Clock = start, Power = new(82, false, 9000), Weather = new(57, 2, true, "Springfield") }; Run(1);
-    view.ShowAlert(NotchView.NewerAlert("1.11.0"), 15); Run(1); Shot("u0-new-version"); Check("two buttons fit", Fits());
+    view.ShowAlert(NotchView.NewerAlert("1.20.0"), 15); Run(1); Shot("u0-new-version"); Check("two buttons fit", Fits());
     double middle = view.Goal.Width / 2;
     view.Pointer = (middle - 105, 30); bool second = view.OnSecond; Run(0.3); Shot("u1-later"); view.Pointer = (middle - 43, 30); Check("later and update are told apart", second && !view.OnSecond); view.Pointer = (middle - 43, 30);
-    view.DropAlert(); view.Pointer = null; Run(1); view.Open = true; view.Go(Page.Home); Run(1); double without = view.Goal.Height; view.Newer = "1.11.0"; Run(1.5); Shot("u2-home");
+    view.DropAlert(); view.Pointer = null; Run(1); view.Open = true; view.Go(Page.Home); Run(1); double without = view.Goal.Height; view.Newer = "1.20.0"; Run(1.5); Shot("u2-home");
     Check("a line on the home page installs it", view.Goal.Height > without && view.HitTest(180, view.Goal.Height - 27).What == Do.Update && Fits());
     view.Track = new("Paper Boats", "The Made-Up Band", Art(), true, TimeSpan.FromSeconds(91), TimeSpan.FromSeconds(243), view.Clock.ToUniversalTime(), true, true, true); Run(1.5); Shot("u3-home-song"); view.Go(Page.Quick); Run(1); Check("and only there", view.HitTest(180, view.Goal.Height - 27).What != Do.Update);
     Check("says versions simply", NotchView.Said("1.10.0") == "1.10" && NotchView.Said("1.8.1") == "1.8.1" && NotchView.Said("2.0") == "2.0");
@@ -182,7 +182,7 @@ void Speed()
         {
             view = new NotchView { Clock = start, Power = new(82, false, 9000), Weather = new(57, 2, true, "Springfield"), Load = (0.23, 0.48) };
             view.Track = new("Paper Boats", "The Made-Up Band", Art(), true, TimeSpan.FromSeconds(91), TimeSpan.FromSeconds(243), view.Clock.ToUniversalTime(), true, true, true);
-            Time("closed", 1); view.Open = true; view.Go(Page.Home); Time("opening", 0.5); Time("open", 1); view.Go(Page.Quick); Time("next page", 0.4); view.Open = false; Time("closing", 0.4); view.Open = true; view.Go(Page.Settings); Time("settings", 0.5);
+            Time("closed", 1); view.Open = true; view.Go(Page.Home); Time("opening", 0.5); Time("open", 1); view.Go(Page.Quick); Time("next page", 0.4); view.Open = false; Time("closing", 0.4); view.Open = true; view.Go(Page.Settings); Time("settings", 0.5); view.Travel = 1000; view.Settings.Place = 1; Time("flowing open", 0.6); view.Open = false; Time("closing", 0.5); view.Settings.Place = 2; Time("flowing", 0.6);
         }
     }
 }
@@ -197,7 +197,120 @@ if (args.Contains("page"))
     view.Go(Page.Settings); view.Settings.Accent = Look.Own; Run(1.5); Shot("page-look"); view.GoGroup(1); view.Settings.ClockFont = 6; view.Settings.ClockWeight = 0; view.Settings.DateFont = 4; view.Settings.ClockColour = true; Run(1.5); Shot("page-fonts");
     return 0;
 }
-var first = view; Busy();
+// How it gets from one place to another, and that whatever moves comes to rest: dotnet run -- output-folder flow
+void Flows()
+{
+    const double travel = 1000;
+    NotchView Fresh_() => new() { Clock = start, Power = new(82, false, 9000), Weather = new(57, 2, true, "Springfield"), Travel = travel };
+    // One frame under the other, each with the whole width of a small screen.
+    void Strip(string name, double seconds, int frames, float high, Action go)
+    {
+        using var s = SKSurface.Create(new SKImageInfo(1580, (int)(high * frames)));
+        s.Canvas.Clear(new SKColor(150, 160, 180));
+        go();
+        for (int f = 0; f < frames; f++)
+        {
+            s.Canvas.Save(); s.Canvas.ClipRect(SKRect.Create(0, f * high, 1580, high - 2)); s.Canvas.Clear(new SKColor(120, 132, 156));
+            s.Canvas.Translate((float)(290 + view.At * travel), f * high); view.Draw(s.Canvas); s.Canvas.Restore();
+            for (int i = 0; i < (int)Math.Round(seconds / frames * 60); i++) { view.Clock = view.Clock.AddSeconds(1 / 60.0); view.Step(1 / 60.0); }
+        }
+        using var img = s.Snapshot(); using var data = img.Encode(SKEncodedImageFormat.Png, 90); File.WriteAllBytes(Path.Combine(output, name + ".png"), data.ToArray());
+    }
+    bool Rests(double within = 8) { double t = 0; while (view.Moving && t < within) { view.Step(1 / 60.0); t += 1 / 60.0; } return !view.Moving; }
+
+    view = Fresh_(); Run(1.5); Check("it starts where it belongs", view.At == 0.5 && !view.Flowing);
+    Strip("flow-closed", 0.8, 12, 44, () => view.Settings.Place = 1); Rests(); Check("it arrives at the left", view.At == 0 && view.Stretch == 0 && !view.Moving);
+    Strip("flow-across", 0.8, 12, 44, () => view.Settings.Place = 2); Rests(); Check("and at the right", view.At == 1 && !view.Moving);
+
+    double lastAt = view.At, back = 0, wide = 0, step = 0; view.Settings.Place = 1; bool fits = true;
+    for (int i = 0; i < 90; i++)
+    {
+        view.Step(1 / 60.0); back = Math.Max(back, view.At - lastAt); step = Math.Max(step, Math.Abs(view.At - lastAt)); lastAt = view.At; wide = Math.Max(wide, view.Stretch);
+        fits &= view.Extent.Width >= view.Stretch;
+    }
+    view.Settings.Place = 2; for (int i = 0; i < 9; i++) view.Step(1 / 60.0); double going = view.At; view.Settings.Place = 1; view.Step(1 / 60.0); Check("changed halfway it turns without a jump", Math.Abs(view.At - going) < 0.07); Rests();
+    Check($"it never swings back ({back:0.0000}), and stretches ({wide:0})", back < 0.0001 && wide is > 200 and < 420 && fits);
+    view.Open = true; view.Go(Page.Settings); view.GoGroup(Array.IndexOf(Settings.Groups, "General")); Run(1.5); Strip("flow-open", 0.8, 6, 330, () => view.Settings.Place = 0); Check("also while it's open", Rests() && view.At == 0.5);
+    view.Calm = true; view.Settings.Place = 1; view.Step(1 / 60.0); Check("without animations it's there at once", view.At == 0 && !view.Flowing); view.Calm = false;
+
+    view = Fresh_(); Run(1.5); view.Rising = true; Rests(); Check("it goes up before it changes screens", !view.Visible); view.Rising = false; Rests(); Check("and comes down there", view.Visible && !view.Moving);
+    Strip("flow-shape", 0.7, 14, 50, () => view.Settings.Shape = 1); Check("it becomes an island", Rests() && view.Lift == 6); view.Settings.Shape = 0; Check("and a notch again", Rests() && view.Lift == 0);
+    Strip("flow-slot", 0.8, 14, 44, () => view.Settings.Right = Slot.Weather); Check("what is in a place changes softly", Rests());
+    Strip("flow-colour", 0.6, 8, 44, () => { view.Settings.Accent = 4; view.Settings.ClockColour = true; view.Settings.Back = 2; view.Settings.Through = 40; }); Check("and colours", Rests());
+    Strip("flow-minute", 0.5, 10, 44, () => view.Clock = view.Clock.AddMinutes(1)); Check("the minute rolls over", Rests());
+    Strip("flow-font", 0.4, 10, 44, () => { view.Melt(); view.Settings.Font = 3; view.Settings.ClockFont = 6; }); Check("another font melts in", Rests());
+
+    // Every page, with things that come and go. Afterwards nothing may keep it drawing.
+    view.Open = true; view.Volume = (0.7, false); view.Load = (0.23, 0.48);
+    foreach (var page in Enum.GetValues<Page>()) if (page != Page.Welcome) { view.Go(page); Run(1); Check($"the page {page} comes to rest", Rests(12)); }
+    view.Go(Page.Home); Run(1); Strip("flow-tabs", 0.6, 6, 60, () => { view.Settings.Calendar = false; view.Settings.Note = false; }); Check("the tabs make room", Rests());
+
+    var wav = new byte[44 + 8]; "RIFF"u8.CopyTo(wav); "WAVEfmt "u8.CopyTo(wav.AsSpan(8)); wav[16] = 16; wav[34] = 16; "data"u8.CopyTo(wav.AsSpan(36)); wav[40] = 8;
+    BitConverter.TryWriteBytes(wav.AsSpan(44), (short)20000); BitConverter.TryWriteBytes(wav.AsSpan(46), (short)-20000); var half = Louder.At(wav, 50);
+    Check("a softer sound is a quarter at half, and otherwise the same", BitConverter.ToInt16(half, 44) == 5000 && BitConverter.ToInt16(half, 46) == -5000 && half.AsSpan(0, 44).SequenceEqual(wav.AsSpan(0, 44)) && Louder.At(wav, 100).SequenceEqual(wav));
+    var real = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "../../../../../notch/sounds/glass.wav")); int Peak_(byte[] b) { int m = 0; for (int i = 44; i + 1 < b.Length; i += 2) m = Math.Max(m, Math.Abs((int)BitConverter.ToInt16(b, i))); return m; }
+    Check($"also a real one ({Peak_(real)} {Peak_(Louder.At(real, 40))})", Math.Abs(Peak_(Louder.At(real, 40)) - Peak_(real) * 0.16) < 2);
+    view.Settings.Calendar = true; view.Go(Page.Settings); view.GoGroup(Array.IndexOf(Settings.Groups, "Pop-ups")); view.Settings.ToneVolume = 60; Run(1.2); Shot("flow-volume");
+    int slider = Settings.Find("Volume of notifications"); var spot = new Hot(Do.Slide, slider); bool There() { for (int x = 60; x < 250; x += 5) for (int y = 80; y < 280; y += 5) if (view.HitTest(x, y) == spot) return true; return false; }
+    Check("the volume can be moved", There()); view.SlideTo(slider, 5000); view.SlideEnd(); Check("up to all of it", view.Settings.ToneVolume == 100);
+    view.Settings.Tone = Settings.WindowsTone; Run(1); Shot("flow-volume-windows"); Check("but not that of Windows' own sound", !There());
+}
+if (args.Contains("flow")) { Flows(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
+// Everything that can be clicked has to answer to the pointer and to a press: dotnet run -- output-folder buttons
+void Buttons()
+{
+    var utc = start.ToUniversalTime();
+    NotchView Full()
+    {
+        var v = new NotchView { Clock = start, Power = new(82, false, 9000), Volume = (0.7, false), Load = (0.23, 0.48), Wifi = true, BluetoothOn = true, CanTape = true, Brightness = 0.6, Newer = "2.0" };
+        v.Weather = new(57, 2, true, "Springfield"); v.Track = new("Paper Boats", "The Made-Up Band", Art(), true, TimeSpan.FromSeconds(91), TimeSpan.FromSeconds(243), utc, true, true, true);
+        v.Gadgets = [new("Buds", "headphones", 80) { Address = "1" }]; v.Clips = [new Clip(1, "Some words", null, false), new Clip(2, "Pinned words", null, true)]; v.NoteText.Text = "Milk"; v.Settings.Reminders = [new("Water the plants", utc.AddHours(1))];
+        v.Apps = [new("a", "Player", 0.5, false, true)]; if (Edition.Ai) { v.Settings.ClaudeCode = true; v.Sessions = [new("1", "website", Doing.Done, "All done, and it works well", utc)]; }
+        return v;
+    }
+    const int W = 540, H = 460; using var b = new SKBitmap(new SKImageInfo(W, H, SKColorType.Bgra8888, SKAlphaType.Premul)); using var g = new SKCanvas(b);
+    byte[] Look_() { g.ResetMatrix(); g.Clear(new SKColor(120, 132, 156)); g.Translate(W / 2, 0); view.Draw(g); return b.Bytes; }
+    void Go(double s) { for (double t = 0; t < s; t += 1 / 60.0) view.Step(1 / 60.0); }
+    int Differs(byte[] p, byte[] q) { int n = 0; for (int i = 0; i < p.Length; i += 4) if (Math.Abs(p[i] - q[i]) + Math.Abs(p[i + 1] - q[i + 1]) + Math.Abs(p[i + 2] - q[i + 2]) > 12) n++; return n; }
+    var dull = new List<string>(); int all = 0;
+    void Try(string where)
+    {
+        Go(2.5); view.Track = view.Track; Look_();
+        var spots = new Dictionary<Hot, (int X, int Y)>();
+        for (int y = 2; y < H; y += 3) for (int x = -W / 2; x < W / 2; x += 3) if (view.HitTest(x, y) is { What: not Do.None } h) spots.TryAdd(h, (x + 2, y + 2));
+        foreach (var (hot, at) in spots)
+        {
+            if (view.HitTest(at.X, at.Y) != hot) continue;
+            all++;
+            view.Pointer = null; Go(0.7); var calm = Look_(); view.Pointer = at; Go(0.5); var over = Look_(); view.Pressed = hot; Go(0.15); var held = Look_(); view.Pressed = default; view.Pointer = null; Go(0.05);
+            int points = Differs(calm, over), presses = Differs(over, held);
+            bool writes = hot.What is Do.Type or Do.Town or Do.Query or Do.Remind;
+            if (points < 4 || presses < 4 && !writes) dull.Add($"{where} {hot.What} {hot.Which} ({points}, {presses})");
+        }
+    }
+    foreach (var page in Enum.GetValues<Page>())
+    {
+        if (page is Page.Welcome or Page.Claude && !Edition.Ai) continue;
+        view = Full(); view.Open = true; view.Go(page);
+        if (page == Page.Settings) { for (int i = 0; i < Settings.Groups.Length; i++) { view.GoGroup(i); Try("Settings " + Settings.Groups[i]); } continue; }
+        if (page == Page.Timer) { for (int i = 0; i < 3; i++) { view.TimerMode = i; Try("Timer " + i); } continue; }
+        Try(page.ToString());
+        if (page == Page.Home) { view.Track = null; Try("Home without music"); }
+    }
+    view = Full(); view.Open = true; view.Go(Page.Welcome); for (int i = 0; i <= NotchView.LastStep; i++) { view.WelcomeStep = i; Try("Setup " + i); }
+    Check($"all {all} buttons answer to the pointer and to a press {string.Join(", ", dull)}", dull.Count == 0 && all > 150);
+
+    // The one for light and dark says what it would do, and turns from one into the other.
+    view = Full(); view.Track = null; view.Open = true; view.Go(Page.Quick); view.Dark = true; Run(2); Shot("dark-0");
+    var tile = (X: 0, Y: 0); for (int y = 80; y < 330; y += 4) for (int x = -220; x < 220; x += 4) if (tile.Y == 0 && view.HitTest(x, y).What == Do.Dark) tile = (x, y);
+    using var strip = SKSurface.Create(new SKImageInfo(330 * 5, 120 * 2)); view.Pointer = (tile.X + 9, tile.Y + 9); Run(0.4); view.Pressed = new(Do.Dark); Run(0.1); view.Pressed = default; view.Dark = false;
+    for (int f = 0; f < 10; f++) { strip.Canvas.Save(); strip.Canvas.Translate(f % 5 * 330, f / 5 * 120); strip.Canvas.ClipRect(SKRect.Create(328, 118)); strip.Canvas.Scale(2); strip.Canvas.Translate(-tile.X + 10, -tile.Y + 12); view.Draw(strip.Canvas); strip.Canvas.Restore(); Run(0.05); }
+    using (var img = strip.Snapshot()) using (var data = img.Encode(SKEncodedImageFormat.Png, 90)) File.WriteAllBytes(Path.Combine(output, "dark-turn.png"), data.ToArray());
+    view.Pointer = null; double rest = 0; while (view.Moving && rest < 5) { view.Step(1 / 60.0); rest += 1 / 60.0; } Check("and then it's still", !view.Moving); Shot("dark-1");
+    view.Calm = true; view.Pressed = new(Do.Dark); view.Step(1 / 60.0); Check("without animations nothing moves", !view.Moving); view.Calm = false; view.Pressed = default;
+}
+if (args.Contains("buttons")) { Buttons(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
+var first = view; Flows(); Buttons(); Busy();
 Fresh(); view = first;
 if (!Edition.Ai) { WithoutAi(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 

@@ -62,7 +62,7 @@ public sealed partial class NotchView
         if (Results.Count == 0)
         {
             var words = Query.Text.Trim() == "" ? "Apps, files and sums. What you open often shows up here." : "Nothing found";
-            Text.Draw(g, words, L + 12, 113, 13, White, a * 0.5);
+            Turn(g, "found nothing", words, a, new SKRect(L, 92, R, 124), (text, k) => Text.Draw(g, text, L + 12, 113, 13, White, k * 0.5));
             return;
         }
         var bar = SKRect.Create(L, 92 + (float)_pick * FoundH, R - L, FoundH - 2);
@@ -72,16 +72,19 @@ public sealed partial class NotchView
             var f = Results[i];
             float y = 92 + i * FoundH, cy = y + FoundH / 2 - 1;
             double here = Math.Max(0, 1 - Math.Abs(_pick - i));
+            double b = a * Come("found", f.Name + f.More);
+            Push(g, SKRect.Create(L, y, R - L, FoundH - 2), Do.Found, i);
             if (f.Icon is { } icon)
             {
-                using var paint = Ink(White, a);
+                using var paint = Ink(White, b);
                 float s = 22f / Math.Max(icon.Width, icon.Height);
                 g.DrawImage(icon, SKRect.Create(L + 20 - icon.Width * s / 2, cy - icon.Height * s / 2, icon.Width * s, icon.Height * s), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
             }
-            else Icon(g, f.Glyph, L + 20, cy, 18, White, a * 0.85);
+            else Icon(g, f.Glyph, L + 20, cy, 18, White, b * 0.85);
             float more = Math.Min(Text.Width(f.More, 12, SKFontStyleWeight.Normal), 120);
-            Text.Draw(g, f.More, R - 14 - more, cy + 4.3f, 12, White, a * (0.4 + 0.2 * here), room: 121);
-            Text.Draw(g, f.Name, L + 40, cy + 4.8f, 14, White, a * (0.8 + 0.2 * here), Semi, R - L - 66 - more);
+            Text.Draw(g, f.More, R - 14 - more, cy + 4.3f, 12, White, b * (0.4 + 0.2 * here), room: 121);
+            Text.Draw(g, f.Name, L + 40, cy + 4.8f, 14, White, b * (0.8 + 0.2 * here), Semi, R - L - 66 - more);
+            g.Restore();
             Spot(SKRect.Create(L, y, R - L, FoundH), Do.Found, i);
         }
     }
@@ -110,7 +113,7 @@ public sealed partial class NotchView
             for (int i = 0; i < lines.Count; i++)
             {
                 float y = top + i * 19 - scroll;
-                if (y > paper.Top - 4 && y < paper.Bottom + 16) Text.Draw(g, lines[i], L + 6, y, 13.5f, Answering == Answering.Failed ? Red : White, a * 0.95, room: R - L);
+                if (y > paper.Top - 4 && y < paper.Bottom + 16) Text.Draw(g, lines[i], L + 6, y, 13.5f, Answering == Answering.Failed ? Red : White, a * 0.95 * Come("answer", i + ""), room: R - L);
             }
             g.Restore();
             if (ScrollRoom(Page.Find) is > 0 and var room)
@@ -176,7 +179,6 @@ public sealed partial class NotchView
     void Sheen(SKCanvas g, SKPath shape, float h, double alpha)
     {
         if (alpha < 0.01 || h < 4) return;
-        bool island = Settings.Shape == 1;
         byte Of(double x) => (byte)(255 * x * alpha);
         // It has so few steps that plain strips look the same as a gradient, and they are drawn many times faster.
         int steps = Of(0.055);
@@ -187,7 +189,7 @@ public sealed partial class NotchView
                 float from = h * (i - 0.5f) / steps, to = i == steps ? h : h * (i + 0.5f) / steps;
                 g.DrawRect(new SKRect(shape.Bounds.Left, from, shape.Bounds.Right, to), strip);
             }
-        using var rim = SKShader.CreateLinearGradient(new(0, 0), new(0, h), [White.WithAlpha(Of(island ? 0.3 : 0)), White.WithAlpha(Of(island ? 0.12 : 0.08)), White.WithAlpha(Of(0.26))], [0, 0.55f, 1], SKShaderTileMode.Clamp);
+        using var rim = SKShader.CreateLinearGradient(new(0, 0), new(0, h), [White.WithAlpha(Of(0.3 * _island)), White.WithAlpha(Of(Lerp(0.08, 0.12, _island))), White.WithAlpha(Of(0.26))], [0, 0.55f, 1], SKShaderTileMode.Clamp);
         using var line = new SKPaint { Shader = rim, IsAntialias = true, IsStroke = true, StrokeWidth = 1.6f }; // half of it is cut off
         g.DrawPath(shape, line);
     }

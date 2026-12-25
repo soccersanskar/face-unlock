@@ -91,9 +91,7 @@ public sealed partial class NotchView
             void Rows(params string[] labels) { for (int i = 0; i < labels.Length; i++) Option(g, Settings.Find(labels[i]), 98 + down + i * RowH, b); }
             void Little(string text, float baseline, Do what, int which)
             {
-                float w = Text.Width(text, 12, Semi);
-                Text.Draw(g, text, R - 2 - w, baseline, 12, White, b * (0.7 + 0.3 * Hover(what, which)), Semi);
-                Spot(new SKRect(R - w - 10, baseline - 16, R + 6, baseline + 9), what, which);
+                Quietly(g, text, R - 2, baseline, b, what, which, 0.7);
             }
             void Chips((string Row, string Name)[] all)
             {
@@ -115,7 +113,7 @@ public sealed partial class NotchView
                 Tile(g, at, 15, b, 0.1 + 0.08 * Hover(hot.What, hot.Which));
                 using (var back = Ink(White, b * on)) g.DrawRoundRect(at, 15, 15, back);
                 byte shade = (byte)(255 * (1 - on));
-                Text.Draw(g, name, at.MidX - Text.Width(name, 13, Semi) / 2, at.MidY + 4.6f, 13, new SKColor(shade, shade, shade), b * (now == 1 ? 1 : 0.75), Semi);
+                Text.Draw(g, name, at.MidX - Text.Width(name, 13, Semi) / 2, at.MidY + 4.6f, 13, new SKColor(shade, shade, shade), b * Lerp(0.75 + 0.25 * Hover(hot.What, hot.Which), 1, on), Semi);
                 g.Restore();
                 Spot(at, hot.What, hot.Which);
             }

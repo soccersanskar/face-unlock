@@ -83,10 +83,15 @@ public sealed partial class NotchView
         var here = new Hot(Do.Page, (int)TabOf(Page));
         float own = (float)Spread(here), at = (float)(_tab.X + (Page == Page.Settings ? -own : PushedTo(TabX(Page)))) * wide;
         using (var back = Ink(White, a * 0.17)) g.DrawRoundRect(SKRect.Create(at - Half, 9, 2 * Half + own, 24), 12, 12, back);
-        foreach (var (page, icon) in TabIcons) if (Has(page)) Tab(g, page, icon, (float)(TabX(page) + (page == Page.Settings ? 0 : PushedTo(TabX(page)))) * wide, a);
+        foreach (var (page, icon) in TabIcons)
+        {
+            // One that is switched on or off in the settings grows or shrinks, and the others make room.
+            double seen = Seen("tab " + page, Has(page)), place = Ease("tab at " + page, TabX(page), 14);
+            if (seen > 0.01) Tab(g, page, icon, (float)(place + (page == Page.Settings ? 0 : PushedTo(TabX(page)))) * wide, a * seen, seen);
+        }
     }
 
-    void Tab(SKCanvas g, Page page, string icon, float x, double a)
+    void Tab(SKCanvas g, Page page, string icon, float x, double a, double grown)
     {
         var me = new Hot(Do.Page, (int)page);
         bool left = page == Page.Settings;
@@ -96,9 +101,9 @@ public sealed partial class NotchView
         using (var back = Ink(White, a * 0.1 * Math.Max(hover, Ramp(own, 0, 20)) * (1 - here))) g.DrawRoundRect(all, 12, 12, back);
         double marked = left ? MarkShown(-1) : 0;
         if (marked > 0) DrawMark(g, x, a);
-        Icon(g, icon, x, 21, 17 * Lerp(1, 1.08, hover) * Lerp(1, 0.88, _press.GetValueOrDefault(me)), White, a * (1 - marked) * Lerp(0.55 + 0.45 * hover, 1, here));
+        Icon(g, icon, x, 21, 17 * Lerp(0.5, 1, grown) * (Calm ? 1 : Lerp(1, 1.08, hover) * Lerp(1, 0.86, Press(me.What, me.Which))), White, a * (1 - marked) * Lerp(0.55 + 0.45 * hover, 1, here));
         DrawName(g, me, x, a, left);
-        if (Page != Page.Welcome) Spot(new SKRect(x - 13 - (left ? own : 0), 4, x + 13 + (left ? 0 : own), 38), Do.Page, (int)page);
+        if (Page != Page.Welcome && Has(page)) Spot(new SKRect(x - 13 - (left ? own : 0), 4, x + 13 + (left ? 0 : own), 38), Do.Page, (int)page);
     }
 
     void DrawName(SKCanvas g, Hot of, float x, double a, bool left = false)

@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FaceUnlock</AssemblyName>
     <RootNamespace>FaceUnlock</RootNamespace>
-    <Version>1.11</Version>
+    <Version>1.12</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ApplicationManifest>app.manifest</ApplicationManifest>

@@ -27,7 +27,7 @@ public sealed partial class NotchView
         {
             Icon(g, "weather", 0, 78, 34, White, a * 0.6);
             var words = TownTrouble != "" ? TownTrouble : TownSet ? "The weather isn't here yet" : "Where should the weather be from?";
-            Text.Draw(g, words, -Text.Width(words, 14, Semi) / 2, 116, 14, White, a, Semi);
+            Turn(g, "sky none", words, a, new SKRect(L, 98, R, 126), (text, k) => Text.Draw(g, text, -Text.Width(text, 14, Semi) / 2, 116, 14, White, k, Semi));
             Pill(g, SKRect.Create(-62, 132, 124, 34), TownSet ? "Change town" : "Set your town", a, Do.Weather, 1, strong: !TownSet);
             return;
         }
@@ -41,13 +41,16 @@ public sealed partial class NotchView
         var today = w.Days.FirstOrDefault();
         string range = today == null ? "" : $"{today.High:0}° / {today.Low:0}°", feels = w.Feels is { } f ? $"Feels like {f:0}°" : "";
         float side = Math.Max(Text.Width(range, 14, Semi), Text.Width(feels, 12.5f, SKFontStyleWeight.Normal)), room = R - side - 14 - x;
-        Text.Draw(g, range, R - Text.Width(range, 14, Semi), 73, 14, White, a, Semi);
+        a *= Come("sky", w.Place);
+        Turn(g, "sky range", range, a, new SKRect(R - side - 8, 56, R + 4, 80), (text, k) => Text.Draw(g, text, R - Text.Width(text, 14, Semi), 73, 14, White, k, Semi));
         Text.Draw(g, feels, R - Text.Width(feels, 12.5f, SKFontStyleWeight.Normal), 92, 12.5f, White, a * 0.6);
-        Text.Draw(g, w.Words, x, 73, 16, White, a, Semi, room);
+        Turn(g, "sky words", w.Words, a, new SKRect(x - 4, 54, x + room + 4, 82), (text, k) => Text.Draw(g, text, x, 73, 16, White, k, Semi, room));
         double over = Hover(Do.Weather, 1);
         var place = w.Place == "" ? "Change town" : w.Place;
+        PushSmall(g, x + 40, 88, Do.Weather, 1);
         float named = Text.Draw(g, place, x, 92, 12.5f, White, a * (0.6 + 0.4 * over), room: room - 16);
         Icon(g, "note", x + named + 9, 88, 12, White, a * (0.45 + 0.55 * over));
+        g.Restore();
         Spot(new SKRect(x - 6, 78, x + named + 18, 100), Do.Weather, 1);
 
         // The next hours, in one strip that can be scrolled.

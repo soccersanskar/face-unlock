@@ -72,9 +72,7 @@ public sealed partial class NotchView
     {
         get
         {
-            if (Settings.Accent != 0) return Accent;
-            byte Mix(byte a, byte b) => (byte)Math.Round(a + (b - a) * Math.Clamp(_coverIn, 0, 1));
-            return new(Mix(_tintWas.Red, _tint.Red), Mix(_tintWas.Green, _tint.Green), Mix(_tintWas.Blue, _tint.Blue));
+            return Mix(Mix(_tintWas, _tint, _coverIn), Accent, _own);
         }
     }
 

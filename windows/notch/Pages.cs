@@ -85,8 +85,6 @@ public sealed partial class NotchView
         Page = p;
         NoteText.Focused = Town.Focused = Query.Focused = Remind.Focused = false;
     }
-    /// <summary>What the mouse button is being held on.</summary>
-    public Hot Pressed { get; set; }
     Spring _tab = new(0);
     static readonly Page[] Order = [Page.Welcome, Page.Home, Page.Quick, Page.Mirror, Page.Mixer, Page.Profiles, Page.Find, Page.Copy, Page.Shelf, Page.Timer, Page.Calendar, Page.Weather, Page.Note, Page.Claude, Page.Settings];
 
@@ -100,7 +98,6 @@ public sealed partial class NotchView
     }
 
     void Spot(SKRect area, Do what, int which = 0) => _hot.Add((area, new(what, which)));
-    double Hover(Do what, int which = 0) => _hover.GetValueOrDefault(new(what, which));
 
     public double ScrollRoom(Page p) => Math.Max(0, p switch
     {
@@ -152,16 +149,13 @@ public sealed partial class NotchView
         for (int i = 0; i < _claude.Length; i++) _claude[i] = _open < 0.02 || _page[6] < 0.02 ? i == claude ? 1 : 0 : Fade(_claude[i], i == claude ? 1 : 0, dt, 14);
         foreach (var turn in _turns.Values) turn.In = Fade(turn.In, 1, dt, 11);
         var at = Pointer is { } p ? HitTest(p.X, p.Y) : default;
-        if (at.What != Do.None && !_hover.ContainsKey(at)) _hover[at] = 0;
-        foreach (var key in _hover.Keys.ToArray())
-            if ((_hover[key] = Fade(_hover[key], key == at ? 1 : 0, dt, 18)) == 0 && key != at) _hover.Remove(key);
-        foreach (var key in _press.Keys.ToArray()) if ((_press[key] = Fade(_press[key], key == Pressed ? 1 : 0, dt, 26)) == 0 && key != Pressed) _press.Remove(key);
+        StepButtons(at, dt);
+        StepDark(dt);
         StepNames(at, dt);
         StepModes(dt);
         StepControls(dt);
         StepMixer(dt);
         StepProfiles(dt);
-        if (Pressed.What != Do.None && !_press.ContainsKey(Pressed)) { _press[Pressed] = 0; _fading = true; }
         double tab = TabX(Page);
         if (Calm || _open < 0.02) _tab = new(tab);
         else { _tab.Step(tab, dt, 420, 34); _fading |= !_tab.Still(tab); }
@@ -176,7 +170,6 @@ public sealed partial class NotchView
         if (_open > 0.01) { _cpu = Fade(_cpu, Load.Cpu, dt, 6); _memory = Fade(_memory, Load.Memory, dt, 6); _gpu = Fade(_gpu, More.Gpu ?? 0, dt, 6); _disk = Fade(_disk, More.Disk ?? 0, dt, 6); }
     }
 
-    readonly Dictionary<Hot, double> _press = [];
     readonly double[] _cameAt = [.. Enumerable.Repeat(-100.0, Count)], _claude = new double[5];
     double _awake, _micOff;
     double _emptyCopy = 1, _emptyShelf = 1, _drop;
@@ -237,14 +230,6 @@ public sealed partial class NotchView
             c.In = Fade(c.In, 1, dt, 12);
         }
         foreach (var (key, c) in cards.ToArray()) if (c.Gone && (c.In = Fade(c.In, 0, dt, 18)) == 0) cards.Remove(key);
-    }
-
-    /// <summary>Shrinks a button a little while it's held down. Restore the canvas afterwards.</summary>
-    void Push(SKCanvas g, SKRect at, Do what, int which = 0)
-    {
-        g.Save();
-        float s = Lerp(1, 0.95, _press.GetValueOrDefault(new(what, which)));
-        g.Scale(s, s, at.MidX, at.MidY);
     }
 
     /// <summary>Things come and go out of focus, moving a little, instead of just fading.</summary>
@@ -355,10 +340,12 @@ public sealed partial class NotchView
     {
         if (alpha < 0.01) return;
         double hover = Hover(what, which);
-        bool light = strong || chosen;
+        // A button that does the opposite once it was pressed is still the same button.
+        var name = what is Do.Setting ? $"{what} {which / 10}" : what is Do.Key or Do.Agenda or Do.Locate ? $"{what}" : $"{what} {which}";
+        double light = Seen("pill " + name, strong || chosen, 16);
         Push(g, at, what, which);
-        using (var back = Ink(White, alpha * (light ? 1 - 0.14 * hover : 0.12 + 0.1 * hover))) g.DrawRoundRect(at, at.Height / 2, at.Height / 2, back);
-        Turn(g, $"{what} {which}", text, alpha, at, (word, x) => Text.Draw(g, word, at.MidX - Text.Width(word, 13, Semi) / 2, at.MidY + 4.6f, 13, light ? SKColors.Black : White, x, Semi));
+        using (var back = Ink(White, alpha * Lerp(0.12 + 0.1 * hover, 1 - 0.14 * hover, light))) g.DrawRoundRect(at, at.Height / 2, at.Height / 2, back);
+        Turn(g, name, text, alpha, at, (word, x) => Text.Draw(g, word, at.MidX - Text.Width(word, 13, Semi) / 2, at.MidY + 4.6f, 13, Mix(White, SKColors.Black, light), x, Semi));
         g.Restore();
         Spot(at, what, which);
     }
@@ -368,16 +355,16 @@ public sealed partial class NotchView
     /// <summary>A quiet word at the bottom right.</summary>
     void Link(SKCanvas g, string text, double alpha, Do what)
     {
-        float w = Text.Width(text, 12, Semi);
-        Text.Draw(g, text, R - 2 - w, 172, 12, White, alpha * (0.6 + 0.4 * Hover(what)), Semi);
-        Spot(new SKRect(R - w - 12, 157, R + 6, 182), what);
+        Quietly(g, text, R - 2, 172, alpha, what);
     }
 
     void SmallButton(SKCanvas g, string icon, float cx, float cy, double alpha, Do what, int which)
     {
         if (alpha < 0.01) return;
-        using (var back = Ink(new SKColor(60, 60, 60), alpha * (0.95 + 0.05 * Hover(what, which)))) g.DrawCircle(cx, cy, 10.5f, back);
+        PushSmall(g, cx, cy, what, which);
+        using (var back = Ink(Mix(new SKColor(60, 60, 60), new SKColor(84, 84, 84), Hover(what, which)), alpha * (0.95 + 0.05 * Hover(what, which)))) g.DrawCircle(cx, cy, 10.5f, back);
         Icon(g, icon, cx, cy, 13, White, alpha * (0.75 + 0.25 * Hover(what, which)));
+        g.Restore();
         if (alpha > 0.5) Spot(SKRect.Create(cx - 12, cy - 12, 24, 24), what, which);
     }
 
@@ -518,13 +505,17 @@ public sealed partial class NotchView
         {
             int i = n;
             var card = all[i];
-            var at = SKRect.Create(L + i * (wide + Gap), 122, wide, 44);
+            float room_ = (float)Ease("glance wide", wide), left = (float)Ease("glance " + i, L + i * (wide + Gap));
+            var at = SKRect.Create(left, 122, room_, 44);
             Arrive(g, Page.Home, i + 1, p =>
             {
                 Push(g, at, Do.Glance, i);
                 Tile(g, at, 14, a * p, 0.09 + 0.07 * Hover(Do.Glance, i));
-                if (card.Ring is { } part) Ring(g, at.Left + 20, at.MidY, 8, 3, part, a * p);
-                else Icon(g, card.Icon, at.Left + 20, at.MidY, 19, card.Bad ? Red : White, a * p);
+                Turn(g, "sign " + i, card.Ring != null ? "ring" : card.Icon, a * p, new SKRect(at.Left, at.Top, at.Left + 36, at.Bottom), (sign, k) =>
+                {
+                    if (sign == "ring") Ring(g, at.Left + 20, at.MidY, 8, 3, card.Ring ?? 0, k);
+                    else Icon(g, sign, at.Left + 20, at.MidY, 19, card.Bad ? Red : White, k);
+                });
                 float room = at.Width - 44;
                 Turn(g, "card " + i, card.Main, a * p, at, (words, k) => Text.Draw(g, words == "Stop" ? TapeName : words, at.Left + 36, at.Top + 19.5f, 12.5f, White, k, Semi, room));
                 Turn(g, "more " + i, card.More, a * p, at, (words, k) => Text.Draw(g, words == "Stop" ? TapeName : words, at.Left + 36, at.Top + 33.5f, 11, White, k * 0.55, room: room));
@@ -545,7 +536,10 @@ public sealed partial class NotchView
         Text.Draw(g, today.Day.ToString(c), L, 126, 54, White, a, Semi);
         Text.Draw(g, "Week " + ISOWeek.GetWeekOfYear(Clock), L + 2, 150, 13, White, a * 0.55);
         if (Next is { } m) MeetingCard(g, m, 214, a);
-        if (Months != 0) Pill(g, SKRect.Create(L, 166, 84, 28), "Today", a, Do.Today);
+        double away = Seen("other month", Months != 0);
+        int from_ = _hot.Count;
+        Pill(g, SKRect.Create(L, 166, 84, 28), "Today", a * away, Do.Today);
+        if (Months == 0) _hot.RemoveRange(from_, _hot.Count - from_);
 
         var first = new DateOnly(today.Year, today.Month, 1).AddMonths(Months);
         var area = new SKRect(-66, 46, R + 6, 216);
@@ -609,15 +603,8 @@ public sealed partial class NotchView
         g.Restore();
         Text.Draw(g, on ? "Saved as you type" : "It stays here until you clear it", L + 2, 197, 12, White, a * 0.5);
         if (NoteText.Text == "") return;
-        Quiet("Clear", R - 2, Do.ClearNote);
-        Quiet("Copy", R - 50, Do.CopyNote);
-
-        void Quiet(string text, float right, Do what)
-        {
-            float w = Text.Width(text, 12, Semi);
-            Text.Draw(g, text, right - w, 197, 12, White, a * (0.6 + 0.4 * Hover(what)), Semi);
-            Spot(new SKRect(right - w - 8, 184, right + 6, 208), what);
-        }
+        Quietly(g, "Clear", R - 2, 197, a, Do.ClearNote);
+        Quietly(g, "Copy", R - 50, 197, a, Do.CopyNote);
     }
 
     /// <summary>The first row in view: always such that the caret is.</summary>
@@ -657,7 +644,7 @@ public sealed partial class NotchView
         if (t.Length > TimeSpan.Zero)
         {
             double at = t.Seconds(Clock.ToUniversalTime());
-            Slider(g, bar, _part, a, Hover(Do.Seek));
+            Slider(g, bar, _part, a, Hover(Do.Seek) + 0.7 * Press(Do.Seek));
             string left = "-" + Minutes(t.Length.TotalSeconds - at);
             Text.Draw(g, Minutes(at), bar.Left, Song + 67, 11, White, a * 0.55);
             Text.Draw(g, left, bar.Right - Text.Width(left, 11, SKFontStyleWeight.Normal), Song + 67, 11, White, a * 0.55);
@@ -685,7 +672,7 @@ public sealed partial class NotchView
             g.Save();
             g.Translate(x, y);
             using (var back = Ink(White, a * 0.14 * hover)) g.DrawCircle(0, 0, 17, back);
-            float s = Lerp(1, 1.08, hover) * Lerp(1, 0.86, _press.GetValueOrDefault(new(what)));
+            float s = Calm ? 1 : Lerp(1, 1.08, hover) * Lerp(1, 0.86, Press(what));
             g.Scale(i < 0 ? -s : s, s);
             void Triangle(float from, float size, double seen = 1)
             {
@@ -864,6 +851,7 @@ public sealed partial class NotchView
     public bool? BluetoothOn { get; set; }
     /// <summary>The network it's on.</summary>
     public string Network { get; set; } = "";
+    (string? Mic, string? Camera) _wasInUse;
     double _bright = 0.5, _brightShown, _wifi, _blue, _moreShown;
     const double MoreRoom = 22;
     const float GadgetH = 30;
@@ -890,7 +878,7 @@ public sealed partial class NotchView
             if (BluetoothOn is { } b) all.Add(("bluetooth", b ? "Bluetooth" : "Bluetooth off", Do.Bluetooth));
             if (CanTape) all.Add(("record", TapeName, Do.Tape));
             var (icon, profile) = Profile.All[Settings.Active];
-            all.AddRange([(icon, profile, Do.Profiles), ("person", "Mirror", Do.Mirror), ("shot", "Screenshot", Do.Screenshot), ("grab", "Copy text", Do.Words), ("drop", "Pick color", Do.Color), ("lock", "Lock PC", Do.Lock), ("moon", "Dark mode", Do.Dark), ("cup", "Stay awake", Do.Awake), (MicMuted ? "micoff" : "mic", MicMuted ? "Mic is off" : "Mute mic", Do.MuteMic), ("gear", "Windows", Do.WindowsSettings)]);
+            all.AddRange([(icon, profile, Do.Profiles), ("person", "Mirror", Do.Mirror), ("shot", "Screenshot", Do.Screenshot), ("grab", "Copy text", Do.Words), ("drop", "Pick color", Do.Color), ("lock", "Lock PC", Do.Lock), (Dark ? "sun" : "moon", Dark ? "Light mode" : "Dark mode", Do.Dark), ("cup", "Stay awake", Do.Awake), (MicMuted ? "micoff" : "mic", MicMuted ? "Mic is off" : "Mute mic", Do.MuteMic), ("gear", "Windows", Do.WindowsSettings)]);
             if (all.Count % 3 == 1) all.RemoveAt(all.Count - 1); // rather than one in a row of its own
             return all;
         }
@@ -902,9 +890,11 @@ public sealed partial class NotchView
 
     void Controls(SKCanvas g, double a)
     {
+        PushSmall(g, -186, VolumeBar.MidY, Do.Mute);
         Turn(g, "mute", Volume.Muted ? "muted" : "speaker", a, new SKRect(-204, 50, -166, 94), (name, x) => Icon(g, name, -186, VolumeBar.MidY, 21, White, x * (0.8 + 0.2 * Hover(Do.Mute))));
+        g.Restore();
         Spot(SKRect.Create(-202, VolumeBar.MidY - 16, 32, 32), Do.Mute);
-        Slider(g, VolumeBar, _volume, a, Hover(Do.Volume));
+        Slider(g, VolumeBar, _volume, a, Hover(Do.Volume) + 0.7 * Press(Do.Volume));
         Spot(new SKRect(VolumeBar.Left - 4, VolumeBar.Top - 10, VolumeBar.Right + 4, VolumeBar.Bottom + 10), Do.Volume);
         var level = Volume.Muted ? "Off" : $"{Volume.Level * 100:0}";
         Text.Draw(g, level, LevelEnd - Text.Width(level, 13, Semi), VolumeBar.MidY + 4.6f, 13, White, a, Semi);
@@ -913,7 +903,7 @@ public sealed partial class NotchView
         {
             double x = a * Ramp(_brightShown, 0.3, 1);
             Icon(g, "sun", -186, BrightBar.MidY, 21, White, x * 0.8);
-            Slider(g, BrightBar, _bright, x, Hover(Do.Brightness));
+            Slider(g, BrightBar, _bright, x, Hover(Do.Brightness) + 0.7 * Press(Do.Brightness));
             if (Brightness is { } bright)
             {
                 Spot(new SKRect(BrightBar.Left - 4, BrightBar.Top - 10, BrightBar.Right + 4, BrightBar.Bottom + 10), Do.Brightness);
@@ -935,8 +925,10 @@ public sealed partial class NotchView
                 double lit = what switch { Do.Awake => _awake, Do.MuteMic => _micOff, Do.Wifi => _wifi, Do.Bluetooth => _blue, Do.Tape => _tape, _ => 0 };
                 Tile(g, at, 14, x, (0.1 + 0.08 * Hover(what)));
                 using (var back = Ink(what == Do.Tape ? Red : Accent, x * lit * (1 - 0.1 * Hover(what)))) g.DrawRoundRect(at, 14, 14, back);
-                var on = lit > 0.5 && what != Do.Tape ? Look.On(Accent) : White;
-                Icon(g, icon, at.Left + 20, at.MidY, 19, on, x);
+                var on = what != Do.Tape ? Mix(White, Look.On(Accent), lit) : White;
+                float hop = at.MidY + Hop(what);
+                if (what == Do.Dark) SunOrMoon(g, at.Left + 20, hop, 19, on, x);
+                else Turn(g, "tile icon " + what, icon, x, SKRect.Create(at.Left + 4, at.Top - 4, 32, at.Height + 8), (sign, k) => Icon(g, sign, at.Left + 20, hop, 19, on, k));
                 Turn(g, "tile " + what, what == Do.Tape && Tape == Taping.On ? "Stop" : name, x, at, (words, k) => Text.Draw(g, words == "Stop" ? TapeName : words, at.Left + 36, at.MidY + 4.5f, 12.5f, on, k, Semi, at.Width - 44));
                 g.Restore();
             });
@@ -953,25 +945,28 @@ public sealed partial class NotchView
             if (More.Disk != null) Meter(g, Ssd ? "SSD" : "Disk", _disk, x, below + (float)MoreRoom, seen);
         }
         below += (float)(MoreRoom * _moreShown);
-        if (InUse != default)
+        double uses = Seen("in use", InUse != default);
+        if (InUse != default) _wasInUse = InUse;
+        if (uses > 0.01)
         {
             float y = below + 27 + Math.Min(Gadgets.Count, 3) * GadgetH, x = L + 2;
-            foreach (var (icon, app) in new[] { ("camera", InUse.Camera), ("mic", InUse.Mic) })
+            foreach (var (icon, app) in new[] { ("camera", _wasInUse.Camera), ("mic", _wasInUse.Mic) })
             {
                 if (app == null) continue;
-                Icon(g, icon, x + 8, y - 4, 16, Red, a);
-                x += 22 + Text.Draw(g, app, x + 22, y, 12, White, a * 0.85, Semi, 160) + 22;
+                Icon(g, icon, x + 8, y - 4, 16, Red, a * uses);
+                x += 22 + Text.Draw(g, app, x + 22, y, 12, White, a * uses * 0.85, Semi, 160) + 22;
             }
         }
         for (int i = 0; i < Math.Min(Gadgets.Count, 3); i++)
         {
             var d = Gadgets[i];
-            float y = below + 27 + i * GadgetH;
-            Badge(g, d, L + 12, y, 0.92f, a);
-            float w = Text.Draw(g, d.Name, L + 30, y + 4.2f, 12.5f, White, a * 0.9, Semi, 200);
-            if (d.Battery is { } b) Text.Draw(g, b + "%", L + 38 + w, y + 4.2f, 12, b <= 15 ? Red : White, a * 0.55);
+            float y = below + (float)Ease("gadget at " + d.Name, 27 + i * GadgetH);
+            double seen = a * Come("gadgets", d.Name);
+            Badge(g, d, L + 12, y, 0.92f, seen);
+            float w = Text.Draw(g, d.Name, L + 30, y + 4.2f, 12.5f, White, seen * 0.9, Semi, 200);
+            if (d.Battery is { } b) Text.Draw(g, b + "%", L + 38 + w, y + 4.2f, 12, b <= 15 ? Red : White, seen * 0.55);
             // Windows can't disconnect low energy devices, so those have no button.
-            if (d.Address != "") Pill(g, SKRect.Create(R - 96, y - 12, 96, 24), Leaving == d.Name ? "One moment" : "Disconnect", a, Do.Unlink, i);
+            if (d.Address != "") Pill(g, SKRect.Create(R - 96, y - 12, 96, 24), Leaving == d.Name ? "One moment" : "Disconnect", seen, Do.Unlink, i);
         }
     }
 
@@ -1044,9 +1039,10 @@ public sealed partial class NotchView
         for (int i = 0; i < Math.Min(Sessions.Count, 3); i++)
         {
             var s = Sessions[i];
-            float y = Top + i * 41;
+            float y = (float)Ease("session at " + s.Id, Top + i * 41);
             int place = i;
-            Arrive(g, Page.Claude, place, p => Row(s, place, y, a * p));
+            double seen = a * Come("sessions", s.Id);
+            Arrive(g, Page.Claude, place, p => Row(s, place, y, seen * p));
         }
 
         void Row(ClaudeSession s, int i, float y, double a)
@@ -1054,6 +1050,7 @@ public sealed partial class NotchView
             // An answer can be opened to read all of it.
             int nth = Sessions.ToList().IndexOf(s);
             bool whole = s.Doing == Doing.Done && s.Line.Length > 12;
+            if (whole) Push(g, SKRect.Create(L, y, R - L, 36), Do.Session, nth); else g.Save();
             Tile(g, SKRect.Create(L, y, R - L, 36), 12, a, (0.1 + (whole ? 0.07 * Hover(Do.Session, nth) : 0)));
             if (whole) Spot(SKRect.Create(L, y, R - L, 36), Do.Session, nth);
             double breath = s.Doing == Doing.Working && !Calm ? 0.65 + 0.35 * Math.Sin(_time * 3.2 + i) : 1;
@@ -1064,7 +1061,8 @@ public sealed partial class NotchView
             if (s.Agent != "Claude") age = s.Agent + ", " + age;
             float aw = Text.Width(age, 11.5f, SKFontStyleWeight.Normal);
             Text.Draw(g, age, R - 14 - aw, y + 22.4f, 11.5f, White, a * 0.45);
-            Text.Draw(g, s.Line, L + 44 + w, y + 22.6f, 12.5f, s.Doing is Doing.Asking or Doing.Failed ? Tone(s.Doing) : White, a * (s.Doing is Doing.Asking or Doing.Failed ? 1 : 0.65), room: R - 24 - aw - (L + 44 + w));
+            Turn(g, "session " + s.Id, s.Line, a, new SKRect(L + 40 + w, y, R - 20 - aw, y + 36), (line, k) => Text.Draw(g, line, L + 44 + w, y + 22.6f, 12.5f, s.Doing is Doing.Asking or Doing.Failed ? Tone(s.Doing) : White, k * (s.Doing is Doing.Asking or Doing.Failed ? 1 : 0.65), room: R - 24 - aw - (L + 44 + w)));
+            g.Restore();
         }
     }
 
@@ -1081,8 +1079,7 @@ public sealed partial class NotchView
             if (Settings.ClaudeLimits) Text.Draw(g, "Limits show after its next answer in a terminal", L + 58, y, 12, White, a * 0.5);
             else
             {
-                float wide = Text.Draw(g, "Show my limits", L + 58, y, 12, White, a * (0.8 + 0.2 * Hover(Do.Limits)), Semi);
-                Spot(new SKRect(L + 50, y - 16, L + 66 + wide, y + 9), Do.Limits);
+                Quietly(g, "Show my limits", L + 58 + Text.Width("Show my limits", 12, Semi), y, a, Do.Limits, dim: 0.8);
             }
         }
         for (int i = 0; i < Math.Min(Limits.Count, 2); i++)
@@ -1105,11 +1102,11 @@ public sealed partial class NotchView
     void Meter(SKCanvas g, string name, double part, float x, float y, double a)
     {
         Text.Draw(g, name, x, y, 12, White, a * 0.6);
-        bool full = part > 0.9;
+        var ink = Mix(White, Red, Seen("full " + name, part > 0.9, 8));
         using (var rail = Ink(White, a * 0.2)) g.DrawRoundRect(SKRect.Create(x + 64, y - 6, 88, 4), 2, 2, rail);
-        using (var fill = Ink(full ? Red : White, a)) g.DrawRoundRect(SKRect.Create(x + 64, y - 6, Math.Max(4, 88 * (float)Math.Clamp(part, 0, 1)), 4), 2, 2, fill);
+        using (var fill = Ink(ink, a)) g.DrawRoundRect(SKRect.Create(x + 64, y - 6, Math.Max(4, 88 * (float)Math.Clamp(part, 0, 1)), 4), 2, 2, fill);
         var text = $"{part * 100:0}%";
-        Text.Draw(g, text, x + 192 - Text.Width(text, 12, Semi), y, 12, full ? Red : White, a, Semi);
+        Text.Draw(g, text, x + 192 - Text.Width(text, 12, Semi), y, 12, ink, a, Semi);
     }
 
     List<int> GroupRows => [.. Enumerable.Range(0, Settings.Rows.Length).Where(i => Settings.Rows[i].Group == Settings.Groups[Group])];
@@ -1131,7 +1128,9 @@ public sealed partial class NotchView
         using (var back = Ink(White, a * 0.17)) g.DrawRoundRect(new SKRect(Lerp(at[low].Left, at[high].Left, between), 48, Lerp(at[low].Right, at[high].Right, between), 74), 13, 13, back);
         for (int i = 0; i < at.Length; i++)
         {
-            Text.Draw(g, Settings.Groups[i], at[i].Left + 9, 65.4f, 12.5f, White, a * (i == Group ? 1 : 0.55 + 0.3 * Hover(Do.Group, i)), Semi);
+            PushSmall(g, at[i].MidX, at[i].MidY, Do.Group, i);
+            Text.Draw(g, Settings.Groups[i], at[i].Left + 9, 65.4f, 12.5f, White, a * Lerp(0.55 + 0.3 * Hover(Do.Group, i), 1, Math.Max(0, 1 - Math.Abs(_group - i))), Semi);
+            g.Restore();
             Spot(at[i], Do.Group, i);
         }
 
@@ -1170,6 +1169,8 @@ public sealed partial class NotchView
     {
         var row = Settings.Rows[i];
         // Pointing at Find me tells how it does that.
+        bool idle = row.Label == "Volume of notifications" && Settings.Tone >= Settings.WindowsTone;
+        seen *= Lerp(0.35, 1, Seen("row " + i, !idle));
         double how = row.Typed && TownTrouble == "" ? Hover(Do.Locate) : 0;
         if (row.Typed && TownTrouble != "") Text.Draw(g, TownTrouble, L + 4, cy + 4.8f, 13, Red, seen, room: -28 - L);
         else Text.Draw(g, row.Label, L + 4, cy + 4.8f, 13.5f, White, seen * (1 - how));
@@ -1201,7 +1202,8 @@ public sealed partial class NotchView
             Pill(g, SKRect.Create(R - 124, cy - 13, 122, 26), has ? "Disconnect" : "Paste address", seen, Do.Agenda, has ? 0 : 1, strong: !has);
             return;
         }
-        if (row.Slide is { } slide) { Sliding(g, i, row, slide, cy, seen); return; }
+        // The volume is only that of our own sounds, so with another one there is nothing to choose.
+        if (row.Slide is { } slide) { Sliding(g, i, row, slide, cy, seen); if (idle) _hot.RemoveAt(_hot.Count - 1); return; }
         if (row.Swatches is { } colours)
         {
             float pitch = 24, first = R - 13 - (colours.Length - 1) * pitch;
@@ -1209,7 +1211,7 @@ public sealed partial class NotchView
             using (var ring = Line(White, seen, 1.7)) g.DrawCircle(first + (float)sits * pitch, cy, 10.4f, ring);
             for (int c = 0; c < colours.Length; c++)
             {
-                float cx = first + c * pitch, r = Lerp(7.2, 8, Hover(Do.Setting, i * 10 + c));
+                float cx = first + c * pitch, r = Lerp(7.2, 8, Hover(Do.Setting, i * 10 + c)) * Lerp(1, 0.86, Calm ? 0 : Press(Do.Setting, i * 10 + c));
                 if (c == Look.Own && colours != Look.Backs)
                 {
                     // Their own, in a ring of all colours.
@@ -1239,7 +1241,7 @@ public sealed partial class NotchView
             {
                 int to = (now + side + many.Length) % many.Length;
                 float cx = side < 0 ? box.Left + 14 : box.Right - 14;
-                using (var line = Line(White, seen * (0.6 + 0.4 * Hover(Do.Setting, i * 10 + to)), 1.7)) { using var p = SKPath.ParseSvgPathData(side < 0 ? "M1.6 -4 L-2.2 0 L1.6 4" : "M-1.6 -4 L2.2 0 L-1.6 4")!; g.Save(); g.Translate(cx, cy); g.DrawPath(p, line); g.Restore(); }
+                using (var line = Line(White, seen * (0.6 + 0.4 * Hover(Do.Setting, i * 10 + to)), 1.7)) { using var p = SKPath.ParseSvgPathData(side < 0 ? "M1.6 -4 L-2.2 0 L1.6 4" : "M-1.6 -4 L2.2 0 L-1.6 4")!; PushSmall(g, cx, cy, Do.Setting, i * 10 + to); g.Translate(cx + side * 2 * (float)Hover(Do.Setting, i * 10 + to), cy); g.DrawPath(p, line); g.Restore(); }
                 Spot(side < 0 ? new SKRect(box.Left, box.Top, box.MidX, box.Bottom) : new SKRect(box.MidX, box.Top, box.Right, box.Bottom), Do.Setting, i * 10 + to);
             }
             return;
@@ -1263,18 +1265,21 @@ public sealed partial class NotchView
             for (int c = 0; c < choices.Length; c++)
             {
                 byte shade = (byte)(255 * Math.Clamp(Math.Abs(place - c), 0, 1));
-                Text.Draw(g, choices[c], at[c].Left + 11, cy + 4.6f, 13, new SKColor(shade, shade, shade), seen * (now == c ? 1 : 0.7 + 0.3 * Hover(Do.Setting, i * 10 + c)), Semi);
+                PushSmall(g, at[c].MidX, cy, Do.Setting, i * 10 + c);
+                Text.Draw(g, choices[c], at[c].Left + 11, cy + 4.6f, 13, new SKColor(shade, shade, shade), seen * Lerp(0.7 + 0.3 * Hover(Do.Setting, i * 10 + c), 1, Math.Max(0, 1 - Math.Abs(place - c))), Semi);
+                g.Restore();
                 Spot(at[c], Do.Setting, i * 10 + c);
             }
             return;
         }
         double on = _switch[i] = Fade(_switch.GetValueOrDefault(i, now), now, _dt, 16);
         var track = SKRect.Create(R - 42, cy - 11, 40, 22);
-        using (var back = Ink(White, seen * 0.2)) g.DrawRoundRect(track, 11, 11, back);
+        double held = Press(Do.Setting, i * 10);
+        using (var back = Ink(White, seen * (0.2 + 0.08 * Hover(Do.Setting, i * 10)))) g.DrawRoundRect(track, 11, 11, back);
         using (var back = Ink(Accent, seen * on)) g.DrawRoundRect(track, 11, 11, back);
         byte dark = Look.On(Accent) == SKColors.Black ? (byte)(255 * (1 - on)) : (byte)255;
-        // The knob stretches while it travels.
-        float reach = 8 + 3 * (float)Math.Sin(Math.PI * on), mid = Lerp(track.Left + 11, track.Right - 11, on);
+        // The knob stretches while it travels, and while it's held.
+        float reach = 8 + 3 * (float)Math.Max(Math.Sin(Math.PI * on), held), mid = Lerp(track.Left + 3 + reach, track.Right - 3 - reach, on);
         using (var knob = Ink(new SKColor(dark, dark, dark), seen)) g.DrawRoundRect(new SKRect(mid - reach, cy - 8, mid + reach, cy + 8), 8, 8, knob);
         Spot(new SKRect(L - 6, cy - RowH / 2, R + 6, cy + RowH / 2), Do.Setting, i * 10 + 1 - now);
     }

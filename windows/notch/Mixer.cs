@@ -69,7 +69,7 @@ public sealed partial class NotchView
         {
             var words = Apps == null ? "Looking for apps with sound" : "No app has any sound right now";
             Icon(g, "speaker", 0, 78, 26, White, a * 0.6);
-            Text.Draw(g, words, -Text.Width(words, 13, Semi) / 2, 112, 13, White, a * 0.75, Semi);
+            Turn(g, "mixer", words, a, new SKRect(L, 94, R, 122), (text, k) => Text.Draw(g, text, -Text.Width(text, 13, Semi) / 2, 112, 13, White, k * 0.75, Semi));
         }
         else
         {
@@ -78,21 +78,18 @@ public sealed partial class NotchView
             int from = _hot.Count;
             for (int n = 0; n < apps.Count; n++)
             {
-                float cy = AppsTop + n * AppH + AppH / 2 - scroll;
+                float cy = (float)Ease("app at " + apps[n].Id, AppsTop + n * AppH + AppH / 2) - scroll;
                 if (cy < AppsTop - AppH / 2 || cy > bottom + AppH / 2) continue;
                 int row = n;
                 // Rows fade at the edges instead of being cut off.
                 double seen = Ramp(cy, AppsTop - 8, AppsTop + 14) * Ramp(-cy, -bottom - 8, -bottom + 14);
-                Arrive(g, Page.Mixer, n - (int)(scroll / AppH), p => AppRow(g, apps[row], row, cy, a * p * seen));
+                Arrive(g, Page.Mixer, n - (int)(scroll / AppH), p => AppRow(g, apps[row], row, cy, a * p * seen * Come("apps", apps[row].Id)));
             }
             for (int i = _hot.Count - 1; i >= from; i--) if (_hot[i].Area.MidY < AppsTop || _hot[i].Area.MidY > bottom) _hot.RemoveAt(i);
             g.Restore();
             Text.Draw(g, "Click a picture to mute that app.", L + 2, bottom + 21, 12, White, a * 0.5);
         }
-        const string done = "Done";
-        float dw = Text.Width(done, 12, Semi);
-        Text.Draw(g, done, R - 2 - dw, bottom + 21, 12, White, a * (0.6 + 0.4 * Hover(Do.Back)), Semi);
-        Spot(new SKRect(R - dw - 12, bottom + 6, R + 6, bottom + 31), Do.Back);
+        Quietly(g, "Done", R - 2, bottom + 21, a, Do.Back);
     }
 
     void AppRow(SKCanvas g, AppVolume app, int n, float cy, double a)
@@ -100,20 +97,20 @@ public sealed partial class NotchView
         var icon = SKRect.Create(L, cy - 14, 28, 28);
         Push(g, icon, Do.AppMute, n);
         using (var back = Ink(White, a * 0.12 * Hover(Do.AppMute, n))) g.DrawRoundRect(SKRect.Create(icon.Left - 3, icon.Top - 3, 34, 34), 10, 10, back);
-        double on = a * (app.Muted ? 0.35 : 1);
+        double muted = Seen("app muted " + app.Id, app.Muted), on = a * Lerp(1, 0.35, muted);
         if (app.Icon is { } picture)
         {
             using var paint = Ink(White, on);
             g.DrawImage(picture, icon, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
         }
         else Icon(g, app.Id == "" ? "bell" : "app", icon.MidX, icon.MidY, 20, White, on * 0.85);
-        if (app.Muted) SmallMute(g, icon.Right - 3, icon.Bottom - 3, a);
+        if (muted > 0.01) SmallMute(g, icon.Right - 3, icon.Bottom - 3, a * muted);
         g.Restore();
         Spot(SKRect.Create(L - 4, cy - 19, 38, 38), Do.AppMute, n);
 
-        Text.Draw(g, app.Name, L + 40, cy + 4.6f, 13, White, a * (app.Playing && !app.Muted ? 1 : 0.6), Semi, AppBar.Left - L - 52);
+        Text.Draw(g, app.Name, L + 40, cy + 4.6f, 13, White, a * Lerp(0.6, 1, Seen("app plays " + app.Id, app.Playing && !app.Muted)), Semi, AppBar.Left - L - 52);
         var bar = SKRect.Create(AppBar.Left, cy - AppBar.Height / 2, AppBar.Width, AppBar.Height);
-        Slider(g, bar, _apps.GetValueOrDefault(app.Id, app.Muted ? 0 : app.Level), a, Hover(Do.AppVolume, n));
+        Slider(g, bar, _apps.GetValueOrDefault(app.Id, app.Muted ? 0 : app.Level), a, Hover(Do.AppVolume, n) + 0.7 * Press(Do.AppVolume, n));
         Spot(new SKRect(bar.Left - 4, cy - 14, bar.Right + 4, cy + 14), Do.AppVolume, n);
         var level = app.Muted ? "Off" : $"{app.Level * 100:0}";
         Text.Draw(g, level, R - 2 - Text.Width(level, 13, Semi), cy + 4.6f, 13, White, a, Semi);

@@ -29,7 +29,7 @@ public sealed partial class NotchView
     readonly Drop _drop1 = new(1), _drop2 = new(-1);
     Ticks _aside;
     double _asideShown;
-    double BubbleFlare => Settings.Shape == 1 ? 0 : Flare;
+    double BubbleFlare => Flare * (1 - _island);
     /// <summary>How far the bubbles reach beyond the notch's own edge.</summary>
     double BubbleRoom => Math.Max(_drop1.Out.X, _drop2.Out.X) < 0.002 ? 0 : BubbleGap + 2 * BubbleFlare + BubbleW * 1.1 + (_glow > 0.01 && _drop1.Out.X >= 0.002 ? 16 : 0);
 
@@ -72,14 +72,14 @@ public sealed partial class NotchView
         double way = d.Out.X;
         if (way < 0.002) return;
         double shown = Math.Clamp(way, 0, 1);
-        float h = (float)Math.Min(_h.X, RestHeight), w = (float)BubbleW, x = d.Side * (float)(_w.X / 2 + (BubbleGap + 2 * BubbleFlare + BubbleW / 2) * way - BubbleW / 2 * (1 - way));
+        float h = (float)Math.Min(_h.X, RestHeight), w = (float)BubbleW, x = d.Side * (float)((_w.X + Stretch) / 2 + (BubbleGap + 2 * BubbleFlare + BubbleW / 2) * way - BubbleW / 2 * (1 - way));
         g.Save();
         g.Translate(x, 0);
-        using var shape = Settings.Shape == 1 ? Island(w, h, h / 2) : Shape(w, h, (float)(RestRound * 1.1), (float)Flare);
+        using var shape = Body(w, h, Lerp(RestRound * 1.1, h / 2, _island));
         if (d.Inside == Ticks.Light) DrawGlow(g, shape, Ramp(shown, 0.2, 1));
-        using (var back = Ink(Look.Back(Settings.Back), Ramp(shown, 0, 0.2) * Solid)) g.DrawPath(shape, back);
+        using (var back = Ink(Backing, Ramp(shown, 0, 0.2) * Solid)) g.DrawPath(shape, back);
         g.ClipPath(shape, SKClipOperation.Intersect, true);
-        Sheen(g, shape, h, Settings.Shape == 1 ? 0.6 : 0.35);
+        Sheen(g, shape, h, Lerp(0.35, 0.6, _island));
         double a = Ramp(shown, 0.45, 1) * (Calm ? 1 : Ramp(_time - d.Since, 0, 0.22));
         var utc = Clock.ToUniversalTime();
         const float cy = 16, r = 11;
@@ -150,7 +150,9 @@ public sealed partial class NotchView
         for (int i = 0; i < Modes.Length; i++)
         {
             var at = SKRect.Create(L + i * wide, y, wide, tall);
+            PushSmall(g, at.MidX, at.MidY, Do.Mode, i);
             Text.Draw(g, Modes[i], at.MidX - Text.Width(Modes[i], 12.5f, Semi) / 2, at.MidY + 4.4f, 12.5f, White, a * Lerp(0.6 + 0.3 * Hover(Do.Mode, i), 1, _modes[i]), Semi);
+            g.Restore();
             Spot(at, Do.Mode, i);
         }
         var area = new SKRect(-OpenW / 2, 80, OpenW / 2, 340);
@@ -184,12 +186,16 @@ public sealed partial class NotchView
         {
             int n = Watch.Rounds.Count - 1 - i;
             var lasted = Exact(Watch.Rounds[n] - (n == 0 ? TimeSpan.Zero : Watch.Rounds[n - 1]));
-            float y = 103 + i * 18;
-            Text.Draw(g, "Round " + (n + 1), 78, y, 12.5f, White, a * 0.55);
-            Text.Draw(g, lasted, R - 2 - Text.Width(lasted, 12.5f, Semi), y, 12.5f, White, a * 0.95, Semi);
+            float y = (float)Ease("round at " + n, 103 + i * 18);
+            double seen = a * Come("rounds", n + "");
+            Text.Draw(g, "Round " + (n + 1), 78, y, 12.5f, White, seen * 0.55);
+            Text.Draw(g, lasted, R - 2 - Text.Width(lasted, 12.5f, Semi), y, 12.5f, White, seen * 0.95, Semi);
         }
         Pill(g, SKRect.Create(-66, 168, 128, 34), Watch.Running ? "Pause" : Watch.Active ? "Carry on" : "Start", a, Do.StartWatch, strong: true);
-        if (Watch.Active) Pill(g, SKRect.Create(70, 168, 128, 34), Watch.Running ? "Round" : "Reset", a, Do.Round);
+        double going = Seen("watch goes", Watch.Active);
+        int from = _hot.Count;
+        Pill(g, SKRect.Create(70, 168, 128, 34), Watch.Running || !Watch.Active ? "Round" : "Reset", a * going, Do.Round);
+        if (!Watch.Active) _hot.RemoveRange(from, _hot.Count - from);
     }
 
     static readonly SKRect RemindBox = new(L, TimerTop, R, TimerTop + 36);
@@ -204,7 +210,8 @@ public sealed partial class NotchView
         var (_, written) = Reminder.Read(Remind.Text, now);
         bool any = Remind.Text.Trim() != "";
         var when = new Reminder("", (written ?? Reminder.Chosen(RemindIn, now)).ToUniversalTime()).When(now);
-        float button = any ? Math.Max(58, Text.Width(when, 13, Semi) + 26) : 0, right = R - 14 - button;
+        double adds = Seen("remind any", any);
+        float button = (float)Ease("remind button", Math.Max(58, Text.Width(when, 13, Semi) + 26)) * (float)adds, right = R - 14 - button;
         g.Save();
         g.ClipRect(new SKRect(L + 36, RemindBox.Top, right, RemindBox.Bottom));
         if (Remind.Text == "") Text.Draw(g, "Call home at 5, or pizza in 20 min", L + 38, RemindBox.MidY + 5, 14, White, a * 0.42);
@@ -212,29 +219,36 @@ public sealed partial class NotchView
         Text.Draw(g, Remind.Text, L + 38 - slide, RemindBox.MidY + 5, 14, White, a);
         if (on) Caret(g, L + 38 + caret - slide, RemindBox.MidY + 5, a);
         g.Restore();
-        if (any) Pill(g, SKRect.Create(R - 5 - button, RemindBox.Top + 5, button, 26), when, a, Do.AddReminder, strong: true);
+        int before = _hot.Count;
+        if (adds > 0.5) Pill(g, SKRect.Create(R - 5 - button, RemindBox.Top + 5, button, 26), when, a * Ramp(adds, 0.5, 1), Do.AddReminder, strong: true);
+        if (!any) _hot.RemoveRange(before, _hot.Count - before);
 
         float x = L;
         const float space = 7, wide = (R - L - 4 * space) / 5;
         for (int i = 0; i < Reminder.Choices.Length; i++, x += wide + space)
-            Pill(g, SKRect.Create(x, TimerTop + 46, wide, 28), Reminder.Choices[i], a * (written == null ? 1 : 0.45), Do.RemindIn, i, chosen: written == null && RemindIn == i);
+            Pill(g, SKRect.Create(x, TimerTop + 46, wide, 28), Reminder.Choices[i], a * Lerp(1, 0.45, Seen("written", written != null)), Do.RemindIn, i, chosen: written == null && RemindIn == i);
         if (Coming.Count == 0) { Text.Draw(g, "Write what and when, then press Enter.", L + 2, 184, 12, White, a * 0.5); return; }
         for (int i = 0; i < Math.Min(Coming.Count, MostReminders); i++)
         {
             var r = Coming[i];
-            var at = SKRect.Create(L, 172 + i * 38, R - L, 32);
+            // The ones below one that is ticked off move up.
+            string me = r.Text + r.At.Ticks;
+            var at = SKRect.Create(L, (float)Ease("todo at " + me, 172 + i * 38), R - L, 32);
+            double seen = a * Come("todos", me);
             bool due = r.At <= Clock.ToUniversalTime();
-            Tile(g, at, 11, a, 0.1);
+            Tile(g, at, 11, seen, 0.1);
             // Ticking it off takes it out of the list.
             float cx = L + 18;
             double hover = Hover(Do.TickOff, i);
-            using (var ring = Line(due ? Red : White, a * (due ? 1 : 0.5 + 0.5 * hover), 1.6)) g.DrawCircle(cx, at.MidY, 7.5f, ring);
-            Icon(g, "tick", cx, at.MidY, 11, White, a * hover);
+            PushSmall(g, cx, at.MidY, Do.TickOff, i);
+            using (var ring = Line(due ? Red : White, seen * (due ? 1 : 0.5 + 0.5 * hover), 1.6)) g.DrawCircle(cx, at.MidY, 7.5f, ring);
+            Icon(g, "tick", cx, at.MidY, 11, White, seen * hover);
+            g.Restore();
             Spot(SKRect.Create(L, at.Top, 36, at.Height), Do.TickOff, i);
             var text = i == MostReminders - 1 && Coming.Count > MostReminders ? $"{r.When(now)}, {Coming.Count - MostReminders} more" : r.When(now);
             float w = Text.Width(text, 12, Semi);
-            Text.Draw(g, text, R - 14 - w, at.MidY + 4.3f, 12, due ? Red : White, a * (due ? 1 : 0.6), Semi);
-            Text.Draw(g, r.Text, L + 36, at.MidY + 4.6f, 13, White, a, Semi, R - 26 - w - (L + 36));
+            Text.Draw(g, text, R - 14 - w, at.MidY + 4.3f, 12, due ? Red : White, seen * (due ? 1 : 0.6), Semi);
+            Text.Draw(g, r.Text, L + 36, at.MidY + 4.6f, 13, White, seen, Semi, R - 26 - w - (L + 36));
         }
     }
 
@@ -251,12 +265,13 @@ public sealed partial class NotchView
         // Its corners run along with those of the notch around it.
         const float round = 20;
         Tile(g, Glass, round, a, 0.08);
+        double lit = Seen("mirror", Reflection != null, 7);
         if (Reflection is { } seen)
         {
             g.Save();
             g.ClipRoundRect(new SKRoundRect(Glass, round), SKClipOperation.Intersect, true);
             float s = Math.Max(Glass.Width / seen.Width, Glass.Height / seen.Height), w = Glass.Width / s, h = Glass.Height / s;
-            using var paint = Ink(White, a);
+            using var paint = Ink(White, a * lit);
             g.DrawImage(seen, SKRect.Create((seen.Width - w) / 2, (seen.Height - h) / 2, w, h), Glass, new SKSamplingOptions(SKFilterMode.Linear), paint);
             g.Restore();
         }
@@ -264,13 +279,10 @@ public sealed partial class NotchView
         {
             var words = MirrorTrouble != "" ? MirrorTrouble : "Turning the camera on";
             Icon(g, "camera", 0, Glass.MidY - 14, 30, White, a * 0.6);
-            Text.Draw(g, words, -Text.Width(words, 13, Semi) / 2, Glass.MidY + 22, 13, White, a * 0.75, Semi);
+            Turn(g, "mirror", words, a, new SKRect(L, Glass.MidY, R, Glass.MidY + 36), (text, k) => Text.Draw(g, text, -Text.Width(text, 13, Semi) / 2, Glass.MidY + 22, 13, White, k * 0.75, Semi));
         }
         Text.Draw(g, "Only you see this. Nothing is saved.", L + 2, 298, 12, White, a * 0.5);
-        const string done = "Done";
-        float dw = Text.Width(done, 12, Semi);
-        Text.Draw(g, done, R - 2 - dw, 298, 12, White, a * (0.6 + 0.4 * Hover(Do.Back)), Semi);
-        Spot(new SKRect(R - dw - 12, 283, R + 6, 308), Do.Back);
+        Quietly(g, "Done", R - 2, 298, a, Do.Back);
     }
 
     // ---- the bars ----

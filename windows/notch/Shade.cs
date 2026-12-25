@@ -12,11 +12,11 @@ public sealed partial class NotchView
     SKSurface? _shade;
     SKImage? _shadePicture;
     SKRect _shadeOf;
-    (float W, float H, double R, int Shape) _shadeFor;
+    (float W, float H, double R, double Shape) _shadeFor;
 
     void Shadow(SKCanvas g, SKPath shape, float w, float h, double alpha)
     {
-        var now = (w, h, _r.X, Settings.Shape);
+        var now = (w, h, _r.X, _island);
         if (_shadePicture == null || now != _shadeFor)
         {
             var b = shape.Bounds;

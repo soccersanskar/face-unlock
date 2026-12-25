@@ -100,10 +100,8 @@ public sealed partial class NotchView
     /// <summary>For people who switched animations off in Windows.</summary>
     public bool Calm { get; set; }
 
-    SKColor Accent => Settings.Accent == Look.Own ? Settings.OwnColour : Look.Colour(Settings.Accent);
     /// <summary>How far it hangs below the edge of the screen, when it's an island.</summary>
-    public double Lift => Settings.Shape == 1 ? _lift : 0;
-    double _lift = 6;
+    public double Lift => 6 * (_placed ? _island : Settings.Shape == 1 ? 1 : 0);
     double Round => Math.Clamp(Settings.Corners, 0, 100) / 100.0;
     public WeatherNow? Weather { get; set; }
 
@@ -139,7 +137,8 @@ public sealed partial class NotchView
     float SongWide => Titled && SongText is { Length: > 0 } s ? 8 + Text.Width(s, 12.5f, Semi) is var w && w > SongRoom + 8 ? SongRoom + 8 : w : 0;
 
     (double W, double H, double R) Target =>
-        InFace ? (168, 148, 36 * Round)
+        Rising ? (120, 0, 0)
+        : InFace ? (168, 148, 36 * Round)
         : Hidden ? (120, 0, 0)
         : Open ? (OpenWidth, PageHeight, 32 * Round)
         : InNote && _alert != null ? (AlertWide(_alert), AlertH, 20 * Round)
@@ -194,7 +193,6 @@ public sealed partial class NotchView
     int DateFont => Settings.DateFont > 0 ? Settings.DateFont - 1 : Settings.Font;
     /// <summary>Thin numbers are only thin where they're large. Small ones would be hard to read.</summary>
     SKFontStyleWeight ClockWeight(float size) => Settings.ClockWeight switch { 0 => size < 19 ? SKFontStyleWeight.Normal : SKFontStyleWeight.Light, 2 => SKFontStyleWeight.Bold, _ => Semi };
-    SKColor ClockColour => Settings.ClockColour ? Accent : White;
     /// <summary>Everything is measured and drawn in the font of these settings.</summary>
     void Wear() => (Text.Family, Times.Way) = (Settings.Font, Settings.Hours);
     string LimitText => Limit is { } l ? $"{l.Hours:0}%" : "–";
@@ -205,9 +203,9 @@ public sealed partial class NotchView
     /// <summary>The small notch swells a little under the pointer, so it feels alive before it opens.</summary>
     bool Pointed => Pointer != null && !Open && !Calm;
 
-    double Margin => Math.Max(Math.Max(_open, _face), _glow) > 0.01 || Settings.Shape == 1 && Visible ? 28 : 0; // room for the shadow
+    double Margin => Math.Max(Math.Max(_open, _face), _glow) > 0.01 || _island > 0 && Visible ? 28 : 0; // room for the shadow
     /// <summary>How much of the screen it needs right now, centred on the top edge.</summary>
-    public (double Width, double Height) Extent => (_w.X + 2 * (Flare + Math.Max(Margin, BubbleRoom)) + 2, Math.Max(0, _h.X) + Margin + 2 + Lift);
+    public (double Width, double Height) Extent => (_w.X + Stretch + 2 * (Flare + Math.Max(Margin, BubbleRoom)) + 2, Math.Max(0, _h.X) + Margin + 2 + Lift);
     /// <summary>The size it is heading for, for telling whether the pointer has left it.</summary>
     public (double Width, double Height) Goal => (Target.W, Target.H + Lift);
     public bool Visible => _h.X > 0.3;
@@ -218,7 +216,7 @@ public sealed partial class NotchView
         get
         {
             var t = Target;
-            return InFace || Marking || _faceAt > _time || Ask != null && _time - _askedAt < 1 || Page == Page.Welcome && _open > 0 && _time - _welcomeAt < 2.2 || Open && _time - _cameAt[(int)Page] < 0.9 || !_w.Still(t.W) || !_h.Still(t.H) || !_r.Still(t.R) || _fading;
+            return InFace || Marking || _faceAt > _time || Ask != null && _time - _askedAt < 1 || Page == Page.Welcome && _open > 0 && _time - _welcomeAt < 2.2 || Open && _time - _cameAt[(int)Page] < 0.9 || !_w.Still(t.W) || !_h.Still(t.H) || !_r.Still(t.R) || Flowing || _fading;
         }
     }
     /// <summary>The little bars that dance along with the music.</summary>
@@ -253,6 +251,7 @@ public sealed partial class NotchView
     /// <summary>Moves everything along a little, for the next picture.</summary>
     public void Move(double dt)
     {
+        _moved += dt;
         Wear();
         (_glides, _glideAt) = (false, 0); // drawing it says so again
         if (RestMusic) _cleanUntil = _time + 2;
@@ -277,6 +276,11 @@ public sealed partial class NotchView
         _note = Fade(_note, note ? 1 : 0, dt, 14);
         _rest = Fade(_rest, face || note || Hidden || Slim && !open ? 0 : 1, dt, 13);
         _music = Fade(_music, RestMusic ? 1 : 0, dt, 12);
+        StepFlow(dt);
+        StepLook(dt);
+        StepSlots(dt);
+        StepMelt(dt);
+        _placed = true;
         StepLight(dt);
         StepBubble(dt);
         StepFew(dt);
@@ -365,7 +369,7 @@ public sealed partial class NotchView
         {
             // Too faint to see, but it lets the pointer reach the island from the very edge of the screen.
             using var catcher = new SKPaint { Color = new(0, 0, 0, 2) };
-            g.DrawRect(SKRect.Create((float)-_w.X / 2, 0, (float)_w.X, (float)Lift + 4), catcher);
+            g.DrawRect(SKRect.Create((float)-(_w.X + Stretch) / 2, 0, (float)(_w.X + Stretch), (float)Lift + 4), catcher);
         }
         g.Save();
         g.Translate(0, (float)Lift);
@@ -375,9 +379,10 @@ public sealed partial class NotchView
 
     void DrawAll(SKCanvas g)
     {
-        float w = (float)_w.X, h = (float)_h.X;
-        using var shape = Settings.Shape == 1 ? Island(w, h, (float)Math.Max(_r.X, 0)) : Shape(w, h, (float)Math.Max(_r.X, 0), (float)Flare);
-        double raised = Math.Max(Math.Max(_open, _face), Settings.Shape == 1 ? 0.55 : 0);
+        _frame++;
+        float w = (float)_w.X, h = (float)_h.X, all = w + (float)Stretch;
+        using var shape = Body(all, h, (float)Math.Max(_r.X, 0));
+        double raised = Math.Max(Math.Max(_open, _face), 0.55 * _island);
         DrawBubbles(g);
         double solid = Solid;
         g.Save();
@@ -387,13 +392,32 @@ public sealed partial class NotchView
         DrawGlow(g, shape, _drop1.Inside == Ticks.Light ? 1 - Math.Clamp(_drop1.Out.X, 0, 1) : 1);
         if (raised > 0.01)
         {
-            Shadow(g, shape, w, h, 0.42 * raised);
+            Shadow(g, shape, all, h, 0.42 * raised);
         }
         g.Restore();
-        using (var black = Ink(Look.Back(Settings.Back), solid)) g.DrawPath(shape, black);
+        using (var black = Ink(Backing, solid)) g.DrawPath(shape, black);
         g.Save();
         g.ClipPath(shape, SKClipOperation.Intersect, true);
-        Sheen(g, shape, h, Math.Max(_open, Settings.Shape == 1 ? 0.6 : 0.35));
+        Sheen(g, shape, h, Math.Max(_open, Lerp(0.35, 0.6, _island)));
+        if (_before is { } before)
+        {
+            // Added together, what is the same in both doesn't dim halfway.
+            g.SaveLayer();
+            using (var comes = Ink(White, 1 - _melt)) g.SaveLayer(comes);
+            Within(g, shape, w);
+            g.Restore();
+            using (var goes = Ink(White, _melt)) { goes.BlendMode = SKBlendMode.Plus; g.SaveLayer(goes); }
+            g.DrawPicture(before);
+            g.Restore();
+            g.Restore();
+        }
+        else Within(g, shape, w);
+        g.Restore();
+    }
+
+    /// <summary>What is in the notch, without the notch itself.</summary>
+    void Within(SKCanvas g, SKPath shape, float w)
+    {
         if (_rest > 0.01)
         {
             g.Save();
@@ -406,7 +430,6 @@ public sealed partial class NotchView
         if (_open > 0.01) Pages(g, w);
         if (_note > 0.01) Noted(g, w);
         if (_face > 0.01) Recognised(g);
-        g.Restore();
     }
 
     string TimeText
@@ -424,7 +447,7 @@ public sealed partial class NotchView
     /// <summary>As large as fits beside the date.</summary>
     float ClockSize => (float)Math.Min(54, 54 * 172 / ClockWide(HomeTime, 54));
     /// <summary>How solid the notch itself is. Open there is much more to read on it, so then half as much shines through.</summary>
-    double Solid => 1 - Math.Clamp(Settings.Through, 0, 60) / 100.0 * Lerp(1, 0.5, Math.Max(_open, _note));
+    double Solid => 1 - _through * Lerp(1, 0.5, Math.Max(_open, _note));
 
     /// <summary>What a place in the closed notch shows. Without a battery, that place has the date, or else the weather.</summary>
     Slot Shown(Slot s) => Placed(s) is var at && Clean && at is Slot.Battery or Slot.Weather || Timeless && at == Slot.Clock ? Slot.Nothing : at;
@@ -455,17 +478,17 @@ public sealed partial class NotchView
                 var text = near.Battery is { } b ? b + "%" : "";
                 float tw = Text.Width(text, 12, Semi), room = near.Battery == null ? 30 : 33 + (float)Snug(text, 12);
                 Icon(g, near.Kind, right - 14 - tw - (tw > 0 ? 12 : 8), 16, 16, White, seen);
-                Text.Draw(g, text, right - 14 - tw, 20.3f, 12, near.Battery <= 15 ? Red : White, seen, Semi);
+                Roll(g, "device", text, right - 14 - tw, 20.3f, 12, near.Battery <= 15 ? Red : White, seen, Semi, -1);
                 right -= room * (float)(_gadget * (1 - o));
             }
         }
         if (_light > 0.01) { DrawLight(g, left + 19, a * closed, _light); left += LightRoom * (float)(_light * (1 - o)); }
         if (_sense > 0.01 && _senseRight) { DrawSenseDot(g, right - 15, a * closed * Math.Clamp(_sense / DotRoom, 0, 1)); right -= (float)(_sense * (1 - o)); }
         else if (_sense > 0.01) left += DrawSenses(g, left, a * closed) * (float)(1 - o);
-        var places = new[] { Placed(Settings.Left), Placed(Settings.Middle), Placed(Settings.Right) };
+        var places = _slots;
         // Music takes the left for its cover and title, and its bars sit at the far right. A running timer takes the right from anything, unless it has the bubble.
         // What leaves is gone before what comes can be read.
-        double[] free = [Ramp(1 - m, 0.45, 1), 1, 1 - _asideShown];
+        double[] free = [Ramp(1 - m, 0.45, 1) * _slotIn[0], _slotIn[1], (1 - _asideShown) * _slotIn[2]];
         for (int i = 0; i < 3; i++) if (places[i] is Slot.Battery or Slot.Weather) free[i] *= Ramp(1 - _cleaned, 0.45, 1);
         if (Few && CanWait(places[0])) free[0] *= 1 - _waits;
         double barsShown = m * (1 - _asideShown);
@@ -483,7 +506,7 @@ public sealed partial class NotchView
             float edge = Lerp(X(Math.Max(place, 0), wide) + wide, header, place < 0 ? 1 : o), y = Lerp(16, 21, o);
             side *= Lerp(1, Clear(edge - 28 - tw), o);
             Battery(g, edge, y, 1, side);
-            Text.Draw(g, text, edge - 28 - tw, y + 4.3f, 12, White, side * Ramp(1 - bare, 0.4, 1), Semi);
+            Roll(g, "percent", text, edge - 28 - tw, y + 4.3f, 12, White, side * Ramp(1 - bare, 0.4, 1), Semi, -1);
             header -= 72;
         }
         if (_asideShown > 0.01)
@@ -509,7 +532,7 @@ public sealed partial class NotchView
                 var text = $"{now.Degrees:0}°";
                 float x = X(i, Text.Width(text, 12.5f, Semi) + 21);
                 Icon(g, now.Icon, x + 8, 16, 17, White, seen);
-                Text.Draw(g, text, x + 21, 20.5f, 12.5f, White, seen, Semi);
+                Roll(g, "degrees", text, x + 21, 20.5f, 12.5f, White, seen, Semi, -1);
             }
             else if (places[i] == Slot.Meeting && Soon is { } next)
             {
@@ -523,7 +546,7 @@ public sealed partial class NotchView
                 var text = LimitText;
                 float x = X(i, Text.Width(text, 12, Semi) + 20);
                 Ring(g, x + 7, 16, 5.6f, 2.4f, (Limit?.Hours ?? 0) / 100, seen);
-                Text.Draw(g, text, x + 20, 20.3f, 12, White, seen * (Limit == null ? 0.5 : 1), Semi);
+                Roll(g, "limit", text, x + 20, 20.3f, 12, White, seen * (Limit == null ? 0.5 : 1), Semi, -1);
             }
         }
 
@@ -540,7 +563,9 @@ public sealed partial class NotchView
             // A smaller one, with seconds, keeps to the middle of the two lines beside it.
             float baseline = Lerp(20.6, Lerp(25.6, 98.5 - (54 - large) * 0.36, _big), o);
             double shown = a * Lerp(place < 0 ? 0 : (aside ? 1 : free[place]) * Ramp(1 - _timeless, 0.45, 1), 1, o) * Lerp(1, Lerp(Clear(header - tw), 1, _big), o);
-            Text.Draw(g, TimeText, x, baseline, size, ClockColour, shown, weight, family: ClockFont);
+            // One that has seconds changes all the time, so that one just ticks.
+            if (Settings.Seconds == 2) Text.Draw(g, TimeText, x, baseline, size, ClockColour, shown, weight, family: ClockFont);
+            else Roll(g, "clock", TimeText, x, baseline, size, ClockColour, shown, weight, ClockFont);
             if (HomeTime.Length > TimeText.Length) Text.Draw(g, HomeTime[TimeText.Length..], x + tw, baseline, size, ClockColour, shown * _big * Ramp(o, 0.35, 0.9), weight, family: ClockFont);
         }
 
@@ -605,15 +630,16 @@ public sealed partial class NotchView
         var body = SKRect.Create(-24.5f, -5.5f, 21.5f, 11);
         using (var edge = Line(White, alpha * 0.5, 1)) g.DrawRoundRect(body, 3.4f, 3.4f, edge);
         using (var nub = Ink(White, alpha * 0.5)) g.DrawRoundRect(SKRect.Create(-1.9f, -2, 1.6f, 4), 0.8f, 0.8f, nub);
-        bool low = p <= 20 && !Power.PluggedIn;
-        using (var fill = Ink(low ? Red : White, alpha))
+        double low = Seen("low", p <= 20 && !Power.PluggedIn, 8), charging = Seen("charging", Power.PluggedIn, 10);
+        using (var fill = Ink(Mix(White, Red, low), alpha))
             g.DrawRoundRect(SKRect.Create(body.Left + 1.8f, body.Top + 1.8f, Math.Max(2, (body.Width - 3.6f) * Math.Min(p, 100) / 100f), body.Height - 3.6f), 1.9f, 1.9f, fill);
-        if (Power.PluggedIn)
+        if (charging > 0.01)
         {
             using var bolt = SKPath.ParseSvgPathData("M1.2 -5.6 L-3.4 0.9 L-0.5 0.9 L-1.2 5.6 L3.4 -0.9 L0.5 -0.9 Z")!;
             g.Translate(body.MidX, 0);
-            using (var halo = Line(SKColors.Black, alpha, 2.2)) g.DrawPath(bolt, halo);
-            using (var ink = Ink(White, alpha)) g.DrawPath(bolt, ink);
+            g.Scale(Lerp(0.4, 1, charging));
+            using (var halo = Line(SKColors.Black, alpha * charging, 2.2)) g.DrawPath(bolt, halo);
+            using (var ink = Ink(White, alpha * charging)) g.DrawPath(bolt, ink);
         }
         g.Restore();
     }

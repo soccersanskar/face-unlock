@@ -35,7 +35,7 @@ sealed partial class Shell(Settings settings)
     nint _hwnd, _dc, _bitmap, _arrow, _hand, _monitor;
     SKSurface? _surface;
     int _bw, _bh;
-    double _scale = 1;
+    double _scale = 1, _scaleTo = 1;
     Rc _screen;
     bool _quit, _dirty = true, _locked, _inside, _menu, _hotkey, _topmost;
     double _overSince = -1, _outSince = -1, _holdUntil, _pollAt, _soundAt, _loadAt;
@@ -64,6 +64,7 @@ sealed partial class Shell(Settings settings)
         if (_hwnd == 0) throw new Win32Exception();
         _dc = CreateCompatibleDC(0);
         _view.Calm = SystemParametersInfoW(0x1042, 0, out int animate, 0) && animate == 0;
+        _view.Dark = IsDark();
         Place(true);
         ReadPower();
         _view.Clock = DateTime.Now;
@@ -109,7 +110,7 @@ sealed partial class Shell(Settings settings)
         Tray.DarkMenus();
         Keys();
         if (settings.SetUp < NotchView.SetupVersion) Open(Page.Welcome); else if (show) Open(Page.Home, 3);
-        try { Loop(); } finally { FinishRecording(); Chime.GiveBack(); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
+        try { Loop(); Chime.GiveBack(); Rise(); } finally { FinishRecording(); Chime.GiveBack(); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
     }
 
     /// <summary>After an update it says so once, when the desktop has settled.</summary>
@@ -160,6 +161,20 @@ sealed partial class Shell(Settings settings)
 
     readonly Pace _pace = new();
 
+    /// <summary>Goes up out of sight before it closes.</summary>
+    void Rise()
+    {
+        _view.Rising = true;
+        double begun = Now, last = begun;
+        while (_view.Visible && !_view.Calm && !_locked && Now - begun < 0.35)
+        {
+            double now = Now;
+            Frame(Math.Clamp(now - last, 0.001, 0.05));
+            last = now;
+            InStep(now, 0);
+        }
+    }
+
     /// <summary>Waits until the screen has shown the frame that began then, and at least this many seconds.</summary>
     void InStep(double since, double least)
     {
@@ -183,25 +198,36 @@ sealed partial class Shell(Settings settings)
         _dirty = false;
         _view.Clock = DateTime.Now;
         if (_beating) _beat.Read(_levels);
+        _view.Travel = (Side(1) - Side(-1)) / _scaleTo;
         _view.Move(dt);
+        // Out of sight, it can change screens.
+        if (_view.Rising && !_view.Visible && !_quit) { _view.Rising = false; Place(true); }
         bool on = _view.Visible;
+        if (_scale != _scaleTo)
+        {
+            // Another size grows into it.
+            _scale = _view.Calm || !on || Math.Abs(_scale - _scaleTo) < 0.0015 ? _scaleTo : _scaleTo + (_scale - _scaleTo) * Math.Exp(-14 * dt);
+            _dirty = true;
+        }
         double s = _scale;
         var (w, h) = _view.Extent;
-        int half = (int)Math.Ceiling(w * s / 2), pw = half * 2, ph = Math.Max(1, (int)Math.Ceiling(h * s));
+        int half = (int)Math.Ceiling(w * s / 2) + (_view.Flowing ? 1 : 0), pw = half * 2, ph = Math.Max(1, (int)Math.Ceiling(h * s));
         if (!on) { if (_topmost) { ShowWindow(_hwnd, 0); _topmost = false; } return; }
         Room(pw, ph);
+        // On its way it can be between two dots of the screen, and otherwise never, so that it's sharp.
+        double middle = Middle, whole = Math.Floor(middle);
         var g = _surface!.Canvas;
         g.ResetMatrix();
         g.Save();
         g.ClipRect(SKRect.Create(pw, ph));
         g.Clear(SKColors.Transparent);
-        g.Translate(half, 0);
+        g.Translate(half + (_view.Flowing ? (float)(middle - whole) : 0), 0);
         g.Scale((float)s);
         _view.Draw(g);
         g.Restore();
         g.Flush();
 
-        var at = new Pt { X = Middle - half, Y = _screen.Top };
+        var at = new Pt { X = (int)whole - half, Y = _screen.Top };
         var size = new Sz { W = pw, H = ph };
         var from = new Pt();
         var blend = new Blend { Alpha = 255, Format = 1 };
@@ -235,27 +261,29 @@ sealed partial class Shell(Settings settings)
         double scale = (GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 ? dpi / 96.0 : 1) * settings.Scale;
         // It has to fit a small screen too.
         if (r.Right > r.Left) scale = Math.Min(scale, (r.Right - r.Left) / 540.0);
-        if (!always && monitor == _monitor && scale == _scale && r.Equals(_screen)) return;
-        (_monitor, _screen, _scale, _dirty) = (monitor, r, scale, true);
+        if (monitor == _monitor) _view.Rising = false;
+        if (!always && monitor == _monitor && scale == _scaleTo && r.Equals(_screen)) return;
+        bool other = monitor != _monitor;
+        if (other && _monitor != 0 && _view.Visible && !_view.Calm && !_locked) { _view.Rising = _dirty = true; return; }
+        (_monitor, _screen, _scaleTo, _dirty) = (monitor, r, scale, true);
+        if (other || !_view.Visible || _view.Calm) _scale = scale;
     }
 
     /// <summary>Where its middle is on the screen. At a side there is just room for the open notch.</summary>
-    int Middle => settings.Place switch
-    {
-        1 => _screen.Left + (int)Math.Ceiling((NotchView.OpenWidth / 2 + 38) * _scale),
-        2 => _screen.Right - (int)Math.Ceiling((NotchView.OpenWidth / 2 + 38) * _scale),
-        _ => (_screen.Left + _screen.Right) / 2
-    };
+    double Middle => Side(-1) + (Side(1) - Side(-1)) * _view.At;
+    double Side(int which) => (which < 0 ? _screen.Left : _screen.Right) - which * Math.Ceiling((NotchView.OpenWidth / 2 + 38) * _scale);
     (double X, double Y) InView(Pt p) => ((p.X - Middle) / _scale, (p.Y - _screen.Top) / _scale - _view.Lift);
 
     // ---- twice a second ----
 
-    int _tone = -1;
+    int _tone = -1, _toneVolume;
+    void Tones() => Chime.Take(_tone = settings.Tone, _toneVolume = settings.ToneVolume);
+
     void Poll()
     {
         if (_locked) return;
-        // Also after another profile came on.
-        if (_tone != settings.Tone) Chime.Take(_tone = settings.Tone);
+        // Also after another profile came on. A slider that is still held isn't set yet.
+        if ((_tone, _toneVolume) != (settings.Tone, settings.ToneVolume) && _down.What != Do.Slide) Tones();
         if (!_view.Open) Place();
         var before = (_view.Hidden, _view.Slim, _view.Clock.Minute, _view.Power);
         nint front = GetForegroundWindow();
@@ -888,6 +916,7 @@ sealed partial class Shell(Settings settings)
                 case 0x7E: case 0x2E0: Place(true); return 0;
                 case 0x1A:
                     _view.Calm = SystemParametersInfoW(0x1042, 0, out int animate, 0) && animate == 0;
+                    if (_view.Dark != (_view.Dark = IsDark())) _dirty = true;
                     return 0;
                 case 0x218: _pollAt = 0; return 1;
                 case ShowMessage: Open(Page.Home, 3); return 0;
@@ -952,6 +981,7 @@ sealed partial class Shell(Settings settings)
         if (!_view.Open && _view.Alert is { } alert)
         {
             bool second = _view.OnSecond;
+            _view.HitAlert();
             _view.DropAlert();
             _dirty = true;
             if (second) return;
@@ -1073,7 +1103,7 @@ sealed partial class Shell(Settings settings)
             case Do.Mute: _sound.Mute(!_view.Volume.Muted); break;
             case Do.Screenshot: Close(); Start("ms-screenclip:"); break;
             case Do.Lock: Close(); LockWorkStation(); break;
-            case Do.Dark: Did(SwitchDark() ? "Dark mode is on" : "Dark mode is off"); break;
+            case Do.Dark: Did((_view.Dark = SwitchDark()) ? "Dark mode is on" : "Light mode is on"); break;
             case Do.WindowsSettings: Close(); Start("ms-settings:"); break;
             case Do.Welcome:
                 StopTyping();
@@ -1106,6 +1136,7 @@ sealed partial class Shell(Settings settings)
     void Slid(int row)
     {
         _view.SlideEnd();
+        if (settings.ToneVolume != _toneVolume) { Tones(); Chime.Try(settings.Tone); }
         settings.Save();
         Place(true);
         Did("Saved", row);
@@ -1115,14 +1146,17 @@ sealed partial class Shell(Settings settings)
     {
         _view.SetupTrouble = "";
         bool fine = true, alerts = settings.Alerts, claude = settings.ClaudeCode, limits = settings.ClaudeLimits, degrees = settings.Fahrenheit;
-        int tone = settings.Tone;
+        int tone = settings.Tone, place = settings.Place;
+        if (Settings.Rows[row] is { Group: "Fonts", Swatches: null } or { Label: "Temperature" } && Settings.Rows[row].Get(settings) != value) _view.Melt();
         Settings.Rows[row].Set(settings, value);
         if (settings.ClaudeCode != claude) { settings.ClaudeAsked = true; Link(settings.ClaudeCode); }
         if (settings.ClaudeLimits != limits)
         {
             if (ClaudeLimits(settings.ClaudeLimits) is { } problem) { Trouble(problem); fine = false; }
         }
-        if (settings.Tone != tone) { Chime.Take(_tone = settings.Tone); Chime.Try(settings.Tone); }
+        if (settings.Tone != tone) { Tones(); Chime.Try(settings.Tone); }
+        // It flows away from under the pointer, and stays open so that another place can be tried.
+        if (settings.Place != place) _holdUntil = Now + 2.5;
         if (settings.Alerts != alerts) AskForAlerts();
         if (settings.Tray) _tray.Show(); else _tray.Hide();
         if (settings.Lyrics && _view.Sung == null) ReadLyrics();
@@ -1193,6 +1227,13 @@ sealed partial class Shell(Settings settings)
     {
         try { Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose(); }
         catch (Win32Exception) { MessageBeep(0x30); }
+    }
+
+    /// <summary>Whether apps are dark now, however that came about.</summary>
+    static bool IsDark()
+    {
+        using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return k?.GetValue("AppsUseLightTheme") is 0;
     }
 
     static bool SwitchDark()

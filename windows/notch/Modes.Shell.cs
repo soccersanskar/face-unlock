@@ -182,6 +182,7 @@ sealed unsafe partial class Shell
     {
         if (to == settings.Active || to < 0 || to >= Profile.All.Length) return;
         bool alerts = settings.Alerts;
+        _view.Melt();
         settings.Turn(to);
         if (settings.Alerts != alerts) AskForAlerts();
         settings.Save();

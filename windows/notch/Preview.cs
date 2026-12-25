@@ -71,7 +71,7 @@ public sealed partial class NotchView
     {
         g.Save();
         g.Translate(0, tile.Top);
-        using (var shape = Shape(R - L - 40, tile.Height - 6, (float)(14 * Round), 8)) using (var back = Ink(Look.Back(Settings.Back), Solid)) g.DrawPath(shape, back);
+        using (var shape = Shape(R - L - 40, tile.Height - 6, (float)(14 * Round), 8)) using (var back = Ink(Backing, Solid)) g.DrawPath(shape, back);
         float left = L + 36, right = R - 36, size = 34 * ClockSize / 54;
         var weight = ClockWeight(size);
         var c = CultureInfo.CurrentCulture;
@@ -132,7 +132,7 @@ public sealed partial class NotchView
     void Sliding(SKCanvas g, int i, Settings.Row row, (int From, int To) slide, float cy, double seen)
     {
         int now = _draft is { } d && d.Row == i ? d.Value : row.Rainbow ? HueOf(row.Get(Settings)) : row.Get(Settings);
-        double part = Ramp(now, slide.From, slide.To), grow = Math.Max(Hover(Do.Slide, i), _press.GetValueOrDefault(new(Do.Slide, i)));
+        double part = Ramp(now, slide.From, slide.To), grow = Hover(Do.Slide, i) + 0.7 * Press(Do.Slide, i);
         double at = _switch[i] = Fade(_switch.GetValueOrDefault(i, part), part, _dt, 26);
         var bar = new SKRect(SlideFrom, cy - 2.5f, SlideTill, cy + 2.5f);
         float x = Lerp(bar.Left, bar.Right, at);
@@ -140,8 +140,10 @@ public sealed partial class NotchView
         {
             using (var all = Ink(White, seen)) { all.Shader = SKShader.CreateLinearGradient(new(bar.Left, 0), new(bar.Right, 0), Hues, SKShaderTileMode.Clamp); g.DrawRoundRect(SKRect.Inflate(bar, 0, 1), 3.5f, 3.5f, all); }
             double hover = Hover(Do.Pipette);
+            PushSmall(g, R - 15, cy, Do.Pipette);
             using (var back = Ink(White, seen * (0.12 + 0.1 * hover))) g.DrawCircle(R - 15, cy, 13, back);
             Icon(g, "drop", R - 15, cy, 15, White, seen);
+            g.Restore();
             Spot(SKRect.Create(R - 30, cy - 15, 30, 30), Do.Pipette);
         }
         else

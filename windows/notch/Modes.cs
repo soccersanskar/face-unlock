@@ -125,10 +125,7 @@ public sealed partial class NotchView
         }
         float below = ModesTop + ModeH * Profile.All.Length + 19;
         Text.Draw(g, "Each one remembers its own look, pages and pop-ups.", L + 2, below, 12, White, a * 0.5);
-        const string done = "Done";
-        float dw = Text.Width(done, 12, Semi);
-        Text.Draw(g, done, R - 2 - dw, below, 12, White, a * (0.6 + 0.4 * Hover(Do.Back)), Semi);
-        Spot(new SKRect(R - dw - 12, below - 15, R + 6, below + 10), Do.Back);
+        Quietly(g, "Done", R - 2, below, a, Do.Back);
 
         static string Cut(string s) => s.Length > 14 ? s[..13].TrimEnd() + "…" : s;
     }

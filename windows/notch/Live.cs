@@ -23,10 +23,13 @@ public sealed partial class NotchView
     Alert? _alert;
     /// <summary>The one on screen now.</summary>
     public Alert? Alert => _alert != null && InNote && !Open && !Hidden ? _alert : null;
-    public void ShowAlert(Alert a, double seconds = 5) { if (Kept) return; Note(a.Title, false, seconds); _alert = a; }
+    public void ShowAlert(Alert a, double seconds = 5) { if (Kept) return; Note(a.Title, false, seconds); _alert = a; _alertHit = 0; }
     /// <summary>It stays for as long as the pointer rests on it.</summary>
     public void KeepAlert() { if (Alert != null) _noteFor = Math.Max(_noteFor, _time - _noteAt + 1.2); }
     public void DropAlert() => _noteFor = 0;
+    /// <summary>Lets the button that was clicked give way before the pop-up leaves.</summary>
+    public void HitAlert() => _alertHit = OnSecond ? 2 : 1;
+    int _alertHit;
     const float AlertW = 348, AlertH = 60, ButtonRoom = 66;
     static float AlertWide(Alert a) => a.Second != "" ? 392 : AlertW;
     static float ButtonsRoom(Alert a) => a.Button == "" ? 0 : a.Second == "" ? ButtonRoom : ButtonRoom + 60;
@@ -66,12 +69,18 @@ public sealed partial class NotchView
         if (body != "") Text.Draw(g, body.Replace('\n', ' '), x, 44, 12.5f, White, seen * 0.65, room: room);
         if (a.Button == "") return;
         var at = SKRect.Create(w / 2 - 72, 16, 58, 28);
-        using (var back = Ink(White, seen * (Pointer != null && !OnSecond ? 0.86 : 1))) g.DrawRoundRect(at, 14, 14, back);
+        double over = Seen("alert over", Alert != null && Pointer != null && !OnSecond, 18), other = Seen("alert other", OnSecond, 18), hit = Seen("alert hit", _alertHit == 1, 30), hit2 = Seen("alert hit 2", _alertHit == 2, 30);
+        void Squeeze(double hover, double held) { g.Save(); float s = Calm ? 1 : Lerp(1, 1.03, hover) * Lerp(1, 0.9, held); g.Scale(s, s, at.MidX, at.MidY); }
+        Squeeze(over, hit);
+        using (var back = Ink(White, seen * (1 - 0.14 * over))) g.DrawRoundRect(at, 14, 14, back);
         Text.Draw(g, a.Button, at.MidX - Text.Width(a.Button, 13, Semi) / 2, at.MidY + 4.6f, 13, SKColors.Black, seen, Semi);
+        g.Restore();
         if (a.Second == "") return;
         at.Offset(-62, 0);
-        using (var back = Ink(White, seen * (OnSecond ? 0.24 : 0.14))) g.DrawRoundRect(at, 14, 14, back);
+        Squeeze(other, hit2);
+        using (var back = Ink(White, seen * (0.14 + 0.1 * other))) g.DrawRoundRect(at, 14, 14, back);
         Text.Draw(g, a.Second, at.MidX - Text.Width(a.Second, 13, Semi) / 2, at.MidY + 4.6f, 13, White, seen, Semi);
+        g.Restore();
     }
 
     // ---- the light of Claude ----
@@ -152,17 +161,18 @@ public sealed partial class NotchView
     /// <summary>One click mutes the microphone while something listens. It sits beside the tabs.</summary>
     void MicButton(SKCanvas g, double a)
     {
-        if (!MicThere || a < 0.01) return;
+        a *= Seen("mic there", MicThere);
+        if (a < 0.01) return;
         var me = new Hot(Do.MuteMic);
         const float y = 21;
-        float x = (float)(MicX + PushedTo(MicX)), own = (float)Spread(me);
+        float x = (float)(Ease("mic at", MicX, 14) + PushedTo(MicX)), own = (float)Spread(me);
         double hover = Hover(Do.MuteMic);
         Push(g, SKRect.Create(x - 13, y - 13, 26, 26), Do.MuteMic);
-        using (var back = Ink(MicMuted ? White : Red, a * (MicMuted ? 0.14 + 0.1 * hover : 1 - 0.15 * hover))) g.DrawRoundRect(SKRect.Create(x - 12, y - 12, 24 + own, 24), 12, 12, back);
+        using (var back = Ink(Mix(Red, White, _micOff), a * Lerp(1 - 0.15 * hover, 0.14 + 0.1 * hover, _micOff))) g.DrawRoundRect(SKRect.Create(x - 12, y - 12, 24 + own, 24), 12, 12, back);
         DrawName(g, me, x - 1, a);
         Turn(g, "mic", MicMuted ? "micoff" : "mic", a, SKRect.Create(x - 15, y - 15, 30, 30), (icon, s) => Icon(g, icon, x, y, 15, White, s));
         g.Restore();
-        Spot(SKRect.Create(x - 13, y - 17, 26 + own, 34), Do.MuteMic);
+        if (MicThere) Spot(SKRect.Create(x - 13, y - 17, 26 + own, 34), Do.MuteMic);
     }
 
     // ---- progress ----
@@ -185,7 +195,7 @@ public sealed partial class NotchView
         if (alpha * _progress < 0.01) return;
         using var measure = new SKPathMeasure(shape, false);
         // The notch's own outline ends with the line along the top of the screen, which nobody sees.
-        float all = measure.Length - (Settings.Shape == 1 ? 0 : (float)(_w.X + 2 * Flare));
+        float all = measure.Length - (_island >= 0.35 ? 0 : (float)(_w.X + Stretch + 2 * Flare * (1 - _island / 0.35)));
         if (all < 10) return;
         using var ink = Line(Timer.Paused ? White : Accent, alpha * _progress * (Timer.Paused ? 0.45 : 0.95), 4.4); // half of it is cut off
         using var part = new SKPath();
@@ -207,6 +217,7 @@ public sealed partial class NotchView
 
     void MeetingCard(SKCanvas g, Meeting m, float y, double a)
     {
+        a *= Come("meeting " + Page, m.Title);
         var at = SKRect.Create(L, y, R - L, 36);
         Tile(g, at, 12, a, 0.1);
         Icon(g, "calendar", L + 18, at.MidY, 17, Accent, a);
