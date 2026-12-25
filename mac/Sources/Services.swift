@@ -329,25 +329,22 @@ final class Countdown: ObservableObject {
     /// What's left while it stands still.
     @Published private(set) var held: Double?
     @Published private(set) var total = 0.0
-    /// It's the break after a timer.
-    @Published private(set) var rest = false
-    var onDone: ((Bool) -> Void)?
+    var onDone: (() -> Void)?
     private var alarm: Timer?
 
     var active: Bool { ends != nil || held != nil }
     func left(_ now: Date = Date()) -> Double { max(0, held ?? ends?.timeIntervalSince(now) ?? 0) }
-    func start(_ s: Double, rest: Bool = false) { total = s; held = nil; self.rest = rest; run(s) }
+    func start(_ s: Double) { total = s; held = nil; run(s) }
     func add(_ s: Double) { let n = left() + s; total = max(total, n); if held != nil { held = n } else { run(n) } }
     func toggle() { if let h = held { held = nil; run(h) } else if ends != nil { held = left(); ends = nil; alarm?.invalidate() } }
-    func stop() { ends = nil; held = nil; total = 0; rest = false; alarm?.invalidate() }
+    func stop() { ends = nil; held = nil; total = 0; alarm?.invalidate() }
     private func run(_ s: Double) {
         ends = Date().addingTimeInterval(s)
         alarm?.invalidate()
         let t = Timer(fire: ends!, interval: 0, repeats: false) { [weak self] _ in
-            let rest = self?.rest == true
             self?.stop()
             Chime.ring()
-            self?.onDone?(rest)
+            self?.onDone?()
         }
         RunLoop.main.add(t, forMode: .common)
         alarm = t

@@ -103,7 +103,7 @@ final class Unlocker {
         watching = true; cancel += 1
         look = .looking
         let turn = cancel, faces = Vault.shared.faces, careful = Prefs.careful, opened = Camera.now
-        var scan: Scanner?, lastNear = Camera.now, quietUntil = 0.0, shown = false, first = true, kept = false, fakeAt = -1000.0
+        var scan: Scanner?, lastNear = Camera.now, quietUntil = 0.0, shown = false, told = false, first = true, kept = false, fakeAt = -1000.0
         // On the camera's queue from here on.
         camera.start(failed: { [weak self] m in
             guard let self, self.cancel == turn else { return }
@@ -128,6 +128,15 @@ final class Unlocker {
                 shown = o.face != nil
                 let now: Look = shown ? .checking : .looking
                 DispatchQueue.main.async { if self?.cancel == turn, self?.watching == true { self?.look = now } }
+            }
+            // Said once for each visit, and it isn't a failed try.
+            if s.tooNear, !told {
+                told = true
+                DispatchQueue.main.async {
+                    guard let self, self.cancel == turn, self.watching else { return }
+                    self.look = .no("Move back a little")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if self.cancel == turn, case .no = self.look { self.look = .checking } }
+                }
             }
             switch s.state {
             case .running: break

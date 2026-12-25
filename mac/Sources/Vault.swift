@@ -193,7 +193,7 @@ final class Vault {
 
 enum Prefs {
     private static let d = UserDefaults.standard
-    static func start() { d.register(defaults: ["face": true, "loud": 100, "closed": 0, "copies": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true,
+    static func start() { d.register(defaults: ["face": true, "loud": 100, "closed": 0, "copies": true, "discord": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true,
                                                  "quickAsk": true, "pasteOnClick": true, "hideFull": true, "menuIcon": true, "openKeys": true, "copyKeys": true, "wordKeys": true, "tapeKeys": true, "colorKeys": true, "askKeys": true, "followApps": true])
         #if NOTCHONLY && !NOAI
         ai = startsWithAI(d.object(forKey: "ai") as? Bool, connected: claude || codex, away: claudeAway)
@@ -210,6 +210,8 @@ enum Prefs {
     static var visitors: Bool { get { d.bool(forKey: "visitors") } set { d.set(newValue, forKey: "visitors") } }
     static var tapeSound: Bool { get { d.bool(forKey: "tapeSound") } set { d.set(newValue, forKey: "tapeSound") } }
     static var copies: Bool { get { d.bool(forKey: "copies") } set { d.set(newValue, forKey: "copies") } }
+    /// Its row in the controls, while it runs.
+    static var discord: Bool { get { d.bool(forKey: "discord") } set { d.set(newValue, forKey: "discord") } }
     static var haptics: Bool { get { d.bool(forKey: "haptics") } set { d.set(newValue, forKey: "haptics") } }
     static var claude: Bool { get { d.bool(forKey: "claude") } set { d.set(newValue, forKey: "claude") } }
     static var claudeLimits: Bool { get { d.bool(forKey: "claudeLimits") } set { d.set(newValue, forKey: "claudeLimits") } }
@@ -245,8 +247,6 @@ enum Prefs {
     static var askKeys: Bool { get { d.bool(forKey: "askKeys") } set { d.set(newValue, forKey: "askKeys") } }
     static var pageKeys: Bool { get { d.bool(forKey: "pageKeys") } set { d.set(newValue, forKey: "pageKeys") } }
     static var micKeys: Bool { get { d.bool(forKey: "micKeys") } set { d.set(newValue, forKey: "micKeys") } }
-    /// The profiles follow the app in use.
-    static var followApps: Bool { get { d.bool(forKey: "followApps") } set { d.set(newValue, forKey: "followApps") } }
     /// The version that ran last, and the one that was there before the last update.
     static var known: String? { get { d.string(forKey: "known") } set { d.set(newValue, forKey: "known") } }
     static var since: String { get { d.string(forKey: "since") ?? "1.5" } set { d.set(newValue, forKey: "since") } }

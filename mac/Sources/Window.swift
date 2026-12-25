@@ -147,7 +147,7 @@ final class Setup: ObservableObject {
             scan = s
             s.feed(o)
             if s.state == .running {
-                let h = o.face == nil ? o.dark ? "It's too dark to see you" : "Move your face into view" : o.small ? "Move a little closer" : ""
+                let h = o.face == nil ? o.dark ? "It's too dark to see you" : "Move your face into view" : o.small ? "Move a little closer" : o.close ? "Move back a little" : ""
                 DispatchQueue.main.async {
                     guard let self, self.turnNumber == me else { return }
                     self.wrong = false; self.scene.checking = true; self.tell("Look at the camera", h)
@@ -235,8 +235,9 @@ final class Setup: ObservableObject {
         if let i = l.firstIndex(where: { $0.id == f.id }) { l[i].name = n; try? Vault.shared.setFaces(l); faces = l; say("Name saved", false) }
     }
     func deleteAll() {
+        if Edition.notch { Sender.shared.stop(); Wallpaper.shared.putBack() }
         // The calendar is kept with the same key, so it has to go too.
-        Agenda.shared.forget()
+        Agenda.shared.forget(); DiscordCall.shared.forget()
         if !Edition.face { Vault.shared.deleteAll(); AskState.shared.removeKey(); say("API key deleted", false); objectWillChange.send(); return }
         Vault.shared.deleteAll(); Visitors.shared.deleteAll(); AskState.shared.removeKey(); faces = []; Prefs.setUp = false; Prefs.fails = 0; scene.photo = nil; go(.welcome); changed()
     }

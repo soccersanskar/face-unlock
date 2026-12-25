@@ -103,7 +103,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         func clear(_ f: Face) -> Frame { let k = kept ?? frame.cleared(for: f); kept = k; return k }
         return Observation(time: time, face: face, embed: { face.flatMap { try? engine.embed(frame, $0, cleared: clear($0)) } ?? [] },
                            live: { face.flatMap { try? engine.live(frame, $0, cleared: clear($0)) } ?? -6 },
-                           dark: frame.brightness(step: 16) < 35, small: face != nil && share < 0.13, far: face != nil && share < 0.09, place: face.map { f in
+                           dark: frame.brightness(step: 16) < 35, small: face != nil && share < 0.13, far: face != nil && share < 0.09, close: face.map { min(Double(frame.width) / Double($0.box.width), Double(frame.height) / Double($0.box.height)) < Scanner.tooClose } ?? false, place: face.map { f in
                                let w = CGFloat(frame.width), h = CGFloat(frame.height)
                                return CGRect(x: 1 - f.box.maxX / w, y: f.box.minY / h, width: f.box.width / w, height: f.box.height / h)
                            })

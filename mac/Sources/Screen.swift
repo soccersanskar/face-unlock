@@ -209,7 +209,7 @@ final class Tools {
         }
     }
     /// The pages that Control, Option and a number open.
-    static let numbered: [Page] = [.home, .controls, .search, .copies, .shelf, .timer, .calendar, .note, .weather]
+    static let numbered: [Page] = [.home, .controls, .search, .tray, .timer, .calendar, .weather, .desktop, .claude]
     private static var wanted: [(Int, Int)] {
         var l: [(Int, Int)] = []
         if Prefs.tapeKeys { l.append((1, kVK_ANSI_R)) }

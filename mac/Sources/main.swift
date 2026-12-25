@@ -59,7 +59,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             withAnimation(.open) { s.objectWillChange.send() }
             self.notch.tools.letters(); self.fillMenu()
         }
-        if Edition.notch { notch.tools.shortcuts(); notch.state.modes.start(); notch.state.mixer.start() }
+        if Edition.notch { notch.tools.shortcuts(); notch.state.mixer.start(); DeskKeeper.shared.start(notch.state.music); Wallpaper.shared.start() }
         Visitors.shared.tidy()
         if !Prefs.setUp || CommandLine.arguments.contains("--again") { open() } else if Edition.notch, !Prefs.toured { showAround() }
     }
@@ -155,11 +155,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             let s = notch.state
             add("Open the notch", #selector(openNotch), Prefs.openKeys ? "n" : "")
             if s.tabs.contains(.search) { add(Edition.ai && Prefs.quickAsk ? "Search or ask Claude" : "Search", #selector(search), Prefs.openKeys ? "k" : "") }
-            if s.tabs.contains(.copies) { add("Copies", #selector(copies), Prefs.copyKeys ? "v" : "") }
+            if s.has(.copies) { add("What I copied", #selector(copies), Prefs.copyKeys ? "v" : "") }
             add(s.hidden ? "Bring the notch back" : "Tuck the notch away", #selector(hideNotch), Prefs.openKeys ? "h" : ""); m.addItem(.separator())
             add("Copy text from the screen", #selector(grab), Prefs.wordKeys ? "t" : ""); add("Pick a color", #selector(pick), Prefs.colorKeys ? "c" : "")
             add(s.taping ? "Stop recording" : "Record the screen", #selector(record), Prefs.tapeKeys ? "r" : "")
-            more("Profile", Profile.all.map { $0.1 }, Modes.shared.active, #selector(profile(_:))); m.addItem(.separator())
+            add("Desktop", #selector(desktop)); m.addItem(.separator())
             add("Settings", #selector(settings))
         }
         if Edition.face { add("Face unlock\u{2026}", #selector(open)); add("Lock Mac", #selector(lock)) } else { add("Open FaceNotch\u{2026}", #selector(open)) }
@@ -172,7 +172,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         add(Updates.shared.found.map { "Update to \($0.version)" } ?? "Look for updates", #selector(update), off: Updates.shared.part != nil); m.addItem(.separator())
         add("Restart", #selector(again)); add("Quit", #selector(quit))
     }
-    @objc private func profile(_ i: NSMenuItem) { withAnimation(.small) { Modes.shared.choose(i.tag) } }
+    @objc private func desktop() { notch.toggle(.desktop) }
     @objc private func screen(_ i: NSMenuItem) { Prefs.screen = i.tag; changed() }
     @objc private func place(_ i: NSMenuItem) { Modes.shared.style.spot = i.tag; changed() }
     @objc private func again() { App.restart(with: "--quiet") }

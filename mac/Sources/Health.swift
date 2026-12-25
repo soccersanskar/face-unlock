@@ -225,24 +225,23 @@ struct HealthRow: View {
     @ObservedObject var monitor: Monitor
     var body: some View {
         let h = monitor.health
-        HStack(spacing: 8) {
-            meter("CPU", h.cpu, "How busy the processor is")
-            meter("GPU", h.gpu, "How busy the graphics are")
-            meter("Memory", h.memory, "How much memory is in use")
-            meter("SSD", h.disk, h.free > 0 ? ByteCountFormatter.string(fromByteCount: h.free, countStyle: .file) + " free" : "How full the drive is")
+        VStack(spacing: 8) {
+            HStack(spacing: 8) { meter("cpu", "Processor", h.cpu, "How busy the processor is"); meter("memorychip", "Memory", h.memory, "How much memory is in use") }
+            HStack(spacing: 8) { meter("square.stack.3d.up", "Graphics", h.gpu, "How busy the graphics are"); meter("internaldrive", h.free > 0 ? ByteCountFormatter.string(fromByteCount: h.free, countStyle: .file) + " free" : "Drive", h.disk, "How full the drive is") }
         }
     }
-    private func meter(_ t: String, _ v: Int?, _ help: String) -> some View {
+    private func meter(_ s: String, _ t: String, _ v: Int?, _ help: String) -> some View {
         Tile {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 4) {
-                    Text(t).foregroundStyle(Color.dim)
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 7) {
+                    Image(systemName: s).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.dim).frame(width: 18)
+                    Text(t).font(Letters.face(12.5, .semibold))
                     Spacer(minLength: 0)
-                    Text(v.map { "\($0)%" } ?? "–").monospacedDigit().rolls(v)
-                }.font(Letters.face(11.5, .semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(v.map { "\($0)%" } ?? "–").font(Letters.face(15, .semibold)).monospacedDigit().rolls(v)
+                }.lineLimit(1).minimumScaleFactor(0.75)
                 Line(part: Double(v ?? 0) / 100, hot: (v ?? 0) >= 90)
             }
-        }.frame(height: 42).help(help)
+        }.frame(height: 62).help(help)
     }
     private struct Line: View {
         var part: Double, hot: Bool
@@ -251,7 +250,7 @@ struct HealthRow: View {
             GeometryReader { g in
                 ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.16)); Capsule().fill(hot ? Color.orange : style.tint).frame(width: part <= 0 ? 0 : max(4, g.size.width * min(1, part))) }
                     .animation(.open, value: part)
-            }.frame(height: 4)
+            }.frame(height: 6)
         }
     }
 }

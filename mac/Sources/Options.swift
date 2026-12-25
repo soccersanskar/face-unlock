@@ -67,6 +67,7 @@ struct SettingsPage: View {
     private var real: Bool { state.place.real }
 
     @ViewBuilder private var look: some View {
+        row("Desktop", "clock and wallpaper") { pill("Open") { withAnimation(.open) { state.page = .desktop } } }
         // The notch would run away from under the pointer, so its size changes when the slider is let go.
         slider("Size", 75...150, \.size, live: false)
         swatches("Color", Style.colours + [mine], style(\.accent))
@@ -141,6 +142,7 @@ struct SettingsPage: View {
         toggle("Search for apps and files", style(\.search))
         toggle("Weather on the home page", style(\.homeWeather))
         toggle("Weather page", style(\.weather))
+        toggle("Desktop page", style(\.desktop))
         row("Weather for") {
             TextField("", text: $town, prompt: Text(weather.spot?.name ?? "Your town").foregroundColor(.white.opacity(weather.spot == nil ? 0.35 : 0.9))).textFieldStyle(.plain).multilineTextAlignment(.trailing).frame(maxWidth: 190).onSubmit(setTown)
             if weather.busy { ProgressView().controlSize(.small) }
@@ -151,15 +153,15 @@ struct SettingsPage: View {
         choice("Temperature", ["°C", "°F"], Binding(get: { weather.fahrenheit ? 1 : 0 }, set: { weather.fahrenheit = $0 == 1 }))
         toggle("Calendars of this Mac", Binding(get: { Prefs.macCalendar }, set: { on in state.stay(30); agenda.useMac(on) { wrong in withAnimation(.small) { turn += 1 }; if let wrong { state.did(wrong, bad: true) } } }))
         toggle("Calendar", style(\.calendar))
-        toggle("Copy bar", style(\.copies))
+        toggle("Discord in the controls while it runs", kept({ Prefs.discord }, { Prefs.discord = $0; DiscordCall.shared.look() }))
+        toggle("Tray: what I copied", style(\.copies))
         toggle("Remember what I copy", kept({ Prefs.copies }, { Prefs.copies = $0 }))
-        toggle("Copy bar pastes when you click", Typist.allowed ? nil : "needs Accessibility", kept({ Prefs.pasteOnClick }, { Prefs.pasteOnClick = $0; if $0, !Typist.allowed { Typist.ask() } }))
-        toggle("File shelf", style(\.shelf))
+        toggle("Clicking a copy pastes it", Typist.allowed ? nil : "needs Accessibility", kept({ Prefs.pasteOnClick }, { Prefs.pasteOnClick = $0; if $0, !Typist.allowed { Typist.ask() } }))
+        toggle("Tray: files", style(\.shelf))
         toggle("Zip, shrink or convert what you drop", style(\.dropTools))
         toggle("Timer, stopwatch and reminders", style(\.timer))
-        toggle("5 minute break after the timer", style(\.breaks))
         toggle("Focus: no pop-ups while it runs", style(\.focus))
-        toggle("Note", style(\.note))
+        toggle("Tray: note", style(\.note))
     }
     private func setTown() { weather.choose(town, then: told) }
     private func told(_ wrong: String?) { if let wrong { state.did(wrong, bad: true) } else { town = ""; state.did("Weather for \(weather.spot?.name ?? "")", says: true) } }
@@ -236,7 +238,7 @@ struct SettingsPage: View {
         toggle("Hide in full screen", kept({ Prefs.hideFull }, { Prefs.hideFull = $0 }))
         toggle("Tap on the trackpad when it opens", kept({ Prefs.haptics }, { Prefs.haptics = $0 }))
         keys("N opens, H hides, K searches", "openKeys")
-        keys("V opens the copy bar", "copyKeys")
+        keys("V opens what I copied", "copyKeys")
         keys("1 to 9 open a page", "pageKeys")
         keys("M mutes the microphone", "micKeys")
         keys("T copies text off the screen", "wordKeys")
@@ -245,7 +247,6 @@ struct SettingsPage: View {
         if Edition.ai { keys("A asks Claude", "askKeys") }
         toggle("Recordings have the Mac's sound", kept({ Prefs.tapeSound }, { Prefs.tapeSound = $0 }))
         choice("Picked colors are copied as", Tools.ways, kept({ Prefs.colorAs }, { Prefs.colorAs = $0 }))
-        toggle("Profiles follow the app in use", kept({ Prefs.followApps }, { Prefs.followApps = $0 }))
         row(Edition.face ? "Face unlock and password" : "The app's window") { pill("Open") { state.openSettings() } }
     }
     private func keys(_ t: String, _ name: String) -> some View { toggle("⌃⌥ " + t, kept({ UserDefaults.standard.bool(forKey: name) }, { UserDefaults.standard.set($0, forKey: name) })) }

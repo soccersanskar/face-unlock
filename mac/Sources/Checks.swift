@@ -27,7 +27,8 @@ enum SelfTest {
         do { try leaving() } catch { check(false, "leaving: \(error)") }
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
-        profiles(); volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases()
+        looksKept(); if Edition.notch { do { try desktop() } catch { check(false, "desktop: \(error)") } }
+        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check) }
         do { try agents() } catch { check(false, "agents: \(error)") }
         check((Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil) == Edition.notch, "music helper is there if there's a notch")
         let t = Music.track(from: ["title": "A", "artist": "B", "playing": true, "duration": 200.0, "elapsedTime": 10.0, "timestamp": "2026-12-24T04:00:00Z", "bundleIdentifier": "x"])
@@ -85,7 +86,7 @@ enum SelfTest {
         Face(box: CGRect(x: x, y: 100, width: 100, height: 120), points: [CGPoint(x: x + 30, y: 140), CGPoint(x: x + 70, y: 140), CGPoint(x: x + 50 + 40 * yaw, y: 165), CGPoint(x: x + 35, y: 190), CGPoint(x: x + 65, y: 190)], score: 1)
     }
     private static func unit(_ i: Int) -> [Float] { (0..<128).map { $0 == i ? 1 : 0 } }
-    private static func see(_ t: Double, _ f: Face?, _ v: [Float], live: Double = 7) -> Observation { Observation(time: t, face: f, embed: { v }, live: { live }) }
+    private static func see(_ t: Double, _ f: Face?, _ v: [Float], live: Double = 7, close: Bool = false) -> Observation { Observation(time: t, face: f, embed: { v }, live: { live }, close: close) }
 
     private static func scanning() {
         var me = Templates(); me.front = [unit(0), unit(0), unit(0)]
@@ -108,6 +109,15 @@ enum SelfTest {
         check(dim.state == .passed, "several poor pictures together are enough")
         check(scan(0, live: -4).0.doubt, "turns a picture down")
         check(scan(0, live: 3.5, for: 0.5).0.state == .passed && scan(0, live: 3.5, for: 0.5, careful: true).0.state != .passed, "the stricter check is stricter")
+        let near = Scanner(faces: [me], start: 0, careful: false); at = 0
+        while at < 2 { near.feed(see(at, face(0), unit(0), close: true)); at += 1 / 30 }
+        check(near.state == .running && near.tooNear, "a face held too close doesn't count")
+        for _ in 0..<2 { near.feed(see(at, face(0), unit(0))); at += 1 / 30 }
+        check(near.state == .running, "and has to be clear for as long as any other")
+        near.feed(see(at, face(0), unit(0))); check(near.state == .passed, "then it opens")
+        let only = Scanner(faces: [me], start: 0, careful: false); at = 0
+        while at < 16, only.state == .running { only.feed(see(at, face(0), unit(0), close: true)); at += 1 / 30 }
+        check(only.state == .noFace && !only.doubt, "only too close isn't a failed try")
         let x = Scanner(faces: [me], start: 0, careful: false)
         x.feed(see(0, face(0), unit(0))); x.feed(see(0.03, face(0), unit(0))); x.feed(see(0.06, face(0, x: 400), unit(0)))
         check(x.state == .running, "starts over when another face jumps in")
@@ -206,23 +216,49 @@ enum SelfTest {
         check(list.all.isEmpty, "all are gone after 30 days")
     }
 
-    private static func profiles() {
-        let m = Modes(nil), word = Profile.App(id: "w", name: "Word"), web = Profile.App(id: "b", name: "Browser")
-        func came(_ a: Profile.App) { m.came(a); m.arrive() }
-        came(word); m.toggleFront(1)
-        check(m.active == 1 && m.kept.chosen == 0, "an app brings its profile")
-        m.style.closed = 2
-        came(web)
-        check(m.active == 0 && m.style.closed == 0, "and it goes again, with its own look")
-        came(word); check(m.style.closed == 2, "each profile keeps its look")
-        m.choose(2); came(word); check(m.active == 2, "a choice by hand wins")
-        came(web); check(m.active == 2, "and stays for other apps")
-        came(word); check(m.active == 1, "until the app comes back")
-        m.toggleFront(1); check(m.active == 2 && m.kept.list[1].apps.isEmpty, "an app can be taken out")
-        let d = UserDefaults(suiteName: "face-unlock-test")!; d.removePersistentDomain(forName: "face-unlock-test"); d.set(1, forKey: "closed")
-        let a = Modes(d); check(a.style.closed == 1, "keeps the look from version 1.0"); a.choose(3)
-        check(Modes(d).active == 3, "profiles come back after a restart")
-        d.removePersistentDomain(forName: "face-unlock-test")
+    /// The look of older versions is kept, and the chosen profile's when there were profiles.
+    private static func looksKept() {
+        let name = "face-unlock-test", d = UserDefaults(suiteName: name)!
+        d.removePersistentDomain(forName: name); d.set(1, forKey: "closed")
+        check(Modes(d).style.closed == 1, "keeps the look from version 1.0")
+        d.removePersistentDomain(forName: name)
+        d.set(Data(#"{"list":[{"style":{"closed":0},"apps":[]},{"style":{"closed":2,"breaks":true},"apps":[]}],"chosen":1}"#.utf8), forKey: "profiles")
+        let m = Modes(d); check(m.style.closed == 2, "keeps the look of the chosen profile"); m.style.closed = 1
+        check(Modes(d).style.closed == 1, "and what's changed later")
+        d.removePersistentDomain(forName: name)
+    }
+
+    /// The clock on the desktop, the pictures, the tray and the way to the phone.
+    private static func desktop() throws {
+        func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        check(Strokes.all.count == 26 && Strokes.wide("WEDNESDAY") != nil && Strokes.wide("DÍA") == nil, "all our letters are there")
+        check(Scenery.all.count == 11 && Scenery.all.allSatisfy { $0.small() != nil }, "all our wallpapers are there")
+        let d = try JSONDecoder().decode(Desk.self, from: Data(#"{"on":true,"kind":2}"#.utf8))
+        check(d.on && d.kind == 2 && d.size == 100, "an older clock opens")
+        let f = CGRect(x: -100, y: 0, width: 1000, height: 600), p = DeskPanel.place(CGSize(width: 400, height: 200), f, x: 0.2, y: 0.2)
+        check(f.contains(p) && p.minX == -100 && p.maxY == 580, "the clock never leaves its screen")
+        let s = NotchState(); s.page = .shelf; s.page = .home; s.page = .tray
+        check(s.page == .shelf, "the tray opens its last part")
+        let h = "192.168.1.5:5000", k = "abc"
+        func ask(_ l: String, _ host: String? = nil) -> Sender.Answer { Sender.answer(l + " HTTP/1.1\r\nHost: " + (host ?? h), host: h, secret: k, count: 2) }
+        check(ask("GET /abc/") == .page && ask("GET /abc/1") == .file(1), "the phone gets the page and the files")
+        check([ask("GET /"), ask("GET /abd/"), ask("GET /abc/2"), ask("GET /abc/../etc"), ask("GET /abc/-1"), ask("POST /abc/"), ask("GET /abc/", "evil.example")].allSatisfy { $0 == .none }, "and nothing else")
+        check(Sender.answer("GET // HTTP/1.1\r\nHost: " + h, host: h, secret: "", count: 2) == .none, "without a secret there's nothing")
+        check(!Sender.page([URL(fileURLWithPath: "/tmp/<b>x.txt")], secret: k).contains("<b><b>x"), "names can't change the page")
+        if Sender.address() != nil {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("send-test.bin"), data = Data((0..<700_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+            try data.write(to: file); defer { try? FileManager.default.removeItem(at: file) }
+            Sender.shared.start([file]); wait(1)
+            var got: Data?
+            if let u = Sender.shared.link {
+                // Another program asks, like the phone would.
+                let to = FileManager.default.temporaryDirectory.appendingPathComponent("send-got.bin"), p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/curl"); p.arguments = ["-s", "-m", "8", "-o", to.path, u + "0"]
+                try p.run(); while p.isRunning { wait(0.05) }
+                got = try? Data(contentsOf: to); try? FileManager.default.removeItem(at: to)
+            }
+            check(got == data, "a file arrives whole"); Sender.shared.stop(); check(!Sender.shared.on && Sender.shared.link == nil, "and it ends")
+        }
     }
 
     private static func agents() throws {
@@ -580,9 +616,10 @@ enum SelfTest {
                         // At a side the notch ends with the camera, whose own round corner is there. Only what shines counts then.
                         // Around the hole nothing is black while there's nothing to show.
                         if s.size.height < 1 { continue }
-                        if light(i, CGRect(x: (w - s.cam.width) / 2 + 1, y: 0, width: s.cam.width - 2, height: s.cam.height - 1)) > 12 {
+                        let seen = light(i, CGRect(x: (w - s.cam.width) / 2 + 1, y: 0, width: s.cam.width - 2, height: s.cam.height - 1))
+                        if seen > 12 {
                             if bad.isEmpty, let o = ProcessInfo.processInfo.environment["TEST_OUT"] { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(o)/cutout-\(m).png")) }
-                            bad.append(what)
+                            bad.append("\(what), light \(seen), \(i.width) x \(i.height), lean \(Int(s.lean))")
                         }
                     }
                 } } }
@@ -613,7 +650,7 @@ enum SelfTest {
         let j = #"{"SPBluetoothDataType":[{"controller_properties":{},"device_connected":[{"AirPods Pro":{"device_address":"AA:BB:CC:DD:EE:FF","device_batteryLevelLeft":"80%","device_batteryLevelRight":"75%","device_batteryLevelCase":"10%","device_minorType":"Headphones"}},{"MX Keys":{"device_address":"11:22:33:44:55:66","device_batteryLevelMain":"55%","device_minorType":"Keyboard"}}],"device_not_connected":[{"Old Mouse":{"device_address":"1"}}]}]}"#
         let g = Gadget.read(Data(j.utf8))
         check(g.map(\.name) == ["AirPods Pro", "MX Keys"] && g.map(\.battery) == [75, 55] && g.map(\.symbol) == ["airpodspro", "keyboard"], "finds what's connected by Bluetooth")
-        check(Bundle.main.object(forInfoDictionaryKey: "NSBluetoothAlwaysUsageDescription") != nil, "can say why it needs Bluetooth")
+        check(!Edition.notch || Bundle.main.object(forInfoDictionaryKey: "NSBluetoothAlwaysUsageDescription") != nil, "can say why it needs Bluetooth")
     }
 
     private static func gliding() {
@@ -1005,8 +1042,41 @@ enum Shots {
         shot("06e-apps-empty") { s.page = .mixer }
         s.mixer.follow(false)
         shot("06f-apps") { s.mixer.apps = [AppVolume(id: "a", name: "Music", path: "/System/Applications/Music.app", level: 0.8, playing: true), AppVolume(id: "b", name: "Safari", path: "/Applications/Safari.app", level: 0.35, playing: true), AppVolume(id: "c", name: "FaceTime", path: "/System/Applications/FaceTime.app", muted: true), AppVolume(id: "d", name: "TV", path: "/System/Applications/TV.app")] }
-        s.modes.front = Profile.App(id: "com.apple.Notes", name: "Notes")
-        shot("06g-profiles") { s.page = .profiles }
+        let friends = [Talker(id: "1", name: "Sam", talking: true), Talker(id: "2", name: "Kim", muted: true), Talker(id: "3", name: "Lee", muted: true, deaf: true), Talker(id: "4", name: "Ana")], call = DiscordCall.shared
+        shot("07l-discord") { s.page = .discord; call.pretend(here: true) }
+        shot("07m-discord-steps") { call.pretend(here: true, step: .steps) }
+        shot("07n-discord-trouble") { call.pretend(here: true, step: .steps, trouble: "That isn't your own app. Make one first") }
+        shot("07o-discord-no-call") { call.pretend(here: true, linked: true, VoiceNow()) }
+        shot("07p-discord-call") { call.pretend(here: true, linked: true, VoiceNow(muted: true, room: VoiceRoom(id: "1", name: "Study room", people: friends))) }
+        shot("07q-discord-full") { call.pretend(here: true, linked: true, VoiceNow(room: VoiceRoom(id: "1", name: "Study room", people: friends + (5...12).map { Talker(id: "\($0)", name: "Friend \($0)") }))) }
+        shot("07r-discord-controls") { s.page = .controls }
+        call.pretend(here: false)
+        shot("06f-controls-again") { s.page = .controls }
+        shot("06g-tools") { s.controlPart = 1 }
+        shot("06h-this-mac") { s.controlPart = 2 }
+        shot("06h-main-again") { s.controlPart = 0 }
+        shot("06h-timer") { s.page = .timer }
+        shot("06h-tools-at-once") { s.controlPart = 1; s.page = .controls }
+        s.controlPart = 0; Wallpaper.shared.drawNow()
+        for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 0; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130; $0.tint = [0, 4, 9, 0][i] } } }
+        shot("06k-wallpapers") { s.deskPart = 1 }
+        if let f = Scenery.all[4].file { shot("06k-wallpapers-own") { print("own picture: \(Wallpaper.shared.take(f))"); wait(2) }; Wallpaper.shared.putBack(); wait(2) }
+        DeskKeeper.shared.pretend { $0 = Desk() }; s.deskPart = 0
+        // Really on this desktop, and back again.
+        let old = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
+        var took: Bool?
+        shot("06m-real-desktop") { DeskKeeper.shared.change { $0.on = true; $0.size = 70; $0.y = 0.6 }; Wallpaper.shared.choose(Scenery.all[1]) { took = $0 }; wait(4) }
+        let now = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
+        print("wallpaper took: \(took ?? false), is: \(now?.lastPathComponent ?? "-"), was: \(old?.path ?? "-")")
+        shot("06n-real-moving") { DeskKeeper.shared.move(true) }
+        shot("06o-real-back") { DeskKeeper.shared.change { $0 = Desk() }; print("the same came back: \(Wallpaper.shared.putBack())"); wait(3) }
+        print("wallpaper is: \(NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }?.path ?? "-")")
+        DeskKeeper.shared.weather = "72° Clear"; DeskKeeper.shared.song = "Paper Boats"
+        for (i, k) in Desk.kinds.enumerated() {
+            var d = Desk(); d.kind = i; d.extra = i != 1
+            let v = ZStack { if let c = Scenery.all[[0, 1, 9, 7][i]].small(1440) { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
+            if let c = MainActor.assumeIsolated({ ImageRenderer(content: v).cgImage }) { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/06l-clock-\(k.lowercased()).png")) }
+        }
         Glide.always = true
         shot("06h-long-title") { s.page = .home; s.music.track = Track(title: "A Very Long Song Title That Never Fits In One Line (Extended Night Version)", artist: "Someone", app: "", playing: true, length: 243, at: 91) }
         wait(3.5); capture("\(out)/06i-gliding.png")
@@ -1018,6 +1088,9 @@ enum Shots {
         shot("08-copies") {}
         shot("09-shelf-empty") { s.page = .shelf; s.shelf.files = [] }
         shot("10-shelf") { s.shelf.files = [URL(fileURLWithPath: "/System/Applications/Notes.app"), URL(fileURLWithPath: "/etc/hosts"), URL(fileURLWithPath: "/Applications")] }
+        let some = FileManager.default.temporaryDirectory.appendingPathComponent("Trip.txt"); try? Data("Hello".utf8).write(to: some)
+        shot("10b-phone") { s.shelf.files = [some, URL(fileURLWithPath: "/etc/hosts")]; Sender.shared.start(s.shelf.files); wait(0.5) }
+        Sender.shared.stop()
         shot("11-timer") { s.page = .timer; s.shelf.files = [] }
         shot("12-timer-on") { s.timer.start(1500) }
         shot("13-closed-timer") { s.isOpen = false; s.page = .home; s.music.track = nil }
@@ -1123,7 +1196,7 @@ enum Shots {
         let icon = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }
         icon.lockFocus(); App.mark(144).draw(in: NSRect(x: 0, y: 0, width: 144, height: 144)); icon.unlockFocus()
         if let t = icon.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/menu-icon.png")) }
-        for (i, l) in Lesson.all(s.tabs).enumerated() { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let p = l.part { s.part = p } } }
+        for (i, l) in Lesson.all(s.tabs).enumerated() { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let d = l.deskPart { s.deskPart = d }; if let p = l.part { s.part = p } } }
         s.guide = nil; s.page = .settings
         for p in Part.shown {
             let v = NSHostingView(rootView: SettingsPage(state: s, tall: true).frame(width: s.openWidth - 48, height: 900, alignment: .top).padding(24).background(.black).foregroundStyle(.white).environment(\.colorScheme, .dark))
