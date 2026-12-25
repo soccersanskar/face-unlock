@@ -264,7 +264,8 @@ struct SettingsPage: View {
             control()
         }.lineLimit(1).frame(height: 36)
     }
-    private func toggle(_ t: String, _ more: String? = nil, _ v: Binding<Bool>, _ change: @escaping (Bool) -> Void = { _ in }) -> some View {
+    private func toggle(_ t: String, _ v: Binding<Bool>, _ change: @escaping (Bool) -> Void = { _ in }) -> some View { toggle(t, nil, v, change) }
+    private func toggle(_ t: String, _ more: String?, _ v: Binding<Bool>, _ change: @escaping (Bool) -> Void = { _ in }) -> some View {
         row(t, more) { Toggle("", isOn: Binding(get: { v.wrappedValue }, set: { v.wrappedValue = $0; change($0) })).labelsHidden().toggleStyle(Switch()).accessibilityLabel(t) }
     }
     private func choice(_ t: String, _ list: [String], _ v: Binding<Int>) -> some View { row(t) { Segments(list: list, value: v) } }
