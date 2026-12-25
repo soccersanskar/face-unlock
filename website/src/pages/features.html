@@ -1,7 +1,7 @@
   <section class="dark page">
     <div class="wrap">
       <div class="head"><h1>One look unlocks it. The notch does the rest.</h1><p>Everything here is free, and you can switch off whatever you don't need.</p></div>
-      <nav class="jump" aria-label="On this page"><a href="#lock">Lock screen</a><a href="#everyday">Every day</a><a href="#screen">Your screen</a><a href="#ai">AI</a><a href="#yours">Your look</a><a href="#all">Full list</a></nav>
+      <nav class="jump" aria-label="On this page"><a href="#lock">Lock screen</a><a href="#everyday">Every day</a><a href="#desktop">Your desktop</a><a href="#screen">Your screen</a><a href="#ai">AI</a><a href="#yours">Your look</a><a href="#all">Full list</a></nav>
     </div>
   </section>
   <section class="light" id="lock" data-live="lock">
@@ -16,11 +16,18 @@
       <div class="cards"><article><div data-pic="music"></div><h3>Music</h3><p>Cover, title and controls for whatever is playing, with bars that move to the sound.</p></article><article><div data-pic="copies"></div><h3>Copied items</h3><p>The last things you copied, text and pictures. Click one to use it again.</p></article><article><div data-pic="volume"></div><h3>Volume for each app</h3><p>Make the game quieter without touching your music.</p></article><article><div data-pic="weather"></div><h3>Weather</h3><p>The temperature where you are, and the hours ahead.</p></article><article><div data-pic="day"></div><h3>Your day</h3><p>Your next meeting with a Join button, reminders in plain words, and a place for notes.</p></article></div>
     </div>
   </section>
-  <section class="light" id="screen" data-live="record">
+  <section class="light" id="desktop">
+    <div class="wrap">
+      <div class="head"><h2>Your desktop{{soon}}</h2><p>A clock behind your windows, in any color and size, wherever you like. Clicks go straight through it.</p></div>
+      <div class="deskbig">{{desk}}</div>
+      <div class="cards three"><article><img src="images/desk/wallpapers.webp" width="1000" height="750" loading="lazy" alt="The wallpapers in the notch, with a plus for your own picture"><h3>Wallpapers</h3><p>Eleven photos, or any picture of yours. One click brings the old one back.</p></article><article><img src="images/desk/phone.webp" width="1000" height="750" loading="lazy" alt="A code in the notch to scan with a phone, next to the name of the file"><h3>Send to your phone</h3><p>Scan the code and the file downloads over your own Wi-Fi. No cable, no cloud.</p></article><article><img src="images/desk/discord.webp" width="669" height="501" loading="lazy" alt="A Discord call in the notch: four people, one is talking, with buttons to mute, deafen and leave"><h3>Discord</h3><p>Mute or deafen yourself from the notch. Connect it, and you also see who is in your call.</p></article></div>
+    </div>
+  </section>
+  <section class="mist" id="screen" data-live="record">
     <div class="wrap">
       <div class="head"><h2>For your screen</h2><p>Three tools you'd otherwise install one by one.</p></div>
       <div class="cards two"><article><div data-pic="capture"></div><h3>Copy text from anything</h3><p>Drag a box over words in a picture, a video or a window that won't let you select. Your computer reads them itself, and nothing is sent anywhere.</p></article><article><div data-pic="color"></div><h3>Pick a color</h3><p>A magnifier follows your pointer. Click, and the color is copied.</p></article></div>
-      <dl class="onlight pairs"><div><dt>Record the screen</dt><dd>A film of your screen with the sound of your computer, never your microphone.</dd></div><div><dt>Profiles</dt><dd>Everyday, Work, Gaming and School each remember their own look and settings.</dd></div></dl>
+      <dl class="onlight pairs"><div><dt>Record the screen</dt><dd>A film of your screen with the sound of your computer, never your microphone.</dd></div><div><dt>See how busy it is</dt><dd>Processor, memory, graphics and drive at a glance, and how long the battery lasts.</dd></div></dl>
     </div>
   </section>
   <section class="dark" id="ai" data-live="ai">
@@ -31,13 +38,13 @@
       <div data-pic="ai"></div>
     </div>
   </section>
-  <section class="mist" id="yours" data-live="music">
+  <section class="light" id="yours" data-live="music">
     <div class="wrap">
       <div class="head"><h2>Your own look</h2><p>Fonts, clock styles, any color, size, corners, and how much shines through. Try some of it here.</p></div>
       <div id="notch-look"></div>
     </div>
   </section>
-  <section class="light" id="all">
+  <section class="mist" id="all">
     <div class="wrap">
       <div class="head"><h2>The full list</h2></div>
       {{table}}

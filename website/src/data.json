@@ -27,6 +27,9 @@
           "File shelf"
         ],
         [
+          "Send a file to your phone"
+        ],
+        [
           "Timer"
         ],
         [
@@ -43,9 +46,6 @@
         ],
         [
           "Bluetooth devices and their battery"
-        ],
-        [
-          "Profiles"
         ],
         [
           "Search for apps and files"
@@ -70,6 +70,9 @@
         ],
         [
           "Camera mirror"
+        ],
+        [
+          "Discord: mute, deafen, see your call"
         ]
       ]
     },
@@ -93,6 +96,17 @@
         ],
         [
           "Orange dot while the microphone or camera is in use"
+        ]
+      ]
+    },
+    {
+      "group": "For your desktop",
+      "items": [
+        [
+          "Clock in four styles, any color and size"
+        ],
+        [
+          "Eleven wallpapers, or your own picture"
         ]
       ]
     },
@@ -241,6 +255,24 @@
       ]
     },
     {
+      "id": "desktop",
+      "group": "Desktop, phone and Discord",
+      "items": [
+        [
+          "Where is the desktop clock?",
+          "Open the Desktop tab in the notch, pick a style and switch on Clock on the desktop. It's off until you do. It came with version 3.0."
+        ],
+        [
+          "My phone can't get the file",
+          "The phone and the computer have to be on the same Wi-Fi. Networks for guests often keep devices apart, so try your own. The code works for 10 minutes."
+        ],
+        [
+          "Do I have to connect Discord?",
+          "No. Mute and deafen work without it. Connecting needs a free Discord application of your own, and the notch shows the steps. This part is new and we haven't tried it with the real Discord app yet, so <a href=\"https://github.com/soccersanskar/face-unlock/issues\">tell us</a> if it doesn't work."
+        ]
+      ]
+    },
+    {
       "id": "installing",
       "group": "Installing and removing",
       "items": [
@@ -269,6 +301,12 @@
   ],
   "versions": {
     "windows": [
+      {
+        "tag": "v3.0",
+        "version": "3.0",
+        "title": "Your desktop, your phone and Discord",
+        "notes": "**New**\n- **A clock on your desktop:** four styles, in any color, from 50 to 200%, wherever you like. *Day* shows the day of the week in large letters. It sits behind your windows, and clicks go through it. It's off until you switch it on.\n- **Wallpapers:** eleven photos, or any picture of your own. One click brings your old wallpaper back.\n- **Discord:** while it runs, mute and deafen yourself from the notch. If you connect it with a free Discord application of your own, it also shows who is in your call and who is talking.\n- **Send to your phone:** point at a file in the tray, click the phone, scan the code, and the file downloads over your own Wi-Fi.\n\n**Tidier**\n- **Controls** has three small parts now: *Main*, *Tools* and *PC*.\n- **Tray:** what you copied, your files and your note share one tab.\n- **Desktop** has a tab of its own, and an entry in the menu of the icon by the clock.\n- Choices in the settings, such as the screen, are buttons side by side where they fit.\n- Gone, to keep it simple: profiles, the 5 minute break and the button to Windows' own settings.\n\n**Face unlock**\n- Photos and screens held close to the camera fool it less often: in our own test 6 of 34 recordings got through, 9 before. A good photo or video can still open it, so don't use it where that matters. In an earlier test by hand it was 5 of 56 tries.\n- If you're too close to the camera while it learns your face, it says so.\n\n**To know**\n- Sending to a phone needs both on the same Wi-Fi. The installer lets the notch answer inside your own network for that, and nothing else.\n- Discord was tried with a stand-in and not with the real app yet. If it doesn't work for you, please open an issue."
+      },
       {
         "tag": "v2.5",
         "version": "2.5",
@@ -445,6 +483,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v3.0",
+        "version": "3.0",
+        "title": "Your desktop, your phone and Discord",
+        "notes": "**New**\n- **The clock** sits behind your windows, and clicks go through it. It can also show the weather and what's playing. It's off until you switch it on.\n- **Wallpapers:** one click brings your old one back. If that was one of macOS' moving ones, choose it again in System Settings.\n- **Discord:** while it runs, mute and deafen yourself from the notch. If you connect it with a free Discord application of your own, it also shows who is in your call and who is talking.\n- **Send to your phone:** point at a file in the tray, click the phone, scan the code, and the file downloads over your own Wi-Fi. The address is random and ends after 10 minutes.\n\n**Tidier**\n- **Controls** has three small parts now: *Main*, *Tools* and *This Mac*.\n- **Tray:** what you copied, your files and your note share one tab.\n- **Desktop** has a tab of its own, and an entry in the menu of the icon in the menu bar.\n- Gone, to keep it simple: profiles, the break after a timer and the System Settings button. The look of the profile you used stays.\n\n**Face unlock**\n- A face held right in front of the camera doesn't count until it's a little further back, because most photos and screens that got through were held like that. The rule was measured on Windows. A good photo or video can still open it, so don't use it where that matters.\n\n**To know**\n- Sending to a phone needs both on the same Wi-Fi.\n- Discord was tried with a stand-in and not with the real app yet. If it doesn't work for you, please open an issue."
+      },
       {
         "tag": "mac-v2.5",
         "version": "2.5",
