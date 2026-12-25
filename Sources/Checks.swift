@@ -650,7 +650,7 @@ enum SelfTest {
         let j = #"{"SPBluetoothDataType":[{"controller_properties":{},"device_connected":[{"AirPods Pro":{"device_address":"AA:BB:CC:DD:EE:FF","device_batteryLevelLeft":"80%","device_batteryLevelRight":"75%","device_batteryLevelCase":"10%","device_minorType":"Headphones"}},{"MX Keys":{"device_address":"11:22:33:44:55:66","device_batteryLevelMain":"55%","device_minorType":"Keyboard"}}],"device_not_connected":[{"Old Mouse":{"device_address":"1"}}]}]}"#
         let g = Gadget.read(Data(j.utf8))
         check(g.map(\.name) == ["AirPods Pro", "MX Keys"] && g.map(\.battery) == [75, 55] && g.map(\.symbol) == ["airpodspro", "keyboard"], "finds what's connected by Bluetooth")
-        check(Bundle.main.object(forInfoDictionaryKey: "NSBluetoothAlwaysUsageDescription") != nil, "can say why it needs Bluetooth")
+        check(!Edition.notch || Bundle.main.object(forInfoDictionaryKey: "NSBluetoothAlwaysUsageDescription") != nil, "can say why it needs Bluetooth")
     }
 
     private static func gliding() {

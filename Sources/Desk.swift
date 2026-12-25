@@ -35,18 +35,28 @@ extension Desk {
     }
 }
 
-/// Our own capital letters, drawn with a few strokes each. Windows reads the same file: a letter, its width, and its path.
+/// Our own capital letters, the same as on Windows. In the file: a letter, its width, and its parts in a box 100 high. A plain part
+/// is a filled shape, one with ~ is a line 17 wide, and one with - is cut out of what's there so far.
 enum Strokes {
     struct Letter { var width: CGFloat, path: CGPath }
-    static let gap: CGFloat = 40
+    static let gap: CGFloat = 74
     static let all: [Character: Letter] = Bundle.main.url(forResource: "letters", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map(read) ?? [:]
 
     static func read(_ text: String) -> [Character: Letter] {
         var found: [Character: Letter] = [:]
         for l in text.split(separator: "\n") {
             let p = l.split(separator: " ", maxSplits: 2)
-            guard p.count == 3, let c = p[0].first, let w = Double(p[1]), let path = path(String(p[2])) else { continue }
-            found[c] = Letter(width: w, path: path)
+            guard p.count == 3, let c = p[0].first, let w = Double(p[1]) else { continue }
+            var whole: CGPath = CGMutablePath(), good = true
+            for part in String(p[2]).components(separatedBy: " ; ") {
+                guard let one = path(part.trimmingCharacters(in: CharacterSet(charactersIn: "~-"))) else { good = false; break }
+                switch part.first {
+                case "~": whole = whole.union(one.copy(strokingWithWidth: 17, lineCap: .butt, lineJoin: .miter, miterLimit: 4))
+                case "-": whole = whole.subtracting(one)
+                default: whole = whole.union(one)
+                }
+            }
+            if good, !whole.isEmpty { found[c] = Letter(width: w, path: whole) }
         }
         return found
     }
@@ -88,7 +98,7 @@ enum Strokes {
         func path(in r: CGRect) -> Path {
             let k = r.height / 100; var p = Path(), x: CGFloat = 0
             for c in word { guard let l = Strokes.all[c] else { continue }; p.addPath(Path(l.path), transform: CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: r.minX + x * k, ty: r.minY)); x += l.width + Strokes.gap }
-            return p.strokedPath(StrokeStyle(lineWidth: 10 * k, lineCap: .butt, lineJoin: .miter, miterLimit: 8))
+            return p
         }
     }
 }
@@ -96,7 +106,7 @@ enum Strokes {
 /// What the clock says.
 enum DeskWords {
     private static func make(_ f: String, plain: Bool = false) -> DateFormatter { let d = DateFormatter(); if plain { d.dateFormat = f } else { d.setLocalizedDateFormatFromTemplate(f) }; return d }
-    private static let day = make("EEEE"), date = Locale.current.language.languageCode == .english ? make("d MMMM, yyyy", plain: true) : make("dMMMMyyyy"), month = make("EEEEMMMMd")
+    private static let day = make("EEEE"), date = Locale.current.language.languageCode == .english ? make("dd  MMMM,  yyyy.", plain: true) : make("dMMMMyyyy"), month = make("EEEEMMMMd")
     private static let local = make("jmm"), twelve = make("h:mm a", plain: true), all = make("HH:mm", plain: true)
     static func weekday(_ d: Date) -> String { day.string(from: d).uppercased() }
     static func full(_ d: Date) -> String { date.string(from: d).uppercased() }
@@ -133,12 +143,16 @@ struct DeskClock: View {
     private func line(_ t: String, _ size: CGFloat, _ space: CGFloat) -> some View { Text(t).font(soft(size)).tracking(space * k).contentTransition(.numericText()) }
     @ViewBuilder private var more: some View { if let extra { line(extra, 17, 1).opacity(0.85).id(extra).transition(.blurReplace) } }
 
+    /// Every line stands on its own baseline, measured from the top of the letters.
+    private func on(_ y: CGFloat, _ t: some View) -> some View { t.alignmentGuide(.top) { $0[.firstTextBaseline] - y * k } }
     private var day: some View {
-        VStack(spacing: 20 * k) {
+        ZStack(alignment: .top) {
             let w = DeskWords.weekday(now)
-            if let wide = Strokes.wide(w) { Strokes.Word(word: w).frame(width: wide * 0.96 * k, height: 96 * k).id(w).transition(.blurReplace).accessibilityLabel(w) }
-            else { Text(w).font(soft(92, "Light")).tracking(26 * k).padding(.trailing, -26 * k) }
-            VStack(spacing: 10 * k) { line(DeskWords.full(now), 24, 4); line("- \(DeskWords.time(now, hours)) -", 20, 3); more }.padding(.top, 8 * k)
+            if let wide = Strokes.wide(w) { Strokes.Word(word: w).frame(width: wide * 0.64 * k, height: 64 * k).id(w).transition(.blurReplace).accessibilityLabel(w) }
+            else { on(64, Text(w).font(soft(90, "SemiBold")).tracking(32 * k).padding(.trailing, -32 * k)) }
+            on(123, Text(DeskWords.full(now)).font(soft(26, "SemiBold")).tracking(1.6 * k).contentTransition(.numericText()))
+            on(187, Text("-  \(DeskWords.time(now, hours))  -").font(soft(25, "SemiBold")).tracking(1.6 * k).contentTransition(.numericText()))
+            on(232, more)
         }
     }
     private var time: some View {
