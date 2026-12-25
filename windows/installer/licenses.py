@@ -51,6 +51,9 @@ parts += [("SkiaSharp and HarfBuzzSharp", package("skiasharp", "LICENSE.txt")), 
           (".NET", package("microsoft.netcore.app.runtime.win-x64", "LICENSE.TXT")), ("Inside .NET", package("microsoft.netcore.app.runtime.win-x64", "THIRD-PARTY-NOTICES.TXT")),
           ("The fonts", read(os.path.join(here, "..", "..", "notch", "fonts", "OFL.txt")))]
 
+if notch:
+    parts += [("The wallpapers", read(os.path.join(here, "..", "..", "notch", "walls", "SOURCES.md")))]
+
 line = "=" * 78
 text = "FaceNotch is free software. It comes with the work of others, under these licenses:\n\n" + "\n".join("- " + n for n, _ in parts)
 text += "".join(f"\n\n\n{line}\n{name}\n{line}\n\n{words}" for name, words in parts) + "\n"

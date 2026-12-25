@@ -11,8 +11,9 @@ public sealed partial class NotchView
     /// <param name="Since">The version that brought it. "See what's new" has everything newer than the version before.</param>
     /// <param name="Row">A setting to go to, and to light up.</param>
     /// <param name="If">When it's worth showing. A page that is switched off is always left out.</param>
+    /// <param name="Part">Which part of a page that has a switch.</param>
     /// <param name="OnlyNew">Only worth telling to someone who knows how it was before.</param>
-    public sealed record Stop(string Since, Page Page, string Title, string Text, string Row = "", Func<Settings, bool>? If = null, bool OnlyNew = false);
+    public sealed record Stop(string Since, Page Page, string Title, string Text, string Row = "", Func<Settings, bool>? If = null, bool OnlyNew = false, int Part = 0);
 
     // A new feature is one more line here, at the place where it belongs. Each text has to fit on one line; a test checks that.
     public static readonly Stop[] Stops =
@@ -20,16 +21,22 @@ public sealed partial class NotchView
         new("1.0", Page.Home, "This is your notch", "Point at the top of the screen to open it. Move away to close it."),
         new("2.2", Page.Home, "Everything moves now", "What changes fades, rolls or slides into place, on every page.", OnlyNew: true),
         new("1.0", Page.Home, "Everything has a tab", "Point at a picture above to see its name. Click it to go there."),
-        new("1.0", Page.Quick, "Controls", "Volume, brightness, Bluetooth, screenshots, recording and more."),
+        new("1.0", Page.Quick, "Controls", "Volume, Wi-Fi and Bluetooth, tools like screenshots, and your PC."),
+        new("3.0", Page.Quick, "Controls, tidied up", "Three small parts at the top: Main, Tools and PC.", OnlyNew: true),
+        new("3.0", Page.Quick, "Discord", "While Discord runs, mute, deafen and see your call under Tools.", If: s => s.Discord, Part: 1),
         new("1.0", Page.Find, "Search", "Type an app, a file or a sum. Ctrl+Alt+K opens it from anywhere."),
         .. Edition.Ai ? [new Stop("1.0", Page.Find, "Ask Claude", "Type a question in the same box. It needs an API key.", If: s => s.QuickAsk)] : Array.Empty<Stop>(),
-        new("1.0", Page.Copy, "Copy bar", "What you copied is kept here. Click one to paste it."),
-        new("1.0", Page.Shelf, "File shelf", "Drop files on the notch to keep them at hand, then drag them out."),
+        new("1.0", Page.Copy, "Tray: what you copied", "It's kept here. Click one to paste it."),
+        new("1.0", Page.Shelf, "Tray: files", "Drop files on the notch to keep them at hand, then drag them out."),
+        new("3.0", Page.Note, "One tab for three", "Copied things, files and your note share the Tray now.", OnlyNew: true),
+        new("3.0", Page.Shelf, "Send to your phone", "Point at a file, click the phone, and scan the code."),
+        new("1.0", Page.Note, "Tray: your note", "One note that's always here. It's saved as you type."),
         new("1.0", Page.Timer, "Timer and reminders", "Write \"call home at 5\" and it reminds you."),
         new("2.1", Page.Calendar, "Google Calendar", "Connect it here, and your next meeting shows here.", "Google Calendar"),
         new("2.3", Page.Calendar, "Sign in with Google", "Your calendar connects by itself now. Nothing to copy.", "Google Calendar", s => Google.Ours != null, OnlyNew: true),
         new("1.0", Page.Weather, "Weather", "The next hours and days for your town."),
-        new("1.0", Page.Note, "Note", "One note that's always here. It's saved as you type."),
+        new("3.0", Page.Desktop, "A clock on your desktop", "Pick one of four, in any color and size, wherever you like."),
+        new("3.0", Page.Desktop, "Wallpapers", "Eleven photos, and the plus is for any picture of your own.", Part: 2),
         .. Edition.Ai ? [new Stop("1.0", Page.Claude, "Claude Code and Codex", "See what they're doing, and answer their requests from here.", If: s => s.ClaudeCode || s.Codex || Edition.OffersAi)] : Array.Empty<Stop>(),
         new("2.1", Page.Settings, "The orange dot", "It shows while an app uses your microphone or camera.", "Mic and camera in use"),
         new("1.0", Page.Settings, "Make it yours", "Colors, fonts, size and shape. You see each change right away.", "Color"),
@@ -63,6 +70,7 @@ public sealed partial class NotchView
         if (step < 0 || step >= Tour.Count) { EndTour(); return false; }
         TourAt = step;
         var s = Tour[step];
+        if (s.Page == Page.Desktop) DeskPart = s.Part;
         Go(s.Page);
         if (s.Page == Page.Settings && Settings.Find(s.Row) is >= 0 and var row)
         {

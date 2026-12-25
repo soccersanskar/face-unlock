@@ -37,6 +37,18 @@ Check(GlanceAt(me, [.. Enumerable.Repeat((0.02, -7.0), 3), .. Enumerable.Repeat(
 Check(GlanceAt(me, [.. Enumerable.Repeat((0.02, -7.0), 3), .. Enumerable.Repeat((0.02, 8.0), 40)]) is > 3 and <= 15, "but a clear one is, within a second");
 Check(GlanceAt(me, [.. Enumerable.Repeat((0.02, -7.0), 3), .. Enumerable.Repeat((0.02, 4.0), 90)]) is > 75 and < 82, "and it's forgotten after five seconds");
 {
+    ScanState Near(Func<int, bool> close, Func<int, double> live, out Scanner s, out int took)
+    {
+        s = new Scanner(t, 0);
+        for (took = 1; took <= 300; took++) { int k = took; if (s.Feed(new(k / 15.0, Make(0.02, 0), () => me, Live: () => live(k), Close: close(k))) != ScanState.Running) break; }
+        return s.State;
+    }
+    Check(Near(_ => true, _ => 9, out var near, out _) == ScanState.NoFace && !near.Doubt && near.Message == "Move back a little", "a face that fills the picture doesn't count, and isn't a failed try either");
+    Check(Near(k => k <= 20, _ => 8, out _, out int back) == ScanState.Passed && back == 23, "moving back a little is enough: three frames later it's open");
+    Check(Near(k => k <= 20, k => k <= 20 ? -7 : 4, out _, out int fake) == ScanState.Passed && fake > 75, "but what looked fake up close still counts against it");
+    Check(Near(k => k > 1, _ => -3, out var doubt, out _) == ScanState.Rejected && doubt.Doubt, "a picture brought closer after a moment is a failed try");
+}
+{
     var friend = new Templates { Front = [stranger], Left = [stranger], Right = [stranger], WidthFront = 1, Name = "Friend" };
     ScanState Two(Func<int, float[]> who, out Scanner s)
     {
@@ -220,7 +232,7 @@ static List<Shot> Read(FaceEngine engine, string file)
         double s = 480.0 / Math.Min(full.Width, full.Height);
         Cv2.Resize(full, m, new Size(), s, s, InterpolationFlags.Area);
         var o = CameraLoop.See(engine, m, k / fps, engine.Detect(m).FirstOrDefault());
-        list.Add(new(o.Time, o.Face, o.Face == null ? null : o.Embed(), o.Dark, o.Small, o.Face == null ? 0 : o.Live!()));
+        list.Add(new(o.Time, o.Face, o.Face == null ? null : o.Embed(), o.Dark, o.Small, o.Close, o.Face == null ? 0 : o.Live!()));
     }
     return list;
 }
@@ -330,7 +342,7 @@ static Mat TiltPhoto(Mat photo, double degrees)
     Cv2.WarpPerspective(photo, o, h, new Size(640, 480), InterpolationFlags.Linear, BorderTypes.Constant, new Scalar(90, 90, 90));
     return o;
 }
-sealed record Shot(double T, Face? F, float[]? V, bool Dark, bool Small, double Live)
+sealed record Shot(double T, Face? F, float[]? V, bool Dark, bool Small, bool Close, double Live)
 {
-    public Observation Seen => new(T, F, () => V!, Dark, Small, () => Live);
+    public Observation Seen => new(T, F, () => V!, Dark, Small, () => Live, Close: Close);
 }

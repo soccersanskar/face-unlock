@@ -1,0 +1,589 @@
+using System.Runtime.InteropServices;
+using SkiaSharp;
+using static FaceUnlock.Notch.Native;
+
+namespace FaceUnlock.Notch;
+
+/// <summary>The clock on the desktop: a window of its own on each screen, behind all others, that clicks go through.</summary>
+sealed unsafe partial class Shell
+{
+    const string DeskClass = ClassName + "Desk";
+    const int Through = 0x20, KeepPlace = 0x1 | 0x2 | 0x10; // no other size, no other place, not active
+
+    sealed class DeskWindow(nint hwnd, nint monitor)
+    {
+        public readonly nint Hwnd = hwnd, Monitor = monitor, Dc = CreateCompatibleDC(0);
+        public nint Bitmap;
+        public SKSurface? Surface;
+        public int Wide, High;
+        /// <summary>What it shows, and what it showed until just now.</summary>
+        public SKImage? New, Old;
+        public (DeskLook Look, double Scale)? Is;
+        public double Mix = 1, Seen, X = double.NaN, Y, ToX, ToY;
+        public bool Goes, Painted;
+        public Rc Room;
+
+        public void Dispose()
+        {
+            New?.Dispose();
+            Old?.Dispose();
+            Surface?.Dispose();
+            DeleteDC(Dc);
+            if (Bitmap != 0) DeleteObject(Bitmap);
+            DestroyWindow(Hwnd);
+        }
+    }
+
+    [DllImport("user32.dll")] static extern nint GetWindow(nint hwnd, uint which);
+    delegate void FrontChanged(nint hook, uint what, nint hwnd, int part, int child, uint thread, uint time);
+    [DllImport("user32.dll")] static extern nint SetWinEventHook(uint from, uint to, nint module, FrontChanged heard, uint process, uint thread, uint flags);
+
+    readonly List<DeskWindow> _desks = [];
+    WndProc? _deskProc;
+    FrontChanged? _front;
+    bool _deskMoves, _desktopUp, _deskFresh;
+    double _deskAt, _deskLast, _movingTill = -1;
+    DeskWindow? _dragged;
+    Pt _dragFrom;
+    bool MovingDesk => _movingTill >= 0;
+
+    static Rc WorkArea(nint monitor)
+    {
+        var info = new Native.Monitor { Size = sizeof(Native.Monitor) };
+        return GetMonitorInfoW(monitor, ref info) ? info.Work : default;
+    }
+
+    /// <summary>Brings the clocks to what they should be. Cheap when there is nothing to do.</summary>
+    void Desks(double now)
+    {
+        if (!settings.Desk && _desks.Count == 0) { _deskMoves = false; return; }
+        double dt = Math.Clamp(now - _deskLast, 0.001, 0.05);
+        _deskLast = now;
+        if (MovingDesk && (now > _movingTill && _dragged == null || !settings.Desk || _quit)) StopMoving(settings.Desk);
+        if (now >= _deskAt || _deskFresh) { _deskAt = now + 0.25; _deskFresh = false; if (!_locked) Arrange(); }
+        _deskMoves = false;
+        for (int i = _desks.Count - 1; i >= 0; i--)
+        {
+            var d = _desks[i];
+            if (_quit) d.Goes = true;
+            double seen = Toward(d.Seen, d.Goes ? 0 : 1, dt * (_quit ? 5 : 2.6)), mix = Toward(d.Mix, 1, dt * 2.8), x = Near(d.X, d.ToX, dt), y = Near(d.Y, d.ToY, dt);
+            bool moves = seen != d.Seen || mix != d.Mix || x != d.X || y != d.Y || !d.Painted;
+            (d.Seen, d.Mix, d.X, d.Y) = (seen, mix, x, y);
+            if (d.Goes && seen <= 0) { _desks.RemoveAt(i); d.Dispose(); continue; }
+            if (!moves) continue;
+            _deskMoves = true;
+            if (mix >= 1) { d.Old?.Dispose(); d.Old = null; }
+            PaintDesk(d);
+        }
+        double Toward(double a, double b, double step) => _view.Calm ? b : a < b ? Math.Min(b, a + step) : Math.Max(b, a - step);
+        double Near(double a, double b, double dt) => _view.Calm || _dragged != null || Math.Abs(a - b) < 0.4 ? b : b + (a - b) * Math.Exp(-11 * dt);
+    }
+
+    /// <summary>Which screens have one, what it shows and where.</summary>
+    void Arrange()
+    {
+        var screens = !settings.Desk ? [] : settings.DeskAll ? Monitors() : [MonitorFromPoint(new Pt(), 1)];
+        foreach (var d in _desks) if (d.Goes == screens.Contains(d.Monitor) && !(d.Goes && _desks.Any(o => o != d && !o.Goes && o.Monitor == d.Monitor))) d.Goes = !d.Goes;
+        foreach (var m in screens) if (_desks.All(d => d.Monitor != m)) AddDesk(m);
+        var time = DateTime.Now;
+        var look = _view.DeskLook with { Clock = new(time.Year, time.Month, time.Day, time.Hour, time.Minute, 0) };
+        var natural = DeskClock.Room(look);
+        foreach (var d in _desks)
+        {
+            if (d.Goes) continue;
+            var work = d.Room = WorkArea(d.Monitor);
+            var all = MonitorRect(d.Monitor);
+            int w = work.Right - work.Left, h = work.Bottom - work.Top;
+            if (w < 50 || h < 50) continue;
+            double unit = Math.Min(all.Right - all.Left, all.Bottom - all.Top) / 1080.0, scale = Math.Min(unit * settings.DeskSize / 100, Math.Min(w * 0.96 / natural.Width, h * 0.96 / natural.Height));
+            if (d.Is != (look, scale))
+            {
+                // Another size is taken at once, as it follows a slider. Everything else blends over.
+                d.Old?.Dispose();
+                d.Old = d.Is is { } was && was.Scale == scale ? d.New : null;
+                if (d.Old == null) d.New?.Dispose();
+                d.New = Draw(look, natural, scale);
+                d.Mix = d.Old == null ? 1 : 0;
+                d.Is = (look, scale);
+                d.Painted = false;
+            }
+            if (_dragged == d) continue;
+            double dw = natural.Width * scale, dh = natural.Height * scale, edge = 0.045 * h;
+            (double X, double Y) part = settings.DeskPlace switch { 1 => (0.5, 0.24), 2 => (0.5, 0.84), 3 => (0, 0), 4 => (0, 0.5), 5 => (0, 1), 6 => (1, 0), 7 => (1, 0.5), 8 => (1, 1), _ => (0.5, 0.5) };
+            if (settings.DeskPlace == 9) (d.ToX, d.ToY) = (settings.DeskX * w, settings.DeskY * h);
+            else (d.ToX, d.ToY) = (edge + dw / 2 + part.X * (w - 2 * edge - dw), edge + dh / 2 + part.Y * (h - 2 * edge - dh));
+            (d.ToX, d.ToY) = (work.Left + Within(d.ToX, dw, w), work.Top + Within(d.ToY, dh, h));
+            if (double.IsNaN(d.X)) (d.X, d.Y) = (d.ToX, d.ToY);
+        }
+        KeepBehind();
+    }
+    static double Within(double middle, double size, double room) => size >= room ? room / 2 : Math.Clamp(middle, size / 2, room - size / 2);
+
+    static SKImage Draw(DeskLook look, SKSize natural, double scale)
+    {
+        using var s = SKSurface.Create(new SKImageInfo(Math.Max(1, (int)Math.Ceiling(natural.Width * scale)), Math.Max(1, (int)Math.Ceiling(natural.Height * scale)), SKColorType.Bgra8888, SKAlphaType.Premul));
+        s.Canvas.Clear(SKColors.Transparent);
+        s.Canvas.Scale((float)scale);
+        DeskClock.Draw(s.Canvas, look);
+        return s.Snapshot();
+    }
+
+    void AddDesk(nint monitor)
+    {
+        if (_deskProc == null)
+        {
+            _deskProc = DeskSaid;
+            var c = new WindowClass { Size = Marshal.SizeOf<WindowClass>(), Proc = _deskProc, Instance = GetModuleHandleW(null), Cursor = _hand, Name = DeskClass };
+            RegisterClassExW(ref c);
+            _front = (_, _, hwnd, _, _, _, _) => KeepBehind(hwnd);
+            SetWinEventHook(3, 3, 0, _front, 0, 0, 0); // whenever another window comes to the front
+        }
+        nint made = CreateWindowExW(0x80000 | Through | 0x80 | 0x8000000, DeskClass, "FaceNotch clock", 0x80000000, 0, 0, 1, 1, 0, 0, GetModuleHandleW(null), 0);
+        if (made == 0) return;
+        SetWindowPos(made, 1, 0, 0, 0, 0, KeepPlace);
+        _desks.Add(new(made, monitor));
+        _desktopUp = false;
+    }
+
+    /// <summary>
+    /// It stays behind every window. When Windows brings the desktop itself to the front, as with the Windows key and D,
+    /// it goes just in front of that, or it would be gone.
+    /// </summary>
+    void KeepBehind(nint front = 0)
+    {
+        if (_desks.Count == 0 || MovingDesk) return;
+        if (front == 0) front = GetForegroundWindow();
+        bool up = front != 0 && ClassOf(front) is "Progman" or "WorkerW";
+        if (!up) { if (_desktopUp) foreach (var d in _desks) SetWindowPos(d.Hwnd, 1, 0, 0, 0, 0, KeepPlace); _desktopUp = false; return; }
+        _desktopUp = true;
+        foreach (var d in _desks)
+        {
+            nint above = GetWindow(front, 3);
+            // Another of our clocks may already be there.
+            bool there = false;
+            for (nint w = above; w != 0 && _desks.Any(o => o.Hwnd == w); w = GetWindow(w, 3)) there |= w == d.Hwnd;
+            if (!there) SetWindowPos(d.Hwnd, above, 0, 0, 0, 0, KeepPlace);
+        }
+    }
+
+    void PaintDesk(DeskWindow d)
+    {
+        if (d.New is not { } now) return;
+        int w = Math.Max(now.Width, d.Old?.Width ?? 0), h = Math.Max(now.Height, d.Old?.Height ?? 0);
+        if (w > d.Wide || h > d.High)
+        {
+            (d.Wide, d.High) = (Math.Max(w, d.Wide), Math.Max(h, d.High));
+            d.Surface?.Dispose();
+            var info = new BitmapInfo { Size = 40, Width = d.Wide, Height = -d.High, Planes = 1, Bits = 32 };
+            nint made = CreateDIBSection(d.Dc, ref info, 0, out nint bits, 0, 0);
+            if (made == 0) { (d.Wide, d.High, d.Surface) = (0, 0, null); return; }
+            SelectObject(d.Dc, made);
+            if (d.Bitmap != 0) DeleteObject(d.Bitmap);
+            d.Bitmap = made;
+            d.Surface = SKSurface.Create(new SKImageInfo(d.Wide, d.High, SKColorType.Bgra8888, SKAlphaType.Premul), bits, d.Wide * 4);
+        }
+        var g = d.Surface!.Canvas;
+        g.Clear(SKColors.Transparent);
+        if (MovingDesk)
+        {
+            // Something to hold on to.
+            var all = new SKRect(1.5f, 1.5f, w - 1.5f, h - 1.5f);
+            using var back = new SKPaint { Color = SKColors.Black.WithAlpha(90), IsAntialias = true };
+            using var line = new SKPaint { Color = SKColors.White.WithAlpha(200), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
+            g.DrawRoundRect(all, 22, 22, back);
+            g.DrawRoundRect(all, 22, 22, line);
+        }
+        double mix = d.Mix * d.Mix * (3 - 2 * d.Mix);
+        void Put(SKImage picture, double much)
+        {
+            using var p = new SKPaint { Color = SKColors.White.WithAlpha((byte)Math.Round(255 * much)), BlendMode = SKBlendMode.Plus };
+            g.DrawImage(picture, (w - picture.Width) / 2, (h - picture.Height) / 2, SKSamplingOptions.Default, p);
+        }
+        if (MovingDesk) { using var p = new SKPaint(); g.DrawImage(now, (w - now.Width) / 2, (h - now.Height) / 2, SKSamplingOptions.Default, p); }
+        else { if (d.Old != null) Put(d.Old, 1 - mix); Put(now, d.Old == null ? 1 : mix); }
+        g.Flush();
+        var at = new Pt { X = (int)Math.Round(d.X - w / 2.0), Y = (int)Math.Round(d.Y - h / 2.0) };
+        var size = new Sz { W = w, H = h };
+        var from = new Pt();
+        var blend = new Blend { Alpha = (byte)Math.Round(255 * d.Seen * d.Seen * (3 - 2 * d.Seen)), Format = 1 };
+        UpdateLayeredWindow(d.Hwnd, 0, ref at, ref size, d.Dc, ref from, 0, ref blend, 2);
+        if (!d.Painted) { SetWindowPos(d.Hwnd, 0, 0, 0, 0, 0, KeepPlace | 0x4 | 0x40); d.Painted = true; }
+    }
+
+    // ---- putting it somewhere else ----
+
+    void MoveDesk()
+    {
+        if (_desks.Count == 0) return;
+        Close();
+        _movingTill = Now + 20;
+        foreach (var d in _desks)
+        {
+            SetWindowLongW(d.Hwnd, -20, GetWindowLongW(d.Hwnd, -20) & ~Through);
+            SetWindowPos(d.Hwnd, -1, 0, 0, 0, 0, KeepPlace);
+            d.Painted = false;
+        }
+        _view.Say("Drag the clock where you want it", false, 4);
+        _dirty = true;
+    }
+
+    void StopMoving(bool saved)
+    {
+        _movingTill = -1;
+        _dragged = null;
+        ReleaseCapture();
+        foreach (var d in _desks)
+        {
+            SetWindowLongW(d.Hwnd, -20, GetWindowLongW(d.Hwnd, -20) | Through);
+            SetWindowPos(d.Hwnd, -2, 0, 0, 0, 0, KeepPlace);
+            SetWindowPos(d.Hwnd, 1, 0, 0, 0, 0, KeepPlace);
+            d.Painted = false;
+        }
+        _desktopUp = false;
+        _deskFresh = true;
+        if (saved) settings.Save();
+    }
+
+    nint DeskSaid(nint hwnd, uint msg, nint w, nint l)
+    {
+        if (msg == 0x21) return 3;
+        if (msg == 0x10) return 0;
+        if (MovingDesk && _desks.Find(d => d.Hwnd == hwnd) is { } desk)
+        {
+            GetCursorPos(out var p);
+            switch (msg)
+            {
+                case 0x201:
+                    (_dragged, _dragFrom) = (desk, new Pt { X = p.X - (int)desk.X, Y = p.Y - (int)desk.Y });
+                    SetCapture(hwnd);
+                    return 0;
+                case 0x200 when _dragged == desk && desk.New is { } picture:
+                    int wide = desk.Room.Right - desk.Room.Left, high = desk.Room.Bottom - desk.Room.Top;
+                    desk.ToX = desk.Room.Left + Within(p.X - _dragFrom.X - desk.Room.Left, picture.Width, wide);
+                    desk.ToY = desk.Room.Top + Within(p.Y - _dragFrom.Y - desk.Room.Top, picture.Height, high);
+                    // Close to the middle it goes to the middle.
+                    if (Math.Abs(desk.ToX - desk.Room.Left - wide / 2.0) < wide * 0.008) desk.ToX = desk.Room.Left + wide / 2.0;
+                    (settings.DeskX, settings.DeskY, settings.DeskPlace) = ((desk.ToX - desk.Room.Left) / wide, (desk.ToY - desk.Room.Top) / high, 9);
+                    _deskMoves = true;
+                    return 0;
+                case 0x202 when _dragged == desk:
+                    StopMoving(true);
+                    Did("The clock stays there");
+                    return 0;
+                case 0x215 when _dragged == desk && l != hwnd: _dragged = null; return 0;
+            }
+        }
+        return DefWindowProcW(hwnd, msg, w, l);
+    }
+
+    // ---- the page about it ----
+
+    void ShowDesktop()
+    {
+        _view.Go(Page.Desktop);
+        ReadDesktop();
+    }
+
+    /// <summary>What the page needs, once it's looked at.</summary>
+    void ReadDesktop()
+    {
+        _view.ManyScreens = Monitors().Count > 1;
+        if (_wallsDrawn) return;
+        _wallsDrawn = true;
+        ReadOwn();
+        Task.Run(() =>
+        {
+            for (int i = 0; i < Wallpapers.Names.Length; i++)
+            {
+                if (Wallpapers.Read(i, 320, 200) is not { } small) continue;
+                int at = i;
+                Later(() => { var all = _view.Walls.ToArray(); all[at] = small; _view.Walls = all; });
+            }
+        });
+    }
+    bool _wallsDrawn;
+
+    void ReadOwn()
+    {
+        var file = settings.WallOwn;
+        if (file == "") return;
+        Task.Run(() =>
+        {
+            SKImage? small = null;
+            try { small = Wallpapers.Read(file, 320, 200); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            if (small != null) Later(() => _view.OwnWall = small);
+        });
+    }
+
+    void ChooseDesk(int style)
+    {
+        bool was = settings.Desk;
+        (settings.DeskStyle, settings.Desk) = (style, true);
+        settings.Save();
+        _deskFresh = true;
+        Did(was ? "Clock changed" : "Clock is on the desktop", Row("Clock on the desktop"));
+    }
+
+    // ---- wallpaper ----
+
+    static string WallFolder => Path.Combine(Settings.Folder, "Wallpaper");
+
+    void Hang(int which)
+    {
+        if (_view.Hanging >= 0 || (uint)which >= (uint)Wallpapers.Names.Length) return;
+        _view.Hanging = which;
+        var (name, screens) = (Wallpapers.Names[which], Monitors().Select(MonitorRect).ToArray());
+        int w = Math.Clamp(screens.Select(r => r.Right - r.Left).DefaultIfEmpty(1920).Max(), 1280, 3840), h = Math.Clamp(screens.Select(r => r.Bottom - r.Top).DefaultIfEmpty(1080).Max(), 720, 2400);
+        Hang(() =>
+        {
+            var file = Path.Combine(WallFolder, $"{name} {w}x{h}.jpg");
+            if (File.Exists(file)) return file;
+            Directory.CreateDirectory(WallFolder);
+            using var picture = Wallpapers.Read(which, w, h) ?? throw new IOException("The picture can't be read");
+            using var data = picture.Encode(SKEncodedImageFormat.Jpeg, 95);
+            File.WriteAllBytes(file + ".new", data.ToArray());
+            File.Move(file + ".new", file, true);
+            return file;
+        }, name);
+    }
+
+    /// <summary>Makes or finds the picture away from the window's thread, and puts it on. It remembers what was there, unless that was ours too.</summary>
+    void Hang(Func<string?> find, string name)
+    {
+        var (before, ours) = (settings.WallBefore, settings.Wall);
+        var t = new Thread(() =>
+        {
+            string? kept = null;
+            string chosen = "";
+            bool done = false, nothing = false;
+            try
+            {
+                if (find() is { } file)
+                {
+                    chosen = file;
+                    kept = Wall.Now(WallFolder, before == "" || ours == "");
+                    done = Wall.Put(file);
+                }
+                else nothing = true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or COMException or System.Security.SecurityException) { }
+            Later(() =>
+            {
+                _view.Hanging = -1;
+                if (nothing) return;
+                if (!done) { Trouble("Windows didn't take the wallpaper"); return; }
+                if (kept != null) settings.WallBefore = kept;
+                settings.Wall = name;
+                if (name == "own") { settings.WallOwn = chosen; ReadOwn(); }
+                settings.Save();
+                Did("Wallpaper changed");
+            });
+        }) { IsBackground = true };
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+    }
+
+    void AskPicture()
+    {
+        if (_view.Hanging >= 0) return;
+        _view.Hanging = Wallpapers.Names.Length;
+        Close();
+        Hang(Wall.Ask, "own");
+    }
+
+    void PutBack()
+    {
+        if (settings.WallBefore == "" || _view.Hanging >= 0) return;
+        var before = settings.WallBefore;
+        _view.Hanging = Wallpapers.Names.Length;
+        var t = new Thread(() =>
+        {
+            bool done = false;
+            try { done = Wall.Back(before); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or COMException or System.Security.SecurityException) { }
+            Later(() =>
+            {
+                _view.Hanging = -1;
+                if (!done) { Trouble("The old picture isn't there any more"); return; }
+                (settings.WallBefore, settings.Wall) = ("", "");
+                settings.Save();
+                Did("Your old wallpaper is back");
+            });
+        }) { IsBackground = true };
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+    }
+
+    // ---- a file for the phone ----
+
+    PhoneLink? _phone;
+
+    void SendToPhone(int which)
+    {
+        if (which >= _view.Files.Count) return;
+        var path = _view.Files[which].Path;
+        if (Directory.Exists(path)) { _view.Say("Only files, not folders", true); return; }
+        EndPhone();
+        Task.Run(() =>
+        {
+            PhoneLink? link = null;
+            link = PhoneLink.Share(path, what => Later(() => PhoneTold(link, what)));
+            Later(() =>
+            {
+                if (link == null) { Trouble(File.Exists(path) ? "This PC isn't on Wi-Fi or a network" : "That file isn't there any more"); return; }
+                _phone = link;
+                (_view.PhoneSaid, _view.PhoneFile, _view.PhoneUntil, _view.PhoneCode) = ("", link.Name, link.Until, Qr.Make(link.Address));
+                _holdUntil = Now + 20;
+            });
+        });
+    }
+
+    void PhoneTold(PhoneLink? link, string what)
+    {
+        if (link == null || link != _phone || _view.PhoneSaid == "sent") return;
+        _view.PhoneSaid = what;
+        if (what == "sent" && !_view.Open) _view.Say("It's on your phone");
+    }
+
+    void EndPhone()
+    {
+        _phone?.Dispose();
+        _phone = null;
+        _view.PhoneCode = null;
+        _dirty = true;
+    }
+}
+
+/// <summary>Windows' own wallpaper: what it is, another one, and the way back.</summary>
+static unsafe class Wall
+{
+    [ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IDesktopWallpaper
+    {
+        [PreserveSig] int SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string? monitor, [MarshalAs(UnmanagedType.LPWStr)] string picture);
+        [PreserveSig] int GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string? monitor, out nint picture);
+        [PreserveSig] int GetMonitorDevicePathAt(uint n, out nint monitor);
+        [PreserveSig] int GetMonitorDevicePathCount(out uint count);
+        [PreserveSig] int GetMonitorRECT([MarshalAs(UnmanagedType.LPWStr)] string monitor, out Rc r);
+        [PreserveSig] int SetBackgroundColor(uint colour);
+        [PreserveSig] int GetBackgroundColor(out uint colour);
+        [PreserveSig] int SetPosition(int how);
+        [PreserveSig] int GetPosition(out int how);
+    }
+
+    const int Fill = 4;
+
+    /// <summary>Newer Windows can have another picture on each screen, and only this knows about that.</summary>
+    static IDesktopWallpaper? Ask4()
+    {
+        try { return Type.GetTypeFromCLSID(new Guid("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD")) is { } t ? Activator.CreateInstance(t) as IDesktopWallpaper : null; }
+        catch (Exception e) when (e is COMException or InvalidCastException or NotSupportedException or System.Reflection.TargetInvocationException) { return null; }
+    }
+
+    static string Take(nint text)
+    {
+        var s = Marshal.PtrToStringUni(text) ?? "";
+        Marshal.FreeCoTaskMem(text);
+        return s;
+    }
+
+    /// <summary>
+    /// What is there now, to be put back later: how it's laid out, and then each screen with its picture and a copy of
+    /// that, as Windows tidies some of them away. Null if it's one of ours, unless there is nothing better to remember.
+    /// </summary>
+    public static string? Now(string ours, bool always)
+    {
+        var lines = new List<string>();
+        if (Ask4() is { } w && w.GetMonitorDevicePathCount(out uint count) == 0)
+        {
+            w.GetPosition(out int how);
+            lines.Add("new\t" + how);
+            for (uint i = 0; i < count; i++)
+                if (w.GetMonitorDevicePathAt(i, out nint m) == 0 && Take(m) is { Length: > 0 } monitor && w.GetWallpaper(monitor, out nint p) == 0) lines.Add(monitor + "\t" + Take(p));
+        }
+        if (lines.Count < 2)
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
+            lines = [$"old\t{key?.GetValue("WallpaperStyle") as string ?? "10"},{key?.GetValue("TileWallpaper") as string ?? "0"}", "\t" + (key?.GetValue("WallPaper") as string ?? "")];
+        }
+        var pictures = lines.Skip(1).Select(l => l.Split('\t')[1]).ToArray();
+        if (!always && pictures.All(p => p.StartsWith(ours, StringComparison.OrdinalIgnoreCase))) return null;
+        if (pictures.All(p => p.StartsWith(ours, StringComparison.OrdinalIgnoreCase)) && pictures.Any(p => p != "")) return null;
+        Directory.CreateDirectory(ours);
+        for (int i = 1; i < lines.Count; i++)
+        {
+            var p = lines[i].Split('\t')[1];
+            string copy = "";
+            if (File.Exists(p) && !p.StartsWith(ours, StringComparison.OrdinalIgnoreCase))
+            {
+                copy = Path.Combine(ours, $"Before {i}" + (Path.GetExtension(p) is { Length: > 0 } kind ? kind : ".jpg"));
+                File.Copy(p, copy, true);
+            }
+            lines[i] += "\t" + copy;
+        }
+        return string.Join('\n', lines);
+    }
+
+    public static bool Put(string file)
+    {
+        if (Ask4() is { } w && w.SetWallpaper(null, file) == 0) { w.SetPosition(Fill); return true; }
+        return Old(file, "10", "0");
+    }
+
+    public static bool Back(string before)
+    {
+        var lines = before.Split('\n').Select(l => l.Split('\t')).ToArray();
+        static string Still(string[] l) => l[1] == "" || File.Exists(l[1]) ? l[1] : l.Length > 2 && File.Exists(l[2]) ? l[2] : "";
+        if (lines.Length < 2) return false;
+        if (lines[0][0] == "new" && Ask4() is { } w)
+        {
+            bool any = false;
+            foreach (var l in lines.Skip(1))
+            {
+                if (Still(l) is not { Length: > 0 } picture) continue;
+                // With one picture on all of them, a screen that came later should have it too.
+                any |= w.SetWallpaper(lines.Skip(1).All(o => o[1] == l[1]) ? null : l[0], picture) == 0;
+            }
+            if (any) { w.SetPosition(int.TryParse(lines[0][1], out int how) ? how : Fill); return true; }
+        }
+        var file = Still(lines[1]);
+        if (file == "" && lines[1][1] != "") return false;
+        var style = lines[0][0] == "old" ? lines[0][1].Split(',') : ["10", "0"];
+        return Old(file, style[0], style[1]);
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SystemParametersInfoW(uint what, uint n, string value, uint flags);
+    static bool Old(string file, string style, string tile)
+    {
+        using (var key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Control Panel\Desktop"))
+        {
+            key.SetValue("WallpaperStyle", style);
+            key.SetValue("TileWallpaper", tile);
+        }
+        return SystemParametersInfoW(20, 0, file, 3);
+    }
+
+    // ---- a picture of their own ----
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct OpenFile
+    {
+        public int Size; public nint Owner, Instance; public string Filter; public nint CustomFilter; public int MaxCustom, FilterIndex; public nint File; public int MaxFile;
+        public nint FileTitle; public int MaxFileTitle; public string? Folder; public string Title; public int Flags; public short FileOffset, Extension; public string? DefaultExtension;
+        public nint Data, Hook; public string? Template; public nint Reserved; public int Reserved2, FlagsEx;
+    }
+    [DllImport("comdlg32.dll", CharSet = CharSet.Unicode)] static extern bool GetOpenFileNameW(ref OpenFile o);
+
+    /// <summary>Windows' own window to choose a file. Null if nothing was chosen.</summary>
+    public static string? Ask()
+    {
+        const int most = 2048;
+        var name = stackalloc char[most];
+        name[0] = '\0';
+        var o = new OpenFile
+        {
+            Size = Marshal.SizeOf<OpenFile>(), Filter = "Pictures\0*.jpg;*.jpeg;*.png;*.bmp\0\0", File = (nint)name, MaxFile = most, Title = "Choose a wallpaper",
+            Folder = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), Flags = 0x80000 | 0x1000 | 0x800 | 0x8 | 0x4
+        };
+        return GetOpenFileNameW(ref o) ? new string(name) : null;
+    }
+}

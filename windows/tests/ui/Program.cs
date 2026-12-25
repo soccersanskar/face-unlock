@@ -16,7 +16,7 @@ AppBuilder.Configure(() => new App(backend)).UseSkia().UseHeadless(new AvaloniaH
 bool old = args.Contains("--old"); // someone whose face was saved by an earlier version
 if (old) { backend.Face = new Templates { Front = [[1f]], Left = [[1f]], Right = [[1f]], WidthFront = 1 }; backend.Tested = true; backend.SavePassword("right"); backend.IsOn = true; }
 if (args.Contains("--password") || args.Contains("--only")) { backend.Face = new Templates { Front = [[1f]], Left = [[1f]], Right = [[1f]], WidthFront = 1, LiveUsual = 1 }; backend.Tested = true; }
-if (args.Contains("--news")) backend.Was = "2.0";
+if (args.Contains("--news")) backend.Was = "2.1";
 if (args.Contains("--only")) { backend.Newer = args.Contains("--news") ? null : "2.2"; backend.SavePassword("right"); backend.IsOn = true; }
 var window = new SetupWindow(backend, args.Contains("--popup") ? Opens.Update : args.Contains("--updated") ? Opens.Updated : Opens.App);
 window.Show();
@@ -131,11 +131,11 @@ if (args.Contains("--only")) // the edition that is only face unlock: nothing ab
     void See(string words, double seconds = 6) => fine = Until(words, seconds) && fine;
     void Never(string words) { if (Words().Contains(words)) { fine = false; Console.WriteLine("FAIL shows: " + words); } }
     void Wait(double seconds) { for (double end = clock.Elapsed.TotalSeconds + seconds; clock.Elapsed.TotalSeconds < end && !closed;) Turn(); }
-    if (args.Contains("--updated") && args.Contains("--news")) // from 2.0: only what came after it, in the whole window
+    if (args.Contains("--updated") && args.Contains("--news")) // from 2.1: only what came after it, in the whole window
     {
         See("See what's new"); Wait(1); Press("See what's new"); for (int i = 0; i < 60 && window.Whole == null; i++) Turn();
         fine &= closed && window.Whole != null; closed = false; window = window.Whole!;
-        See("The rest is under More"); Wait(2);
+        See("Harder to fool"); Wait(2);
         fine &= window.Height == 712; Never(" of ");
         Press("Done"); See("Face unlock is on"); Wait(1); Never("See what's new");
         Console.WriteLine(fine && !closed ? "ok" : "FAIL");
@@ -143,10 +143,10 @@ if (args.Contains("--only")) // the edition that is only face unlock: nothing ab
     }
     if (args.Contains("--news")) // updated by hand, so the home screen says it
     {
-        See("Updated to 2.1"); Wait(1); Press("See what's new"); See("The rest is under More"); Wait(1); Never("Skip"); Press("Done"); See("Face unlock is on"); Wait(1); Never("See what's new");
+        See("Updated to 2.1"); Wait(1); Press("See what's new"); See("Harder to fool"); Wait(1); Never("Skip"); Press("Done"); See("Face unlock is on"); Wait(1); Never("See what's new");
         Press("More"); See("Walkthrough"); Wait(1); Press("Walkthrough");
         foreach (var (i, s) in Tour.All.Index()) { See($"{i + 1} of {Tour.All.Length}"); See(s.Title); Wait(1.2); Press(i == Tour.All.Length - 1 ? "Done" : "Next"); }
-        See("Face unlock is on"); Wait(1); Never(" of 5");
+        See("Face unlock is on"); Wait(1); Never(" of 6");
         foreach (var b in window.GetVisualDescendants().OfType<Button>()) if (b.Opacity < 1) { fine = false; Console.WriteLine("FAIL still dimmed"); }
         Console.WriteLine(fine ? "ok" : "FAIL");
         return fine ? 0 : 1;

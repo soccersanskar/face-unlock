@@ -56,10 +56,10 @@ AutoCloseWindow true
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "2.5.0.0"
+VIProductVersion "3.0.0.0"
 VIAddVersionKey "ProductName" "${TITLE}"
 VIAddVersionKey "FileDescription" "${TITLE} setup"
-VIAddVersionKey "FileVersion" "2.5"
+VIAddVersionKey "FileVersion" "3.0"
 VIAddVersionKey "LegalCopyright" ""
 
 Function .onInit
@@ -152,6 +152,8 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+!define PHONE "FaceNotch, send to phone"
+
 Section
   SetRegView 64
   ; Close a running copy and clear the old version's program files. The data folder stays.
@@ -164,6 +166,7 @@ Section
 !ifdef FACEONLY
   ${If} ${FileExists} "$INSTDIR\Notch\FaceUnlockNotch.exe"
     ExecWait '"$INSTDIR\Notch\FaceUnlockNotch.exe" --uninstall' $0 ; its task, and what it added to Claude Code
+    nsExec::Exec 'netsh advfirewall firewall delete rule name="${PHONE}"'
   ${EndIf}
 !else
   !insertmacro NoNews
@@ -220,6 +223,9 @@ Section
   ${If} $0 != 0
     MessageBox MB_ICONEXCLAMATION "The notch could not be set to start with Windows. You can still open it from the Start menu." /SD IDOK
   ${EndIf}
+  ; Lets phones on the same network fetch a file while it's being sent. Without this Windows would ask.
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="${PHONE}"'
+  nsExec::Exec 'netsh advfirewall firewall add rule name="${PHONE}" dir=in action=allow program="$INSTDIR\Notch\FaceUnlockNotch.exe" protocol=TCP localport=47820-47829 remoteip=LocalSubnet'
 !endif
   ; Its name until 1.8.1.
   Delete "$SMPROGRAMS\Face Unlock Notch.lnk"
@@ -245,7 +251,7 @@ Section
   ; Makes Windows show the current icon instead of the one it remembers from an older version.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   WriteRegStr HKLM "${UNINST}" "DisplayName" "${TITLE}"
-  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "2.5"
+  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "3.0"
   WriteRegStr HKLM "${UNINST}" "DisplayIcon" "${MAIN}"
   WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
@@ -260,6 +266,7 @@ Section "Uninstall"
   ExecWait '"$INSTDIR\Notch\FaceUnlockNotch.exe" --uninstall' $0
   !insertmacro NoNews
   !insertmacro NoFace
+  nsExec::Exec 'netsh advfirewall firewall delete rule name="${PHONE}"'
   DeleteRegKey HKLM "${UNINST}"
   Delete "$SMPROGRAMS\FaceNotch.lnk"
   Delete "$SMPROGRAMS\FaceNotch - Open the notch.lnk"
@@ -267,6 +274,7 @@ Section "Uninstall"
   Delete "$APPDATA\FaceUnlock\notch.json"
   Delete "$APPDATA\FaceUnlock\pinned.dat"
   Delete "$APPDATA\FaceUnlock\note.txt"
+  RMDir /r "$APPDATA\FaceUnlock\Wallpaper" ; Windows keeps its own copy of the picture that is on
   RMDir "$APPDATA\FaceUnlock"
   RMDir /r /REBOOTOK "$INSTDIR"
 SectionEnd

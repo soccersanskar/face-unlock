@@ -167,7 +167,7 @@ static class Program
                             if (watch.Scan is { } scan && o.Face is { } f && (passed || now - noted > 2))
                             {
                                 noted = now;
-                                Store.Log(FormattableString.Invariant($"{(passed ? "passed" : "looking")} after {now - since:0.0}s: match {scan.LastScore:0.00}, real {scan.LastLive:0.0}, turn {f.Yaw - faces[0].YawFront:0.00}, size {f.Box.Width:0}{(o.Dark ? ", dark" : "")}"));
+                                Store.Log(FormattableString.Invariant($"{(passed ? "passed" : "looking")} after {now - since:0.0}s: match {scan.LastScore:0.00}, real {scan.LastLive:0.0}, turn {f.Yaw - faces[0].YawFront:0.00}, size {f.Box.Width:0}{(o.Dark ? ", dark" : "")}{(o.Close ? ", close" : "")}"));
                             }
                             pill.Show(watch);
                             if (watch.Caught) Visitors.Save(sid, frame);

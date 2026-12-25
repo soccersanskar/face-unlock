@@ -6,6 +6,7 @@ using SkiaSharp;
 
 string output = args[0];
 Directory.CreateDirectory(output);
+for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent) if (Directory.Exists(Path.Combine(dir.FullName, "notch", "walls"))) { Wallpapers.Folder = Path.Combine(dir.FullName, "notch", "walls"); break; }
 CultureInfo.CurrentCulture = new CultureInfo("en-US");
 int failed = 0;
 // A player that changes its title at once and its picture when it gets to it.
@@ -36,8 +37,10 @@ void Covers()
     Play("browser\nTen", null); Check("another player never shows the last one's cover", s.Art == null);
 }
 
+
 void Check(string what, bool ok) { Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}"); if (!ok) failed++; }
 
+bool[,] Code() => Qr.Make("http://192.168.1.20:47820/k3v9x2m7q8t4w6/plan.pdf");
 SKImage Art()
 {
     using var s = SKSurface.Create(new SKImageInfo(300, 300));
@@ -84,6 +87,73 @@ void Shot(string name)
     File.WriteAllBytes(Path.Combine(output, name + ".png"), data.ToArray());
 }
 void Draw() => Fits();
+/// What came with 3.0: the tray, Controls in parts, the desktop's clock and wallpapers, a file for the phone.
+void Three()
+{
+    var kept = view; int m = 0; bool inside = true; Action seen = () => { if (m++ % 6 == 0) inside &= Fits(); };
+    var utc = start.ToUniversalTime();
+    view = new NotchView { Clock = start, Power = new(82, false, 9000), Volume = (0.7, false), Load = (0.23, 0.48), More = (0.31, 0.64), Ssd = true, Wifi = true, Network = "Home", BluetoothOn = true, CanTape = true, Brightness = 0.6 };
+    view.Weather = new(57, 2, true, "Springfield"); view.Gadgets = [new("Buds", "headphones", 80) { Address = "1" }]; view.Clips = [new Clip(1, "Some words", null, false), new Clip(2, "Pinned words", null, true)]; view.NoteText.Text = "Milk";
+    view.Files = [new("/a/plan.pdf", null), new("/a/photo.png", Art())];
+    var s = view.Settings = Plain();
+    void To(Page p, string name) { view.Go(p); Run(1.2, seen); Shot(name); }
+    bool There(Do what, int which = -1) { for (int y = 4; y < 460; y += 5) for (int x = -205; x < 206; x += 5) if (view.HitTest(x, y) is var h && h.What == what && (which < 0 || h.Which == which)) return true; return false; }
+    view.Open = true; Run(1.2);
+    To(Page.Quick, "s0-main"); Check("volume, Wi-Fi and lock are in the first part, screenshots aren't", There(Do.Wifi) && There(Do.Lock) && There(Do.Unlink) && !There(Do.Screenshot));
+    view.ControlsPart = 1; Run(0.12, seen); Shot("s0-between"); Run(1.2, seen); Shot("s0-tools"); Check("the tools are in the second", There(Do.Screenshot) && There(Do.Mirror) && There(Do.Tape) && !There(Do.Wifi));
+    view.ControlsPart = 2; Run(1.2, seen); Shot("s0-pc"); Check("only the switch can be pressed in the third", !There(Do.Wifi) && !There(Do.Screenshot) && There(Do.Part, 0)); view.CanTape = false; view.ControlsPart = 1; Run(1.2, seen); Shot("s0-tools-no-tape"); view.CanTape = true; view.ControlsPart = 0; view.Brightness = null; view.InUse = ("Zoom", "Zoom"); Run(1.2, seen); Shot("s0-main-plain"); view.InUse = default;
+    To(Page.Tray, "s1-copied"); Check("the tray opens at the copies", view.Page == Page.Copy && There(Do.TrayPart, 1) && There(Do.TrayPart, 2));
+    view.Go(Page.Shelf); Run(0.12, seen); Shot("s1-between"); To(Page.Shelf, "s1-files"); To(Page.Note, "s1-note"); To(Page.Home, "s1-home"); view.Go(Page.Tray); Check("and next time where it was left", view.Page == Page.Note);
+    s.Note = false; view.Go(Page.Tray); Run(1.2, seen); Shot("s1-two"); Check("a part that's off isn't there", view.Page != Page.Note && !There(Do.TrayPart, 2) && There(Do.TrayPart, 1)); s.CopyBar = false; view.Go(Page.Tray); Run(1.2, seen); Shot("s1-one"); Check("with one part there is no switch", view.Page == Page.Shelf && !There(Do.TrayPart)); s.Note = s.CopyBar = true;
+    view.Go(Page.Shelf); Run(1.2); view.Pointer = Where(Do.File, 0); Run(0.6); Shot("s2-file-pointed"); Check("a file can go to the phone", There(Do.Phone, 0)); view.Pointer = null;
+    (view.PhoneCode, view.PhoneFile, view.PhoneUntil) = (Code(), "plan.pdf", view.Clock.ToUniversalTime().AddMinutes(10)); Run(1.2, seen); Shot("s2-phone"); Check("while it's sent only the switch and Stop are there", There(Do.EndPhone) && !There(Do.File) && !There(Do.Phone)); view.PhoneSaid = "sent"; Run(0.8, seen); Shot("s2-sent"); view.PhoneCode = null; Run(0.8, seen); Check("then the files are back", There(Do.File) && !There(Do.EndPhone));
+    To(Page.Desktop, "s3-clock-off"); s.Desk = true; Run(0.8, seen); Shot("s3-clock"); Check("four clocks, and it can be moved", There(Do.DeskStyle, 3) && There(Do.Pipette, 1) && There(Do.Slide, Settings.Find("Its size")) && !There(Do.DeskMove)); s.DeskColour = Look.Own; s.DeskOwn = 0xFFB070; s.DeskSize = 200; Run(0.8, seen); Shot("s3-big"); s.DeskColour = Look.Own + 1; s.DeskSize = 50; Run(0.8, seen); Shot("s3-black"); s.DeskColour = 0; s.DeskSize = 100; view.DeskPart = 1; Run(1, seen); Shot("s3-place"); Check("nine places, and it can be moved", Enumerable.Range(0, 9).All(c => There(Do.Setting, Settings.Find("Its place") * 10 + c)) && There(Do.DeskMove)); s.DeskStyle = 2; view.ManyScreens = true; Run(0.8, seen); Shot("s3-many");
+    view.DeskPart = 2; Run(1, seen); Shot("s4-walls-empty");
+    view.Walls = [.. Wallpapers.Names.Select((_, i) => { return Wallpapers.Read(i, 320, 200); })]; s.Wall = Wallpapers.Names[1]; s.WallBefore = "x"; Run(1.2, seen); Shot("s4-walls"); Check("eleven wallpapers, an own one, and the way back", There(Do.Wall, 10) && !There(Do.Wall, 11) && There(Do.OwnWall) && There(Do.OldWall));
+    view.Go(Page.Settings); view.GoGroup(0); Run(1); view.Wheel(-99); Run(1, seen); Shot("s5-settings");
+    view.GoGroup(Array.IndexOf(Settings.Groups, "General")); Run(1.2, seen); Shot("s5-screen"); int screen = Settings.Find("Screen"); Check("every choice of the screen is a button of its own", Enumerable.Range(0, 4).All(c => There(Do.Setting, screen * 10 + c)));
+    Console.WriteLine("arrows: " + string.Join(", ", Settings.Rows.Where(NotchView.Steps).Select(r => r.Label)));
+    Check("all of it stays inside", inside); Run(3); view.Go(Page.Home); Run(3); Check("and comes to rest", !view.Moving);
+    DeskPictures();
+    SendsToPhone();
+    view = kept;
+    (float, float)? Where(Do what, int which) { for (int y = 4; y < 460; y += 4) for (int x = -205; x < 206; x += 4) if (view.HitTest(x, y) == new Hot(what, which)) return (x, y); return null; }
+}
+/// A file goes to the phone, and only to one that has the whole address.
+void SendsToPhone()
+{
+    var file = Path.Combine(output, "for the phone é.bin"); var bytes = new byte[3_000_000]; new Random(5).NextBytes(bytes); File.WriteAllBytes(file, bytes);
+    var told = new List<string>(); using var link = PhoneLink.On(System.Net.IPAddress.Loopback, file, what => { lock (told) told.Add(what); }, TimeSpan.FromSeconds(30))!;
+    using var web = new HttpClient(new HttpClientHandler { UseProxy = false });
+    HttpResponseMessage Ask(string address, string? host = null) { var q = new HttpRequestMessage(HttpMethod.Get, address); if (host != null) q.Headers.Host = host; return web.Send(q); }
+    var page = Ask(link.Address); Check("the phone gets a page with the file on it", page.IsSuccessStatusCode && page.Content.ReadAsStringAsync().Result.Contains("for the phone"));
+    var got = Ask(link.Address + "/file"); Check("and the whole file", got.IsSuccessStatusCode && got.Content.ReadAsByteArrayAsync().Result.AsSpan().SequenceEqual(bytes));
+    Thread.Sleep(200); lock (told) Check("the notch hears of both", told.Contains("opened") && told.Contains("sent"));
+    Check("nothing for a wrong address, or by another name", !Ask(link.Address[..^1] + (link.Address[^1] == 'A' ? 'B' : 'A')).IsSuccessStatusCode && !Ask(link.Address, "elsewhere.example").IsSuccessStatusCode && !Ask(link.Address[..link.Address.LastIndexOf('/')] + "/").IsSuccessStatusCode);
+    link.Dispose(); Thread.Sleep(200); bool gone = false; try { Ask(link.Address); } catch (HttpRequestException) { gone = true; } Check("and nothing any more once it's stopped", gone); File.Delete(file);
+}
+/// The clock on a wallpaper, as big as a screen.
+void DeskPictures()
+{
+    // Every day, and every letter of our own.
+    using (var days = SKSurface.Create(new SKImageInfo(2400, 1300)))
+    {
+        days.Canvas.Clear(new SKColor(40, 46, 58));
+        for (int i = 0; i < 9; i++)
+        {
+            var look = new DeskLook(0, i == 7 ? new(2018, 9, 3, 20, 54, 0) : i == 8 ? new(2026, 10, 9, 16, 51, 0) : new DateTime(2026, 12, 21, 9, 5, 0).AddDays(i), SKColors.White, "", CultureInfo.GetCultureInfo("en-US"));
+            var room = DeskClock.Room(look); days.Canvas.Save(); days.Canvas.Translate(i % 2 * 1200 + (1200 - room.Width) / 2, i / 2 * 255); DeskClock.Draw(days.Canvas, look); days.Canvas.Restore();
+        }
+        using var img = days.Snapshot(); using var data = img.Encode(SKEncodedImageFormat.Png, 90); File.WriteAllBytes(Path.Combine(output, "s7-days.png"), data.ToArray());
+    }
+    for (int style = 0; style < DeskClock.Styles.Length; style++)
+    {
+        using var all = SKSurface.Create(new SKImageInfo(1920, 1080)); using (var wall = Wallpapers.Read(style, 1920, 1080)!) all.Canvas.DrawImage(wall, 0, 0);
+        var look = new DeskLook(style, start, SKColors.White, style % 2 == 0 ? "57°  Partly cloudy   ·   Paper Boats, The Made-Up Band" : "", CultureInfo.CurrentCulture);
+        var room = DeskClock.Room(look); all.Canvas.Translate((1920 - room.Width) / 2, 390 - room.Height / 2); DeskClock.Draw(all.Canvas, look);
+        using var img = all.Snapshot(); using var data = img.Encode(SKEncodedImageFormat.Jpeg, 88); File.WriteAllBytes(Path.Combine(output, $"s6-desk-{style}.jpg"), data.ToArray());
+    }
+}
 /// True when nothing is drawn outside the window the notch asks for.
 bool Fits()
 {
@@ -134,7 +204,7 @@ void Busy()
         }
         view.Track = null; Run(1); bool waits = view.Goal.Width != timed; Run(3); Check($"the time leaves while music plays, unless it's kept, and comes back ({n} {alone2} {kept} {timed})", kept > alone2 + 40 && waits && view.Goal.Width == timed);
     }
-    var timeless = new Settings { Made = 3, Left = Slot.Date, Middle = Slot.Weather, Right = Slot.Battery, Size = 100, Corners = 1 }; timeless.Tidy(); timeless.Renew(); var again = timeless.Middle; timeless.Middle = Slot.Weather; timeless.Renew();
+    var timeless = new Settings { Made = 3, Left = Slot.Date, Middle = Slot.Weather, Right = Slot.Battery, Size = 100, Corners = 1 }; timeless.Renew(); var again = timeless.Middle; timeless.Middle = Slot.Weather; timeless.Renew();
     Check("the time comes back once, and only once", again == Slot.Clock && timeless is { Left: Slot.Date, Middle: Slot.Weather, Right: Slot.Battery, Corners: 1, Renewed: false });
 }
 Covers();
@@ -341,7 +411,7 @@ void Walks()
     view = new NotchView { Clock = start, Power = new(82, false, 9000), Volume = (0.7, false), Load = (0.23, 0.48) }; view.Settings.Accent = 0;
     view.ShowAlert(NotchView.UpdatedAlert("2.3.0"), 20); Run(1); Shot("tour-updated"); Check("the pop-up after an update fits", Fits() && view.Goal.Width <= 460); view.DropAlert(); Run(1);
     var all = view.Route(); var news = view.Route("2.2.0");
-    Check($"a walkthrough of {all.Count} steps, and {news.Count} are new", all.Count >= 12 && news.Count == NotchView.Stops.Count(s => s.Since == "2.3" && s.If?.Invoke(view.Settings) != false) && all.All(s => !s.OnlyNew) && view.Route("99.0").Count == 0);
+    Check($"a walkthrough of {all.Count} steps, and {news.Count} are new", all.Count >= 12 && news.Count == NotchView.Stops.Count(s => Version.Parse(s.Since) > new Version("2.2") && s.If?.Invoke(view.Settings) != false) && all.All(s => !s.OnlyNew) && view.Route("99.0").Count == 0);
     Check("each text has room " + string.Join(", ", all.Where(s => Text.Width(s.Text, 12.5f, SKFontStyleWeight.Normal) > 396).Select(s => s.Title)), all.All(s => Text.Width(s.Text, 12.5f, SKFontStyleWeight.Normal) <= 396));
     foreach (var (route, name) in new[] { (all, "all"), (news, "new") })
     {
@@ -407,6 +477,29 @@ void SignsIn()
     (view.Awaited, view.SigningIn) = (Do.None, false); view.Settings.Agenda = "x"; view.AgendaState = NotchView.SignedOut; Run(1); Shot("google-2"); Check("signed out can sign in again", Fits() && Has_(1)); view.Settings.Agenda = "";
 }
 if (args.Contains("google")) { SignsIn(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
+if (args.Contains("three")) { Three(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
+// The voice call in Discord: dotnet run -- output-folder discord
+void Voices()
+{
+    Discords.Connection(Check);
+    Talker One(int i, bool talks = false, bool muted = false, bool deaf = false, string name = "") => new($"{100 + i}", name != "" ? name : new[] { "Sam", "Kim", "Lee", "Ana", "Max", "Zoe", "Ben", "Ida", "Tom" }[i], i == 0 ? "face" : "", muted, deaf, talks);
+    VoiceNow Call(params Talker[] all) => new(false, false, new("7", "Study room", all));
+    view = new NotchView { Clock = start, Power = new(82, false, 9000), Wifi = true, BluetoothOn = true, Open = true }; view.Faces["face"] = Art(); view.Settings.Discord = true;
+    view.Go(Page.Quick); view.ControlsPart = 1; Run(1); bool Tile_() => Enumerable.Range(60, 260).Any(y => new[] { -140, 0, 140 }.Any(x => view.HitTest(x, y) == new Hot(Do.Discord, NotchView.VoicePage)));
+    Check("nothing about Discord while it isn't running", !Tile_()); view.DiscordHere = true; Run(1); Shot("discord-0-controls"); Check("its button comes when it runs", Tile_() && Fits());
+    view.Go(Page.Discord); Run(1); Shot("discord-1-everyone"); Check("mute, deafen and connect", Fits() && view.HitTest(-100, 107) == new Hot(Do.Discord, NotchView.VoiceMute) && view.HitTest(100, 107) == new Hot(Do.Discord, NotchView.VoiceDeafen) && view.HitTest(160, 152) == new Hot(Do.Discord, NotchView.VoiceConnect) && view.HitTest(188, 188).What == Do.Back);
+    view.Linking = DiscordStep.Steps; Run(1); Shot("discord-2-steps"); Check("the steps", Fits() && view.HitTest(140, 157) == new Hot(Do.Discord, NotchView.VoiceSite) && view.HitTest(-185, 188) == new Hot(Do.Discord, NotchView.VoiceCancel));
+    foreach (var line in NotchView.ConnectSteps) Check($"there is room for \"{line}\"", Text.Width(line, 13, SKFontStyleWeight.Normal) <= 370);
+    foreach (var words in new[] { "Discord wasn't connected", "That isn't your own app. Make one first", "Add the redirect http://localhost first", "Discord said no. Check the three steps", "Turn on Public Client, then try again", "Start Discord first, then copy the ID again", "Discord closed. Copy the ID again", "Can't reach Discord right now", "Discord doesn't know that ID. Copy it again", "The notch takes the ID once it's copied" }) Check($"and for \"{words}\" ({Text.Width(words, 12.5f, SKFontStyleWeight.Normal):0})", Text.Width(words, 12.5f, SKFontStyleWeight.Normal) <= 268);
+    view.DiscordTrouble = "Turn on Public Client, then try again"; Run(1); Shot("discord-3-trouble"); (view.DiscordTrouble, view.Linking) = ("", DiscordStep.Asking); Run(1); Shot("discord-4-asking");
+    (view.Linking, view.DiscordLinked) = (DiscordStep.None, true); Run(1); Shot("discord-5-connecting"); view.Voice = new(true, false, null); Run(1); Shot("discord-6-no-call"); Check("no call, but the buttons", Fits() && view.HitTest(-100, 107) == new Hot(Do.Discord, NotchView.VoiceMute));
+    view.Voice = Call(One(0, true), One(1, muted: true), One(2)); Run(1); Shot("discord-7-call"); Check("in a call, with Leave", Fits() && view.HitTest(140, 180) == new Hot(Do.Discord, NotchView.VoiceLeave) && view.HitTest(-140, 180) == new Hot(Do.Discord, NotchView.VoiceMute));
+    view.Voice = Call(One(0)); Run(1); Shot("discord-8-alone"); view.Voice = new(true, true, new("7", "A channel with a name that is a lot longer than what fits in here", [One(0, deaf: true, muted: true), One(1, name: "Someone with a long name"), One(2, true), One(3), One(4), One(5)])); Run(1); Shot("discord-9-six"); Check("six people fit", Fits());
+    var many = Enumerable.Range(0, 9).Select(i => One(i)).ToArray(); view.Voice = Call(many); Run(1); Shot("discord-10-nine"); many[8] = One(8, true); view.Voice = Call(many); Run(1); Shot("discord-11-ninth-talks"); Check("a full channel fits", Fits());
+    Idle(3); Check("the page rests while nobody starts or stops", !view.Moving && !view.Dancing);
+    view.Settings.Accent = 5; view.Settings.Font = 4; Run(1); Shot("discord-12-own-look"); Check("in another font as well", Fits());
+}
+if (args.Contains("discord")) { Voices(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 if (args.Contains("tour")) { Walks(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 if (args.Contains("reach")) { Reach(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 // Whatever changes has to get there in steps that can't be seen one by one: dotnet run -- output-folder jumps
@@ -441,7 +534,7 @@ void Jumps()
         }
     }
     // Here something slides or a number counts so quickly that a place is through with it within one step.
-    var moves = new System.Text.RegularExpressions.Regex("(comes|goes|scrolls|size|own color|volume|mute|brightness|level|seek|place in the song|day|hour|minute|move on|pointer|chooses|Shape|Welcome)");
+    var moves = new System.Text.RegularExpressions.Regex("(comes|goes|scrolls|size|own color|volume|mute|brightness|level|seek|place in the song|day|hour|minute|move on|pointer|chooses|Shape|Welcome|to the |clock place|Desktop closes|setting Screen)");
     // Letters come as they are typed, the bar in the list crosses several rows at once, and here the clock is put 25 minutes ahead.
     var skips = new System.Text.RegularExpressions.Regex("(types|Find chooses|timer ends)$");
     Action<NotchView>? hold = null; var jumpy = new List<string>(); int tried = 0; var only = args.SkipWhile(x => x != "jumps").Skip(1).FirstOrDefault(x => !x.Contains('/')); var part = args.FirstOrDefault(x => x.Length == 3 && x[1] == '/') is { } share ? (share[0] - '0', share[2] - '0') : (0, 1); int asked = 0;
@@ -466,7 +559,7 @@ void Jumps()
     {
         var row = Settings.Rows[i]; if (row.Group == "" || row.Paste != Do.None || row.Typed || row.Slide != null) continue;
         void Next(NotchView v) => row.Set(v.Settings, (row.Get(v.Settings) + 1) % row.Count);
-        var v = Full(true, Page.Settings); v.GoGroup(Array.IndexOf(Settings.Groups, row.Group)); Try($"setting {row.Label}", v, Next);
+        bool desk = row.Group == "Desktop"; var v = Full(true, desk ? Page.Desktop : Page.Settings); if (!desk) v.GoGroup(Array.IndexOf(Settings.Groups, row.Group)); Try($"setting {row.Label}", v, Next);
         if (row.Group is "AI" or "Pop-ups" or "General" && row.Label is not ("Place" or "Temperature")) continue;
         Try($"closed {row.Label}", Full(false), Next); v = Full(false); v.Track = Song_("Paper Boats"); Try($"playing {row.Label}", v, Next);
         if (row.Group is "Look" or "Fonts" or "Pages") Try($"home {row.Label}", Full(), Next);
@@ -499,9 +592,17 @@ void Jumps()
     On(Page.Copy, "copies", v => v.Clips = [new Clip(3, "New words", null, false), .. v.Clips]); On(Page.Copy, "pins", v => v.Clips = [v.Clips[0] with { Pinned = true }, v.Clips[1]]); On(Page.Copy, "forgets", v => v.Clips = [v.Clips[1]]); On(Page.Copy, "clears", v => v.Clips = []); On(Page.Copy, "first", v => v.Clips = [new Clip(3, "New words", null, false)], v => v.Clips = []);
     On(Page.Shelf, "forgets", v => v.Files = [v.Files[1]]); On(Page.Shelf, "clears", v => v.Files = []); On(Page.Shelf, "icon", v => v.Files = [v.Files[0], v.Files[1] with { Icon = Art() }]); On(Page.Shelf, "dragged over", v => { v.Choices = [new(DropDo.Keep, "shelf", "Keep"), new(DropDo.Zip, "zip", "Zip")]; v.Dropping = true; });
     foreach (var (name, change, before) in new (string, Action<NotchView>, Action<NotchView>?)[] { ("starts", v => v.Timer.Start(utc), null), ("pauses", v => v.Timer.Pause(utc), v => v.Timer.Start(utc)), ("stops", v => v.Timer.Reset(), v => { v.Timer.Start(utc); v.Clock = v.Clock.AddMinutes(12); }), ("is nearly up", v => v.Clock = v.Clock.AddMinutes(24.9), v => { v.Timer.Start(utc); v.Clock = v.Clock.AddMinutes(12); }), ("length", v => v.Timer.Length = TimeSpan.FromMinutes(50), null), ("scrolls", v => v.Wheel(1), null), ("focus", v => v.Settings.Focus = true, null), ("stopwatch", v => v.TimerMode = 1, null), ("reminders", v => v.TimerMode = 2, null), ("watch starts", v => v.Watch.Start(utc), v => v.TimerMode = 1), ("round", v => v.Watch.Round(v.Clock.ToUniversalTime()), v => { v.TimerMode = 1; v.Watch.Start(utc); v.Clock = v.Clock.AddSeconds(20); }), ("watch pauses", v => v.Watch.Pause(utc), v => { v.TimerMode = 1; v.Watch.Start(utc); }), ("resets", v => v.Watch.Reset(), v => { v.TimerMode = 1; v.Watch.Start(utc); v.Watch.Round(utc.AddSeconds(5)); v.Clock = v.Clock.AddSeconds(20); }), ("ticks off", v => v.Settings.Reminders = [v.Settings.Reminders[1]], v => v.TimerMode = 2), ("last one ticked off", v => v.Settings.Reminders = [], v => { v.TimerMode = 2; v.Settings.Reminders = [v.Settings.Reminders[1]]; }), ("adds", v => v.Settings.Reminders = [.. v.Settings.Reminders, new("Third", utc.AddHours(3))], v => v.TimerMode = 2), ("due", v => v.Clock = v.Clock.AddMinutes(61), v => v.TimerMode = 2), ("when", v => v.RemindIn = 0, v => v.TimerMode = 2), ("types", v => v.Remind.Focused = true, v => v.TimerMode = 2) }) On(Page.Timer, name, change, before);
-    On(Page.Quick, "volume", v => v.Volume = (0.2, false)); On(Page.Quick, "mute", v => v.Volume = (0.7, true)); On(Page.Quick, "brightness", v => v.Brightness = 0.1); On(Page.Quick, "no brightness", v => v.Brightness = null); On(Page.Quick, "Wi-Fi", v => v.Wifi = false); On(Page.Quick, "no Wi-Fi", v => v.Wifi = null); On(Page.Quick, "dark", v => v.Dark = true); On(Page.Quick, "mic", v => v.MicMuted = true); On(Page.Quick, "awake", v => v.Awake = true); On(Page.Quick, "records", v => (v.Tape, v.TapeSince) = (Taping.On, utc)); On(Page.Quick, "in use", v => v.InUse = ("Zoom", "Zoom")); On(Page.Quick, "only mic", v => v.InUse = ("Zoom", null), v => v.InUse = ("Zoom", "Zoom")); On(Page.Quick, "device", v => v.Gadgets = [.. v.Gadgets, new("Mouse", "mouse", 12)]); On(Page.Quick, "device leaves", v => v.Gadgets = [v.Gadgets[0]], v => v.Gadgets = [new("Mouse", "mouse", 12), .. v.Gadgets]); On(Page.Quick, "last device leaves", v => v.Gadgets = []); On(Page.Quick, "disconnects", v => v.Leaving = "Buds"); On(Page.Quick, "device battery", v => v.Gadgets = [v.Gadgets[0] with { Battery = 9 }]); On(Page.Quick, "load", v => (v.Load, v.More) = ((0.95, 0.8), (0.9, 0.7))); On(Page.Quick, "no graphics", v => v.More = (null, 0.2)); On(Page.Quick, "profile", v => v.Settings.Active = 1);
+    On(Page.Quick, "volume", v => v.Volume = (0.2, false)); On(Page.Quick, "mute", v => v.Volume = (0.7, true)); On(Page.Quick, "brightness", v => v.Brightness = 0.1); On(Page.Quick, "no brightness", v => v.Brightness = null); On(Page.Quick, "Wi-Fi", v => v.Wifi = false); On(Page.Quick, "no Wi-Fi", v => v.Wifi = null); On(Page.Quick, "dark", v => v.Dark = true); On(Page.Quick, "mic", v => v.MicMuted = true); On(Page.Quick, "awake", v => v.Awake = true); On(Page.Quick, "records", v => (v.Tape, v.TapeSince) = (Taping.On, utc)); On(Page.Quick, "in use", v => v.InUse = ("Zoom", "Zoom")); On(Page.Quick, "only mic", v => v.InUse = ("Zoom", null), v => v.InUse = ("Zoom", "Zoom")); On(Page.Quick, "device", v => v.Gadgets = [.. v.Gadgets, new("Mouse", "mouse", 12)]); On(Page.Quick, "device leaves", v => v.Gadgets = [v.Gadgets[0]], v => v.Gadgets = [new("Mouse", "mouse", 12), .. v.Gadgets]); On(Page.Quick, "last device leaves", v => v.Gadgets = []); On(Page.Quick, "disconnects", v => v.Leaving = "Buds"); On(Page.Quick, "device battery", v => v.Gadgets = [v.Gadgets[0] with { Battery = 9 }]); On(Page.Quick, "load", v => (v.Load, v.More) = ((0.95, 0.8), (0.9, 0.7))); On(Page.Quick, "no graphics", v => v.More = (null, 0.2));
     On(Page.Mixer, "mute", v => v.Apps = [v.Apps![0] with { Muted = true }, v.Apps[1]]); On(Page.Mixer, "app leaves", v => v.Apps = [v.Apps![1]]); On(Page.Mixer, "app comes", v => v.Apps = [.. v.Apps!, new("c", "Game", 1, false, true)]); On(Page.Mixer, "none", v => v.Apps = []); On(Page.Mixer, "found", v => v.Apps = Full().Apps, v => v.Apps = null); On(Page.Mixer, "level", v => v.Apps = [v.Apps![0] with { Level = 0.1 }, v.Apps[1]]);
-    On(Page.Profiles, "chooses", v => v.Settings.Active = 2); On(Page.Profiles, "app", v => v.InFront = new("x.exe", "Writer")); On(Page.Profiles, "adds", v => v.Settings.Profiles[1].Apps.Add(new("x.exe", "Writer")), v => { v.Settings.Tidy(); v.InFront = new("x.exe", "Writer"); });
+    Talker Who(string id, bool talks = false, bool muted = false) => new(id, "Person " + id, "", muted, false, talks); VoiceNow Talk(params Talker[] all) => new(false, false, new("7", "Study room", all)); void Linked_(NotchView v) { (v.DiscordHere, v.DiscordLinked, v.Voice) = (true, true, Talk(Who("1"), Who("2"))); }
+    On(Page.Quick, "Discord starts", v => v.DiscordHere = true, v => v.ControlsPart = 1); On(Page.Discord, "steps", v => v.Linking = DiscordStep.Steps, v => v.DiscordHere = true); On(Page.Discord, "asking", v => v.Linking = DiscordStep.Asking, v => v.Linking = DiscordStep.Steps); On(Page.Discord, "trouble", v => v.DiscordTrouble = "Turn on Public Client, then try again", v => v.Linking = DiscordStep.Steps); On(Page.Discord, "connected", v => (v.Linking, v.DiscordLinked, v.Voice) = (DiscordStep.None, true, new(false, false, null)), v => v.Linking = DiscordStep.Asking);
+    On(Page.Discord, "call begins", v => v.Voice = Talk(Who("1")), v => { Linked_(v); v.Voice = new(false, false, null); }); On(Page.Discord, "call ends", v => v.Voice = new(false, false, null), Linked_); On(Page.Discord, "muted", v => v.Voice = v.Voice! with { Muted = true }, Linked_); On(Page.Discord, "talks", v => v.Voice = Talk(Who("1", true), Who("2")), Linked_); On(Page.Discord, "stops talking", v => v.Voice = Talk(Who("1"), Who("2")), v => { Linked_(v); v.Voice = Talk(Who("1", true), Who("2")); }); On(Page.Discord, "someone joins", v => v.Voice = Talk(Who("1"), Who("2"), Who("3")), Linked_); On(Page.Discord, "someone goes away", v => v.Voice = Talk(Who("2")), Linked_); On(Page.Discord, "someone mutes", v => v.Voice = Talk(Who("1", muted: true), Who("2")), Linked_);
+    foreach (var (name, change) in new (string, Action<NotchView>)[] { ("tools", v => v.ControlsPart = 1), ("numbers", v => v.ControlsPart = 2) }) On(Page.Quick, name, change);
+    On(Page.Quick, "records in tools", v => (v.Tape, v.TapeSince) = (Taping.On, utc), v => v.ControlsPart = 1); On(Page.Quick, "loads change", v => (v.Load, v.More) = ((0.95, 0.8), (0.9, 0.7)), v => v.ControlsPart = 2); On(Page.Quick, "graphics leave", v => v.More = (null, 0.2), v => v.ControlsPart = 2); On(Page.Quick, "battery leaves", v => v.Power = new(null, true, -1), v => v.ControlsPart = 2);
+    On(Page.Shelf, "to the phone", v => (v.PhoneCode, v.PhoneFile, v.PhoneUntil) = (Code(), "plan.pdf", utc.AddMinutes(10))); On(Page.Shelf, "phone opened it", v => v.PhoneSaid = "opened", v => (v.PhoneCode, v.PhoneFile, v.PhoneUntil) = (Code(), "plan.pdf", utc.AddMinutes(10))); On(Page.Shelf, "phone stops", v => v.PhoneCode = null, v => (v.PhoneCode, v.PhoneFile, v.PhoneUntil) = (Code(), "plan.pdf", utc.AddMinutes(10)));
+    On(Page.Shelf, "a part of the tray goes", v => v.Settings.Note = false); On(Page.Copy, "to the files", v => v.Go(Page.Shelf)); On(Page.Copy, "to the note", v => v.Go(Page.Note)); On(Page.Note, "to the copies", v => v.Go(Page.Copy));
+    On(Page.Desktop, "wallpapers", v => v.DeskPart = 2); On(Page.Desktop, "clock on", v => v.Settings.Desk = true); On(Page.Desktop, "style", v => v.Settings.DeskStyle = 2, v => v.Settings.Desk = true); On(Page.Desktop, "clock color", v => v.Settings.DeskColour = 3); On(Page.Desktop, "clock place", v => v.Settings.DeskPlace = 4, v => v.DeskPart = 1); On(Page.Desktop, "map", v => v.DeskPart = 1); On(Page.Desktop, "own clock color", v => (v.Settings.DeskColour, v.Settings.DeskOwn) = (Look.Own, 0x40FF90)); On(Page.Desktop, "clock size", v => v.Settings.DeskSize = 160); On(Page.Desktop, "line below", v => v.Settings.DeskMore = !v.Settings.DeskMore, v => v.DeskPart = 1); On(Page.Desktop, "second screen", v => v.ManyScreens = true, v => v.DeskPart = 1); On(Page.Desktop, "a minute", v => v.Clock = v.Clock.AddMinutes(1));
+    On(Page.Desktop, "drawn", v => v.Walls = [Art(), .. v.Walls[1..]], v => v.DeskPart = 2); On(Page.Desktop, "hangs", v => v.Hanging = 2, v => { v.DeskPart = 2; v.Walls = [.. v.Walls.Select(_ => Art())]; }); On(Page.Desktop, "hung", v => { v.Settings.Wall = "Dunes"; v.Settings.WallBefore = "x"; }, v => { v.DeskPart = 2; v.Walls = [.. v.Walls.Select(_ => Art())]; }); On(Page.Desktop, "own picture", v => v.Settings.Wall = "own", v => v.DeskPart = 2);
     On(Page.Weather, "changes", v => v.Weather = Sky_(9, 61)); On(Page.Weather, "goes", v => v.Weather = null); On(Page.Weather, "found", v => v.Weather = Sky_(9, 61), v => v.Weather = null); On(Page.Weather, "scrolls", v => v.Wheel(-2));
     On(Page.Calendar, "month", v => v.TurnMonth(1)); On(Page.Calendar, "today", v => v.TurnMonth(0), v => v.TurnMonth(3)); On(Page.Calendar, "midnight", v => v.Clock = v.Clock.AddDays(1)); On(Page.Calendar, "meeting", v => v.Meetings = [new("Standup", utc.AddMinutes(30), utc.AddMinutes(60), "https://x")]); On(Page.Calendar, "meeting over", v => v.Meetings = [], v => v.Meetings = [new("Standup", utc.AddMinutes(30), utc.AddMinutes(60), "https://x")]); On(Page.Calendar, "next meeting", v => v.Meetings = [new("Lunch", utc.AddMinutes(90), utc.AddMinutes(160), "")], v => v.Meetings = [new("Standup", utc.AddMinutes(30), utc.AddMinutes(60), "https://x")]); On(Page.Calendar, "waits", v => v.Awaited = Do.Agenda); On(Page.Calendar, "connected", v => { v.Settings.Agenda = "x"; v.AgendaState = "Connected"; }, v => v.Awaited = Do.Agenda); On(Page.Calendar, "state", v => v.AgendaState = "Can't read it", v => { v.Settings.Agenda = "x"; v.AgendaState = "Connected"; });
     On(Page.Note, "clears", v => v.NoteText.Text = ""); On(Page.Note, "types", v => v.NoteText.Focused = true); On(Page.Note, "first letter", v => v.NoteText.Type("a"), v => { v.NoteText.Text = ""; v.NoteText.Focused = true; });
@@ -562,6 +663,9 @@ void Buttons()
         view = Full(); view.Open = true; view.Go(page);
         if (page == Page.Settings) { for (int i = 0; i < Settings.Groups.Length; i++) { view.GoGroup(i); Try("Settings " + Settings.Groups[i]); } continue; }
         if (page == Page.Timer) { for (int i = 0; i < 3; i++) { view.TimerMode = i; Try("Timer " + i); } continue; }
+        if (page == Page.Quick) { for (int i = 0; i < 3; i++) { view.ControlsPart = i; Try("Controls " + i); } continue; }
+        if (page == Page.Desktop) { view.Settings.Desk = true; view.Settings.WallBefore = "x"; view.Walls = [.. view.Walls.Select(_ => Art())]; for (int i = 0; i < 3; i++) { view.DeskPart = i; Try("Desktop " + i); } continue; }
+        if (page == Page.Shelf) { view.Files = [new("/a.txt", null)]; Try("Files"); (view.PhoneCode, view.PhoneFile, view.PhoneUntil) = (Code(), "a.txt", view.Clock.ToUniversalTime().AddMinutes(9)); Try("Phone"); continue; }
         Try(page.ToString());
         if (page == Page.Home) { view.Track = null; Try("Home without music"); }
     }
@@ -588,7 +692,7 @@ if (!Edition.Face) { OnlyNotch(); Console.WriteLine(failed == 0 ? "all ok" : fai
 void OnlyNotch()
 {
     Check("nothing about face unlock", Settings.Rows.All(r => !r.Label.Contains("face", StringComparison.OrdinalIgnoreCase)));
-    var fresh = new Settings(); fresh.Tidy(); fresh.Renew(); fresh.Plainly();
+    var fresh = new Settings(); fresh.Renew(); fresh.Plainly();
     Check("AI is off", !fresh.QuickAsk && !fresh.ClaudeCode && !fresh.ClaudeLimits && !fresh.Codex);
     view.Settings = fresh; view.Open = true; Run(1.2);
     view.Go(Page.Claude); Check("and doesn't offer itself", view.Page == Page.Home);
@@ -609,17 +713,15 @@ void WithoutAi()
 {
     string[] words = ["claude", "codex", "api key", "anthropic"];
     bool Clean(string? t) => t == null || !words.Any(w => t.Contains(w, StringComparison.OrdinalIgnoreCase)) && t != "AI";
-    Check("no row, choice or group is about AI", Settings.Rows.All(r => Clean(r.Label) && Clean(r.Group) && (r.Choices ?? []).All(Clean)) && Settings.Groups.All(Clean) && Settings.Rows.All(r => r.Group == "" || Settings.Groups.Contains(r.Group)));
+    Check("no row, choice or group is about AI", Settings.Rows.All(r => Clean(r.Label) && Clean(r.Group) && (r.Choices ?? []).All(Clean)) && Settings.Groups.All(Clean) && Settings.Rows.All(r => r.Group is "" or "Desktop" || Settings.Groups.Contains(r.Group)));
     Check("no tab and no key for it", !NotchView.Keyed.Contains(Page.Claude));
 
     // Someone who had the normal edition, with everything of it on.
     var old = System.Text.Json.JsonSerializer.Deserialize<Settings>("""{"Made":2,"Left":5,"Middle":1,"Right":6,"ClaudeCode":true,"ClaudeLimits":true,"Codex":true,"QuickAsk":true,"OnlyClaude":true,"Alerts":true,"Accent":3,"Town":"Springfield","Key":"x","LastLimits":[{"Agent":"Claude","Hours":40}],"Profiles":[{},{"Values":{"Left":7,"Right":5,"Color":2},"Apps":[]}]}""")!;
-    old.Tidy(); old.Renew(); old.Plainly();
+    old.Renew(); old.Plainly();
     Check("what the normal edition had on is off, and the rest stays", !old.ClaudeCode && !old.ClaudeLimits && !old.Codex && !old.QuickAsk && !old.OnlyClaude && old.LastLimits.Count == 0 && old.Left == Slot.Nothing && old.Right == Slot.Weather && old.Accent == 3 && old.Town == "Springfield" && old.LeaveAi);
     int right = Settings.Find("Right"); Check("the spots keep their meaning", Settings.Rows[right].Choices![Settings.Rows[right].Get(old)] == "Weather");
-    foreach (Slot to in Enum.GetValues<Slot>()) if (to is not (Slot.Limit or Slot.Gone)) { int at = Array.FindIndex(Settings.Rows[right].Stored!, v => v == (int)to); Settings.Rows[right].Set(old, at); Check($"{Settings.Rows[right].Choices![at]} is {to}", old.Right == to); }
-    old.Turn(1); Check("a profile of the normal edition too", old.Left == Slot.Meeting && old.Right != Slot.Limit && old.Accent == 2);
-    old.Turn(0); Check("a second look changes nothing", old.Right == Slot.Meeting);
+    for (int i = 0; i < Settings.Rows[right].Count; i++) { Settings.Rows[right].Set(old, i); Check($"{Settings.Rows[right].Choices![i]} is {old.Right}", Settings.Rows[right].Get(old) == i && old.Right != Slot.Limit); }
 
     view.Settings = old; view.Settings.Tray = true; view.Limits = old.LastLimits; view.Open = true; Run(1.2);
     foreach (var page in new[] { Page.Home, Page.Quick, Page.Find, Page.Settings }) { view.Go(page); Run(1); Shot("n-" + page.ToString().ToLowerInvariant()); }
@@ -665,7 +767,7 @@ view.Clips = [new(1, "https://example.com/a/very/long/link/that/keeps/going/and/
     new(3, "", Art(), false), new(4, "\n\n  for (int i = 0; i < n; i++)\n\tsum += i;", null, false), new(5, "42", null, false)];
 view.Pointer = (-20, 90); Draw(); Go(Page.Copy, "21-copy");
 Check("card under the pointer", view.HitTest(-20, 90) == new Hot(Do.Clip, 2));
-Check("its pin and its cross", view.HitTest(47, 67) == new Hot(Do.Pin, 2) && view.HitTest(47, 135) == new Hot(Do.Forget, 2));
+Check("its pin and its cross", view.HitTest(47, 105) == new Hot(Do.Pin, 2) && view.HitTest(47, 173) == new Hot(Do.Forget, 2));
 view.Pointer = null; view.Wheel(-50); Run(1); Shot("22-copy-scrolled");
 Check("scrolls to the last card and no further", view.HitTest(180, 90) == new Hot(Do.Clip, 5));
 view.Clips = [view.Clips[4]]; Paint(); view.Step(1 / 60.0); Paint(); Check("a card on its way out can't be clicked", view.HitTest(-60, 90).Which is 5 or 0); Run(1); Check("scroll comes back when cards go", view.HitTest(-150, 90) == new Hot(Do.Clip, 5));
@@ -679,13 +781,13 @@ Check("timer counts", Math.Abs(view.Timer.Left(view.Clock.ToUniversalTime()).Tot
 view.Timer.Pause(view.Clock.ToUniversalTime()); Run(30); Check("pause holds it", Math.Abs(view.Timer.Left(view.Clock.ToUniversalTime()).TotalMinutes - 25) < 0.01);
 view.Timer.Start(view.Clock.ToUniversalTime());
 view.Volume = (0.7, false); view.Load = (0.23, 0.93); view.Pointer = (0, 72); Go(Page.Quick, "27-quick"); view.Pointer = null;
-Check("volume under the pointer", view.HitTest(-26, 72).What == Do.Volume && Math.Abs(NotchView.VolumeAt(-26) - 0.5) < 0.01);
+Check("volume under the pointer", view.HitTest(-26, 110).What == Do.Volume && Math.Abs(NotchView.VolumeAt(-26) - 0.5) < 0.01);
 Go(Page.Settings, "28-settings");
 var hit = view.HitTest(100, 170); Check("size can be set", hit == new Hot(Do.Slide, 0));
 for (int i = 0; i < Settings.Groups.Length; i++) { view.GoGroup(i); Run(1); Shot($"29-settings-{i}-{Settings.Groups[i]}"); view.Wheel(-99); Run(0.8); Shot($"29-settings-{i}-end"); }
 int last = Array.FindLastIndex(Settings.Rows, r => r.Group == "General"); Check("last switch can be reached", view.HitTest(180, 260).Which / 10 == last && view.HitTest(180, 260).What == Do.Setting);
 view.GoGroup(0); Run(1);
-foreach (var r in Settings.Rows) for (int c = 0; c < (!r.Plain ? 0 : r.Count); c++) { r.Set(view.Settings, c); if (r.Get(view.Settings) != c) Check(r.Label, false); }
+foreach (var r in Settings.Rows) for (int c = 0; c < (r.Typed || r.Paste != Do.None ? 0 : r.Count); c++) { r.Set(view.Settings, c); if (r.Get(view.Settings) != c) Check(r.Label, false); }
 view.Settings = Plain(); Go(Page.Claude, "40-claude-offer");
 Check("offers to connect", view.HitTest(-60, 140) == new Hot(Do.Connect, 1));
 view.Settings.ClaudeCode = true; Go(Page.Claude, "41-claude-quiet");
@@ -749,20 +851,6 @@ view.Ask = null; view.Open = false; Run(1.5); Shot("44-claude-rest"); view.Sessi
     view.ShowAlert(new("", "Recording saved", "In Videos", "x", null, "record", Button: "Show"), 3); Run(0.8); Shot("75-tape-saved"); Run(4);
     view.SayColor("#FF9F0A copied", new(255, 159, 10)); Run(0.8); Shot("76-color"); Run(4); view.SayColor("#000000 copied", SKColors.Black); Run(0.8); Shot("77-color-black"); Run(4); Check("nothing moves after that", !view.Moving);
 
-    var s = view.Settings; s.Tidy(); s.Profiles[1].Apps.Add(new("winword.exe", "Microsoft Word")); view.InFront = new("steam.exe", "Steam");
-    view.Open = true; view.Go(Page.Profiles); Run(1.2); Shot("78-profiles");
-    Check("profiles can be clicked", view.HitTest(-100, 70) == new Hot(Do.Profile, 0) && view.HitTest(160, 166) == new Hot(Do.ProfileApp, 2) && view.HitTest(160, 70) == new Hot(Do.Profile, 0));
-    var before = Profile.Take(s); s.Turn(2); Check("gaming is its own", s.Active == 2 && s.Left == Slot.Nothing && !s.Calendar && s.CopyBar);
-    Run(0.8); Shot("79-gaming"); s.Accent = 3; s.Turn(1); Check("work starts from everyday", s.Accent == before["Color"] && !s.SongTitle); s.Turn(2); Check("and each remembers its own", s.Accent == 3);
-    s.Turn(0); Check("everyday comes back as it was", Profile.Take(s).OrderBy(x => x.Key).SequenceEqual(before.OrderBy(x => x.Key)));
-    for (int i = 1; i < 4; i++) Check("a profile only names rows that exist", Profile.First(i, before).Keys.All(before.ContainsKey));
-    var copy = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(s))!; Check("profiles are saved", copy.Profiles[1].Apps[0].Exe == "winword.exe" && copy.Profiles[2].Values["Color"] == 3);
-    var pilot = new Pilot(); int? Fly(string? app, double at) { var to = pilot.Look(s, app, at); if (to is { } p) s.Turn(p); return to; }
-    Check("an app brings its profile after a moment", Fly("winword.exe", 0) == null && Fly("winword.exe", 0.5) == null && Fly("winword.exe", 1.3) == 1);
-    Check("the desktop changes nothing", Fly(null, 5) == null && s.Active == 1);
-    Check("passing by doesn't count", Fly("chrome.exe", 6) == null && Fly("winword.exe", 6.5) == null && Fly("chrome.exe", 7) == null && Fly("chrome.exe", 8.3) == 0);
-    s.Turn(2); s.Chosen = 2; pilot.ByHand("winword.exe"); Check("a choice by hand wins", Fly("winword.exe", 10) == null && Fly("winword.exe", 20) == null && s.Active == 2);
-    Check("until another app came in between", Fly("chrome.exe", 21) == null && Fly("winword.exe", 22) == null && Fly("winword.exe", 23.5) == 1 && Fly("chrome.exe", 24) == null && Fly("chrome.exe", 26) == 2);
     Check("colors in every way", Loupe.Write(new(255, 159, 10), 0) == "#FF9F0A" && Loupe.Write(new(255, 159, 10), 1) == "rgb(255, 159, 10)" && Loupe.Write(new(255, 0, 0), 2) == "hsl(0, 100%, 50%)");
     var lens = Loupe.Place(1900, 1060, new(0, 0, 1920, 1080), 1); Check("the glass stays on the screen", lens is { Right: < 1900, Bottom: < 1060, Left: > 0, Top: > 0 } && Loupe.Place(-1900, 5, new(-1920, 0, 0, 1080), 1.5f) is { Left: > -1900, Top: > 5 });
     using (var bits = SKSurface.Create(new SKImageInfo(1000, 560)))
@@ -772,7 +860,7 @@ view.Ask = null; view.Open = false; Run(1.5); Shot("44-claude-rest"); view.Sessi
         for (int i = 0; i < 3; i++) Loupe.Draw(bits.Canvas, SKRect.Create(40 + i * 310, 60, 242, 314), 2, i == 1 ? 2 : 300 + i, 200, Of, i);
         using var png = bits.Snapshot().Encode(); File.WriteAllBytes(Path.Combine(output, "80-loupe.png"), png.ToArray());
     }
-    view.CanTape = false; view.InFront = null; (view.Track, view.Power, view.Weather) = (song, was, sky); view.Go(Page.Home); view.Open = false; Run(1);
+    view.CanTape = false; (view.Track, view.Power, view.Weather) = (song, was, sky); view.Go(Page.Home); view.Open = false; Run(1);
 }
 view.Settings = Plain();
 view.Open = false; Run(1); view.Open = true; view.Go(Page.Welcome);
@@ -900,7 +988,7 @@ view.Settings.AlertText = false; view.ShowAlert(new("Mail", "Anna de Vries", "Se
 view.ShowAlert(new("", "holiday-photos-2026-final-version.zip", "Downloaded", "x", null, "down", Button: "Show")); Idle(0.8); Shot("a6-downloaded"); Idle(6);
 view.Downloading = 1; fits = true; Run(1.1, () => { if (n++ % 6 == 0) fits &= Fits(); }); Shot("a7-downloading"); Check("a download keeps the line moving", view.Dancing); view.Downloading = 0; Idle(2); Check("until it's in", !view.Dancing);
 view.Timer.Length = TimeSpan.FromMinutes(10); view.Timer.Start(view.Clock.ToUniversalTime()); Run(200); Run(0.5); Shot("a8-timer-line"); view.Settings.Shape = 1; Run(1); Shot("a9-timer-island"); view.Settings.Shape = 0; Check("lines stay inside", fits);
-Check("no focus unless it's on", !view.Quiet); view.Settings.Focus = true; Check("focus keeps it quiet", view.Quiet); view.Open = true; Go(Page.Timer, "b0-focus"); view.OnBreak = true; Check("until the break", !view.Quiet); view.OnBreak = false; view.Timer.Reset();
+Check("no focus unless it's on", !view.Quiet); view.Settings.Focus = true; Check("focus keeps it quiet", view.Quiet); view.Open = true; Go(Page.Timer, "b0-focus"); view.Timer.Reset();
 var soon = view.Clock.ToUniversalTime();
 view.Meetings = [new("Weekly planning with the whole design team and guests", soon.AddMinutes(12), soon.AddMinutes(42), "https://meet.google.com/abc"), new("Dentist", soon.AddHours(20), soon.AddHours(21), "")];
 view.Weather = new(8, 3, true, "Utrecht") { Rain = soon.AddMinutes(50) }; Go(Page.Home, "b1-meeting-home"); Check("a meeting can be joined", view.HitTest(170, 192).What == Do.Join); Go(Page.Calendar, "b2-meeting-calendar");
@@ -988,7 +1076,7 @@ view.Open = false; view.Settings.Right = Slot.Meeting; Idle(1.5); Shot("b5-meeti
 Check("reads where an internet address is", Weather.Spot("""{"success":true,"city":"Springfield","latitude":39.7817,"longitude":-89.6501}""") is { Lat: 39.8, Lon: -89.7, Name: "Springfield" }
     && Weather.Spot("""{"latitude":"51.5","longitude":"-0.12","country":"United Kingdom"}""") is { Lat: 51.5, Lon: -0.1, Name: "United Kingdom" }
     && Weather.Spot("""{"success":false,"message":"limit"}""") == null && Weather.Spot("""{"latitude":"nil","longitude":"nil"}""") == null);
-view.Settings.Here = true; view.Settings.HereName = "Springfield"; view.GoGroup(3); view.Go(Page.Settings); view.Open = true; Run(1); view.Wheel(-1.5); Run(1); view.Pointer = (155, 211); Draw(); Run(0.5); Shot("bz-found"); Check("find me is where it's drawn", view.HitTest(155, 211).What == Do.Locate); view.Pointer = null; view.Settings.Here = false;
+view.Settings.Here = true; view.Settings.HereName = "Springfield"; view.GoGroup(3); view.Go(Page.Settings); view.Open = true; Run(1); view.Wheel(-1.5); Run(1); view.Pointer = (155, 249); Draw(); Run(0.5); Shot("bz-found"); Check("find me is where it's drawn", view.HitTest(155, 249).What == Do.Locate); view.Pointer = null; view.Settings.Here = false;
 // Everything in the closed notch keeps its distance, and the middle stays in the middle.
 {
     var worst = new List<string>();
@@ -1041,7 +1129,7 @@ Check("reads what AirPods say", AppleBattery.Read([7, 25, 1, 14, 32, 43, 0x96, 0
     s.Seconds = 2; for (int face = 1; face <= Text.Families.Length; face++) { s.ClockFont = face; for (int w = 0; w < 3; w++) { s.ClockWeight = w; Run(0.4, () => { if (n++ % 6 == 0) fits &= Fits(); }); if (w != 1) Shot($"q5-{Text.Families[face - 1]}-{w}"); } }
     view.Open = false; Run(1.2); Shot("q6-seconds-closed"); Check("always means always", view.TicksOn); Check("every font stays inside", fits);
     for (int d = 0; d < 4; d++) { s.Left = Slot.Date; s.DateAs = d; Run(1); Shot($"q7-date-{d}"); }
-    view.Settings = s = new() { Made = 3 }; s.Tidy(); view.Open = true; view.Go(Page.Settings);
+    view.Settings = s = new() { Made = 3 }; view.Open = true; view.Go(Page.Settings);
     foreach (var name in new[] { "Look", "Fonts", "Closed", "Pages" }) { view.GoGroup(Array.IndexOf(Settings.Groups, name)); Run(1.2, () => { if (n++ % 6 == 0) fits &= Fits(); }); Shot("r0-" + name.ToLowerInvariant()); }
     view.GoGroup(0); Run(1);
     int size = Settings.Find("Size"), own = Settings.Find("Your own color"), round = Settings.Find("Corners"), through = Settings.Find("See-through");
@@ -1054,12 +1142,11 @@ Check("reads what AirPods say", AppleBattery.Read([7, 25, 1, 14, 32, 43, 0x96, 0
     view.Go(Page.Settings); view.GoGroup(Array.IndexOf(Settings.Groups, "Closed")); Run(1); view.Wheel(-3); Run(1); view.Pointer = (100, RowY(8) - (float)Math.Min(216, 1000)); Run(1.2); Shot("r7-pretend"); view.Pointer = null; Run(1.5);
     view.Go(Page.Home); Run(2); Check("nothing moves after all that", !view.Moving && !view.Dancing);
     var older = System.Text.Json.JsonSerializer.Deserialize<Settings>("""{"Made":2,"Size":2,"Corners":2,"Left":6,"Middle":1,"Right":3,"Buddy":true,"Town":"Springfield","Wears":3,"BuddyColour":2,"Profiles":[{},{"Values":{"Size":0,"Corners":1,"Left":6,"Right":4,"Buddy on the home page":1}}]}""")!;
-    older.Tidy(); older.Renew(); Check("an older file keeps its size and corners, and its buddy is weather now", older is { Size: 120, Corners: 36, Left: Slot.Weather, Renewed: false }); older.Turn(1); Check("in a profile too", older is { Size: 86, Corners: 68, Left: Slot.Nothing, Right: Slot.Weather });
-    var bare = new Settings { Made = 2, Left = Slot.Gone }; bare.Tidy(); bare.Renew(); Check("without a town it leaves nothing", bare.Left == Slot.Nothing);
+    older.Renew(); Check("an older file keeps its size and corners, and its buddy is weather now", older is { Size: 120, Corners: 36, Left: Slot.Weather, Renewed: false });
+    var bare = new Settings { Made = 2, Left = Slot.Gone }; bare.Renew(); Check("without a town it leaves nothing", bare.Left == Slot.Nothing);
     var orange = new Settings { Made = 2, GlowAsk = 2 }; orange.Renew(); var mine = new Settings { Made = 2, GlowBusy = 6, GlowAsk = 2 }; mine.Renew(); var ancient = new Settings { GlowBusy = 0, GlowDone = 0, GlowAsk = 1 }; ancient.Renew();
     Check("blue, green, yellow and red are what the light starts with, and own colors stay", (new Settings().GlowBusy, new Settings().GlowDone, new Settings().GlowAsk, new Settings().GlowFail) == (5, 4, 3, 1) && orange.GlowAsk == 3 && mine.GlowAsk == 2 && ancient.GlowAsk == 3);
-    older.Own = 0xFFFFFF; older.Turn(0); older.Turn(1); Check("a profile keeps a color of its own", older.Own == 0xFFFFFF);
-    older.Renew(); Check("and only once", older.Size == 86);
+    older.Size = 86; older.Renew(); Check("and only once", older.Size == 86);
     view = new NotchView { Clock = start, Power = new(82, false, 9000) }; view.Open = true; view.Go(Page.Welcome); for (int i = 1; i <= 3; i++) { view.WelcomeStep = i; Run(0.12); if (i == 3) Shot("r8-setup-between"); Run(1.2, () => { if (n++ % 6 == 0) fits &= Fits(); }); Shot($"r8-setup-{i}"); }
     Check("the setup and the previews stay inside", fits);
 }
@@ -1136,10 +1223,10 @@ Check("reads what AirPods say", AppleBattery.Read([7, 25, 1, 14, 32, 43, 0x96, 0
     view.Settings.Reminders = [new("Take the pizza out", Utc().AddMinutes(-1), true), new("Call home", Utc().AddMinutes(40)), new("Hand in the essay about the French Revolution, all of it", Utc().AddHours(14)), new("Buy a present", Utc().AddDays(3))];
     Run(1); Shot("j5-reminders"); Check("can be ticked off", view.HitTest(-182, 188) == new Hot(Do.TickOff, 0) && fits); view.TimerMode = 0; Run(1); Shot("j6-timer"); Go(Page.Home, "j7-home-reminder");
     view.Volume = (0.6, false); view.Load = (0.23, 0.61); Go(Page.Quick, "k0-controls-few"); view.Brightness = 0.7; view.Wifi = true; view.Network = "Home network 5 GHz"; view.BluetoothOn = true; view.Gadgets = [new("AirPods Pro", "headphones", 82)]; view.InUse = ("Zoom", "Zoom");
-    Run(0.1, () => fits &= Fits()); Shot("k1-controls-coming"); Run(1.2, () => fits &= Fits()); Shot("k2-controls"); Check("brightness and Wi-Fi are where they're drawn", view.HitTest(0, 103).What == Do.Brightness && view.HitTest(-140, 140).What == Do.Wifi && fits && Math.Abs(NotchView.BrightnessAt(114) - 1) < 0.01);
+    Run(0.1, () => fits &= Fits()); Shot("k1-controls-coming"); Run(1.2, () => fits &= Fits()); Shot("k2-controls"); Check("brightness and Wi-Fi are where they're drawn", view.HitTest(0, 141).What == Do.Brightness && view.HitTest(-140, 187).What == Do.Wifi && fits && Math.Abs(NotchView.BrightnessAt(114) - 1) < 0.01);
     view.Settings.Accent = 5; view.Wifi = false; view.Network = ""; Run(1); Shot("k3-controls-blue"); view.Settings.Accent = 0; view.InUse = default;
     Go(Page.Mirror, "l0-mirror-starting"); view.Reflection = Art(); Run(1); Shot("l1-mirror"); view.Reflection = null; view.MirrorTrouble = "Another app is using the camera"; Run(1); Shot("l2-mirror-busy"); Check("the mirror rests without a picture", !view.Moving && !view.Dancing && view.HitTest(190, 296).What == Do.Back);
-    Go(Page.Quick, "n0-controls"); Check("the volume of each app is one click away", view.HitTest(177, 72).What == Do.Mixer);
+    Go(Page.Quick, "n0-controls"); Check("the volume of each app is one click away", view.HitTest(177, 110).What == Do.Mixer);
     view.Apps = null; Go(Page.Mixer, "n1-apps-looking"); view.Apps = []; Run(1); Shot("n2-apps-none"); Check("a page inside another keeps its tab", fits && view.HitTest(190, 155).What == Do.Back);
     view.Apps = [new("c:/spotify", "Spotify", 0.8, false, true, Art()), new("c:/game", "A game with quite a long name", 0.35, false, true)]; Run(0.1, () => fits &= Fits()); Shot("n3-apps-coming"); Run(1, () => fits &= Fits()); Shot("n4-apps-two");
     view.Apps = [.. view.Apps, new("c:/discord", "Discord", 1, false, false, Art()), new("", "System sounds", 0.5, true, false), new("c:/chrome", "Google Chrome", 0, false, false), new("c:/zoom", "Zoom", 0.6, false, false), new("c:/obs", "OBS Studio", 0.9, false, false)]; Run(1, () => fits &= Fits()); Shot("n5-apps-many");
@@ -1297,7 +1384,7 @@ Check("reads what AirPods say", AppleBattery.Read([7, 25, 1, 14, 32, 43, 0x96, 0
     Check("and the drive is the one with Windows", Math.Abs(Stats.Disk([("0 D:", 10), ("1 C: E:", 88), ("_Total", 50)], "C:")!.Value - 0.12) < 1e-9 && Stats.Disk([("_Total", 50)], "C:") == null);
     view.Brightness = 0.7; view.Wifi = true; view.Network = "Home"; view.BluetoothOn = true; view.CanTape = true; view.Load = (0.23, 0.61); Go(Page.Quick, "y0-controls"); view.More = (0.35, 0.12); Run(0.1, () => fits &= Fits()); Run(1.2, () => fits &= Fits()); Shot("y1-stats");
     view.Gadgets = [new("AirPods Pro", "headphones", 82) { Address = "aa:bb:cc:dd:ee:ff" }, new("MX Master 3S", "mouse", 12)]; view.InUse = ("Zoom", null); Run(1.2, () => fits &= Fits()); Shot("y2-devices");
-    float line = 0; for (int y = 300; y < 520; y++) if (view.HitTest(150, y).What == Do.Unlink) { line = y; break; }
+    float line = 0; for (int y = 240; y < 520; y++) if (view.HitTest(150, y).What == Do.Unlink) { line = y; break; }
     Check("a device can be disconnected, but not one that Windows can't", fits && line > 0 && view.HitTest(150, line + 5) == new Hot(Do.Unlink, 0) && view.HitTest(150, line + 40).What == Do.None);
     view.Leaving = "AirPods Pro"; Run(1); Shot("y3-leaving"); view.More = (null, 0.95); view.Ssd = false; view.InUse = default; view.Gadgets = []; Run(1.5, () => fits &= Fits()); Shot("y4-disk-only"); Check("and it shrinks again", fits && !view.Moving);
 }

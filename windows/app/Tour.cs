@@ -15,6 +15,7 @@ public static class Tour
         new("1.0", Spot.OnOff, "On or off", "Your PIN and password keep working either way."),
         new("1.4", Spot.Faces, "Room for five faces", "Add yours with glasses, or someone else who may open this PC."),
         new("1.8", Spot.Visitors, "Who tried to get in", "When your PC turns a stranger down, their picture waits here. It never leaves this PC."),
+        new("3.0", Spot.Lock, "Harder to fool", "Photos and screens held close to the camera get in less often. If you're too close yourself, move back a little."),
         new("2.1", Spot.More, "The rest is under More", "Change your password, take this walkthrough again, or see what's new."),
     ];
 

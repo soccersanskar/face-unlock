@@ -35,7 +35,8 @@ public static class CameraLoop
         new(time, face, () => engine.Embed(frame, face!), FaceEngine.Brightness(frame) < 35,
             face != null && face.Box.Width < 0.13 * frame.Width, () => engine.Live(frame, face!),
             // About 1.3 metres away with a usual webcam.
-            face != null && face.Box.Width < 0.09 * frame.Width);
+            face != null && face.Box.Width < 0.09 * frame.Width,
+            face != null && Math.Min(frame.Width / face.Box.Width, frame.Height / face.Box.Height) < Scanner.TooClose);
 
     /// <param name="gap">Seconds to let pass between looks, to save power while nobody is there.</param>
     /// <summary>Reads frames until onFrame returns false. Returns false if the camera stopped.</summary>

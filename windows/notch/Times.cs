@@ -10,6 +10,8 @@ public static class Times
     static bool Twelve => Way == 1 || Way != 2 && CultureInfo.CurrentCulture.DateTimeFormat.ShortTimePattern.Contains('h');
     /// <summary>Short, for the clock and for wherever there is little room.</summary>
     public static string Short => Twelve ? "h:mm" : "HH:mm";
+    /// <summary>Hours and minutes, nothing else.</summary>
+    public static string Digits(DateTime at) => at.ToString(Short.Replace(":", "\\:"), CultureInfo.CurrentCulture);
     /// <summary>With AM or PM where that matters.</summary>
     public static string Full(DateTime at)
     {

@@ -8,6 +8,7 @@ JetBrains Mono (Mono): Copyright 2020 The JetBrains Mono Project Authors (https:
 Barlow Condensed (Narrow): Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 Oxanium (Digital): Copyright 2019 The Oxanium Project Authors (https://github.com/sevmeyer/oxanium)
 Pixelify Sans (Pixel): Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans)
+Quicksand (Soft): Copyright 2011 The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily)
 
 SIL OPEN FONT LICENSE Version 1.1
 

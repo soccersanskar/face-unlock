@@ -25,6 +25,7 @@ change("# FaceNotch for Windows ", "# FaceNotch for Windows, full, no AI feature
 change("It also puts a **notch**", "This is the edition without AI. It has no Ask Claude, no Claude light or limits and no Codex, also not in its settings. Knowing your face still takes small recognition models, which run on your PC only. Installing the normal edition over it, or the other way round, keeps your face and your settings.\n\nIt also puts a **notch**")
 change("`FaceUnlockSetup.exe`", "`FaceUnlockSetup-NoAI.exe`")
 change("the weather, your Claude limit, your next meeting", "the weather, your next meeting")
+change("Calendar, Weather and Desktop, and one for Claude. Point", "Calendar, Weather and Desktop. Point")
 change("Calendar, Note and Claude, and *0* opens Weather, once", "Calendar, Note and Weather, once")
 change("such as your Claude limit, the battery", "such as the battery")
 change(" You can also let through only those from the Claude app.", "")

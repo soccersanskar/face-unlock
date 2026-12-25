@@ -37,13 +37,14 @@ public sealed class Countdown
     public bool Finish(DateTime utc) { if (_ends is not { } e || utc < e) return false; Reset(); return true; }
 }
 
-public enum Page { Home, Copy, Shelf, Timer, Quick, Settings, Claude, Welcome, Calendar, Note, Find, Mirror, Mixer, Profiles, Weather }
+public enum Page { Home, Copy, Shelf, Timer, Quick, Settings, Claude, Welcome, Calendar, Note, Find, Mirror, Mixer, Desktop, Weather, Tray, Discord }
 
 public enum Do { None, Previous, Play, Next, Seek, Page, Clip, Pin, Forget, ClearClips, File, Unshelve, ClearShelf, Preset, StartTimer, ResetTimer,
-    Volume, Mute, Screenshot, Lock, Dark, WindowsSettings, Setting, Connect, Allow, Deny, Later, Welcome,
+    Volume, Mute, Screenshot, Lock, Dark, Setting, Connect, Allow, Deny, Later, Welcome,
     Slide, Pipette, Weather, Group, Month, Today, Session, Type, Town, CopyNote, ClearNote, Awake, MuteMic, Join, Agenda, Help,
     Query, Found, NewQuestion, StopAnswer, CopyAnswer, Lyrics, Locate, Key, Limits, Glance,
-    Mode, StartWatch, Round, Remind, RemindIn, AddReminder, TickOff, Mirror, Back, Brightness, Wifi, Bluetooth, Mixer, AppVolume, AppMute, Words, Tape, Color, Profiles, Profile, ProfileApp, Unlink, Update, Tour }
+    Mode, StartWatch, Round, Remind, RemindIn, AddReminder, TickOff, Mirror, Back, Brightness, Wifi, Bluetooth, Mixer, AppVolume, AppMute, Words, Tape, Color, Unlink, Update, Tour,
+    Part, TrayPart, Desktop, DeskPart, DeskStyle, DeskMove, Wall, OwnWall, OldWall, Phone, EndPhone, Discord }
 
 /// <summary>Something that can be clicked, and which one of its kind.</summary>
 public readonly record struct Hot(Do What, int Which = 0);

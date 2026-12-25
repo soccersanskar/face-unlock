@@ -145,18 +145,7 @@ public sealed partial class NotchView
 
     void TimerPage(SKCanvas g, double a)
     {
-        // One capsule that glides to the chosen one.
-        const float wide = (R - L) / 3, y = 50, tall = 28;
-        using (var rail = Ink(White, a * 0.1)) g.DrawRoundRect(new SKRect(L, y, R, y + tall), tall / 2, tall / 2, rail);
-        using (var back = Ink(White, a * 0.2)) g.DrawRoundRect(SKRect.Create(L + (float)_modeAt * wide + 2, y + 2, wide - 4, tall - 4), tall / 2 - 2, tall / 2 - 2, back);
-        for (int i = 0; i < Modes.Length; i++)
-        {
-            var at = SKRect.Create(L + i * wide, y, wide, tall);
-            PushSmall(g, at.MidX, at.MidY, Do.Mode, i);
-            Text.Draw(g, Modes[i], at.MidX - Text.Width(Modes[i], 12.5f, Semi) / 2, at.MidY + 4.4f, 12.5f, White, a * Lerp(0.6 + 0.3 * Hover(Do.Mode, i), 1, _modes[i]), Semi);
-            g.Restore();
-            Spot(at, Do.Mode, i);
-        }
+        Switcher(g, Modes, _modeAt, i => _modes[i], Do.Mode, a);
         var area = new SKRect(-OpenW / 2, 80, OpenW / 2, 340);
         for (int i = 0; i < Modes.Length; i++)
         {

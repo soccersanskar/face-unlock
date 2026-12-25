@@ -109,7 +109,7 @@ sealed partial class Shell(Settings settings)
         Tray.DarkMenus();
         Keys();
         if (settings.SetUp < NotchView.SetupVersion) Open(Page.Welcome); else if (show) Open(Page.Home, 3);
-        try { Loop(); Chime.GiveBack(); Rise(); } finally { FinishRecording(); Chime.GiveBack(); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
+        try { Loop(); Chime.GiveBack(); Rise(); } finally { EndPhone(); FinishRecording(); Chime.GiveBack(); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
     }
 
     void Loop()
@@ -130,6 +130,7 @@ sealed partial class Shell(Settings settings)
             Attend();
             TellTwins();
             Grab.Step();
+            Desks(now);
 
             bool moving = !_locked && (_view.Moving || _dirty || TwinsMove);
             if (moving || (_view.Dancing || TwinsDance) && !_locked)
@@ -145,7 +146,7 @@ sealed partial class Shell(Settings settings)
                 if (_view.Power.PluggedIn) InStep(now, 0.012); else Wait(33);
                 continue;
             }
-            Wait(Math.Min(Math.Min(Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : Following ? 150 : 500, (int)(_view.Until * 1000) + 5), (_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && !_locked ? 1003 - DateTime.Now.Millisecond : 500));
+            Wait(Math.Min(Math.Min(_deskMoves ? 12 : Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : Following ? 150 : 500, (int)(_view.Until * 1000) + 5), (_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && !_locked ? 1003 - DateTime.Now.Millisecond : 500));
             last = Now - 1 / 60.0;
             _pace.Restart();
         }
@@ -159,10 +160,11 @@ sealed partial class Shell(Settings settings)
         _view.Rising = true;
         double begun = Now, last = begun;
         _quit = true;
-        while ((_view.Visible || _twins.Count > 0) && !_view.Calm && !_locked && Now - begun < 0.35)
+        while ((_view.Visible || _twins.Count > 0 || _desks.Count > 0) && !_view.Calm && !_locked && Now - begun < 0.35)
         {
             double now = Now;
             Frame(Math.Clamp(now - last, 0.001, 0.05));
+            Desks(now);
             last = now;
             InStep(now, 0);
         }
@@ -255,11 +257,12 @@ sealed partial class Shell(Settings settings)
         }
         _view.Hidden = _away || settings.HideFullScreen && full;
         _view.Slim = settings.SlimOverMaximised && large && _view.Tape == Taping.No; // a recording has to stay in sight
-        FollowApp(front);
         AllowedYet();
         ReadPower();
         if (before != (_view.Hidden, _view.Slim, DateTime.Now.Minute, _view.Power)) _dirty = true;
         if (_view.Timer.Finish(DateTime.UtcNow)) TimeUp();
+        if (_phone != null && DateTime.UtcNow >= _view.PhoneUntil) EndPhone();
+        if (_view.PhoneCode != null && _view.Open) _dirty = true; // the minutes that are left
         Locks();
         Live();
         LookForUpdates();
@@ -270,6 +273,7 @@ sealed partial class Shell(Settings settings)
         if (settings.Timer) TellReminders();
         ReadControls();
         ReadApps();
+        FollowDiscord();
         if (_view.Typing != null) _dirty = true; // the caret blinks
         if (_view.Timer.Running || _view.Watch.Running || _view.Open && _view.Track is { Playing: true }) _dirty = true;
 
@@ -301,20 +305,10 @@ sealed partial class Shell(Settings settings)
     {
         int held = _held;
         _held = 0;
-        if (_view.OnBreak) { _view.OnBreak = false; _view.Timer.Length = _worked; _view.Note("Break is over", false, 8); }
-        else if (settings.Breaks)
-        {
-            _worked = _view.Timer.Length;
-            _view.OnBreak = true;
-            _view.Timer.Length = TimeSpan.FromMinutes(5);
-            _view.Timer.Start(DateTime.UtcNow);
-            _view.Note(held > 0 ? $"Time for a break, {held} waited" : "Time for a break", true, 8);
-        }
-        else _view.Note(held > 0 ? $"Time's up, {held} waited" : "Time's up", true, 8);
+        _view.Note(held > 0 ? $"Time's up, {held} waited" : "Time's up", true, 8);
         Chime.Up(settings.Tone);
         _dirty = true;
     }
-    TimeSpan _worked = TimeSpan.FromMinutes(25);
 
     /// <summary>Tells when Caps Lock or Num Lock goes on or off.</summary>
     void Locks()
@@ -779,7 +773,7 @@ sealed partial class Shell(Settings settings)
     // ---- opening and closing ----
 
     /// <summary>The page it opens on when it's pointed at.</summary>
-    Page StartPage => _view.Tape != Taping.No && settings.Quick ? Page.Quick : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Profiles ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, _ => Page.Home };
+    Page StartPage => _view.Tape != Taping.No && settings.Quick ? Page.Quick : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Discord or Page.Desktop ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, _ => Page.Home };
 
     void Open(Page? page = null, double hold = 0)
     {
@@ -887,7 +881,7 @@ sealed partial class Shell(Settings settings)
                     if (Now - _typingSince > 0.4) StopTyping(false);
                     return 0;
                 case 0x31D:
-                    if (Awaited()) return 0;
+                    if (DiscordCopied() || Awaited()) return 0;
                     if (settings.CopyBar) { _copies.Changed(hwnd); _view.Clips = _copies.Clips; _dirty = true; }
                     return 0;
                 case 0x2B1: Session((int)w); return 0;
@@ -918,6 +912,7 @@ sealed partial class Shell(Settings settings)
         if (what == 7) { _locked = true; Grab.Cancel(); StopRecording(); _answer?.TrySetResult(""); Close(); ReadApps(); }
         if (what != 8) return;
         _locked = false;
+        _deskFresh = true;
         if (_newer != null && Now - _toldAt > 20 * 3600) _tell = true;
         _pollAt = 0;
         _dirty = true;
@@ -966,6 +961,7 @@ sealed partial class Shell(Settings settings)
             if (second) return;
             if (alert.Open == UpdateLink) GetUpdate();
             else if (alert.Open == "awaited:") Start(PageOf(_awaits));
+            else if (alert.Open == "discord:") Open(Page.Discord, 4);
             else if (alert.Open == "news:") Tour(true);
             else if (alert.Open == "limits:") { if (ClaudeLimits(true) is { } wrong) Trouble(wrong); else _view.Say("Shows after Claude Code's next answer", false, 5); }
             else if (alert.Open.StartsWith("session:")) { Open(Page.Claude, 4); if (_view.Sessions.FirstOrDefault(s => "session:" + s.Id == alert.Open) is { Doing: Doing.Done, Line.Length: > 12 } s) _view.ReadingId = s.Id; }
@@ -1024,7 +1020,7 @@ sealed partial class Shell(Settings settings)
 #endif
             case Do.Weather: StopTyping(); _view.GoWeather(n == 1); break;
             case Do.Unlink: Disconnect(n); break;
-            case Do.Pipette: PickColor(own: true); break;
+            case Do.Pipette: PickColor(own: true, desk: n == 1); break;
             case Do.MuteMic: MuteMic(); break;
             case Do.Join: if (_view.Next is { Link: not "" } m) { Close(); Start(m.Link); } break;
             case Do.Agenda: if (n == 0) SetAgenda(""); else if (n == 1 && _google != null) SignIn(); else Await(Do.Agenda); break;
@@ -1048,7 +1044,7 @@ sealed partial class Shell(Settings settings)
             case Do.ClearNote: _view.NoteText.Text = ""; SaveNote(); break;
             case Do.Awake: _view.Awake = !_view.Awake; SetThreadExecutionState(_view.Awake ? 0x80000003u : 0x80000000u); Did(_view.Awake ? "Staying awake" : "May sleep again"); break;
             case Do.Glance: StopTyping(); if (_view.FollowCard(n) && ClaudeLimits(true) is { } why) Trouble(why); _loadAt = 0; _pollAt = 0; break;
-            case Do.Page: StopTyping(); _view.Go((Page)n); _loadAt = 0; _pollAt = 0; if (_view.Page == Page.Find) GetReady(); break;
+            case Do.Page: StopTyping(); _view.Go((Page)n); _loadAt = 0; _pollAt = 0; if (_view.Page == Page.Find) GetReady(); else if (_view.Page == Page.Desktop) ReadDesktop(); break;
             case Do.Clip:
                 if (!_copies.Use(n, _hwnd)) break;
                 Close();
@@ -1062,7 +1058,7 @@ sealed partial class Shell(Settings settings)
             case Do.ClearShelf: settings.Files.Clear(); settings.Save(); LoadFiles(); break;
             case Do.Preset: _view.Timer.Length = TimeSpan.FromMinutes(NotchView.Presets[n]); break;
             case Do.StartTimer: if (_view.Timer.Running) _view.Timer.Pause(DateTime.UtcNow); else _view.Timer.Start(DateTime.UtcNow); break;
-            case Do.ResetTimer: _view.Timer.Reset(); _held = 0; if (_view.OnBreak) { _view.OnBreak = false; _view.Timer.Length = _worked; } break;
+            case Do.ResetTimer: _view.Timer.Reset(); _held = 0; break;
             case Do.Mode: StopTyping(); _view.TimerMode = n; break;
             case Do.StartWatch: if (_view.Watch.Running) _view.Watch.Pause(DateTime.UtcNow); else _view.Watch.Start(DateTime.UtcNow); break;
             case Do.Round: if (_view.Watch.Running) _view.Watch.Round(DateTime.UtcNow); else _view.Watch.Reset(); break;
@@ -1072,20 +1068,28 @@ sealed partial class Shell(Settings settings)
             case Do.Mirror: _view.Go(Page.Mirror); _holdUntil = Now + 20; break; // the eyes are on the picture, not on the pointer
             case Do.Back: _view.Go(Page.Quick); _holdUntil = 0; break;
             case Do.Mixer: _view.Go(Page.Mixer); ReadApps(); break;
+            case Do.Discord: ActDiscord(n); if (n == NotchView.VoicePage) FindFaces(); break;
             case Do.AppMute: MuteApp(n); break;
             case Do.Words: GrabText(); break;
             case Do.Tape: Record(); break;
             case Do.Color: PickColor(); break;
-            case Do.Profiles: _view.Go(Page.Profiles); break;
-            case Do.Profile: ChooseProfile(n); break;
-            case Do.ProfileApp: ProfileWithApp(n); break;
+            case Do.Desktop: StopTyping(); ShowDesktop(); break;
+            case Do.DeskPart: _view.DeskPart = n; break;
+            case Do.DeskStyle: ChooseDesk(n); break;
+            case Do.DeskMove: MoveDesk(); break;
+            case Do.Wall: Hang(n); break;
+            case Do.OwnWall: AskPicture(); break;
+            case Do.OldWall: PutBack(); break;
+            case Do.Part: _view.ControlsPart = n; _loadAt = 0; break;
+            case Do.TrayPart: StopTyping(); _view.Go(NotchView.InTray[n]); break;
+            case Do.Phone: SendToPhone(n); break;
+            case Do.EndPhone: EndPhone(); break;
             case Do.Wifi: SwitchRadio(false); break;
             case Do.Bluetooth: SwitchRadio(true); break;
             case Do.Mute: _sound.Mute(!_view.Volume.Muted); break;
             case Do.Screenshot: Close(); Start("ms-screenclip:"); break;
             case Do.Lock: Close(); LockWorkStation(); break;
             case Do.Dark: Did((_view.Dark = SwitchDark()) ? "Dark mode is on" : "Light mode is on"); break;
-            case Do.WindowsSettings: Close(); Start("ms-settings:"); break;
             case Do.Welcome:
                 StopTyping();
                 if (n <= NotchView.LastStep) { _view.WelcomeStep = n; break; }

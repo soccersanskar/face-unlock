@@ -89,9 +89,7 @@ sealed partial class Shell
         Item(menu, 13, "Copy text from the screen" + (settings.WordKeys ? "\tCtrl+Alt+T" : ""));
         Item(menu, 14, "Pick a color" + (settings.ColorKeys ? "\tCtrl+Alt+C" : ""));
         if (_view.CanTape) Item(menu, 15, (_view.Tape is Taping.On or Taping.Starting ? "Stop recording" : "Record the screen") + (settings.TapeKeys ? "\tCtrl+Alt+R" : ""), off: _view.Tape == Taping.Saving);
-        nint profiles = CreatePopupMenu();
-        for (int i = 0; i < Profile.All.Length; i++) Item(profiles, 40 + i, Profile.All[i].Name, settings.Active == i);
-        AppendMenuW(menu, 0x10, profiles, "Profile");
+        Item(menu, 40, "Desktop clock and wallpapers");
         AppendMenuW(menu, 0x800, 0, null);
         Item(menu, 1, "Settings");
         Item(menu, 5, "Set up the notch...");
@@ -120,7 +118,7 @@ sealed partial class Shell
             case 13: GrabText(true); break;
             case 14: PickColor(true); break;
             case 15: Record(true); break;
-            case >= 40 and < 50: ChooseProfile(chosen - 40); break;
+            case 40: Tuck(false); ShowDesktop(); Open(Page.Desktop, 4); break;
             case 1: Tuck(false); Open(Page.Settings, 4); break;
             case 5: Tuck(false); Open(Page.Welcome); _view.WelcomeStep = 1; break;
             case 2: Close(); Start(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "FaceUnlock.exe"))); break; // the notch has a folder of its own inside the app's

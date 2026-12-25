@@ -52,6 +52,8 @@ public sealed partial class NotchView
                 if (Beside is { } d) Of(d.Kind, d.Battery / 4, d.Battery <= 15);
                 return h.ToHashCode();
             }
+            if (InTray.Contains(Page)) Of(TrayParts.Length);
+            Of(Settings.DeskTab);
             switch (Page)
             {
                 case Page.Home:
@@ -65,14 +67,15 @@ public sealed partial class NotchView
                     foreach (var l in Limits) Of(l);
                     break;
                 case Page.Copy: foreach (var c in Clips.Take(8)) Of(c.Pinned); Of(Clips.Count == 0); break;
-                case Page.Shelf: foreach (var f in Files.Take(8)) Of(f.Icon == null); Of(Files.Count == 0); break;
+                case Page.Shelf: foreach (var f in Files.Take(8)) Of(f.Icon == null); Of(Files.Count == 0, Phoning, PhoneSaid); break;
                 case Page.Find: Of(Results.Count, Query.Text == "", Answering); break;
                 case Page.Mirror: Of(Reflection == null, MirrorTrouble); break;
                 case Page.Mixer: Of(Apps == null, Apps?.Count); foreach (var app in Apps ?? []) Of(app.Muted); break;
+                case Page.Discord: Of(VoiceLooks, DiscordHere); break;
                 case Page.Note: Of(NoteText.Text == ""); break;
-                case Page.Profiles: Of(InFront); foreach (var p in Settings.Profiles) Of(p.Apps.Count); break;
+                case Page.Desktop: Of(DeskPart, ManyScreens, Clock.Minute, Clock.Hour, Settings.DeskStyle, Settings.Wall, OwnWall, Settings.WallBefore == "", Settings.DeskColour); break;
                 case Page.Quick:
-                    Of(Wifi == null, BluetoothOn == null, CanTape, Brightness == null, More.Gpu == null, More.Disk == null, Ssd, InUse);
+                    Of(ControlsPart, DiscordHere, Wifi == null, BluetoothOn == null, CanTape, Brightness == null, More.Gpu == null, More.Disk == null, Ssd, InUse);
                     foreach (var d in Gadgets.Take(3)) Of(d.Name, d.Battery, d.Address);
                     break;
                 case Page.Timer:

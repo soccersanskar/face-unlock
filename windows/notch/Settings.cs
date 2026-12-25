@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SkiaSharp;
 
 namespace FaceUnlock.Notch;
 
@@ -15,32 +16,21 @@ public sealed class Settings
     public void Renew()
     {
         if (Made >= Today) return;
-        // Three sizes and three corners have become sliders. The profiles keep them by the words of their row.
+        // Three sizes and three corners have become sliders.
         static int Grown(int v) => v switch { 0 => 86, 1 => 100, 2 => 120, _ => v };
         static int Rounded(int v) => v switch { 0 => 100, 1 => 68, 2 => 36, _ => v };
         if (Made < 3) (Size, Corners) = (Grown(Size), Rounded(Corners));
-        foreach (var values in Profiles.Select(p => p.Values).Where(_ => Made < 3))
-        {
-            if (values.TryGetValue("Size", out int size)) values["Size"] = Grown(size);
-            if (values.TryGetValue("Corners", out int corners)) values["Corners"] = Rounded(corners);
-        }
         if (Made < 2 && (Left, Middle, Right) is (Slot.Gone or Slot.Clock, Slot.Clock or Slot.Date or Slot.Nothing, Slot.Battery)) (Left, Middle, Right) = (Slot.Date, Slot.Clock, Slot.Battery);
         // What used to live there is gone. The weather takes its place, unless it's there already or has no town yet.
         bool none = !Here && string.IsNullOrEmpty(Town);
         Slot Now(Slot s) => s != Slot.Gone ? s : none || Left == Slot.Weather || Middle == Slot.Weather || Right == Slot.Weather ? Slot.Nothing : Slot.Weather;
         Left = Now(Left); Middle = Now(Middle); Right = Now(Right);
-        string[] spots = ["Left", "Middle", "Right"];
-        foreach (var values in Profiles.Select(p => p.Values))
-            foreach (var spot in spots)
-                if (values.TryGetValue(spot, out int was) && was == (int)Slot.Gone) values[spot] = (int)(none || spots.Any(x => values.TryGetValue(x, out int v) && v == (int)Slot.Weather) ? Slot.Nothing : Slot.Weather);
         // The time belongs in the closed notch. Whoever takes it out after this has it their way.
         if (Slot.Clock is var time && Left != time && Middle != time && Right != time)
         {
             if (Left == Slot.Nothing) Left = Middle; else if (Right == Slot.Nothing) Right = Middle;
             Middle = time;
         }
-        foreach (var values in Profiles.Select(p => p.Values))
-            if (values.ContainsKey("Middle") && spots.All(x => values.TryGetValue(x, out int v) && v != (int)Slot.Clock)) values["Middle"] = (int)Slot.Clock;
         // It asks in yellow now instead of orange. Whoever changed any of these colours keeps their own.
         if ((GlowBusy, GlowDone, GlowAsk, GlowFail) == (5, 4, 2, 1)) GlowAsk = 3;
         if (Made >= 2) { Made = Today; return; }
@@ -73,6 +63,7 @@ public sealed class Settings
     public bool Few { get; set; } = true;
     public bool HomeWeather { get; set; } = true;
     public bool WeatherPage { get; set; } = true;
+    public bool DeskTab { get; set; } = true;
     public int Width { get; set; } = 1;         // narrow, normal, wide
     public int Place { get; set; }              // middle, left, right
     public int Motion { get; set; } = 1;        // calm, normal, lively
@@ -113,7 +104,6 @@ public sealed class Settings
     public static readonly string[] Tones = ["Soft", "Glass", "Drop", "Windows", "None"];
     public const int WindowsTone = 3, NoTone = 4;
     public bool DoneSound { get; set; } = true;
-    public bool Breaks { get; set; }
     public bool PageKeys { get; set; }
     public bool Gadgets { get; set; } = true;
     public bool GadgetPopup { get; set; } = true;
@@ -166,41 +156,43 @@ public sealed class Settings
     /// <summary>How often each app or file was opened from the search.</summary>
     public Dictionary<string, int> Used { get; set; } = [];
     public bool Lyrics { get; set; }
+    public bool Discord { get; set; } = true;
+    /// <summary>What Discord gave for reading the voice call, encrypted for this Windows account.</summary>
+    public string DiscordKey { get; set; } = "";
     public bool DropTools { get; set; } = true;
     public bool Updates { get; set; } = true;
     public bool OpenKeys { get; set; } = true;
     public bool Tray { get; set; } = true;
     public bool OnlyClaude { get; set; }
-    /// <summary>One for each of Profile.All. The settings above are those of the active one.</summary>
-    public List<Profile> Profiles { get; set; } = [];
-    public int Active { get; set; }
-    /// <summary>The one that was chosen by hand, to come back to after an app that has its own.</summary>
-    public int Chosen { get; set; }
-    public bool FollowApps { get; set; } = true;
+    /// <summary>The clock on the desktop.</summary>
+    public bool Desk { get; set; }
+    public int DeskStyle { get; set; }          // one of DeskClock.Styles
+    public int DeskSize { get; set; } = 100;    // in percent
+    public int DeskColour { get; set; }         // one of Look.Colours, Look.Own, or black
+    public int DeskPlace { get; set; } = 1;     // one of Places
+    public bool DeskMore { get; set; }
+    /// <summary>The clock's own colour. It can be any, as the clock isn't on black.</summary>
+    public int DeskOwn { get; set; } = 0x57CFFF;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SKColor DeskOwnColour => new(0xFF000000 | (uint)(DeskOwn & 0xFFFFFF));
+    public bool DeskAll { get; set; } = true;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SKColor DeskInk => DeskColour > Look.Own ? SKColors.Black : DeskColour == Look.Own ? DeskOwnColour : Look.Colour(DeskColour);
+    /// <summary>Where it was put by hand: its middle, as a part of the screen.</summary>
+    public double DeskX { get; set; } = 0.5;
+    public double DeskY { get; set; } = 0.36;
+    /// <summary>The last place is the one it was moved to.</summary>
+    public static readonly string[] Places = ["Middle", "Upper middle", "Lower middle", "Upper left", "Left", "Lower left", "Upper right", "Right", "Lower right", "Where I put it"];
+    /// <summary>The wallpaper that was there before one of ours: its file, and how Windows laid it out.</summary>
+    public string WallBefore { get; set; } = "";
+    /// <summary>Which of ours is on now, by name, or "own".</summary>
+    public string Wall { get; set; } = "";
+    /// <summary>The last picture of their own.</summary>
+    public string WallOwn { get; set; } = "";
     public bool TapeSound { get; set; } = true;
     public bool TapeKeys { get; set; } = true;
     public bool ColorKeys { get; set; } = true;
     public int ColorAs { get; set; }            // one of Loupe.Ways
-
-    /// <summary>Puts the settings of now away in their own profile, and takes out those of another.</summary>
-    public void Turn(int to)
-    {
-        Tidy();
-        Profiles[Active].Values = Profile.Take(this);
-        if (Profiles[to].Values.Count == 0) Profiles[to].Values = Profile.First(to, Profiles[0].Values);
-        Profile.Put(this, Profiles[to].Values);
-        Active = to;
-    }
-
-    /// <summary>Makes sure that every profile is there, whatever the file said.</summary>
-    public void Tidy()
-    {
-        Profiles ??= [];
-        while (Profiles.Count < Profile.All.Length) Profiles.Add(new());
-        for (int i = 0; i < Profiles.Count; i++) { Profiles[i] ??= new(); Profiles[i].Values ??= []; Profiles[i].Apps ??= []; Profiles[i].Apps.RemoveAll(a => a?.Exe == null || a.Name == null); }
-        if (Active < 0 || Active >= Profile.All.Length) Active = 0;
-        if (Chosen < 0 || Chosen >= Profile.All.Length) Chosen = 0;
-    }
 
     /// <summary>The normal edition had connected itself to Claude Code. That still has to be undone.</summary>
     public bool LeaveAi { get; set; }
@@ -222,17 +214,17 @@ public sealed class Settings
     public double Scale => Math.Clamp(Size, 75, 150) / 100.0;
     /// <summary>Their own colour, but never so dark that it can't be seen on the notch.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public SkiaSharp.SKColor OwnColour
+    public SKColor OwnColour
     {
         get
         {
-            new SkiaSharp.SKColor(0xFF000000 | (uint)(Own & 0xFFFFFF)).ToHsv(out float h, out float s, out float v);
-            return SkiaSharp.SKColor.FromHsv(h, s, Math.Max(v, 62));
+            new SKColor(0xFF000000 | (uint)(Own & 0xFFFFFF)).ToHsv(out float h, out float s, out float v);
+            return SKColor.FromHsv(h, s, Math.Max(v, 62));
         }
     }
 
     /// <param name="Swatches">The choices as colours instead of words.</param>
-    public sealed record Row(string Group, string Label, string[]? Choices, Func<Settings, int> Get, Action<Settings, int> Set, SkiaSharp.SKColor[]? Swatches = null)
+    public sealed record Row(string Group, string Label, string[]? Choices, Func<Settings, int> Get, Action<Settings, int> Set, SKColor[]? Swatches = null)
     {
         /// <summary>A row to type in instead.</summary>
         public bool Typed { get; init; }
@@ -244,10 +236,6 @@ public sealed class Settings
         public bool Rainbow { get; init; }
         /// <summary>The choices are fonts, and each is written in itself. The number is the place of the first.</summary>
         public int? Fonts { get; init; }
-        /// <summary>Whether it's a switch or a choice, which the others are not.</summary>
-        public bool Plain => !Typed && Paste == Do.None;
-        /// <summary>The number that a profile keeps for each choice, where that isn't simply its place. Not every edition has every choice.</summary>
-        public int[]? Stored { get; init; }
         public int Count => Rainbow ? 1 << 24 : Slide is { } s ? s.To + 1 : Swatches?.Length ?? Choices?.Length ?? 2;
     }
     static Row Switch(string group, string label, Func<Settings, bool> get, Action<Settings, bool> set) => new(group, label, null, s => get(s) ? 1 : 0, (s, v) => set(s, v != 0));
@@ -258,7 +246,7 @@ public sealed class Settings
         (Slot.Nothing, "Nothing"), (Slot.Clock, "Clock"), (Slot.Date, "Date"), (Slot.Battery, "Battery"), (Slot.Weather, "Weather"), (Slot.Limit, "Claude limit"), (Slot.Meeting, "Next meeting")
     }.Where(s => Edition.Ai || s.Item1 != Slot.Limit)];
     static readonly int[] Screens = [0, 2, 3, 1];
-    static Row Shows(string label, Func<Settings, Slot> get, Action<Settings, Slot> set) => new("Closed", label, [.. Spots.Select(x => x.Name)], s => Math.Max(0, Array.FindIndex(Spots, x => x.Slot == get(s))), (s, v) => set(s, Spots[v].Slot)) { Stored = [.. Spots.Select(x => (int)x.Slot)] };
+    static Row Shows(string label, Func<Settings, Slot> get, Action<Settings, Slot> set) => new("Closed", label, [.. Spots.Select(x => x.Name)], s => Math.Max(0, Array.FindIndex(Spots, x => x.Slot == get(s))), (s, v) => set(s, Spots[v].Slot));
 
     public static readonly string[] Groups = ["Look", "Fonts", "Closed", "Pages", .. Edition.Ai ? ["AI"] : Array.Empty<string>(), "Pop-ups", "General"];
 
@@ -289,6 +277,16 @@ public sealed class Settings
         Slider("See-through", 0, 60, s => s.Through, (s, v) => s.Through = v),
         Slider("Corners", 0, 100, s => s.Corners, (s, v) => s.Corners = v),
         new("Look", "Animations", ["Calm", "Normal", "Lively"], s => s.Motion, (s, v) => s.Motion = v),
+        new("Look", "Desktop clock and wallpapers", null, _ => 0, (_, _) => { }) { Paste = Do.Desktop },
+
+        // These are on the page of the desktop, and not in the settings.
+        Switch("Desktop", "Clock on the desktop", s => s.Desk, (s, v) => s.Desk = v),
+        new("Desktop", "Its color", null, s => s.DeskColour, (s, v) => s.DeskColour = v, [.. Look.Colours, default, SKColors.Black]),
+        new("Desktop", "Any other color", null, s => s.DeskOwn, (s, v) => s.DeskOwn = v) { Slide = (0, 359), Rainbow = true },
+        new("Desktop", "Its size", null, s => s.DeskSize, (s, v) => s.DeskSize = v) { Slide = (50, 200) },
+        new("Desktop", "Its place", Places, s => s.DeskPlace, (s, v) => s.DeskPlace = v),
+        Switch("Desktop", "Weather and music below it", s => s.DeskMore, (s, v) => s.DeskMore = v),
+        Switch("Desktop", "On every screen", s => s.DeskAll, (s, v) => s.DeskAll = v),
 
         new("Fonts", "Font", Text.Families, s => s.Font, (s, v) => s.Font = v) { Fonts = 0 },
         new("Fonts", "Font of the clock", ["Same", .. Text.Families], s => s.ClockFont, (s, v) => s.ClockFont = v) { Fonts = 1 },
@@ -321,6 +319,7 @@ public sealed class Settings
         Switch("Pages", "Search for apps and files", s => s.Search, (s, v) => s.Search = v),
         Switch("Pages", "Weather on the home page", s => s.HomeWeather, (s, v) => s.HomeWeather = v),
         Switch("Pages", "Weather page", s => s.WeatherPage, (s, v) => s.WeatherPage = v),
+        Switch("Pages", "Desktop page", s => s.DeskTab, (s, v) => s.DeskTab = v),
         new("Pages", "Weather for", null, _ => 0, (_, _) => { }) { Typed = true },
         new("Pages", "Temperature", ["°C", "°F"], s => s.Fahrenheit ? 1 : 0, (s, v) => s.Fahrenheit = v == 1),
         new("", "Google Calendar", null, _ => 0, (_, _) => { }) { Paste = Do.Agenda },
@@ -329,11 +328,11 @@ public sealed class Settings
         Switch("Pages", "File shelf", s => s.Shelf, (s, v) => s.Shelf = v),
         Switch("Pages", "Zip, shrink or convert what you drop", s => s.DropTools, (s, v) => s.DropTools = v),
         Switch("Pages", "Timer, stopwatch and reminders", s => s.Timer, (s, v) => s.Timer = v),
-        Switch("Pages", "5 minute break after the timer", s => s.Breaks, (s, v) => s.Breaks = v),
         Switch("Pages", "Focus: no pop-ups while it runs", s => s.Focus, (s, v) => s.Focus = v),
         Switch("Pages", "Calendar", s => s.Calendar, (s, v) => s.Calendar = v),
         Switch("Pages", "Note", s => s.Note, (s, v) => s.Note = v),
         Switch("Pages", "Quick controls", s => s.Quick, (s, v) => s.Quick = v),
+        Switch("Pages", "Discord in the controls while it runs", s => s.Discord, (s, v) => s.Discord = v),
 
         .. Edition.Ai ? OfAi : [],
 
@@ -369,7 +368,6 @@ public sealed class Settings
         Switch("General", "Ctrl+Alt+C picks a color", s => s.ColorKeys, (s, v) => s.ColorKeys = v),
         Switch("General", "Recordings have the PC's sound", s => s.TapeSound, (s, v) => s.TapeSound = v),
         new("General", "Picked colors are copied as", Loupe.Ways, s => s.ColorAs, (s, v) => s.ColorAs = v),
-        Switch("General", "Profiles follow the app in use", s => s.FollowApps, (s, v) => s.FollowApps = v),
     ];
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FaceUnlock");
@@ -385,12 +383,11 @@ public sealed class Settings
             s.Used ??= [];
             s.LastLimits ??= [];
             s.Reminders ??= [];
-            s.Tidy();
             s.Renew();
             s.Plainly();
             return s;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { var s = new Settings { Made = Today }; s.Tidy(); return s; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { var s = new Settings { Made = Today }; return s; }
     }
 
     public void Save()

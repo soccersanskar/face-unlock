@@ -15,8 +15,8 @@ public static class Text
     static readonly Dictionary<nint, float> Evened = [];
 
     /// <summary>What can be chosen. The names of the files are the same.</summary>
-    public static readonly string[] Families = ["Inter", "Rounded", "Modern", "Serif", "Mono", "Narrow", "Digital", "Pixel"];
-    static readonly float[] Grown = [1, 1.02f, 1, 1.1f, 0.93f, 1.13f, 1, 1.02f];
+    public static readonly string[] Families = ["Inter", "Rounded", "Modern", "Serif", "Mono", "Narrow", "Digital", "Pixel", "Soft"];
+    static readonly float[] Grown = [1, 1.02f, 1, 1.1f, 0.93f, 1.13f, 1, 1.02f, 1.04f];
     /// <summary>The one for everything that doesn't ask for another.</summary>
     public static int Family { get; set; }
 

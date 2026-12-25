@@ -97,6 +97,9 @@ public sealed partial class NotchView
     (int Row, int Value)? _draft;
     static readonly SKColor[] Hues = [.. Enumerable.Range(0, 13).Select(i => Look.Rainbow(i * 30 % 360))];
 
+    /// <summary>The colour of their own that a row is about.</summary>
+    SKColor OwnOf(Settings.Row row) => row.Group == "Desktop" ? Settings.DeskOwnColour : Settings.OwnColour;
+
     static int HueOf(int colour)
     {
         new SKColor(0xFF000000 | (uint)colour).ToHsv(out float h, out _, out _);
@@ -113,7 +116,7 @@ public sealed partial class NotchView
         {
             var c = Look.Rainbow((float)value);
             row.Set(Settings, c.Red << 16 | c.Green << 8 | c.Blue);
-            Settings.Accent = Look.Own;
+            if (row.Group == "Desktop") Settings.DeskColour = Look.Own; else Settings.Accent = Look.Own;
         }
         else
         {
@@ -140,12 +143,13 @@ public sealed partial class NotchView
         if (row.Rainbow)
         {
             using (var all = Ink(White, seen)) { all.Shader = SKShader.CreateLinearGradient(new(bar.Left, 0), new(bar.Right, 0), Hues, SKShaderTileMode.Clamp); g.DrawRoundRect(SKRect.Inflate(bar, 0, 1), 3.5f, 3.5f, all); }
-            double hover = Hover(Do.Pipette);
-            PushSmall(g, R - 15, cy, Do.Pipette);
+            int whose = row.Group == "Desktop" ? 1 : 0;
+            double hover = Hover(Do.Pipette, whose);
+            PushSmall(g, R - 15, cy, Do.Pipette, whose);
             using (var back = Ink(White, seen * (0.12 + 0.1 * hover))) g.DrawCircle(R - 15, cy, 13, back);
             Icon(g, "drop", R - 15, cy, 15, White, seen);
             g.Restore();
-            Spot(SKRect.Create(R - 30, cy - 15, 30, 30), Do.Pipette);
+            Spot(SKRect.Create(R - 30, cy - 15, 30, 30), Do.Pipette, whose);
         }
         else
         {
@@ -155,7 +159,7 @@ public sealed partial class NotchView
         }
         using (var shade = Ink(SKColors.Black, seen * 0.35)) g.DrawCircle(x, cy + 0.8f, Lerp(8, 9, grow), shade);
         using (var knob = Ink(White, seen)) g.DrawCircle(x, cy, Lerp(7.5, 8.5, grow), knob);
-        if (row.Rainbow) using (var dot = Ink(Settings.OwnColour, seen)) g.DrawCircle(x, cy, Lerp(5, 5.8, grow), dot);
+        if (row.Rainbow) using (var dot = Ink(OwnOf(row), seen)) g.DrawCircle(x, cy, Lerp(5, 5.8, grow), dot);
         Spot(new SKRect(bar.Left - 10, cy - 14, bar.Right + 8, cy + 14), Do.Slide, i);
     }
 }

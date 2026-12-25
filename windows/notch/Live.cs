@@ -21,7 +21,7 @@ public sealed partial class NotchView
     public bool SigningIn { get; set; }
 
     /// <summary>While a focus timer runs, nothing pops up that can wait.</summary>
-    public bool Quiet => Settings.Focus && Timer.Running && !OnBreak;
+    public bool Quiet => Settings.Focus && Timer.Running;
 
     // ---- the pop-up with two lines ----
 

@@ -3,8 +3,8 @@ namespace FaceUnlock;
 public enum ScanState { Running, Passed, Rejected, NoFace }
 
 /// <summary>What one camera frame showed. Embed and Live are only called when they're needed.
-/// Live says how real the face looks: see FaceEngine.Live.</summary>
-public sealed record Observation(double Time, Face? Face, Func<float[]> Embed, bool Dark = false, bool Small = false, Func<double>? Live = null, bool Far = false);
+/// Live says how real the face looks: see FaceEngine.Live. Close: see Scanner.TooClose.</summary>
+public sealed record Observation(double Time, Face? Face, Func<float[]> Embed, bool Dark = false, bool Small = false, Func<double>? Live = null, bool Far = false, bool Close = false);
 
 /// <summary>
 /// Decides whether a run of frames is the enrolled person, live. It only ever has to look: a few frames in a
@@ -29,6 +29,10 @@ public sealed class Scanner(IReadOnlyList<Templates> faces, double start)
     /// faces hardly ever get that low, so this doesn't slow them down.</summary>
     public const double Fake = -4.5, FakeFor = 5;
     static readonly (int Frames, double Real) AfterFake = (12, 4.2);
+    /// <summary>The picture has to be at least so many times as wide and as high as the face. Closer than that, the edge
+    /// of a print or a phone is outside the picture, and most of the ones that got through were held like that. A face
+    /// that close counts only once it's a little further back. With a usual webcam that's nearer than about 40 cm.</summary>
+    public const double TooClose = 1.65;
     /// <summary>So many of the newest pictures are also judged together. Noise, blur and a passing look differ from
     /// picture to picture and the person doesn't, so together they show who it is far better, at no extra time.</summary>
     const int Together = 8;
@@ -36,8 +40,8 @@ public sealed class Scanner(IReadOnlyList<Templates> faces, double start)
     const double HintAfter = 2.5;
 
     readonly Queue<double> _live = new();
-    int _missed;
-    bool _sawFace;
+    int _missed, _clear; // _clear: how many of the newest frames weren't too close
+    bool _sawFace, _judged;
     double _lastSeen, _mismatchSince = -1, _matchedSince = -1, _fakeAt = double.MinValue;
     Face? _last;
     Templates _who = faces[0];
@@ -61,6 +65,8 @@ public sealed class Scanner(IReadOnlyList<Templates> faces, double start)
         if (State != ScanState.Running) return State;
         if (o.Time - start > TimeLimit)
         {
+            // Only ever too close: nothing was judged, so it isn't a failed try either.
+            if (_matchedSince >= 0 && !_judged) return End(ScanState.NoFace, "Move back a little");
             Doubt = _matchedSince >= 0;
             return End(_sawFace ? ScanState.Rejected : ScanState.NoFace, Doubt ? "Couldn't see you clearly" : _sawFace ? "Face not recognised" : "No face seen");
         }
@@ -98,7 +104,7 @@ public sealed class Scanner(IReadOnlyList<Templates> faces, double start)
         _mismatchSince = -1;
         if (_matchedSince < 0) _matchedSince = o.Time;
         if (LooksReal(o)) return End(ScanState.Passed, "Recognised");
-        Message = o.Time - _matchedSince < HintAfter ? "Look at the camera" : o.Small ? "Move a little closer" : "A bit more light would help";
+        Message = o.Close ? "Move back a little" : o.Time - _matchedSince < HintAfter ? "Look at the camera" : o.Small ? "Move a little closer" : "A bit more light would help";
         return State;
     }
 
@@ -107,13 +113,15 @@ public sealed class Scanner(IReadOnlyList<Templates> faces, double start)
     {
         if (o.Live == null) return false;
         _live.Enqueue(o.Live());
+        _clear = o.Close ? 0 : _clear + 1;
+        _judged |= !o.Close;
         if (_live.Count > LooksRealAfter[^1].Frames) _live.Dequeue();
         LastLive = _live.TakeLast(LooksRealAfter[0].Frames).Average();
         if (_live.Count >= LooksRealAfter[0].Frames && LastLive < Fake) _fakeAt = o.Time;
         // Restart leaves _fakeAt alone, so taking the picture away for a moment doesn't help.
         return o.Time - _fakeAt < FakeFor ? Real(AfterFake) : LooksRealAfter.Any(Real);
 
-        bool Real((int Frames, double Real) r) => _live.Count >= r.Frames && _live.TakeLast(r.Frames).Average() >= r.Real;
+        bool Real((int Frames, double Real) r) => Math.Min(_live.Count, _clear) >= r.Frames && _live.TakeLast(r.Frames).Average() >= r.Real;
     }
 
     static bool Jumped(Face a, Face b, double dt)
@@ -126,7 +134,7 @@ public sealed class Scanner(IReadOnlyList<Templates> faces, double start)
     void Restart()
     {
         _live.Clear();
-        _missed = 0;
+        _clear = _missed = 0;
         _matchedSince = -1;
         Message = "Look at the camera";
     }
