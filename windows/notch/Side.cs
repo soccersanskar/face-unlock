@@ -7,7 +7,7 @@ public sealed partial class NotchView
 {
     // ---- the bubble ----
 
-    public Lapse Watch { get; } = new();
+    public Lapse Watch { get; private set; } = new();
     enum Ticks { None, Tape, Timer, Watch, Light }
     /// <summary>What runs, the most important first. A recording must never be forgotten.</summary>
     Ticks Running(int nth) => new[] { Tape == Taping.On ? Ticks.Tape : Ticks.None, Timer.Active ? Ticks.Timer : Ticks.None, Watch.Active ? Ticks.Watch : Ticks.None }.Where(t => t != Ticks.None).ElementAtOrDefault(nth);
@@ -280,6 +280,7 @@ public sealed partial class NotchView
             var words = MirrorTrouble != "" ? MirrorTrouble : "Turning the camera on";
             Icon(g, "camera", 0, Glass.MidY - 14, 30, White, a * 0.6);
             Turn(g, "mirror", words, a, new SKRect(L, Glass.MidY, R, Glass.MidY + 36), (text, k) => Text.Draw(g, text, -Text.Width(text, 13, Semi) / 2, Glass.MidY + 22, 13, White, k * 0.75, Semi));
+            if (MirrorTrouble != "") Pill(g, SKRect.Create(-74, Glass.MidY + 42, 148, 30), "Camera settings", a, Do.Help, 3);
         }
         Text.Draw(g, "Only you see this. Nothing is saved.", L + 2, 298, 12, White, a * 0.5);
         Quietly(g, "Done", R - 2, 298, a, Do.Back);

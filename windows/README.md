@@ -1,4 +1,4 @@
-# FaceNotch for Windows 1.12
+# FaceNotch for Windows 2.0
 
 Unlocks the Windows lock screen with an ordinary webcam. Inspired by [Glance](https://github.com/jonnyoo/glance) for Mac.
 Needs 64-bit Windows 10 or 11 on an Intel or AMD processor, and an account that has a password.
@@ -61,8 +61,8 @@ A small black bar at the top of the screen that opens when you point at it. It s
 - **Timer:** 5, 15, 25 or 50 minutes, or scroll to any length. The time left shows in the closed notch. A 5 minute break can follow by itself. With *Focus* on, pop-ups that can wait stay away until the time is up, and the notch then says how many there were.
 - **Stopwatch:** on the timer page, with rounds.
 - **Reminders:** also on the timer page. Write something like *call home at 5*, *pizza in 20 min* or *gym tomorrow at 7am* and press Enter, or pick a time below. It pops up at that time, stays in the list until you tick it off, and is still there after a restart. If the PC was off or something filled the screen, it comes as soon as it can. It keeps up to 20.
-- **Calendar:** the month at a glance, and your next meeting with a *Join* button if you connect Google Calendar. A pop-up comes 10 minutes before and when it starts.
-- **Microphone and camera:** a small red sign while an app uses them, and one click to mute every microphone. *Ctrl+Alt+M* can do that too, if you switch it on.
+- **Calendar:** the month at a glance, and your next meeting with a *Join* button if you connect Google Calendar, right there on the page. A pop-up comes 10 minutes before and when it starts.
+- **Microphone and camera:** an orange dot in the closed notch while an app uses one of them, and one click to mute every microphone. *Ctrl+Alt+M* can do that too, if you switch it on.
 - **Progress line:** a line along the closed notch fills up while a timer runs, and moves while something downloads. Browsers don't tell other programs how large a download is, so it can't show how much is left.
 - **Notifications:** messages of other apps slide out of the notch, once you switch that on. You can also let through only those from the Claude app.
 - **Sounds:** while the notch runs, notifications have a softer sound of its own instead of Windows' standard one. *Sound of notifications* under *Settings > Pop-ups* has Soft, Glass, Drop, Windows' own or none, and *Volume of notifications* below it makes those of the notch softer than everything else on the PC. A timer or a reminder never gets softer than 40%, so that you don't miss it. When the notch closes, or is uninstalled, Windows' sounds are back. If it was stopped by force, that happens the next time it starts and closes. A sound that you chose yourself in Windows stays, and apps that bring a sound of their own, such as some chat apps, keep it.
@@ -79,7 +79,8 @@ A small black bar at the top of the screen that opens when you point at it. It s
 - **Claude light:** a small bubble of its own at the right of the closed notch, always in the same place, while Claude Code or Codex works. Point at it to open its page. It is blue while it works, green when it's done, red when it failed, for instance because your plan's limit was reached, and yellow when it needs you. Green and red go out once you have opened the notch, or after 5 minutes. Pop-ups and the glow use the same colors, and you can change them under *Settings > AI*. For Codex it is only blue or green.
 - **Bluetooth:** a pop-up when a device connects or disconnects, with its battery, and its picture in a ring that shows its battery at the right of the closed notch while one is connected. Not every device tells its battery. Then only its picture shows.
 - **Pop-ups:** volume changes, a new song, charging, low battery, finished downloads, rain on its way, Caps Lock and Num Lock, and a short animation when your face unlocked the PC.
-- **Settings:** the gear at the right, or right-click the notch. *Ctrl+Alt+N* opens the notch and *Ctrl+Alt+H* hides it. On a keyboard where Ctrl+Alt with that key types a letter, it's left alone. Colors, fonts, backgrounds, notch or island shape, corners, size, how lively it moves, where it sits (choose left, middle or right and it flows over there), what each spot shows, and a switch for each part.
+- **Screens:** *Screen* under *Settings > General* has the main screen, the second one, all of them, or the one with the pointer. On all of them, each screen has the closed notch, and the one you point at opens. When you unplug the second screen, the notch goes to the main one, and it goes back when you plug it in again.
+- **Settings:** the gear at the right, or right-click the notch. *Ctrl+Alt+N* opens the notch and *Ctrl+Alt+H* hides it. On a keyboard where Ctrl+Alt with that key types a letter, it's left alone. Colors, fonts, backgrounds, notch or island shape, corners, size, how lively it moves, where it sits (choose left, middle or right and it flows over there), which screen it is on, what each spot shows, and a switch for each part.
 
 It hides while something fills the whole screen. If you closed it or switched off *Start with Windows*, open **FaceNotch - Open the notch** from the Start menu.
 
@@ -91,7 +92,7 @@ The limits come only from Claude Code in a terminal, on a subscription plan. The
 
 **Codex:** off until you switch it on under *AI*. The notch only reads the session files Codex keeps on this PC. It can't allow or deny Codex's requests.
 
-**Ask Claude:** this needs your own API key from the [Claude Console](https://platform.claude.com/settings/keys). It is paid per question and is separate from a Claude plan. Copy the key, then choose *Paste key* under *Settings > AI*. It's kept encrypted for your Windows account and taken out of the copy bar.
+**Ask Claude:** this needs your own API key from the [Claude Console](https://platform.claude.com/settings/keys). It is paid per question and is separate from a Claude plan. Choose *Get key* under *Settings > AI*: the Claude Console opens, you create a key there and copy it, and the notch takes it from there. If you copied it already, *Get key* saves it right away. It's kept encrypted for your Windows account and taken out of the copy bar.
 Your questions and the answers before them go to Anthropic, and nowhere else. *Opus* is the default. *Haiku* is the cheapest. With *Opus*, Anthropic keeps the questions for 30 days.
 
 **Lyrics:** off until you switch them on. The title, artist and length of the song that plays then go to lrclib.net, a free collection of lyrics. Not every song is in it.
@@ -100,11 +101,11 @@ Your questions and the answers before them go to Anthropic, and nowhere else. *O
 
 **Weather:** off until you type a town under *Settings > Pages*, such as Paris or Paris, TX, and press Enter or *Set*. The box then shows the town it found and the temperature. With the box empty you can choose *Find me* instead. That asks Windows where this PC is. If Windows doesn't know or isn't allowed to tell, it looks up roughly where your internet address is with ipwho.is, or geojs.io if that fails. They see that address, as every website does, and nothing else about you. If the town is wrong, type yours over it. Only a place rounded to about 10 kilometres is kept and sent, or the middle of the town you typed. A typed town is looked up once at open-meteo.com. It then asks open-meteo.com for the weather there, or the Norwegian weather service (met.no) if that doesn't answer. It looks again every 15 minutes, and warns you when rain is coming within the hour.
 
-**Google Calendar:** open Google Calendar's settings on a computer, choose your calendar, then *Integrate calendar*, and copy the *Secret address in iCal format*. Then choose *Paste address* in the notch.
+**Google Calendar:** choose *Connect* at the bottom of the calendar page. Google Calendar's settings open in your browser. Sign in if it asks, choose your calendar, then *Integrate calendar*, and copy the *Secret address in iCal format*. The notch sees that you copied it and connects by itself. It waits for a quarter of an hour, and *Open again* starts over.
 Whoever has that address can read your calendar, so it's kept encrypted for your Windows account and taken out of the copy bar. The notch can only read with it. It looks every 5 minutes, and Google can take longer to pass on a change.
 A work or school account may not offer the address. Calendars of other services with an address ending in `.ics` work too. *Join* only opens links of Google Meet, Zoom, Teams, Webex, Whereby and Jitsi.
 
-**Notifications:** the notch can read them if you allow it in Windows, but Windows has no way to replace its own pop-ups. Turn on *Do not disturb* in Windows, and only the notch shows them. This doesn't work on every PC. If yours refuses, the notch says so and switches it off again. *Show what notifications say* can be switched off, for when others can see your screen.
+**Notifications:** the notch can read them if you allow it in Windows, but Windows has no way to replace its own pop-ups. Turn on *Do not disturb* in Windows, and only the notch shows them. This doesn't work on every PC. If Windows hasn't allowed it yet, its page for that opens, and the switch goes on by itself once you allow it there. *Show what notifications say* can be switched off, for when others can see your screen.
 
 The notch goes online for these things only: the weather, your calendar, lyrics and questions to Claude once you set them up, and looking for updates.
 
@@ -161,7 +162,7 @@ It copies numbers only, no pictures. If the wrong camera is showing, choose **Us
       reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{7B0C6A52-3F0E-4C0B-9C55-6E2B5D0F8A41}" /f
 
 ## Build it
-On Linux with .NET 10, mingw-w64 and NSIS: put `yunet.onnx` and `sface.onnx` (from OpenCV Zoo), `minifasnet.onnx` (garciafido/minifasnet-v2-anti-spoofing-onnx on Hugging Face), `minifasnet-se.onnx` (4_0_0_80x80_MiniFASNetV1SE.pth in minivision-ai/Silent-Face-Anti-Spoofing) and `minifas-se.onnx` (models/best/98.20 in facenox/face-antispoof-onnx) in `models/`, then run `./build.sh`. `tools/models.py` makes the half-size `sface.onnx` and turns the MiniFASNetV1SE file into ONNX; `models/SHA256SUMS` has the checksums of the finished files. `tools/landscape.py` draws the two pictures of the setup, `app/scene/night.jpg` and `dawn.jpg`. `./build.sh noai` makes the edition without AI, and `./build.sh notch` the one that is only the notch.
+On Linux with .NET 10, mingw-w64 and NSIS: put `yunet.onnx` and `sface.onnx` (from OpenCV Zoo), `minifasnet.onnx` (garciafido/minifasnet-v2-anti-spoofing-onnx on Hugging Face), `minifasnet-se.onnx` (4_0_0_80x80_MiniFASNetV1SE.pth in minivision-ai/Silent-Face-Anti-Spoofing) and `minifas-se.onnx` (models/best/98.20 in facenox/face-antispoof-onnx) in `models/`, then run `./build.sh`. `tools/models.py` makes the half-size `sface.onnx` and turns the MiniFASNetV1SE file into ONNX; `models/SHA256SUMS` has the checksums of the finished files. `tools/landscape.py` draws the two pictures of the setup, `app/scene/night.jpg` and `dawn.jpg`. `./build.sh noai` makes the edition without AI, `./build.sh notch` the one that is only the notch, `./build.sh notch-noai` that one without AI, and `./build.sh face` the one that is only face unlock.
 Tests: `tests/provider/run.sh` (needs Wine), `dotnet run --project tests/core`, `tests/ui`, `tests/pill` and `tests/notch`. `tests/pipe` checks under Windows or Wine that the sign-in animation can't hold up an unlock.
 
 ## License

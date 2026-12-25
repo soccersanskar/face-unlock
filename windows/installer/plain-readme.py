@@ -21,7 +21,7 @@ for start in ("**Claude Code:**", "**Codex:**", "**Ask Claude:**"):
     if n != 1:
         sys.exit("README: not found: " + start)
 
-change("# FaceNotch for Windows ", "# FaceNotch for Windows, without AI, ")
+change("# FaceNotch for Windows ", "# FaceNotch for Windows, full, no AI features, ")
 change("It also puts a **notch**", "This is the edition without AI. It has no Ask Claude, no Claude light or limits and no Codex, also not in its settings. Knowing your face still takes small recognition models, which run on your PC only. Installing the normal edition over it, or the other way round, keeps your face and your settings.\n\nIt also puts a **notch**")
 change("`FaceUnlockSetup.exe`", "`FaceUnlockSetup-NoAI.exe`")
 change("the weather, your Claude limit, your next meeting", "the weather, your next meeting")
@@ -35,7 +35,7 @@ change(" It is at the right, or at the left while Claude's light has the right."
 change(", Anthropic C# SDK (Apache 2.0)", "")
 
 # The name of a company that made one of the models has to stay.
-left = [l for l in text.split("\n") if re.search(r"claude|codex|anthropic|\bAI\b", l.replace("Minivision AI", ""), re.I) and "without AI" not in l]
+left = [l for l in text.split("\n") if re.search(r"claude|codex|anthropic|\bAI\b", l.replace("Minivision AI", ""), re.I) and "without AI" not in l and "no AI features" not in l]
 if left:
     sys.exit("README: still about AI:\n" + "\n".join(left))
 print(text, end="")

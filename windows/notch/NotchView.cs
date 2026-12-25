@@ -75,7 +75,7 @@ public sealed partial class NotchView
     public const double FaceSeconds = 2.5, NoteSeconds = 2.6;
     public const double OpenWidth = 460;
     const double RestHeight = 32, Flare = 8;
-    static readonly SKColor White = SKColors.White, Red = new(255, 69, 58);
+    static readonly SKColor White = SKColors.White, Red = new(255, 69, 58), Orange = new(255, 159, 10);
     const SKFontStyleWeight Semi = SKFontStyleWeight.SemiBold;
 
     Spring _w = new(120), _h = new(0), _r = new(12);
@@ -142,7 +142,7 @@ public sealed partial class NotchView
         : Hidden ? (120, 0, 0)
         : Open ? (OpenWidth, PageHeight, 32 * Round)
         : InNote && _alert != null ? (AlertWide(_alert), AlertH, 20 * Round)
-        : InNote ? (_noteSign != Sign.None ? Math.Max(148, Math.Ceiling(SignWide)) : 292, RestHeight, RestRound)
+        : InNote ? (_noteSign != Sign.None ? Math.Max(148, Math.Ceiling(SignWide)) : NoteWide, RestHeight, RestRound)
         : Slim ? Pointed ? (112, 10, 6) : (104, 7, 5)
         : (RestWide + (Pointed ? 14 : 0), RestHeight + (Pointed ? 4 : 0), Pointed ? RestRound + 2 : RestRound);
     /// <summary>
@@ -709,6 +709,9 @@ public sealed partial class NotchView
 
     static string Minutes(double seconds) => seconds >= 3600 ? $"{(int)seconds / 3600}:{(int)seconds / 60 % 60:00}:{(int)seconds % 60:00}" : $"{(int)seconds / 60}:{(int)seconds % 60:00}";
 
+    /// <summary>A message is as wide as its words need, and never wider than the open notch.</summary>
+    double NoteWide => _noteVolume || _noteText is "Charging" or "Battery low" ? 292 : Math.Clamp(Math.Ceiling(Text.Width(_noteText, 13, Semi)) + (_noteGadget != null ? 156 : 62), 292, 432);
+
     void Noted(SKCanvas g, float w) => Soft(g, _note, 0, 6, new SKRect(-w / 2, 0, w / 2, _alert != null ? AlertH + 8 : 44), () =>
     {
         if (_alert is { } alert) { DrawAlert(g, alert, AlertWide(alert)); return; }
@@ -726,7 +729,7 @@ public sealed partial class NotchView
             d = _noteCame ? Gadgets.FirstOrDefault(x => x.Name == d.Name) ?? d : d with { Battery = null };
             Turn(g, "gadget", d.Kind, _note, area, (kind, a) => Badge(g, d with { Kind = kind }, -w / 2 + 25, 16, 1, a * (_noteCame ? 1 : 0.5)));
             var end = d.Battery is { } b ? b + "%" : _noteCame ? "Connected" : "Disconnected";
-            float room = 292 - 44 - 18 - Text.Width(end, 12.5f, Semi) - 10;
+            float room = w - 44 - 18 - Text.Width(end, 12.5f, Semi) - 10;
             Turn(g, "note", _noteText, _note, area, (text, a) => Text.Draw(g, text, -w / 2 + 44, 20.6f, 13, White, a, Semi, room));
             Turn(g, "gadget end", end, _note, area, (text, a) => Text.Draw(g, text, w / 2 - 18 - Text.Width(text, 12.5f, Semi), 20.5f, 12.5f, d.Battery is <= 15 ? Red : White, a * (d.Battery == null ? 0.6 : 1), Semi));
             return;
@@ -735,12 +738,12 @@ public sealed partial class NotchView
         {
             float from = -(float)SignWide / 2;
             Disc(g, from + 22, 16, 9, _time - _noteAt, _note, _noteSign == Sign.Cross, _noteColor);
-            Turn(g, "note", _noteText, _note, area, (text, a) => Text.Draw(g, text, from + 40, 20.6f, 13, White, a, Semi, 300));
+            Turn(g, "note", _noteText, _note, area, (text, a) => Text.Draw(g, text, from + 40, 20.6f, 13, White, a, Semi, NoteRoom));
             return;
         }
         bool power = _noteText is "Charging" or "Battery low";
         if (_noteIcon != "") Icon(g, _noteIcon, w / 2 - 24, 16, 16, White, _note);
-        Turn(g, "note", _noteText, _note, area, (text, a) => Text.Draw(g, text, -w / 2 + 16, 20.6f, 13, _noteBad ? Red : White, a, Semi, 292 - (power ? 110 : _noteIcon != "" ? 58 : 32)));
+        Turn(g, "note", _noteText, _note, area, (text, a) => Text.Draw(g, text, -w / 2 + 16, 20.6f, 13, _noteBad ? Red : White, a, Semi, w - (power ? 110 : _noteIcon != "" ? 58 : 32)));
         if (!power || Power.Percent is not { } p) return;
         Battery(g, w / 2 - 14, 16, 1, _note);
         var percent = p + "%";

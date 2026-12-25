@@ -33,6 +33,15 @@ public abstract class Backend
     /// <summary>Null deletes them all.</summary>
     public abstract void DeleteVisitor(Visitor? v);
     public abstract bool KeepVisitors { get; set; }
+    /// <summary>False in the edition that is only face unlock.</summary>
+    public virtual bool HasNotch => true;
+    /// <summary>Whether this window offers new versions. Where there is a notch, that does it.</summary>
+    public virtual bool Updates => false;
+    /// <summary>The version that is running, and the newer one that can be installed, or null. Throws when the page can't be reached.</summary>
+    public virtual string Version => "";
+    public virtual Task<string?> NewerVersion() => Task.FromResult<string?>(null);
+    /// <summary>Gets the newer version and starts its setup, which then closes this program. False when Windows wasn't allowed to.</summary>
+    public virtual Task<bool> Update(Action<double> sofar) => Task.FromResult(false);
     /// <summary>Opens the notch after an install, once the setup is out of its way.</summary>
     public virtual void StartNotch() { }
     /// <summary>Opens the notch's own setup.</summary>
@@ -91,6 +100,26 @@ public sealed class WindowsBackend : Backend
     public override void DeleteVisitor(Visitor? v) { if (v == null) FaceUnlock.Visitors.DeleteAll(Sid); else FaceUnlock.Visitors.Delete(Sid, v.Id); }
     public override bool KeepVisitors { get => FaceUnlock.Visitors.On(Sid); set => FaceUnlock.Visitors.Set(Sid, value); }
     public override string LockLog => Store.ReadLog();
+#if FACEONLY
+    public override bool HasNotch => false;
+    public override bool Updates => true;
+    public override string Version => Short(Notch.Updates.Mine);
+    Notch.Updates.Newer? _newer;
+
+    /// <summary>"1.12.0" is said as 1.12.</summary>
+    static string Short(string v) => v.EndsWith(".0") && v.Count(c => c == '.') == 2 ? v[..^2] : v;
+
+    public override async Task<string?> NewerVersion()
+    {
+        // This program is an administrator, so what it gets and starts must lie where nobody else can put anything beside it.
+        var folder = Directory.CreateDirectory(Path.Combine(Store.DataDir, "update")).FullName;
+        foreach (var name in new[] { "TMP", "TEMP" }) Environment.SetEnvironmentVariable(name, folder);
+        Notch.Updates.Tidy();
+        _newer ??= await Notch.Updates.Look();
+        return _newer == null ? null : Short(_newer.Version);
+    }
+    public override Task<bool> Update(Action<double> sofar) => Notch.Updates.Install(_newer!, sofar);
+#else
     public bool NotchWaits { get; init; }
     bool _notchStarted;
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern nint FindWindowW(string cls, string? name);
@@ -124,6 +153,7 @@ public sealed class WindowsBackend : Backend
         try { System.Diagnostics.Process.Start("explorer.exe", $"\"{through ?? Path.Combine(AppContext.BaseDirectory, "Notch", "FaceUnlockNotch.exe")}\""); }
         catch (System.ComponentModel.Win32Exception) { } // it opens at the next sign-in
     }
+#endif
     public override void LockNow() { StartNotch(); Store.MarkTry(); LockWorkStation(); }
     public override bool SkipClock { get => Win.SkipClock; set => Win.SkipClock = value; }
     public override string ModelDir => Store.ModelDir;

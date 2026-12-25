@@ -1,17 +1,28 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
-; makensis -DNOAI builds the edition without AI, and -DNOTCHONLY only the notch, without face unlock. All go to the same
-; place, so one takes over from the other.
+; makensis -DNOAI builds the edition without AI, -DNOTCHONLY only the notch, without face unlock, both of them that one without AI, and
+; -DFACEONLY only face unlock, without the notch. All go to the same place, so one takes over from the other.
 !ifdef NOTCHONLY
-  !define OUT "..\out-notch"
-  !define FILE "FaceNotchSetup-NotchOnly.exe"
-  !define TITLE "FaceNotch (notch only)"
+  !ifdef NOAI
+    !define OUT "..\out-notch-noai"
+    !define FILE "FaceNotchSetup-NotchOnly-NoAI.exe"
+    !define TITLE "FaceNotch (Only notch, no AI features)"
+  !else
+    !define OUT "..\out-notch"
+    !define FILE "FaceNotchSetup-NotchOnly.exe"
+    !define TITLE "FaceNotch (Only notch)"
+  !endif
   !define MAIN "$INSTDIR\Notch\FaceUnlockNotch.exe"
+!else ifdef FACEONLY
+  !define OUT "..\out-face"
+  !define FILE "FaceNotchSetup-FaceOnly.exe"
+  !define TITLE "FaceNotch (Only face unlock)"
+  !define MAIN "$INSTDIR\FaceUnlock.exe"
 !else ifdef NOAI
   !define OUT "..\out-noai"
   !define FILE "FaceUnlockSetup-NoAI.exe"
-  !define TITLE "FaceNotch (no AI)"
+  !define TITLE "FaceNotch (Full, no AI features)"
   !define MAIN "$INSTDIR\FaceUnlock.exe"
 !else
   !define OUT "..\out"
@@ -45,10 +56,10 @@ AutoCloseWindow true
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "1.12.0.0"
+VIProductVersion "2.0.0.0"
 VIAddVersionKey "ProductName" "${TITLE}"
 VIAddVersionKey "FileDescription" "${TITLE} setup"
-VIAddVersionKey "FileVersion" "1.12"
+VIAddVersionKey "FileVersion" "2.0"
 VIAddVersionKey "LegalCopyright" ""
 
 Function .onInit
@@ -59,6 +70,13 @@ Function .onInit
 !ifdef NOTCHONLY
   ${If} ${FileExists} "$INSTDIR\FaceUnlock.exe"
     MessageBox MB_OKCANCEL|MB_ICONINFORMATION "This is only the notch, without face unlock.$\r$\n$\r$\nInstalling it takes face unlock off this PC and deletes the saved faces and the saved Windows password. You then sign in with your PIN or password, as before.$\r$\n$\r$\nThe notch keeps its settings." /SD IDOK IDOK go
+    Abort
+    go:
+  ${EndIf}
+!endif
+!ifdef FACEONLY
+  ${If} ${FileExists} "$INSTDIR\Notch\FaceUnlockNotch.exe"
+    MessageBox MB_OKCANCEL|MB_ICONINFORMATION "This is only face unlock, without the notch.$\r$\n$\r$\nInstalling it takes the notch off this PC. Your saved faces stay, and the notch's settings are kept in case you want it back." /SD IDOK IDOK go
     Abort
     go:
   ${EndIf}
@@ -113,6 +131,15 @@ FunctionEnd
   DeleteRegKey HKLM "Software\FaceUnlock"
 !macroend
 
+; Without the notch, nothing else would look for new versions.
+!define NEWS "FaceNotch updates"
+!macro NoNews
+  nsExec::Exec 'schtasks /delete /tn "${NEWS}" /f'
+!macroend
+!macro Line TEXT
+  FileWriteUTF16LE $1 `${TEXT}$\r$\n`
+!macroend
+
 ; One file in two folders. Where Windows can't link them, it is copied.
 !macro Share NAME
   System::Call 'kernel32::CreateHardLinkW(w "$INSTDIR\Notch\${NAME}", w "$INSTDIR\${NAME}", p 0) i .r0'
@@ -130,6 +157,13 @@ Section
   Sleep 1500
   nsExec::Exec 'taskkill /F /IM FaceUnlockNotch.exe'
   Sleep 300
+!ifdef FACEONLY
+  ${If} ${FileExists} "$INSTDIR\Notch\FaceUnlockNotch.exe"
+    ExecWait '"$INSTDIR\Notch\FaceUnlockNotch.exe" --uninstall' $0 ; its task, and what it added to Claude Code
+  ${EndIf}
+!else
+  !insertmacro NoNews
+!endif
 !ifdef NOTCHONLY
   !insertmacro NoFace
   ; Everything goes, not just the add-on. The lock screen may still hold on to that, and then it goes at the next restart.
@@ -143,39 +177,66 @@ Section
   SetOutPath "$INSTDIR"
   File /r "${OUT}\app\*"
 !ifndef NOTCHONLY
+!ifndef FACEONLY
   !include "${OUT}\shared.nsh"
+!endif
   ExecWait '"$INSTDIR\FaceUnlock.exe" --prepare' $0
   ${If} $0 != 0
     MessageBox MB_ICONSTOP "Could not create the protected data folder. Setup will stop." /SD IDOK
+    !ifndef FACEONLY
     ${If} ${Silent}
       Exec '"$WINDIR\explorer.exe" "$INSTDIR\Notch\FaceUnlockNotch.exe"' ; an update leaves nobody without it
     ${EndIf}
+    !endif
     Abort
   ${EndIf}
 !endif
+!ifdef FACEONLY
+  ; Looks for a new version a minute after signing in, also on battery. As a file, because that can't be said in the command.
+  FileOpen $1 "$INSTDIR\news-task.xml" w
+  FileWriteWord $1 0xFEFF
+  !insertmacro Line '<?xml version="1.0" encoding="UTF-16"?>'
+  !insertmacro Line '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
+  !insertmacro Line '<Triggers><LogonTrigger><Enabled>true</Enabled><Delay>PT1M</Delay></LogonTrigger></Triggers>'
+  !insertmacro Line '<Principals><Principal id="A"><GroupId>S-1-5-32-544</GroupId><RunLevel>HighestAvailable</RunLevel></Principal></Principals>'
+  !insertmacro Line '<Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit></Settings>'
+  !insertmacro Line '<Actions Context="A"><Exec><Command>"$INSTDIR\FaceUnlock.exe"</Command><Arguments>--updates</Arguments></Exec></Actions>'
+  !insertmacro Line '</Task>'
+  FileClose $1
+  nsExec::Exec 'schtasks /create /tn "${NEWS}" /xml "$INSTDIR\news-task.xml" /f'
+  Delete "$INSTDIR\news-task.xml"
+!else
   ; The notch opens at every sign-in, and now. Through Explorer, so that it doesn't run as administrator.
   ExecWait '"$INSTDIR\Notch\FaceUnlockNotch.exe" --install' $0
   ${If} $0 != 0
     MessageBox MB_ICONEXCLAMATION "The notch could not be set to start with Windows. You can still open it from the Start menu." /SD IDOK
   ${EndIf}
+!endif
   ; Its name until 1.8.1.
   Delete "$SMPROGRAMS\Face Unlock Notch.lnk"
   Delete "$SMPROGRAMS\Face Unlock.lnk"
 !ifdef NOTCHONLY
   Delete "$SMPROGRAMS\FaceNotch - Open the notch.lnk"
   CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}" "--show"
+!else ifdef FACEONLY
+  Delete "$SMPROGRAMS\FaceNotch - Open the notch.lnk"
+  CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}"
 !else
   CreateShortcut "$SMPROGRAMS\FaceNotch - Open the notch.lnk" "$INSTDIR\Notch\FaceUnlockNotch.exe" "--show"
   CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}"
 !endif
   ${If} ${Silent}
-    Exec '"$WINDIR\explorer.exe" "$INSTDIR\Notch\FaceUnlockNotch.exe"'
+    !ifdef FACEONLY
+      Exec '"$INSTDIR\FaceUnlock.exe" --updated' ; says so, and ends
+    !else
+      Exec '"$WINDIR\explorer.exe" "$INSTDIR\Notch\FaceUnlockNotch.exe"'
+    !endif
   ${EndIf}
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   ; Makes Windows show the current icon instead of the one it remembers from an older version.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   WriteRegStr HKLM "${UNINST}" "DisplayName" "${TITLE}"
-  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "1.12"
+  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "2.0"
   WriteRegStr HKLM "${UNINST}" "DisplayIcon" "${MAIN}"
   WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
@@ -188,6 +249,7 @@ Section "Uninstall"
   Sleep 1500
   nsExec::Exec 'taskkill /F /IM FaceUnlockNotch.exe'
   ExecWait '"$INSTDIR\Notch\FaceUnlockNotch.exe" --uninstall' $0
+  !insertmacro NoNews
   !insertmacro NoFace
   DeleteRegKey HKLM "${UNINST}"
   Delete "$SMPROGRAMS\FaceNotch.lnk"

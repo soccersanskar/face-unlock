@@ -2,19 +2,20 @@
 import re, sys
 
 whole = open(sys.argv[1], encoding="utf-8").read()
-version = re.match(r"# FaceNotch for Windows (\S+)", whole).group(1)
+noai = sys.argv[2:] == ["noai"]  # made out of the README without AI then
+version = re.match(r"# FaceNotch for Windows(?:, full, no AI features,)? (\S+)", whole).group(1)
 
 
 def part(title):
     return re.search(r"(?ms)^## " + re.escape(title) + r"\n(.*?)(?=^## |\Z)", whole).group(1).strip()
 
 
-text = f"""# FaceNotch for Windows, only the notch, {version}
+text = f"""# FaceNotch for Windows, only notch{", no AI features" if noai else ""}, {version}
 
 {part("The notch")}
 
 ## Install it
-Run `FaceNotchSetup-NotchOnly.exe`. It isn't signed, so Windows may warn you: choose *More info > Run anyway*. The notch opens by itself.
+Run `FaceNotchSetup-NotchOnly{"-NoAI" if noai else ""}.exe`. It isn't signed, so Windows may warn you: choose *More info > Run anyway*. The notch opens by itself.
 It needs 64-bit Windows 10 or 11 on an Intel or AMD processor.
 
 If you had an edition of FaceNotch with face unlock, that is taken off this PC, along with the faces and the Windows password it kept. The notch keeps its settings.
@@ -35,13 +36,18 @@ def change(old, new):
     text = text.replace(old, new)
 
 
-change(" It starts when you sign in. Face unlock doesn't need it, and it doesn't need face unlock.", " It starts when you sign in. This edition has no face unlock: it does nothing at the lock screen and never asks for your password.\n\nThe parts for Claude and Codex are in it, but off. Switch on what you want under *Settings > AI*.\n")
+change(" It starts when you sign in. Face unlock doesn't need it, and it doesn't need face unlock.", " It starts when you sign in. This edition has no face unlock: it does nothing at the lock screen and never asks for your password." + (" It has no AI features at all." if noai else "\n\nThe parts for Claude and Codex are in it, but off. Switch on what you want under *Settings > AI*.") + "\n")
 change("from the FaceNotch window, or from the menu", "from the menu")
-change("type a question in the same box", "once you switch it on under *Settings > AI*, type a question in the search box")
+if not noai:
+    change("type a question in the same box", "once you switch it on under *Settings > AI*, type a question in the search box")
 change(", Caps Lock and Num Lock, and a short animation when your face unlocked the PC.", ", and Caps Lock and Num Lock.")
 change("open **FaceNotch - Open the notch** from the Start menu", "open **FaceNotch** from the Start menu")
-change("choose *Connect* on its page.", "switch it on under *Settings > AI*.")
-change("*Update* gets and installs it", "It stays the edition with only the notch. *Update* gets and installs it")
+if not noai:
+    change("choose *Connect* on its page.", "switch it on under *Settings > AI*.")
+if noai:
+    change("It stays the edition without AI.", "It stays the edition with only the notch and no AI features.")
+else:
+    change("*Update* gets and installs it", "It stays the edition with only the notch. *Update* gets and installs it")
 change("OpenCV and SFace (Apache 2.0), MiniFASNet by Minivision AI (Apache 2.0), face-antispoof-onnx by facenox (Apache 2.0), OpenCvSharp (Apache 2.0), YuNet (MIT), ", "")
 change("Avalonia (MIT), ", "")
 change(" Starting from your natural pose and turning in any order is an idea from Glance (MIT); no code was copied.", "")

@@ -28,6 +28,12 @@ sealed class Alerts(Action<Alert> came)
         catch (Exception) { return false; }
     }
 
+    /// <summary>Whether it was allowed, without asking.</summary>
+    public static bool IsAllowed
+    {
+        get { try { return UserNotificationListener.Current.GetAccessStatus() == UserNotificationListenerAccessStatus.Allowed; } catch (Exception) { return false; } }
+    }
+
     public void Forget() => _seen = null;
 
     /// <summary>Looks for new ones. Windows can tell by itself only to apps from its store, so this is asked now and then.</summary>

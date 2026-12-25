@@ -25,7 +25,9 @@ public sealed partial class NotchView
     bool Marking => _time - _markAt < MarkSeconds + 0.1 || InNote && _noteSign != Sign.None && _time - _noteAt < 0.7;
     double MarkShown(int row) => _markRow != row ? 0 : Ramp(_time - _markAt, 0, 0.12) * (1 - Ramp(_time - _markAt, MarkSeconds - 0.3, MarkSeconds));
 
-    double SignWide => 13 + 18 + 9 + Math.Min(Text.Width(_noteText, 13, Semi), 300) + 18;
+    /// <summary>As much as fits beside the sign in the widest a message gets. Anything longer ends in dots.</summary>
+    const float NoteRoom = 372;
+    double SignWide => 13 + 18 + 9 + Math.Min(Text.Width(_noteText, 13, Semi), NoteRoom + 1) + 18;
 
     /// <summary>A disc that pops up, with a tick or a cross that is drawn in one stroke.</summary>
     void Disc(SKCanvas g, float cx, float cy, float r, double t, double alpha, bool cross = false, SKColor? color = null)

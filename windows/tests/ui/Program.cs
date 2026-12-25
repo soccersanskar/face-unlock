@@ -11,12 +11,13 @@ using FaceUnlock;
 string models = args[0], clip = args[1], output = args[2];
 Directory.CreateDirectory(output);
 CameraLoop.TestSource = c => c == new CameraChoice(0, "DSHOW") ? new OpenCvSharp.VideoCapture(clip) : null;
-var backend = new Fake(models);
+var backend = new Fake(models, args.Contains("--only"));
 AppBuilder.Configure(() => new App(backend)).UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithInterFont().SetupWithoutStarting();
 bool old = args.Contains("--old"); // someone whose face was saved by an earlier version
 if (old) { backend.Face = new Templates { Front = [[1f]], Left = [[1f]], Right = [[1f]], WidthFront = 1 }; backend.Tested = true; backend.SavePassword("right"); backend.IsOn = true; }
-if (args.Contains("--password")) { backend.Face = new Templates { Front = [[1f]], Left = [[1f]], Right = [[1f]], WidthFront = 1, LiveUsual = 1 }; backend.Tested = true; }
-var window = new SetupWindow(backend);
+if (args.Contains("--password") || args.Contains("--only")) { backend.Face = new Templates { Front = [[1f]], Left = [[1f]], Right = [[1f]], WidthFront = 1, LiveUsual = 1 }; backend.Tested = true; }
+if (args.Contains("--only")) { backend.Newer = "2.0"; backend.SavePassword("right"); backend.IsOn = true; }
+var window = new SetupWindow(backend, args.Contains("--popup") ? Opens.Update : args.Contains("--updated") ? Opens.Updated : Opens.App);
 window.Show();
 
 var clock = Stopwatch.StartNew();
@@ -65,6 +66,97 @@ if (old)
     bool fine = Until("Now it only takes a look", 5);
     Press("Learn my face");
     fine = fine && Until("Got it", 30) && Until("That's you", 60) && Until("Face unlock is on", 6);
+    Console.WriteLine(fine ? "ok" : "FAIL");
+    return fine ? 0 : 1;
+}
+if (args.Contains("--buttons")) // every button answers to the pointer: a little larger and brighter, smaller when pressed, and still again afterwards
+{
+    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+    var stage = (Stage)typeof(SetupWindow).GetField("_stage", Hidden)!.GetValue(window)!;
+    void Screen(string name, params object[] a) => typeof(SetupWindow).GetMethods(Hidden).First(m => m.Name == name && m.GetParameters().Length == a.Length).Invoke(window, a);
+    void Settle() { for (int i = 0; i < 8 || stage.Running && i < 300; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Thread.Sleep(4); } }
+    double Size(Control c) => c.RenderTransform?.Value.M11 ?? 1;
+    int tried = 0, wrong = 0;
+    // "2/4" tests the second quarter of the screens, so that four can run at once.
+    var part = args.FirstOrDefault(a => a.Length == 3 && a[1] == '/') ?? "1/1";
+    int at = 0;
+    void Buttons(string screen)
+    {
+        if (at++ % (part[2] - '0') != part[0] - '1') return;
+        for (int i = 0; i < 40; i++) { Settle(); Thread.Sleep(10); }
+        foreach (var b in window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList())
+        {
+            var name = Avalonia.Automation.AutomationProperties.GetName(b) ?? b.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text;
+            var middle = b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), window)!.Value;
+            object Look() => (((Avalonia.Media.ISolidColorBrush)b.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().First().Background!).Color is { A: > 0 } c ? c : default, b.GetVisualDescendants().OfType<Border>().Select(x => Math.Round(x.Opacity, 2)).LastOrDefault());
+            window.MouseMove(new Point(1, 1)); Settle();
+            var before = Look();
+            window.MouseMove(middle); Settle(); Thread.Sleep(160); Settle();
+            double over = Size(b); bool brighter = !Look().Equals(before);
+            window.MouseDown(middle, Avalonia.Input.MouseButton.Left); Settle();
+            double down = Size(b);
+            // Let go somewhere else, so that it isn't pressed.
+            window.MouseMove(new Point(1, 1)); window.MouseUp(new Point(1, 1), Avalonia.Input.MouseButton.Left); Settle();
+            for (int i = 0; i < 60 && !Look().Equals(before); i++) { Thread.Sleep(10); Settle(); }
+            bool still = !stage.Running && Look().Equals(before);
+            bool right = Motion.Reduced ? over == 1 && down == 1 : Math.Abs(over - 1.03) < 0.001 && Math.Abs(down - 0.93) < 0.001;
+            tried++;
+            if (right && brighter && still && Math.Abs(Size(b) - 1) < 0.001) continue;
+            wrong++;
+            Console.WriteLine($"FAIL {screen}, {name}: {over:0.000} {down:0.000} brighter {brighter} still {still}, moving {stage.Running}, from {before} to {Look()}");
+        }
+    }
+    var me = backend.Face = Other(); backend.Tested = true; backend.IsOn = false;
+    using (var grey = new OpenCvSharp.Mat(90, 120, OpenCvSharp.MatType.CV_8UC3, new OpenCvSharp.Scalar(90, 80, 70))) OpenCvSharp.Cv2.ImEncode(".jpg", grey, out backend.Shot);
+    for (int i = 0; i < 8; i++) backend.Tried.Add(new("" + i, DateTime.Now.AddHours(-9 * i)));
+    Motion.Reduced = args.Contains("--calm"); // as if Windows' animations were off
+    window.GetVisualDescendants().OfType<Scene>().First().IsVisible = false; // the picture has nothing to do with this, and takes the longest to draw
+    backend.Faces = [me, Other("Sam")];
+    foreach (var name in new[] { "Welcome", "Relearn", "Password", "Ready", "TurnOn", "Home", "More", "Faces", "ConfirmDelete" }.Concat(args.Contains("--only") ? ["NewVersion"] : [])) { Screen(name); Buttons(name); }
+    backend.IsOn = false; Screen("Home"); Buttons("Home, off");
+    Screen("OneFace", 1); Buttons("OneFace");
+    Screen("AskName", 1, false); Buttons("AskName");
+    Screen("TriedToGetIn", 0); Buttons("TriedToGetIn");
+    Screen("OneVisitor", backend.Tried[0], 0); Buttons("OneVisitor");
+    Console.WriteLine($"{(wrong == 0 && tried > 0 ? "ok" : "FAIL")}: {tried} buttons, {wrong} wrong");
+    return wrong == 0 && tried > 0 ? 0 : 1;
+}
+if (args.Contains("--only")) // the edition that is only face unlock: nothing about the notch, and it offers its own updates
+{
+    bool fine = true, closed = false;
+    window.Closed += (_, _) => closed = true;
+    void See(string words, double seconds = 6) => fine = Until(words, seconds) && fine;
+    void Never(string words) { if (Words().Contains(words)) { fine = false; Console.WriteLine("FAIL shows: " + words); } }
+    void Wait(double seconds) { for (double end = clock.Elapsed.TotalSeconds + seconds; clock.Elapsed.TotalSeconds < end && !closed;) Turn(); }
+    if (args.Contains("--updated"))
+    {
+        See("Updated to 1.12"); Wait(14);
+        Console.WriteLine(fine && closed ? "ok" : "FAIL");
+        return fine && closed ? 0 : 1;
+    }
+    if (args.Contains("--popup"))
+    {
+        See("FaceNotch 2.0 is out"); Wait(1);
+        backend.Getting = _ => throw new IOException("The update didn't arrive whole");
+        Press("Update"); See("Not updated yet"); See("It didn't come through"); Wait(1);
+        backend.Getting = async got => { for (int i = 0; i <= 20; i++) { got(i / 20.0); await Task.Delay(120); } return false; };
+        Press("Try again"); See("Getting the update"); See("%"); See("Windows needs your permission"); Wait(1);
+        backend.Getting = _ => Task.FromResult(true);
+        Press("Try again"); See("Installing the update"); Wait(1);
+        window.GetType().GetMethod("NewVersion", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(window, null);
+        See("FaceNotch 2.0 is out"); Wait(1); Press("Later"); Wait(1);
+        Console.WriteLine(fine && closed ? "ok" : "FAIL");
+        return fine && closed ? 0 : 1;
+    }
+    See("FaceNotch 2.0 is out"); Wait(1); Never("notch");
+    Press("Later"); Wait(1); Never("2.0");
+    Press("More"); See("Look for updates"); Wait(1); Never("notch");
+    backend.Newer = null; Press("Look for updates"); See("You have the newest version, 1.12.");
+    backend.Newer = "?"; Press("Look for updates"); See("Can't reach the update page");
+    backend.Newer = "2.0"; Press("Look for updates"); See("FaceNotch 2.0 is out"); Wait(1);
+    Press("Later"); See("Face unlock is on"); Wait(1); Never("2.0");
+    window.GetType().GetMethod("TurnOn", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(window, null);
+    See("You're all set"); Wait(1); Never("notch");
     Console.WriteLine(fine ? "ok" : "FAIL");
     return fine ? 0 : 1;
 }
@@ -181,8 +273,16 @@ if (ok)
 Console.WriteLine($"{(ok ? "ok" : "FAIL")}: {frames} frames, {frames / clock.Elapsed.TotalSeconds:0} a second");
 return ok ? 0 : 1;
 
-sealed class Fake(string models) : Backend
+sealed class Fake(string models, bool only = false) : Backend
 {
+    // The edition without the notch, which offers its own updates.
+    public override bool HasNotch => !only;
+    public override bool Updates => only;
+    public override string Version => "1.12";
+    public string? Newer;
+    public Func<Action<double>, Task<bool>> Getting = _ => Task.FromResult(true);
+    public override Task<string?> NewerVersion() => Newer == "?" ? throw new HttpRequestException() : Task.FromResult(Newer);
+    public override Task<bool> Update(Action<double> sofar) => Getting(sofar);
     public override void Prepare() { }
     public override bool HasAccount => true;
     // Like the real one: setting the main face drops the others and asks for a new test.

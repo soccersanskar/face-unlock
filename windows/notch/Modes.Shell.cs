@@ -57,7 +57,7 @@ sealed unsafe partial class Shell
             var folder = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
             if (folder == "") folder = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             // The notch stays on the screen, but not in the film.
-            SetWindowDisplayAffinity(_hwnd, 0x11);
+            foreach (var window in _twins.Select(t => t.Hwnd).Prepend(_hwnd)) SetWindowDisplayAffinity(window, 0x11);
             SetThreadExecutionState(0x80000003u);
             _recorder!.Start(_monitor, Path.Combine(folder, $"Recording {DateTime.Now:yyyy-MM-dd HH.mm.ss}.mp4"), settings.TapeSound);
 #endif
@@ -78,7 +78,7 @@ sealed unsafe partial class Shell
     void Taped(string file, string? wrong)
     {
         _view.Tape = Taping.No;
-        SetWindowDisplayAffinity(_hwnd, 0);
+        foreach (var window in _twins.Select(t => t.Hwnd).Prepend(_hwnd)) SetWindowDisplayAffinity(window, 0);
         SetThreadExecutionState(_view.Awake ? 0x80000003u : 0x80000000u);
         _dirty = true;
         if (!File.Exists(file)) { _view.Say(wrong ?? "The recording is gone", true); return; }

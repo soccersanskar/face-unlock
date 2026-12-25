@@ -28,13 +28,35 @@ static class Program
             case ["--self-test"]: return SelfTest();
             case ["--uninstall"]: Win.TurnOff(); Store.DeleteAll(); return 0;
         }
-        var app = AppBuilder.Configure(() => new App(new WindowsBackend { NotchWaits = args.Contains("--installed") })).UsePlatformDetect().WithInterFont();
+#if FACEONLY
+        var backend = new WindowsBackend();
+        var opens = args.Contains("--updated") ? Opens.Updated : args.Contains("--updates") ? Opens.Update : Opens.App;
+        if (opens == Opens.Update && !IsNewer(backend)) return 0;
+#else
+        var backend = new WindowsBackend { NotchWaits = args.Contains("--installed") };
+        var opens = Opens.App;
+#endif
+        var app = AppBuilder.Configure(() => new App(backend, opens)).UsePlatformDetect().WithInterFont();
         // For a PC whose graphics driver shows an empty window.
         if (args.Contains("--software"))
             app = app.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software], CompositionMode = [Win32CompositionMode.RedirectionSurface] });
         return app.StartWithClassicDesktopLifetime(args);
     }
 
+#if FACEONLY
+    /// <summary>Quietly, right after signing in, when the network may still be on its way.</summary>
+    static bool IsNewer(WindowsBackend backend)
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            if (i > 0) Thread.Sleep(20_000);
+            try { Store.Prepare(); return Task.Run(backend.NewerVersion).Result != null; }
+            catch (Exception) { } // an update is never worth an error message
+        }
+        return false;
+    }
+
+#endif
     /// <summary>Checks that encryption and the face models work on this PC, without a camera.</summary>
     static int SelfTest()
     {
@@ -160,7 +182,7 @@ static class Program
     }
 }
 
-public sealed class App(Backend backend) : Application
+public sealed class App(Backend backend, Opens opens = Opens.App) : Application
 {
     public override void Initialize()
     {
@@ -170,7 +192,7 @@ public sealed class App(Backend backend) : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.MainWindow = new SetupWindow(backend);
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.MainWindow = new SetupWindow(backend, opens);
         base.OnFrameworkInitializationCompleted();
     }
 }

@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FaceUnlock</AssemblyName>
     <RootNamespace>FaceUnlock</RootNamespace>
-    <Version>1.12</Version>
+    <Version>2.0</Version>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -25,5 +25,14 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20261107" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+  </ItemGroup>
+  <!-- The edition that is only face unlock. The other editions get their updates from the notch, this one looks by itself. -->
+  <PropertyGroup Condition="'$(FaceOnly)' == 'true'">
+    <DefineConstants>$(DefineConstants);FACEONLY</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(FaceOnly)' == 'true'">
+    <Compile Include="../notch/Updates.cs;../notch/Edition.cs" LinkBase="notch" />
+    <!-- Where new versions are published. -->
+    <AssemblyMetadata Include="UpdatePage" Value="soccersanskar/face-unlock" />
   </ItemGroup>
 </Project>

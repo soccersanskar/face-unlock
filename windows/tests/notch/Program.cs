@@ -145,10 +145,10 @@ if (args.Contains("closed")) { Busy(); return failed; }
 void Fresh()
 {
     view = new NotchView { Clock = start, Power = new(82, false, 9000), Weather = new(57, 2, true, "Springfield") }; Run(1);
-    view.ShowAlert(NotchView.NewerAlert("1.20.0"), 15); Run(1); Shot("u0-new-version"); Check("two buttons fit", Fits());
+    view.ShowAlert(NotchView.NewerAlert("2.20.0"), 15); Run(1); Shot("u0-new-version"); Check("two buttons fit", Fits());
     double middle = view.Goal.Width / 2;
     view.Pointer = (middle - 105, 30); bool second = view.OnSecond; Run(0.3); Shot("u1-later"); view.Pointer = (middle - 43, 30); Check("later and update are told apart", second && !view.OnSecond); view.Pointer = (middle - 43, 30);
-    view.DropAlert(); view.Pointer = null; Run(1); view.Open = true; view.Go(Page.Home); Run(1); double without = view.Goal.Height; view.Newer = "1.20.0"; Run(1.5); Shot("u2-home");
+    view.DropAlert(); view.Pointer = null; Run(1); view.Open = true; view.Go(Page.Home); Run(1); double without = view.Goal.Height; view.Newer = "2.20.0"; Run(1.5); Shot("u2-home");
     Check("a line on the home page installs it", view.Goal.Height > without && view.HitTest(180, view.Goal.Height - 27).What == Do.Update && Fits());
     view.Track = new("Paper Boats", "The Made-Up Band", Art(), true, TimeSpan.FromSeconds(91), TimeSpan.FromSeconds(243), view.Clock.ToUniversalTime(), true, true, true); Run(1.5); Shot("u3-home-song"); view.Go(Page.Quick); Run(1); Check("and only there", view.HitTest(180, view.Goal.Height - 27).What != Do.Update);
     Check("says versions simply", NotchView.Said("1.10.0") == "1.10" && NotchView.Said("1.8.1") == "1.8.1" && NotchView.Said("2.0") == "2.0");
@@ -256,6 +256,69 @@ void Flows()
     view.Settings.Tone = Settings.WindowsTone; Run(1); Shot("flow-volume-windows"); Check("but not that of Windows' own sound", !There());
 }
 if (args.Contains("flow")) { Flows(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
+// Messages stay inside, whatever they say, and the closed notches on other screens look like the one that can be opened: dotnet run -- output-folder reach
+void Reach()
+{
+    var source = new DirectoryInfo(AppContext.BaseDirectory); while (source != null && !File.Exists(Path.Combine(source.FullName, "notch", "Shell.cs"))) source = source.Parent;
+    var said = Directory.GetFiles(Path.Combine(source!.FullName, "notch"), "*.cs").SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "(?:Did|Trouble|Note)\\(\"([^\"]+)\"[,)]").Select(m => m.Groups[1].Value)).Distinct().ToList();
+    const string town = "Llanfairpwllgwyngyllgogerychwyrndrobwll", longest = "Weather is now for Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch in Wales, United Kingdom";
+    view = new NotchView { Clock = start, Power = new(82, false, 9000) };
+    var cut = new List<string>(); int drawn = 0; bool inside = true;
+    foreach (var font in new[] { 0, 1, 4, 6, 7 })
+    {
+        view.Settings.Font = font;
+        foreach (var words in said.Append("Location updated to " + town[..14]).Append(longest))
+            for (int kind = 0; kind < 4; kind++)
+            {
+                if (kind == 0) view.Note(words); else if (kind == 1) view.Note(words, true, 3, "down"); else if (kind == 2) view.Say(words); else view.Say(words, true);
+                Run(0.6); inside &= Fits() && view.Goal.Width <= 460; drawn++;
+                if (words != longest && kind >= 2 && Text.Width(words, 13, SKFontStyleWeight.SemiBold) > 372) cut.Add($"{font} {words}");
+                if (font == 0 && kind == 2 && words.StartsWith("Location")) Shot("reach-town"); if (font == 0 && kind == 2 && words == longest) Shot("reach-longest"); if (font == 0 && kind == 3 && words.StartsWith("Copy the secret")) Shot("reach-trouble");
+                view.Note("", false, 0); Run(0.4);
+            }
+        foreach (var name in new[] { "Buds", longest })
+        {
+            view.Gadgets = [new(name, "headphones", 80)]; view.NoteGadget(view.Gadgets[0], true); Run(0.6); inside &= Fits(); if (font == 0 && name == longest) Shot("reach-device");
+            view.NoteGadget(view.Gadgets[0], false); Run(0.6); inside &= Fits(); view.Gadgets = []; Run(3);
+            view.ShowAlert(new("", name, name, "x", null, "down", Button: "Show")); Run(0.6); inside &= Fits() && view.Goal.Width <= 460; if (font == 0 && name == longest) Shot("reach-alert"); view.DropAlert(); Run(0.6);
+        }
+    }
+    Check($"all {drawn} messages stay inside the notch", inside); Check($"none of our own is cut off {string.Join(", ", cut)}", cut.Count == 0 && said.Count > 20);
+    view.Settings.Font = 0; view.ShowAlert(new("", "Copy the calendar's secret address", "Pick your calendar, then Integrate calendar", "awaited:", null, "calendar"), 14); Run(0.6); Shot("reach-calendar"); view.DropAlert(); Run(1);
+    view.ShowAlert(new("", "Create a key and copy it", "The notch saves it by itself", "awaited:", null, "copy"), 14); Run(0.6); Shot("reach-key"); view.DropAlert(); Run(1);
+
+    // A twin.
+    view.Track = new("Paper Boats", "The Made-Up Band", Art(), true, TimeSpan.FromSeconds(91), TimeSpan.FromSeconds(243), start.ToUniversalTime(), true, true, true);
+    var twin = new NotchView(); byte[] Look_(NotchView v) { using var b = new SKBitmap(new SKImageInfo(540, 120, SKColorType.Bgra8888, SKAlphaType.Premul)); using var g = new SKCanvas(b); g.Clear(); g.Translate(270, 0); v.Draw(g); return b.Bytes; }
+    bool Same_() { twin.Mirror(view); var p = Look_(view); var q = Look_(twin); int n = 0; for (int i = 0; i < p.Length; i++) if (Math.Abs(p[i] - q[i]) > 24) n++; return n < 60; }
+    void Both(double seconds) { for (double t = 0; t < seconds; t += 1 / 60.0) { view.Clock = view.Clock.AddSeconds(1 / 60.0); view.Step(1 / 60.0); twin.Mirror(view); twin.Move(1 / 60.0); Look_(view); Look_(twin); } }
+    Both(3); Check("a twin shows the same music", Same_()); view.Say("Saved"); Both(0.8); Check("and the same message", Same_()); Both(4);
+    view.Timer.Start(view.Clock.ToUniversalTime()); Both(2); Check("and the same timer beside it", Same_()); view.Timer.Reset(); view.Track = null; view.Gadgets = [new("Buds", "headphones", 80)]; Both(5); Check("and the same device", Same_());
+    var small = twin.Goal; view.Open = true; view.Go(Page.Home); Both(1.5); Check("it stays closed when the other opens", twin.Shut && twin.Goal == small && !view.Shut); view.Open = false; Both(2); Check("then both are closed", view.Shut && Same_());
+    view.Slim = true; Both(2); var (a, z) = (view.Extent, twin.Extent); view.Trade(twin); Check("they change places without a jump", view.Extent == z && twin.Extent == a && twin.Slim && !view.Slim); view.Slim = twin.Slim = false; Both(1);
+    twin.Rising = true; Both(2); Check("a screen that goes takes its notch along", !twin.Visible && view.Visible);
+
+    // Google Calendar is connected on its own page.
+    view = new NotchView { Clock = start, Power = new(82, false, 9000), Open = true }; view.Go(Page.Calendar); Run(1.5); Shot("cal-0"); Check("the calendar page connects Google Calendar", Fits() && Enumerable.Range(200, 70).Any(y => view.HitTest(150, y) == new Hot(Do.Agenda, 1)));
+    view.Awaited = Do.Agenda; Run(1); Shot("cal-1"); view.Awaited = Do.None; view.Settings.Agenda = "x"; view.AgendaState = "Connected"; view.Meetings = [new("Standup", start.ToUniversalTime().AddMinutes(30), start.ToUniversalTime().AddMinutes(60), "https://meet.google.com/x")]; Run(1.5); Shot("cal-2"); Check("and disconnects it", Fits() && Enumerable.Range(200, 120).Any(y => view.HitTest(150, y) == new Hot(Do.Agenda, 0)));
+    Check("and the settings don't", Settings.Rows.All(r => r.Label != "Google Calendar" || !Settings.Groups.Contains(r.Group)));
+    // The orange dot.
+    view = new NotchView { Clock = start, Power = new(82, false, 9000) }; bool Orange_() { using var b = new SKBitmap(new SKImageInfo(540, 60, SKColorType.Bgra8888, SKAlphaType.Premul)); using var g = new SKCanvas(b); g.Clear(); g.Translate(270, 0); view.Draw(g); return b.Pixels.Any(c => c.Red > 240 && c.Green is > 140 and < 175 && c.Blue < 40); }
+    foreach (bool music in new[] { false, true })
+    {
+        view.Track = music ? new("Paper Boats", "The Made-Up Band", Art(), true, TimeSpan.FromSeconds(91), TimeSpan.FromSeconds(243), start.ToUniversalTime(), true, true, true) : null; view.Settings.Accent = 0; Run(8); double wide = view.Goal.Width; bool none = !Orange_();
+        view.InUse = ("Zoom", null); Run(0.05); Run(1); bool mic = Orange_() && Fits(); Shot(music ? "dot-music" : "dot"); view.InUse = (null, "Zoom"); Run(1); bool cam = Orange_(); double with = view.Goal.Width; view.InUse = default; Run(0.04); bool fades = view.Moving; Run(1.5);
+        Check($"an orange dot while the microphone or camera is in use ({wide} {with})", none && mic && cam && fades && !Orange_() && with - wide <= 28 && view.Goal.Width == wide);
+    }
+    // Settings that need something from elsewhere.
+    view = new NotchView { Clock = start, Power = new(82, false, 9000), Open = true }; view.Go(Page.Settings); view.GoGroup(Array.IndexOf(Settings.Groups, "Pages")); Run(1.5); Shot("links-0");
+    view.Awaited = Do.Agenda; Run(1); Shot("links-1"); view.GoGroup(Array.IndexOf(Settings.Groups, "General")); Run(1); Shot("links-screen");
+    if (Edition.Ai) { view.Awaited = Do.Key; view.GoGroup(Array.IndexOf(Settings.Groups, "AI")); Run(1); Shot("links-2"); }
+    view.Go(Page.Welcome); for (int i = 0; i <= NotchView.LastStep; i++) { view.WelcomeStep = i; Run(1); Shot("links-setup-" + i); }
+    foreach (var words in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(source.FullName, "notch", "Setup.cs")), "Text\\.Draw\\(g, \"((?:[^\"\\\\]|\\\\.)+)\", L \\+ 4, [0-9]+, 12,").Select(m => m.Groups[1].Value.Replace("\\\"", "\""))) Check($"the setup has room for \"{words}\" ({Text.Width(words, 12, SKFontStyleWeight.Normal):0})", Text.Width(words, 12, SKFontStyleWeight.Normal) <= 396);
+    view.Go(Page.Quick); view.MirrorTrouble = "Windows doesn't let apps use the camera"; view.Go(Page.Mirror); Run(1.5); Shot("links-mirror"); Check("the mirror offers the camera settings", Enumerable.Range(0, 480).Any(i => view.HitTest(0, i) == new Hot(Do.Help, 3)));
+}
+if (args.Contains("reach")) { Reach(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 // Everything that can be clicked has to answer to the pointer and to a press: dotnet run -- output-folder buttons
 void Buttons()
 {
@@ -310,7 +373,7 @@ void Buttons()
     view.Calm = true; view.Pressed = new(Do.Dark); view.Step(1 / 60.0); Check("without animations nothing moves", !view.Moving); view.Calm = false; view.Pressed = default;
 }
 if (args.Contains("buttons")) { Buttons(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
-var first = view; Flows(); Buttons(); Busy();
+var first = view; Flows(); Buttons(); Reach(); Busy();
 Fresh(); view = first;
 if (!Edition.Ai) { WithoutAi(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 
@@ -332,7 +395,7 @@ void OnlyNotch()
 
     string sha = "sha256:" + new string('a', 64); string Asset(string name) => $$"""{"name":"{{name}}","browser_download_url":"https://github.com/a/b/releases/download/v2.0/{{name}}","digest":"{{sha}}"}""";
     string both = Asset("FaceUnlockSetup.exe") + "," + Asset("FaceUnlockSetup-NoAI.exe");
-    Check("it updates to its own edition", Updates.Read($$"""{"tag_name":"v2.0","assets":[{{both}},{{Asset("FaceNotchSetup-NotchOnly.exe")}}]}""", "1.9.0", "a/b")?.Address.EndsWith("/FaceNotchSetup-NotchOnly.exe") == true);
+    Check("it updates to its own edition", Updates.Read($$"""{"tag_name":"v2.0","assets":[{{both}},{{Asset("FaceNotchSetup-FaceOnly.exe")}},{{Asset("FaceNotchSetup-NotchOnly.exe")}},{{Asset("FaceNotchSetup-NotchOnly-NoAI.exe")}}]}""", "1.9.0", "a/b")?.Address.EndsWith(Edition.Ai ? "/FaceNotchSetup-NotchOnly.exe" : "/FaceNotchSetup-NotchOnly-NoAI.exe") == true);
     Check("and never to one with face unlock", Updates.Read($$"""{"tag_name":"v2.0","assets":[{{both}}]}""", "1.9.0", "a/b") == null);
 }
 
@@ -341,7 +404,7 @@ void WithoutAi()
 {
     string[] words = ["claude", "codex", "api key", "anthropic"];
     bool Clean(string? t) => t == null || !words.Any(w => t.Contains(w, StringComparison.OrdinalIgnoreCase)) && t != "AI";
-    Check("no row, choice or group is about AI", Settings.Rows.All(r => Clean(r.Label) && Clean(r.Group) && (r.Choices ?? []).All(Clean)) && Settings.Groups.All(Clean) && Settings.Rows.All(r => Settings.Groups.Contains(r.Group)));
+    Check("no row, choice or group is about AI", Settings.Rows.All(r => Clean(r.Label) && Clean(r.Group) && (r.Choices ?? []).All(Clean)) && Settings.Groups.All(Clean) && Settings.Rows.All(r => r.Group == "" || Settings.Groups.Contains(r.Group)));
     Check("no tab and no key for it", !NotchView.Keyed.Contains(Page.Claude));
 
     // Someone who had the normal edition, with everything of it on.
@@ -361,7 +424,7 @@ void WithoutAi()
     view.Open = false; view.Settings.Left = Slot.Date; view.Settings.Right = Slot.Battery; Run(1.5); Shot("n-closed");
 
     string sha = "sha256:" + new string('a', 64); string Asset(string name) => $$"""{"name":"{{name}}","browser_download_url":"https://github.com/a/b/releases/download/v2.0/{{name}}","digest":"{{sha}}"}""";
-    Check("it updates to its own edition", Updates.Read($$"""{"tag_name":"v2.0","assets":[{{Asset("FaceUnlockSetup.exe")}},{{Asset("FaceUnlockSetup-NoAI.exe")}}]}""", "1.8.1", "a/b")?.Address.EndsWith("/FaceUnlockSetup-NoAI.exe") == true);
+    Check("it updates to its own edition", Updates.Read($$"""{"tag_name":"v2.0","assets":[{{Asset("FaceUnlockSetup.exe")}},{{Asset("FaceUnlockSetup-NoAI.exe")}},{{Asset("FaceNotchSetup-NotchOnly.exe")}},{{Asset("FaceNotchSetup-NotchOnly-NoAI.exe")}}]}""", "1.8.1", "a/b")?.Address.EndsWith(Edition.Face ? "/FaceUnlockSetup-NoAI.exe" : "/FaceNotchSetup-NotchOnly-NoAI.exe") == true);
     Check("and never to the normal one", Updates.Read($$"""{"tag_name":"v2.0","assets":[{{Asset("FaceUnlockSetup.exe")}}]}""", "1.8.1", "a/b") == null);
 }
 

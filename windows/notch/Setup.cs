@@ -72,17 +72,15 @@ public sealed partial class NotchView
             else if (step == 5)
             {
                 Rows("Weather for", "Google Calendar");
-                Text.Draw(g, "In Google Calendar: Settings, your calendar, Integrate calendar.", L + 4, 170, 12, White, b * 0.55);
-                Text.Draw(g, "There, copy the \"Secret address in iCal format\".", L + 4, 187, 12, White, b * 0.55);
-                Little("Open it", 187, Do.Help, 0);
+                Text.Draw(g, "Google Calendar opens. Pick your calendar, then Integrate calendar.", L + 4, 170, 12, White, b * 0.55);
+                Text.Draw(g, "Copy the \"Secret address in iCal format\", and it connects.", L + 4, 187, 12, White, b * 0.55);
             }
             else if (!Edition.OffersAi) Rows("Look for new versions", "Start with Windows", "Icon by the clock");
             else
             {
                 Rows("Claude API key", "Look for new versions");
-                Text.Draw(g, "Make a key on the Claude Console, copy it, and paste it here.", L + 4, 170, 12, White, b * 0.55);
-                Text.Draw(g, "It stays on this PC, encrypted.", L + 4, 187, 12, White, b * 0.55);
-                Little("Open it", 187, Do.Help, 2);
+                Text.Draw(g, "Get key opens the Claude Console. Create a key there and copy it.", L + 4, 170, 12, White, b * 0.55);
+                Text.Draw(g, "The notch saves it by itself, encrypted, only on this PC.", L + 4, 187, 12, White, b * 0.55);
             }
             Pill(g, SKRect.Create(L, 206 + down, 92, 34), "Back", b, Do.Welcome, step - 1);
             Pill(g, SKRect.Create(R - 128, 206 + down, 128, 34), step == LastStep ? "Start using it" : "Next", b, Do.Welcome, step + 1, strong: true);

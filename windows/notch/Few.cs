@@ -11,7 +11,7 @@ public sealed partial class NotchView
     bool Few => Settings.Few;
 
     /// <summary>Something at the left matters more than what is usually there, such as the date.</summary>
-    bool LeftTaken => Few && (MainLight || Senses().Any());
+    bool LeftTaken => Few && (MainLight || Sensed);
     /// <summary>The time and a meeting that is about to begin always stay.</summary>
     static bool CanWait(Slot s) => s is not (Slot.Clock or Slot.Meeting);
 
@@ -30,12 +30,10 @@ public sealed partial class NotchView
     /// <summary>Beside the light a title only shows for a moment, when the song changes.</summary>
     bool Titled => !Few || !MainLight || _time < _titleUntil;
 
-    /// <summary>The microphone and the camera as pictures where there is room for them, or else as one red dot.</summary>
-    bool SenseDot => Few && (MainLight || RestMusic);
     /// <summary>The light of Claude has a bubble of its own. Only without bubbles is it in the notch itself.</summary>
     bool MainLight => Light != null && !Apart;
     /// <summary>The cover has the left while music plays, so the dot is at the far right then.</summary>
-    bool SenseAtRight => Few && RestMusic && Senses().Any();
+    bool SenseAtRight => Few && RestMusic && Sensed;
     bool _senseRight;
 
     /// <summary>What plays has the closed notch to itself, without the time. Like the battery, that waits a moment before it comes back.</summary>
@@ -46,7 +44,7 @@ public sealed partial class NotchView
     void StepFew(double dt)
     {
         // It leaves from where it was.
-        if (Senses().Any()) _senseRight = SenseAtRight;
+        if (Sensed) _senseRight = SenseAtRight;
         _timeless = Fade(_timeless, Timeless ? 1 : 0, dt, 12);
         var song = RestMusic ? Music!.Title + "\n" + Music.Artist : "";
         if (song != "" && song != _titleOf) _titleUntil = _time + TitleSeconds;
@@ -58,9 +56,11 @@ public sealed partial class NotchView
 
     double DotRoom => MainLight ? 14 : 12;
 
+    /// <summary>One orange dot while an app uses the microphone or the camera. It is white while only a muted microphone is in use.</summary>
     void DrawSenseDot(SKCanvas g, float cx, double alpha)
     {
-        using var ink = Ink(MicMuted && InUse.Camera == null ? White : Red, alpha);
+        double off = InUse.Camera == null ? _micOff : 0;
+        using var ink = Ink(Mix(Orange, White, off), alpha * Lerp(1, 0.5, off));
         g.DrawCircle(cx, 16, 3, ink);
     }
 

@@ -32,12 +32,11 @@ sealed partial class Shell(Settings settings)
     Music _music = null!;
     Bluetooth _bluetooth = null!;
 #endif
-    nint _hwnd, _dc, _bitmap, _arrow, _hand, _monitor;
-    SKSurface? _surface;
-    int _bw, _bh;
+    nint _hwnd, _arrow, _hand, _monitor;
+    Pane _pane = null!;
     double _scale = 1, _scaleTo = 1;
     Rc _screen;
-    bool _quit, _dirty = true, _locked, _inside, _menu, _hotkey, _topmost;
+    bool _quit, _dirty = true, _locked, _inside, _menu, _hotkey;
     double _overSince = -1, _outSince = -1, _holdUntil, _pollAt, _soundAt, _loadAt;
     Hot _down;
     Pt _downAt;
@@ -62,7 +61,7 @@ sealed partial class Shell(Settings settings)
         // Layered, always on top, not in the taskbar or Alt+Tab, never active.
         _hwnd = CreateWindowExW(0x80000 | 0x8 | 0x80 | 0x8000000, ClassName, "FaceNotch", 0x80000000, 0, 0, 1, 1, 0, 0, c.Instance, 0);
         if (_hwnd == 0) throw new Win32Exception();
-        _dc = CreateCompatibleDC(0);
+        _pane = new(_hwnd);
         _view.Calm = SystemParametersInfoW(0x1042, 0, out int animate, 0) && animate == 0;
         _view.Dark = IsDark();
         Place(true);
@@ -132,15 +131,17 @@ sealed partial class Shell(Settings settings)
             while (_work.TryDequeue(out var a)) { a(); if (_quietly) _quietly = false; else _dirty = true; }
             double now = Now;
             _view.Pass(now - passed);
-            if (_view.TicksOn && DateTime.Now.Second != _view.Clock.Second) _dirty = true;
+            if ((_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && DateTime.Now.Second != _view.Clock.Second) _dirty = true;
             passed = now;
             if (now >= _pollAt) { Poll(); _pollAt = now + 0.5; }
+            OverTwins();
             Pointing(now);
             Attend();
+            TellTwins();
             Grab.Step();
 
-            bool moving = !_locked && (_view.Moving || _dirty);
-            if (moving || _view.Dancing && !_locked)
+            bool moving = !_locked && (_view.Moving || _dirty || TwinsMove);
+            if (moving || (_view.Dancing || TwinsDance) && !_locked)
             {
                 Frame(_pace.Step(now - last));
                 last = now;
@@ -153,7 +154,7 @@ sealed partial class Shell(Settings settings)
                 if (_view.Power.PluggedIn) InStep(now, 0.012); else Wait(33);
                 continue;
             }
-            Wait(Math.Min(Math.Min(Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : 500, (int)(_view.Until * 1000) + 5), _view.TicksOn && !_locked ? 1003 - DateTime.Now.Millisecond : 500));
+            Wait(Math.Min(Math.Min(Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : 500, (int)(_view.Until * 1000) + 5), (_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && !_locked ? 1003 - DateTime.Now.Millisecond : 500));
             last = Now - 1 / 60.0;
             _pace.Restart();
         }
@@ -166,7 +167,8 @@ sealed partial class Shell(Settings settings)
     {
         _view.Rising = true;
         double begun = Now, last = begun;
-        while (_view.Visible && !_view.Calm && !_locked && Now - begun < 0.35)
+        _quit = true;
+        while ((_view.Visible || _twins.Count > 0) && !_view.Calm && !_locked && Now - begun < 0.35)
         {
             double now = Now;
             Frame(Math.Clamp(now - last, 0.001, 0.05));
@@ -209,69 +211,30 @@ sealed partial class Shell(Settings settings)
             _scale = _view.Calm || !on || Math.Abs(_scale - _scaleTo) < 0.0015 ? _scaleTo : _scaleTo + (_scale - _scaleTo) * Math.Exp(-14 * dt);
             _dirty = true;
         }
-        double s = _scale;
-        var (w, h) = _view.Extent;
-        int half = (int)Math.Ceiling(w * s / 2) + (_view.Flowing ? 1 : 0), pw = half * 2, ph = Math.Max(1, (int)Math.Ceiling(h * s));
-        if (!on) { if (_topmost) { ShowWindow(_hwnd, 0); _topmost = false; } return; }
-        Room(pw, ph);
-        // On its way it can be between two dots of the screen, and otherwise never, so that it's sharp.
-        double middle = Middle, whole = Math.Floor(middle);
-        var g = _surface!.Canvas;
-        g.ResetMatrix();
-        g.Save();
-        g.ClipRect(SKRect.Create(pw, ph));
-        g.Clear(SKColors.Transparent);
-        g.Translate(half + (_view.Flowing ? (float)(middle - whole) : 0), 0);
-        g.Scale((float)s);
-        _view.Draw(g);
-        g.Restore();
-        g.Flush();
-
-        var at = new Pt { X = (int)whole - half, Y = _screen.Top };
-        var size = new Sz { W = pw, H = ph };
-        var from = new Pt();
-        var blend = new Blend { Alpha = 255, Format = 1 };
-        UpdateLayeredWindow(_hwnd, 0, ref at, ref size, _dc, ref from, 0, ref blend, 2);
-        if (!_topmost) { SetWindowPos(_hwnd, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x40); _topmost = true; }
-    }
-
-    /// <summary>Makes sure the picture is big enough. It only ever grows.</summary>
-    void Room(int w, int h)
-    {
-        if (w <= _bw && h <= _bh) return;
-        _bw = Math.Max(w, _bw) + 64;
-        _bh = Math.Max(h, _bh) + 32;
-        _surface?.Dispose();
-        var info = new BitmapInfo { Size = 40, Width = _bw, Height = -_bh, Planes = 1, Bits = 32 };
-        nint made = CreateDIBSection(_dc, ref info, 0, out nint bits, 0, 0);
-        if (made == 0) throw new Win32Exception("Could not make the picture for the notch.");
-        SelectObject(_dc, made);
-        if (_bitmap != 0) DeleteObject(_bitmap);
-        _bitmap = made;
-        _surface = SKSurface.Create(new SKImageInfo(_bw, _bh, SKColorType.Bgra8888, SKAlphaType.Premul), bits, _bw * 4);
+        _pane.Paint(_view, Middle, _screen.Top, _scale);
+        DrawTwins(dt);
     }
 
     /// <summary>Finds the screen it belongs on, and how large things are there.</summary>
     void Place(bool always = false)
     {
-        var p = new Pt();
-        if (settings.Screen == 1) GetCursorPos(out p);
-        nint monitor = MonitorFromPoint(p, 1);
+        nint monitor = Wanted();
         var r = MonitorRect(monitor);
-        double scale = (GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 ? dpi / 96.0 : 1) * settings.Scale;
-        // It has to fit a small screen too.
-        if (r.Right > r.Left) scale = Math.Min(scale, (r.Right - r.Left) / 540.0);
+        double scale = ScaleOn(monitor, r);
         if (monitor == _monitor) _view.Rising = false;
+        Pair();
         if (!always && monitor == _monitor && scale == _scaleTo && r.Equals(_screen)) return;
         bool other = monitor != _monitor;
         if (other && _monitor != 0 && _view.Visible && !_view.Calm && !_locked) { _view.Rising = _dirty = true; return; }
         (_monitor, _screen, _scaleTo, _dirty) = (monitor, r, scale, true);
         if (other || !_view.Visible || _view.Calm) _scale = scale;
+        if (other) Pair();
     }
 
     /// <summary>Where its middle is on the screen. At a side there is just room for the open notch.</summary>
     double Middle => Side(-1) + (Side(1) - Side(-1)) * _view.At;
-    double Side(int which) => (which < 0 ? _screen.Left : _screen.Right) - which * Math.Ceiling((NotchView.OpenWidth / 2 + 38) * _scale);
+    double Side(int which) => Side(which, _screen, _scale);
+    static double Side(int which, Rc screen, double scale) => (which < 0 ? screen.Left : screen.Right) - which * Math.Ceiling((NotchView.OpenWidth / 2 + 38) * scale);
     (double X, double Y) InView(Pt p) => ((p.X - Middle) / _scale, (p.Y - _screen.Top) / _scale - _view.Lift);
 
     // ---- twice a second ----
@@ -287,10 +250,17 @@ sealed partial class Shell(Settings settings)
         if (!_view.Open) Place();
         var before = (_view.Hidden, _view.Slim, _view.Clock.Minute, _view.Power);
         nint front = GetForegroundWindow();
-        var (full, large) = Covered(front);
+        var (full, large) = Covered(front, _screen);
+        foreach (var t in _twins)
+        {
+            var (all, most) = Covered(front, t.Screen);
+            bool hidden = _away || settings.HideFullScreen && all, slim = settings.SlimOverMaximised && most && _view.Tape == Taping.No;
+            if ((hidden, slim) != (t.View.Hidden, t.View.Slim)) (t.View.Hidden, t.View.Slim, _dirty) = (hidden, slim, true);
+        }
         _view.Hidden = _away || settings.HideFullScreen && full;
         _view.Slim = settings.SlimOverMaximised && large && _view.Tape == Taping.No; // a recording has to stay in sight
         FollowApp(front);
+        AllowedYet();
         ReadPower();
         if (before != (_view.Hidden, _view.Slim, DateTime.Now.Minute, _view.Power)) _dirty = true;
         if (_view.Timer.Finish(DateTime.UtcNow)) TimeUp();
@@ -318,16 +288,16 @@ sealed partial class Shell(Settings settings)
         if (_view.Open && _view.Page == Page.Quick && Now >= _loadAt) { _loadAt = Now + 1; ReadLoad(); }
     }
 
-    /// <summary>Whether the window in front fills the notch's screen completely, or is just maximised there.</summary>
-    (bool Full, bool Large) Covered(nint w)
+    /// <summary>Whether the window in front fills that screen completely, or is just maximised there.</summary>
+    (bool Full, bool Large) Covered(nint w, Rc on)
     {
         if (w == 0 || w == _hwnd || Grab.Open || !GetWindowRect(w, out var r)) return default;
-        if (r.Left > _screen.Left || r.Top > _screen.Top || r.Right < _screen.Right) return default;
+        if (r.Left > on.Left || r.Top > on.Top || r.Right < on.Right) return default;
         // The desktop itself, the Start menu and Task View fill the screen too.
         if (ClassOf(w) is "#32769" or "Progman" or "WorkerW" or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame") return default;
         bool title = (GetWindowLongW(w, -16) & 0xC00000) == 0xC00000;
-        bool exact = r.Left == _screen.Left && r.Top == _screen.Top && r.Right == _screen.Right && r.Bottom == _screen.Bottom;
-        return (r.Bottom >= _screen.Bottom && (!title || exact), IsZoomed(w));
+        bool exact = r.Left == on.Left && r.Top == on.Top && r.Right == on.Right && r.Bottom == on.Bottom;
+        return (r.Bottom >= on.Bottom && (!title || exact), IsZoomed(w));
     }
 
     void TimeUp()
@@ -555,8 +525,9 @@ sealed partial class Shell(Settings settings)
             if (t.Result) { Did("Notifications are on"); return; }
             settings.Alerts = false;
             settings.Save();
-            Trouble("Allow it in Windows first, then switch it on again");
+            Trouble("Allow notification access, then it switches on");
             Start("ms-settings:privacy-notifications");
+            _allowTill = Now + 300;
         }));
 #else
         settings.Alerts = false;
@@ -582,11 +553,12 @@ sealed partial class Shell(Settings settings)
         settings.Save();
         _view.AgendaState = "Connecting";
         _agendaAsked = true;
+        _agendaTold = false;
         _agendaAt = Now + 300;
         ReadAgenda();
     }
 
-    bool _agendaAsked;
+    bool _agendaAsked, _agendaTold;
     void ReadAgenda()
     {
         if (AgendaAddress is not { } address) return;
@@ -599,7 +571,7 @@ sealed partial class Shell(Settings settings)
                 Later(() => { if (settings.Agenda != of) return; (_view.Meetings, _view.AgendaState) = (all, "Connected"); if (_agendaAsked) Did("Calendar connected", Row("Google Calendar")); _agendaAsked = false; });
             }
             // What was read before stays. Without a connection there is nothing wrong with the address.
-            catch (Exception e) { Later(() => { if (settings.Agenda == of) _view.AgendaState = e is HttpRequestException { StatusCode: null } or TaskCanceledException ? "Not online" : "Can't read it"; _agendaAt = Math.Min(_agendaAt, Now + 60); }); }
+            catch (Exception e) { Later(() => { if (settings.Agenda != of) return; bool offline = e is HttpRequestException { StatusCode: null } or TaskCanceledException; _view.AgendaState = offline ? "Not online" : "Can't read it"; _agendaAt = Math.Min(_agendaAt, Now + 60); if (_agendaAsked) Trouble(offline ? "Can't get online. It tries again in a minute" : "Google won't open that address, copy it again"); _agendaAsked = offline && _agendaAsked && !_agendaTold; _agendaTold = offline; }); }
         });
     }
 
@@ -878,6 +850,7 @@ sealed partial class Shell(Settings settings)
 
     nint Handle(nint hwnd, uint msg, nint w, nint l)
     {
+        if (_hwnd != 0 && hwnd != _hwnd) return TwinSaid(hwnd, msg, w, l);
         try
         {
             switch (msg)
@@ -910,6 +883,7 @@ sealed partial class Shell(Settings settings)
                     if (Now - _typingSince > 0.4) StopTyping(false);
                     return 0;
                 case 0x31D:
+                    if (Awaited()) return 0;
                     if (settings.CopyBar) { _copies.Changed(hwnd); _view.Clips = _copies.Clips; _dirty = true; }
                     return 0;
                 case 0x2B1: Session((int)w); return 0;
@@ -986,6 +960,7 @@ sealed partial class Shell(Settings settings)
             _dirty = true;
             if (second) return;
             if (alert.Open == UpdateLink) GetUpdate();
+            else if (alert.Open == "awaited:") Start(PageOf(_awaits));
             else if (alert.Open == "limits:") { if (ClaudeLimits(true) is { } wrong) Trouble(wrong); else _view.Say("Shows after Claude Code's next answer", false, 5); }
             else if (alert.Open.StartsWith("session:")) { Open(Page.Claude, 4); if (_view.Sessions.FirstOrDefault(s => "session:" + s.Id == alert.Open) is { Doing: Doing.Done, Line.Length: > 12 } s) _view.ReadingId = s.Id; }
             else if (alert.Open == "reminder:") { _view.TimerMode = 2; Open(Page.Timer, 4); }
@@ -1046,9 +1021,9 @@ sealed partial class Shell(Settings settings)
             case Do.Pipette: PickColor(own: true); break;
             case Do.MuteMic: MuteMic(); break;
             case Do.Join: if (_view.Next is { Link: not "" } m) { Close(); Start(m.Link); } break;
-            case Do.Agenda: SetAgenda(n == 1 ? Copies.Text(_hwnd) : ""); break;
-            case Do.Help: Start(n switch { 0 => "https://calendar.google.com/calendar/u/0/r/settings", 1 => "ms-settings:notifications", _ => "https://platform.claude.com/settings/keys" }); break;
-            case Do.Key: SetKey(n == 1 ? Copies.Text(_hwnd) : ""); break;
+            case Do.Agenda: if (n == 1) Await(Do.Agenda); else SetAgenda(""); break;
+            case Do.Help: Close(); Start(n == 1 ? "ms-settings:notifications" : "ms-settings:privacy-webcam"); break;
+            case Do.Key: if (n == 1) Await(Do.Key); else SetKey(""); break;
             case Do.Locate:
                 if (n == 0) { StopTyping(); Locate(); }
                 else if (_view.Typing == _view.Town) StopTyping();

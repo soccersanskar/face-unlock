@@ -10,38 +10,40 @@ namespace FaceUnlock;
 /// <summary>White on the dark landscape, without edges or shine of its own. Red is only for a real problem.</summary>
 static class Ink
 {
-    public static readonly IBrush White = Brushes.White, Night = Of(255, 8, 9, 12), Red = Of(255, 255, 122, 114),
+    public static readonly IBrush White = Brushes.White, Paper = Of(255, 238, 239, 242), Night = Of(255, 8, 9, 12), Red = Of(255, 255, 122, 114),
         Soft = Of(205, 255, 255, 255), Muted = Of(160, 255, 255, 255), Hairline = Of(22, 255, 255, 255), Lift = Of(20, 255, 255, 255), Selected = Of(80, 255, 255, 255),
-        Sheet = Of(26, 255, 255, 255), SheetLit = Of(44, 255, 255, 255), Field = Of(34, 255, 255, 255), Lit = Of(255, 226, 227, 230), Track = Of(60, 255, 255, 255);
+        Sheet = Of(26, 255, 255, 255), SheetLit = Of(44, 255, 255, 255), Field = Of(34, 255, 255, 255), Track = Of(60, 255, 255, 255);
     static IBrush Of(byte a, byte r, byte g, byte b) => new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Color.FromArgb(a, r, g, b));
 }
 
-/// <summary>A button that gives a little under the finger and brightens when pointed at.</summary>
+/// <summary>A button that grows and brightens a little when pointed at, and gives way under the finger.</summary>
 sealed class Press : Button
 {
     readonly Stage _stage;
-    readonly IBrush _back, _hover;
-    readonly bool _gives;
+    readonly Color _back, _hover;
+    /// <summary>Something else that lights up with it, such as the shine over a picture.</summary>
+    public Action<double>? Shine { get; init; }
     /// <summary>Never gets the focus by itself, so that Enter can't press it by accident.</summary>
     public bool Risky { get; init; }
     protected override Type StyleKeyOverride => typeof(Button);
 
     public Press(Stage stage, object content, Action click, IBrush back, IBrush hover, double height, bool gives = true, IBrush? edge = null)
     {
-        (_stage, _back, _hover, _gives) = (stage, back, hover, gives);
+        (_stage, _back, _hover) = (stage, Of(back), Of(hover));
         (Content, Height, Background) = (content, height, back);
         (BorderThickness, BorderBrush) = (new Thickness(edge == null ? 0 : 1), edge);
         HorizontalAlignment = HorizontalAlignment.Stretch;
         HorizontalContentAlignment = gives ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
         VerticalContentAlignment = VerticalAlignment.Center;
-        CornerRadius = new CornerRadius(gives ? 13 : 0);
+        CornerRadius = new CornerRadius(gives ? 13 : 10);
         Padding = new Thickness(16, 0);
         Cursor = new Cursor(StandardCursorType.Hand);
-        Transitions = [new Avalonia.Animation.BrushTransition { Property = BackgroundProperty, Duration = TimeSpan.FromMilliseconds(140) }];
         // The theme would swap in its own colours.
-        foreach (var key in new[] { "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" }) Resources[key] = hover;
+        foreach (var key in new[] { "ButtonBackgroundPointerOver", "ButtonBackgroundPressed" }) Resources[key] = back;
         foreach (var key in new[] { "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed", "ButtonBorderBrushDisabled" }) Resources[key] = edge ?? Brushes.Transparent;
         Resources["ButtonBackgroundDisabled"] = back;
+        // The theme has a movement of its own for a pressed button.
+        (RenderTransform, Transitions) = (new MatrixTransform(Matrix.Identity), []);
         Click += (_, _) => click();
     }
 
@@ -49,8 +51,23 @@ sealed class Press : Button
     {
         base.OnPropertyChanged(e);
         if (_stage == null) return; // still being made
-        if (e.Property == IsPressedProperty && _gives) _stage.Press(this, IsPressed);
-        if (e.Property == IsPointerOverProperty) Background = IsPointerOver ? _hover : _back;
+        if (e.Property == IsPressedProperty || e.Property == IsPointerOverProperty) _stage.Touch(this, IsPointerOver, IsPressed);
+    }
+
+    static Color Of(IBrush b) => ((ISolidColorBrush)b).Color;
+
+    /// <summary>0 is as it is, 1 is under the pointer.</summary>
+    public void Lit(double much)
+    {
+        byte Mix(byte a, byte b) => (byte)Math.Round(a + (b - a) * much);
+        // Seen through as in the lighter one, so that a clear button doesn't pass through grey.
+        var from = _back.A == 0 ? new Color(0, _hover.R, _hover.G, _hover.B) : _back;
+        var now = new Color(Mix(from.A, _hover.A), Mix(from.R, _hover.R), Mix(from.G, _hover.G), Mix(from.B, _hover.B));
+        if (Background is ISolidColorBrush { Color: var c } && c == now) return;
+        IBrush brush = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(now);
+        // The theme takes the colours for these two states from here.
+        (Resources["ButtonBackgroundPointerOver"], Resources["ButtonBackgroundPressed"], Background) = (brush, brush, brush);
+        Shine?.Invoke(much);
     }
 }
 
@@ -131,7 +148,7 @@ sealed class Parts(Stage stage)
     static TextBlock Label(string text, double size, IBrush ink, FontWeight weight = FontWeight.SemiBold) =>
         new() { Text = text, FontSize = size, FontWeight = weight, Foreground = ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
 
-    public Press Primary(string text, Action click) => new(stage, Label(text, 15.5, Brushes.Black), click, Ink.White, Ink.Lit, 52);
+    public Press Primary(string text, Action click) => new(stage, Label(text, 15.5, Brushes.Black), click, Ink.Paper, Ink.White, 52);
     public Press Danger(string text, Action click) => new(stage, Label(text, 15.5, Ink.Red), click, Ink.Sheet, Ink.SheetLit, 52) { Risky = true };
     public Press Quiet(string text, Action click) => new(stage, Label(text, 13.5, Ink.Muted), click, Brushes.Transparent, Ink.Lift, 36) { Padding = new Thickness(10, 0), Margin = new Thickness(-10, 0), HorizontalAlignment = HorizontalAlignment.Left };
 
@@ -173,12 +190,26 @@ sealed class Parts(Stage stage)
     /// <summary>A picture to press, with a line under it. It fills its frame, so its edges may be cut off.</summary>
     public StackPanel Picture(Avalonia.Media.Imaging.Bitmap? picture, string text, double height, Action click)
     {
-        var press = new Press(stage, new Border { Height = height, Background = picture == null ? Ink.Sheet : new ImageBrush(picture) { Stretch = Stretch.UniformToFill }, CornerRadius = new CornerRadius(11) },
-            click, Ink.Sheet, Ink.Sheet, height + 2, edge: Ink.Hairline) { CornerRadius = new CornerRadius(12), Padding = default, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        var shot = new Border { Height = height, Background = picture == null ? Ink.Sheet : new ImageBrush(picture) { Stretch = Stretch.UniformToFill }, CornerRadius = new CornerRadius(11) };
+        // The picture covers the button, so the light goes over it.
+        var light = new Border { Background = Ink.White, Opacity = 0, CornerRadius = new CornerRadius(11), IsHitTestVisible = false };
+        var press = new Press(stage, new Panel { Children = { shot, light } }, click, Ink.Sheet, Ink.SheetLit, height + 2, edge: Ink.Hairline) { Shine = much => light.Opacity = 0.14 * much, CornerRadius = new CornerRadius(12), Padding = default, HorizontalContentAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetName(press, "Picture, " + text);
         var words = Label(text, 11.5, Ink.Muted, FontWeight.Medium);
         words.HorizontalAlignment = HorizontalAlignment.Center;
         return new StackPanel { Spacing = 5, Children = { press, words } };
+    }
+
+    /// <summary>One line that asks something, with a quiet answer and a clear one.</summary>
+    public Border Offer(string text, string no, Action onNo, string yes, Action onYes)
+    {
+        var small = new Press(stage, Label(yes, 13, Brushes.Black), onYes, Ink.Paper, Ink.White, 32) { Padding = new Thickness(14, 0), CornerRadius = new CornerRadius(10) };
+        var quiet = new Press(stage, Label(no, 13, Ink.Muted), onNo, Brushes.Transparent, Ink.Lift, 32) { Padding = new Thickness(12, 0), CornerRadius = new CornerRadius(10) };
+        var g = new Grid { ColumnDefinitions = new("*,Auto,Auto"), ColumnSpacing = 4, Margin = new Thickness(16, 0, 9, 0) };
+        Grid.SetColumn(quiet, 1);
+        Grid.SetColumn(small, 2);
+        g.Children.AddRange([Label(text, 14.5, Ink.White, FontWeight.Medium), quiet, small]);
+        return new Border { Height = 50, Background = Ink.Sheet, CornerRadius = new CornerRadius(13), Child = g };
     }
 
     public Press Row(string text, Action click)

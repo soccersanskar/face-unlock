@@ -96,7 +96,7 @@ sealed partial class Shell
         Item(menu, 1, "Settings");
         Item(menu, 5, "Set up the notch...");
         if (Edition.Face) Item(menu, 2, "FaceNotch...");
-        for (int i = 0; i < 2; i++) Item(screens, 20 + i, i == 0 ? "Main screen" : "The one with the pointer", settings.Screen == i);
+        foreach (var (which, name) in new[] { (OnMain, "Main screen"), (OnSecond, "Second screen"), (OnAll, "All screens"), (OnPointers, "The one with the pointer") }) Item(screens, 20 + which, name, settings.Screen == which);
         for (int i = 0; i < 3; i++) Item(places, 30 + i, new[] { "Middle", "Left", "Right" }[i], settings.Place == i);
         AppendMenuW(menu, 0x10, screens, "Screen");
         AppendMenuW(menu, 0x10, places, "Place");
@@ -128,7 +128,7 @@ sealed partial class Shell
             case 6: if (_newer != null) GetUpdate(); else LookForUpdates(true); break;
             case 7: Start(Exe, "--restart"); _quit = true; break;
             case 4: _quit = true; break;
-            case 20 or 21: settings.Screen = chosen - 20; settings.Save(); Place(true); break;
+            case >= 20 and <= 23: settings.Screen = chosen - 20; settings.Save(); Place(true); break;
             case >= 30 and <= 32: settings.Place = chosen - 30; settings.Save(); Place(true); break;
         }
     }
@@ -255,6 +255,7 @@ sealed partial class Shell
 
 #if NOAI
     CancellationTokenSource? _asking1 = null;
+    static bool IsKey(string text) => false;
     void SetKey(string text) { }
     void Forget() { }
     void Ask(string question) { }
@@ -262,11 +263,13 @@ sealed partial class Shell
     Answers? _claudeAnswers;
     CancellationTokenSource? _asking1;
 
+    static bool IsKey(string text) => text.StartsWith("sk-ant-") && text.Length is >= 40 and <= 300 && !text.Any(char.IsWhiteSpace);
+
     void SetKey(string text)
     {
         _view.SetupTrouble = "";
         text = text.Trim();
-        if (text != "" && (!text.StartsWith("sk-ant-") || text.Length is < 40 or > 300 || text.Any(char.IsWhiteSpace))) { Trouble("Copy your API key first. It starts with sk-ant-"); return; }
+        if (text != "" && !IsKey(text)) { Trouble("Copy your API key first. It starts with sk-ant-"); return; }
         if (text != "") Unlist(text);
         settings.Key = text == "" ? "" : Secret.Close(text);
         settings.Save();

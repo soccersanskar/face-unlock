@@ -132,7 +132,7 @@ public sealed class Settings
     public bool FaceAnimation { get; set; } = true;
     public bool SlimOverMaximised { get; set; }
     public bool HideFullScreen { get; set; } = true;
-    public int Screen { get; set; }             // main, the one with the pointer
+    public int Screen { get; set; }             // main, the one with the pointer, second, all
     public bool StartWithWindows { get; set; } = true;
     public List<string> Files { get; set; } = [];
     /// <summary>The version of the introduction that was gone through, so that it comes back once when there is much new.</summary>
@@ -233,7 +233,7 @@ public sealed class Settings
     {
         /// <summary>A row to type in instead.</summary>
         public bool Typed { get; init; }
-        /// <summary>A button that takes what was copied instead: the calendar's address, or the API key.</summary>
+        /// <summary>A button that opens the page with it, and takes what is copied there: the calendar's address, or the API key.</summary>
         public Do Paste { get; init; }
         /// <summary>A slider, from the first to the second.</summary>
         public (int From, int To)? Slide { get; init; }
@@ -254,6 +254,7 @@ public sealed class Settings
     {
         (Slot.Nothing, "Nothing"), (Slot.Clock, "Clock"), (Slot.Date, "Date"), (Slot.Battery, "Battery"), (Slot.Weather, "Weather"), (Slot.Limit, "Claude limit"), (Slot.Meeting, "Next meeting")
     }.Where(s => Edition.Ai || s.Item1 != Slot.Limit)];
+    static readonly int[] Screens = [0, 2, 3, 1];
     static Row Shows(string label, Func<Settings, Slot> get, Action<Settings, Slot> set) => new("Closed", label, [.. Spots.Select(x => x.Name)], s => Math.Max(0, Array.FindIndex(Spots, x => x.Slot == get(s))), (s, v) => set(s, Spots[v].Slot)) { Stored = [.. Spots.Select(x => (int)x.Slot)] };
 
     public static readonly string[] Groups = ["Look", "Fonts", "Closed", "Pages", .. Edition.Ai ? ["AI"] : Array.Empty<string>(), "Pop-ups", "General"];
@@ -319,7 +320,7 @@ public sealed class Settings
         Switch("Pages", "Weather page", s => s.WeatherPage, (s, v) => s.WeatherPage = v),
         new("Pages", "Weather for", null, _ => 0, (_, _) => { }) { Typed = true },
         new("Pages", "Temperature", ["°C", "°F"], s => s.Fahrenheit ? 1 : 0, (s, v) => s.Fahrenheit = v == 1),
-        new("Pages", "Google Calendar", null, _ => 0, (_, _) => { }) { Paste = Do.Agenda },
+        new("", "Google Calendar", null, _ => 0, (_, _) => { }) { Paste = Do.Agenda },
         Switch("Pages", "Copy bar", s => s.CopyBar, (s, v) => s.CopyBar = v),
         Switch("Pages", "Copy bar pastes when you click", s => s.PasteOnClick, (s, v) => s.PasteOnClick = v),
         Switch("Pages", "File shelf", s => s.Shelf, (s, v) => s.Shelf = v),
@@ -349,7 +350,7 @@ public sealed class Settings
 
         new("General", "Open it by", ["Pointing", "Clicking"], s => s.OpenOnHover ? 0 : 1, (s, v) => s.OpenOnHover = v == 0),
         new("General", "Place", ["Middle", "Left", "Right"], s => s.Place, (s, v) => s.Place = v),
-        new("General", "Screen", ["Main", "Follow pointer"], s => s.Screen, (s, v) => s.Screen = v),
+        new("General", "Screen", ["Main", "Second", "All", "Follow pointer"], s => Math.Max(0, Array.IndexOf(Screens, s.Screen)), (s, v) => s.Screen = Screens[v]),
         Switch("General", "Start with Windows", s => s.StartWithWindows, (s, v) => s.StartWithWindows = v),
         Switch("General", "Icon by the clock", s => s.Tray, (s, v) => s.Tray = v),
         Switch("General", "Look for new versions", s => s.Updates, (s, v) => s.Updates = v),

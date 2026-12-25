@@ -17,7 +17,7 @@ public sealed partial class NotchView
     public IReadOnlyList<ShelfFile> Files { get; set; } = [];
     /// <summary>Files are being dragged over the notch.</summary>
     public bool Dropping { get; set; }
-    public Countdown Timer { get; } = new();
+    public Countdown Timer { get; private set; } = new();
     public bool OnBreak { get; set; }
     public (double Level, bool Muted) Volume { get; set; } = (0.5, false);
     public (double Cpu, double Memory) Load { get; set; }
@@ -42,7 +42,7 @@ public sealed partial class NotchView
     readonly List<(SKRect Area, Hot Hot)> _hot = [];
     double _volume = 0.5, _cpu, _memory, _gpu, _disk;
 
-    double PageHeight => Page switch { Page.Home => (Music != null ? 224 + LyricsRoom * (Sings ? 1 : 0) : 184) + (Soon != null ? CardRoom : 0) + NewerLine, Page.Settings => 284 + Peek, Page.Welcome => WelcomeStep == 0 ? 236 : 254 + Peek, Page.Calendar => 222 + (Next != null ? CardRoom : 0), Page.Note => 214, Page.Timer => TimerHeight, Page.Mirror => 314, Page.Mixer => MixerHeight, Page.Profiles => ModesHeight, Page.Weather => SkyHeight, Page.Find => FindHeight, Page.Shelf when Dropping => 190,
+    double PageHeight => Page switch { Page.Home => (Music != null ? 224 + LyricsRoom * (Sings ? 1 : 0) : 184) + (Soon != null ? CardRoom : 0) + NewerLine, Page.Settings => 284 + Peek, Page.Welcome => WelcomeStep == 0 ? 236 : 254 + Peek, Page.Calendar => 262 + (Next != null ? CardRoom : 0), Page.Note => 214, Page.Timer => TimerHeight, Page.Mirror => 314, Page.Mixer => MixerHeight, Page.Profiles => ModesHeight, Page.Weather => SkyHeight, Page.Find => FindHeight, Page.Shelf when Dropping => 190,
         Page.Claude when Ask != null => 154 + 18 * Math.Clamp(LinesOf(Ask.Detail).Count, 1, MaxAskLines),
         Page.Claude when Reading is { } r => 154 + 18 * Math.Clamp(LinesOf(r.Line).Count, 1, MaxAskLines),
         Page.Quick => ControlsBelow + 26 + (More != default ? MoreRoom : 0) + Math.Min(Gadgets.Count, 3) * GadgetH + (InUse != default ? 26 : 0), Page.Claude when Agents && LimitRows > 0 => 190 + 24 * LimitRows, _ => 190 };
@@ -536,6 +536,8 @@ public sealed partial class NotchView
         Text.Draw(g, today.Day.ToString(c), L, 126, 54, White, a, Semi);
         Text.Draw(g, "Week " + ISOWeek.GetWeekOfYear(Clock), L + 2, 150, 13, White, a * 0.55);
         if (Next is { } m) MeetingCard(g, m, 214, a);
+        // Connecting it belongs here, and not in the settings.
+        Option(g, Settings.Find("Google Calendar"), 232 + (Next != null ? (float)CardRoom : 0), a);
         double away = Seen("other month", Months != 0);
         int from_ = _hot.Count;
         Pill(g, SKRect.Create(L, 166, 84, 28), "Today", a * away, Do.Today);
@@ -953,7 +955,7 @@ public sealed partial class NotchView
             foreach (var (icon, app) in new[] { ("camera", _wasInUse.Camera), ("mic", _wasInUse.Mic) })
             {
                 if (app == null) continue;
-                Icon(g, icon, x + 8, y - 4, 16, Red, a * uses);
+                Icon(g, icon, x + 8, y - 4, 16, Orange, a * uses);
                 x += 22 + Text.Draw(g, app, x + 22, y, 12, White, a * uses * 0.85, Semi, 160) + 22;
             }
         }
@@ -1190,16 +1192,19 @@ public sealed partial class NotchView
             Pill(g, new SKRect(box.Right - 72, cy - 11, box.Right - 2, cy + 11), TownButton is var (word, which) ? word : "", seen, Do.Locate, which, strong: word == "Set" || word == "Find me");
             return;
         }
+        void Waits(string words) => Text.Draw(g, words, R - 132 - Text.Width(words, 12, SKFontStyleWeight.Normal), cy + 4.4f, 12, White, seen * 0.55);
         if (row.Paste == Do.Key)
         {
-            Pill(g, SKRect.Create(R - 124, cy - 13, 122, 26), CanAsk ? "Remove" : "Paste key", seen, Do.Key, CanAsk ? 0 : 1, strong: !CanAsk);
+            if (!CanAsk && Awaited == Do.Key) Waits("Copy your new key");
+            Pill(g, SKRect.Create(R - 124, cy - 13, 122, 26), CanAsk ? "Remove" : Awaited == Do.Key ? "Open again" : "Get key", seen, Do.Key, CanAsk ? 0 : 1, strong: !CanAsk);
             return;
         }
         if (row.Paste == Do.Agenda)
         {
             bool has = Settings.Agenda != "";
+            if (!has && Awaited == Do.Agenda) Waits("Copy its secret address");
             if (has && AgendaState != "") Text.Draw(g, AgendaState, R - 132 - Text.Width(AgendaState, 12, SKFontStyleWeight.Normal), cy + 4.4f, 12, AgendaState == "Can't read it" ? Red : White, seen * (AgendaState == "Can't read it" ? 1 : 0.55));
-            Pill(g, SKRect.Create(R - 124, cy - 13, 122, 26), has ? "Disconnect" : "Paste address", seen, Do.Agenda, has ? 0 : 1, strong: !has);
+            Pill(g, SKRect.Create(R - 124, cy - 13, 122, 26), has ? "Disconnect" : Awaited == Do.Agenda ? "Open again" : "Connect", seen, Do.Agenda, has ? 0 : 1, strong: !has);
             return;
         }
         // The volume is only that of our own sounds, so with another one there is nothing to choose.
@@ -1288,6 +1293,8 @@ public sealed partial class NotchView
     public bool Locating { get; set; }
     /// <summary>What went wrong with the town, shown in its own row.</summary>
     public string TownTrouble { get; set; } = "";
+    /// <summary>What it waits for to be copied on the page that was opened: the calendar's address or the API key.</summary>
+    public Do Awaited { get; set; }
     /// <summary>
     /// The button in the town's box. While a town is typed it takes that town, never the place of this PC.
     /// 0 finds this PC, 1 takes what is typed, or tries it again.

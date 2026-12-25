@@ -138,23 +138,14 @@ public sealed partial class NotchView
 
     // ---- microphone and camera ----
 
-    /// <summary>What to show at the left of the closed notch.</summary>
-    IEnumerable<(string Icon, bool Off)> Senses()
-    {
-        if (!Settings.Sensors) yield break;
-        if (InUse.Camera != null) yield return ("camera", false);
-        if (InUse.Mic != null) yield return (MicMuted ? "micoff" : "mic", MicMuted);
-    }
-    double SenseWidth => Senses().Count() is var n && n > 0 && SenseDot ? DotRoom : 19 * n;
+    bool Sensed => Settings.Sensors && InUse != default;
+    double SenseWidth => Sensed ? DotRoom : 0;
     double _sense;
 
-    /// <summary>Draws them, and returns how much room they take.</summary>
+    /// <summary>Draws the dot at the left of the closed notch, and returns how much room it takes.</summary>
     float DrawSenses(SKCanvas g, float left, double alpha)
     {
-        float x = left + 19;
-        double seen = alpha * Math.Clamp(_sense / (SenseDot ? DotRoom : 19), 0, 1);
-        if (SenseDot && Senses().Any()) { DrawSenseDot(g, left + (MainLight ? 11.5f : 17), seen); return (float)_sense; }
-        foreach (var (icon, off) in Senses()) { Icon(g, icon, x, 16, 15, off ? White : Red, seen * (off ? 0.6 : 1)); x += 19; }
+        DrawSenseDot(g, left + (MainLight ? 11.5f : 17), alpha * Math.Clamp(_sense / DotRoom, 0, 1));
         return (float)_sense;
     }
 
@@ -168,7 +159,7 @@ public sealed partial class NotchView
         float x = (float)(Ease("mic at", MicX, 14) + PushedTo(MicX)), own = (float)Spread(me);
         double hover = Hover(Do.MuteMic);
         Push(g, SKRect.Create(x - 13, y - 13, 26, 26), Do.MuteMic);
-        using (var back = Ink(Mix(Red, White, _micOff), a * Lerp(1 - 0.15 * hover, 0.14 + 0.1 * hover, _micOff))) g.DrawRoundRect(SKRect.Create(x - 12, y - 12, 24 + own, 24), 12, 12, back);
+        using (var back = Ink(Mix(Orange, White, _micOff), a * Lerp(1 - 0.15 * hover, 0.14 + 0.1 * hover, _micOff))) g.DrawRoundRect(SKRect.Create(x - 12, y - 12, 24 + own, 24), 12, 12, back);
         DrawName(g, me, x - 1, a);
         Turn(g, "mic", MicMuted ? "micoff" : "mic", a, SKRect.Create(x - 15, y - 15, 30, 30), (icon, s) => Icon(g, icon, x, y, 15, White, s));
         g.Restore();

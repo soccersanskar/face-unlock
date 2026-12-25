@@ -14,6 +14,9 @@ using Size = Avalonia.Size;
 
 namespace FaceUnlock;
 
+/// <summary>What the window is there for: everything, or as a small one in the corner to offer a new version or to say that it's installed.</summary>
+public enum Opens { App, Update, Updated }
+
 /// <summary>One window for everything: one picture fills it and changes from screen to screen, with the words and buttons at the bottom.</summary>
 public sealed class SetupWindow : Window
 {
@@ -36,17 +39,21 @@ public sealed class SetupWindow : Window
     static readonly CameraChoice[] Cameras =
         [new(0, "DSHOW"), new(1, "DSHOW"), new(2, "DSHOW"), new(3, "DSHOW"), new(0, "MSMF"), new(1, "MSMF"), new(2, "MSMF")];
 
-    public SetupWindow(Backend backend)
+    readonly Opens _opens;
+
+    public SetupWindow(Backend backend, Opens opens = Opens.App)
     {
+        _opens = opens;
         _backend = backend;
         _stage = new Stage(this);
         _parts = new Parts(_stage);
         _title = new SwapText(_stage, () => new TextBlock { FontSize = 30, LineHeight = 36, FontWeight = FontWeight.SemiBold, LetterSpacing = -0.6, TextWrapping = TextWrapping.Wrap });
         _detail = new SwapText(_stage, () => new TextBlock { FontSize = 15, LineHeight = 22, TextWrapping = TextWrapping.Wrap });
         Title = "FaceNotch";
-        Width = 460; Height = 712;
+        Width = 460; Height = opens == Opens.App ? 712 : 372;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        if (opens != Opens.App) { ShowActivated = false; Topmost = true; Opened += (_, _) => ToCorner(); }
         ExtendClientAreaToDecorationsHint = true;
         Background = Ink.Night;
         FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI, Inter, fonts:Inter#Inter");
@@ -76,6 +83,9 @@ public sealed class SetupWindow : Window
     {
         try { _backend.Prepare(); }
         catch (Exception e) { Screen("Something went wrong", e.Message); return; }
+        if (_opens == Opens.Updated) { Updated(); return; }
+        if (_backend.Updates) _ = LookForUpdate();
+        if (_opens == Opens.Update) return;
         if (!_backend.HasAccount) Screen("Can't tell who is signed in", "Sign in to Windows normally, then open FaceNotch again.");
         else if (_backend.Face is { LiveUsual: null } && _backend.HasPassword) Relearn();
         else if (_backend.Face != null && _backend.Tested && _backend.HasPassword) Home();
@@ -156,6 +166,19 @@ public sealed class SetupWindow : Window
         SeeHome();
         int visitors = _backend.NewVisitors;
         var main = new Panel();
+        // A newer version may turn up while this is open, and then the line for it slides in.
+        var offer = new Border { ClipToBounds = true, Height = 0 };
+        if (!Motion.Reduced) offer.Transitions = [new Avalonia.Animation.DoubleTransition { Property = HeightProperty, Duration = TimeSpan.FromMilliseconds(320), Easing = new Avalonia.Animation.Easings.CubicEaseOut() }];
+        _offer = () =>
+        {
+            if (_newer == null || _later || offer.Child != null) return;
+            var line = _parts.Offer($"FaceNotch {_newer} is out", "Later", () => { _later = true; _stage.Leave(offer.Child!, () => offer.IsVisible = false); offer.Height = 0; }, "Update", GetUpdate);
+            line.Margin = new Thickness(0, 0, 0, 10);
+            line.VerticalAlignment = VerticalAlignment.Top;
+            (offer.Child, offer.Height) = (line, 60);
+            _stage.Arrive(line, 0.08);
+        };
+        _offer();
         var test = _parts.Primary("Lock now and try it", () => Try(_backend.LockNow));
         var turnOn = _parts.Primary("Turn on", () => { });
         main.Children.AddRange([test, turnOn]);
@@ -185,19 +208,107 @@ public sealed class SetupWindow : Window
         onOff = _parts.Switch("Unlock with my face", null, _backend.IsOn, Flip);
         Match(_backend.IsOn);
         var (title, detail) = Words(_backend.IsOn);
+        Control[] notch = _backend.HasNotch ? [_parts.Row("Set up the notch", SetUpNotch)] : [];
         Screen(title, detail,
-            main,
+            new StackPanel { Children = { offer, main } },
             Parts.Group(onOff),
-            Parts.Group(_parts.Row("Try it here", () => _ = Test(home: true)), _parts.Row("Faces", Faces), _parts.Row("Who tried to get in", () => Try(() => TriedToGetIn())), _parts.Row("Set up the notch", SetUpNotch), _parts.Row("More", More)),
+            Parts.Group([_parts.Row("Try it here", () => _ = Test(home: true)), _parts.Row("Faces", Faces), _parts.Row("Who tried to get in", () => Try(() => TriedToGetIn())), .. notch, _parts.Row("More", More)]),
             Parts.Pair(_parts.Quiet("Copy lock screen log", () => Try(CopyLockLog)), _parts.Quiet("Delete my data", ConfirmDelete)));
     }
 
     void More()
     {
         SeeHome();
+        Control[] updates = _backend.Updates ? [_parts.Row("Look for updates", () => _ = LookForUpdate(asked: true))] : [];
         Screen("More", "Things you rarely need.",
-            Parts.Group(_parts.Switch("Skip the clock screen", "Shows the face animation right away", _backend.SkipClock, on => { Try(() => _backend.SkipClock = on); return _backend.SkipClock; }), _parts.Row("Change password", Password)),
+            Parts.Group([_parts.Switch("Skip the clock screen", "Shows the face animation right away", _backend.SkipClock, on => { Try(() => _backend.SkipClock = on); return _backend.SkipClock; }), _parts.Row("Change password", Password), .. updates]),
             _parts.Quiet("Back", Home));
+    }
+
+    // ---- new versions ----
+
+    /// <summary>The newer version, once one is found.</summary>
+    string? _newer;
+    /// <summary>They said "Later", so the line stays away until the window is opened again.</summary>
+    bool _later;
+    /// <summary>Shows the line on the home screen.</summary>
+    Action? _offer;
+
+    async Task LookForUpdate(bool asked = false)
+    {
+        if (asked) Tell("Looking for updates");
+        int from = _screen;
+        try { _newer = await Task.Run(_backend.NewerVersion); }
+        catch (Exception)
+        {
+            if (_opens == Opens.Update) Close(); // there is nothing to show
+            if (asked && from == _screen) Tell("Can't reach the update page. Check that you're online.", problem: true);
+            return;
+        }
+        if (asked && from != _screen) return; // they went on to something else
+        if (_newer == null) { if (_opens == Opens.Update) Close(); if (asked) Tell($"You have the newest version, {_backend.Version}."); }
+        else if (asked || _opens == Opens.Update) NewVersion();
+        else _offer?.Invoke();
+    }
+
+    void NewVersion()
+    {
+        SeeHome();
+        Screen($"FaceNotch {_newer} is out", $"You have {_backend.Version}. Updating keeps your face, your password and your settings.",
+            _parts.Primary("Update", GetUpdate), _parts.Quiet("Later", Later));
+    }
+
+    void Later()
+    {
+        _later = true;
+        if (_opens == Opens.App) Home(); else Close();
+    }
+
+    async void GetUpdate()
+    {
+        SeeHome();
+        Screen("Getting the update", "Just a moment");
+        int mine = _screen, told = 0;
+        string? wrong = null;
+        await Task.Delay(300); // until these words are there
+        try
+        {
+            bool allowed = await Task.Run(() => _backend.Update(part => Dispatcher.UIThread.Post(() =>
+            {
+                if ((int)(part * 100) is var now && now >= told + 5 && mine == _screen) Tell($"{told = now}%");
+            })));
+            if (!allowed) wrong = "Windows needs your permission to install it.";
+        }
+        catch (Exception) { wrong = "It didn't come through. Check that you're online."; }
+        if (mine != _screen) return;
+        if (wrong == null)
+        {
+            Screen("Installing the update", "This window closes by itself.");
+            mine = _screen;
+            await Task.Delay(TimeSpan.FromMinutes(3)); // the setup closes this program long before that
+            if (mine != _screen) return;
+            wrong = "The setup didn't finish.";
+        }
+        Screen("Not updated yet", wrong + $" You still have {_backend.Version}, and it works as before.", _parts.Primary("Try again", GetUpdate), _parts.Quiet("Later", Later));
+        _scene.Shake();
+    }
+
+    async void Updated()
+    {
+        SeeHome();
+        Screen($"Updated to {_backend.Version}", "Your face, your password and your settings are as you left them.", _parts.Primary("Done", Close));
+        await Task.Delay(TimeSpan.FromSeconds(10));
+        while (IsPointerOver) await Task.Delay(1000); // someone is still reading
+        Close();
+    }
+
+    /// <summary>The small window sits at the bottom right, where Windows shows its own messages.</summary>
+    void ToCorner()
+    {
+        if (Screens.ScreenFromWindow(this) is not { } screen) return;
+        var room = screen.WorkingArea;
+        int edge = (int)(16 * screen.Scaling);
+        Position = new PixelPoint(room.Right - (int)(Width * screen.Scaling) - edge, room.Bottom - (int)(Height * screen.Scaling) - edge);
     }
 
     // ---- who tried to get in ----
@@ -551,8 +662,9 @@ public sealed class SetupWindow : Window
         See(SceneMode.Small, 1);
         (_scene.Bright, _scene.Smile) = (true, 1);
         _scene.Hop();
+        Control[] notch = _backend.HasNotch ? [Parts.Group(_parts.Row("Set up your notch", SetUpNotch))] : [];
         Screen("You're all set", "Lock your PC and look at the camera. Nothing to press, pick or click.",
-            _parts.Primary("Lock now and try it", _backend.LockNow), Parts.Group(_parts.Row("Set up your notch", SetUpNotch)), _parts.Quiet("Done", Home));
+            [_parts.Primary("Lock now and try it", _backend.LockNow), .. notch, _parts.Quiet("Done", Home)]);
     });
 
     /// <summary>The notch takes over at the top of the screen, so this window steps aside.</summary>
@@ -565,14 +677,14 @@ public sealed class SetupWindow : Window
     async void CopyLockLog()
     {
         var log = _backend.LockLog;
-        if (Clipboard is { } c) await c.SetTextAsync("FaceNotch 1.12\n" + (log == "" ? "nothing yet" : log.Length > 12_000 ? log[^12_000..] : log));
+        if (Clipboard is { } c) await c.SetTextAsync("FaceNotch 2.0\n" + (log == "" ? "nothing yet" : log.Length > 12_000 ? log[^12_000..] : log));
         Tell("Copied. It has times and events only, no names or passwords.");
     }
 
     async void CopyLog()
     {
         string text;
-        lock (_log) text = "FaceNotch 1.12\n" + string.Join("\n", _log);
+        lock (_log) text = "FaceNotch 2.0\n" + string.Join("\n", _log);
         if (Clipboard is { } c) { await c.SetTextAsync(text); Tell("Copied. Only numbers, no pictures."); }
     }
 }
