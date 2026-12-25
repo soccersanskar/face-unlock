@@ -1,4 +1,4 @@
-# FaceNotch for Windows 2.2
+# FaceNotch for Windows 2.3
 
 Unlocks the Windows lock screen with an ordinary webcam. Inspired by [Glance](https://github.com/jonnyoo/glance) for Mac.
 Needs 64-bit Windows 10 or 11 on an Intel or AMD processor, and an account that has a password.
@@ -102,7 +102,9 @@ Your questions and the answers before them go to Anthropic, and nowhere else. *O
 
 **Weather:** off until you type a town under *Settings > Pages*, such as Paris or Paris, TX, and press Enter or *Set*. The box then shows the town it found and the temperature. With the box empty you can choose *Find me* instead. That asks Windows where this PC is. If Windows doesn't know or isn't allowed to tell, it looks up roughly where your internet address is with ipwho.is, or geojs.io if that fails. They see that address, as every website does, and nothing else about you. If the town is wrong, type yours over it. Only a place rounded to about 10 kilometres is kept and sent, or the middle of the town you typed. A typed town is looked up once at open-meteo.com. It then asks open-meteo.com for the weather there, or the Norwegian weather service (met.no) if that doesn't answer. It looks again every 15 minutes, and warns you when rain is coming within the hour.
 
-**Google Calendar:** choose *Connect* at the bottom of the calendar page. Google Calendar's settings open in your browser. Sign in if it asks, choose your calendar, then *Integrate calendar*, and copy the *Secret address in iCal format*. The notch sees that you copied it and connects by itself. It waits for a quarter of an hour, and *Open again* starts over.
+**Google Calendar:** choose *Sign in* at the bottom of the calendar page and sign in to Google in your browser. The notch only asks to read the events in your own calendars, never sees your password, and keeps the permission encrypted for your Windows account. *Disconnect* gives it back to Google too. Until Google has reviewed the app it shows a warning first: choose *Advanced* and then the line that goes on to FaceNotch. Only a limited number of people can sign in until then.
+If you build it yourself, get a client of the type "Desktop app" from Google, and save its file as `notch/google.json`. Without that file there is only the way below.
+**With an address instead:** choose *Use an address*. Google Calendar's settings open in your browser. Sign in if it asks, choose your calendar, then *Integrate calendar*, and copy the *Secret address in iCal format*. The notch sees that you copied it and connects by itself. It waits for a quarter of an hour, and *Open again* starts over.
 Whoever has that address can read your calendar, so it's kept encrypted for your Windows account and taken out of the copy bar. The notch can only read with it. It looks every 5 minutes, and Google can take longer to pass on a change.
 A work or school account may not offer the address. Calendars of other services with an address ending in `.ics` work too. *Join* only opens links of Google Meet, Zoom, Teams, Webex, Whereby and Jitsi.
 

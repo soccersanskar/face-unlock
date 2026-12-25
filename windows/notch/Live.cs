@@ -14,6 +14,11 @@ public sealed partial class NotchView
     public IReadOnlyList<Meeting> Meetings { get; set; } = [];
     /// <summary>What to say about the calendar in the settings.</summary>
     public string AgendaState { get; set; } = "";
+    /// <summary>Signing in with Google is possible. Without it there is only the calendar's address.</summary>
+    public bool SignsIn { get; set; }
+    public const string SignedOut = "Signed out";
+    /// <summary>The browser is open at Google's page.</summary>
+    public bool SigningIn { get; set; }
 
     /// <summary>While a focus timer runs, nothing pops up that can wait.</summary>
     public bool Quiet => Settings.Focus && Timer.Running && !OnBreak;

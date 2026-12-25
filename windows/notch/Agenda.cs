@@ -46,7 +46,13 @@ public static partial class Agenda
     static string Link(CalendarEvent e)
     {
         var said = e.Properties.FirstOrDefault(p => p.Name.Equals("X-GOOGLE-CONFERENCE", StringComparison.OrdinalIgnoreCase))?.Value as string;
-        foreach (var where in new[] { said, e.Location, e.Url?.ToString(), e.Description })
+        return RoomIn(said, e.Location, e.Url?.ToString(), e.Description);
+    }
+
+    /// <summary>The first link to a meeting in any of these.</summary>
+    public static string RoomIn(params string?[] all)
+    {
+        foreach (var where in all)
             if (where != null && Room().Match(where) is { Success: true } m) return m.Value.Replace("&amp;", "&");
         return "";
     }

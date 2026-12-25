@@ -341,7 +341,7 @@ public sealed partial class NotchView
         if (alpha < 0.01) return;
         double hover = Hover(what, which);
         // A button that does the opposite once it was pressed is still the same button.
-        var name = what is Do.Setting ? $"{what} {which / 10}" : what is Do.Key or Do.Agenda or Do.Locate ? $"{what}" : $"{what} {which}";
+        var name = what is Do.Setting ? $"{what} {which / 10}" : (what is Do.Key or Do.Locate || what == Do.Agenda && which != 2) ? $"{what}" : $"{what} {which}";
         double light = Seen("pill " + name, strong || chosen, 16);
         Push(g, at, what, which);
         using (var back = Ink(White, alpha * Lerp(0.12 + 0.1 * hover, 1 - 0.14 * hover, light))) g.DrawRoundRect(at, at.Height / 2, at.Height / 2, back);
@@ -1205,10 +1205,12 @@ public sealed partial class NotchView
         }
         if (row.Paste == Do.Agenda)
         {
-            bool has = Settings.Agenda != "";
-            if (!has && Awaited == Do.Agenda) Waits("Copy its secret address");
-            if (has && AgendaState != "") Text.Draw(g, AgendaState, R - 132 - Text.Width(AgendaState, 12, SKFontStyleWeight.Normal), cy + 4.4f, 12, AgendaState == "Can't read it" ? Red : White, seen * (AgendaState == "Can't read it" ? 1 : 0.55));
-            Pill(g, SKRect.Create(R - 124, cy - 13, 122, 26), has ? "Disconnect" : Awaited == Do.Agenda ? "Open again" : "Connect", seen, Do.Agenda, has ? 0 : 1, strong: !has);
+            bool has = Settings.Agenda != "", gone = AgendaState == SignedOut, bad = AgendaState == "Can't read it" || gone, waits = !has && Awaited == Do.Agenda;
+            if (waits) Waits(SigningIn ? "Finish in your browser" : "Copy its secret address");
+            else if (!has && SignsIn)
+                Quietly(g, "Use an address", R - 138, cy + 4.4f, seen, Do.Agenda, 2);
+            if (has && AgendaState != "" && !waits) Text.Draw(g, AgendaState, R - 132 - Text.Width(AgendaState, 12, SKFontStyleWeight.Normal), cy + 4.4f, 12, bad ? Red : White, seen * (bad ? 1 : 0.55));
+            Pill(g, SKRect.Create(R - 124, cy - 13, 122, 26), gone ? "Sign in again" : has ? "Disconnect" : waits ? "Open again" : SignsIn ? "Sign in" : "Connect", seen, Do.Agenda, has && !gone ? 0 : waits && !SigningIn && SignsIn ? 2 : 1, strong: !has || gone);
             return;
         }
         // The volume is only that of our own sounds, so with another one there is nothing to choose.

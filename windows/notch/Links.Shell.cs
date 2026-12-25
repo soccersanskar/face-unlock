@@ -9,9 +9,49 @@ sealed partial class Shell
     static string PageOf(Do what) => what == Do.Key ? "https://platform.claude.com/settings/keys" : "https://calendar.google.com/calendar/u/0/r/settings";
     static bool Fits(Do what, string text) => what == Do.Key ? IsKey(text.Trim()) : Agenda.Address(text) != null;
 
+    // ---- signing in with Google ----
+
+    const string ByGoogle = "google:";
+    readonly Google? _google = Google.Ours;
+    CancellationTokenSource? _signing;
+    string? GoogleToken => _google != null && AgendaAddress is { } kept && kept.StartsWith(ByGoogle) ? kept[ByGoogle.Length..] : null;
+
+    /// <summary>Opens Google's page. When the person is through there, the browser tells the notch, and nothing has to be copied.</summary>
+    void SignIn()
+    {
+        _signing?.Cancel();
+        var stop = _signing = new(TimeSpan.FromMinutes(10));
+        _awaits = Do.None;
+        (_view.Awaited, _view.SigningIn) = (Do.Agenda, true);
+        bool setup = _view.Page == Page.Welcome || _view.Touring;
+        if (!setup) Close();
+        void Done(Action then) => Later(() =>
+        {
+            if (_signing != stop) return; // started over since
+            _signing = null;
+            if (_view.SigningIn) (_view.Awaited, _view.SigningIn) = (Do.None, false);
+            _view.DropAlert();
+            then();
+        });
+        Task.Run(async () =>
+        {
+            try
+            {
+                var token = await _google!.SignIn(page => Later(() => Start(page)), stop.Token);
+                Done(() => { if (token != null) Keep(ByGoogle + token); });
+            }
+            catch (OperationCanceledException) { Done(() => { }); }
+            catch (Exception e) { Done(() => Trouble(e is HttpRequestException { StatusCode: null } ? "Can't get online. Try again in a minute" : "Google didn't let it in. Try again")); }
+        });
+        if (!setup) Show(new("", "Sign in to Google", "If it warns: Advanced, then Go to FaceNotch", "awaited:", null, "calendar"), 20);
+        _dirty = true;
+    }
+
     /// <summary>What was copied already is taken at once. Otherwise its page opens, and the next right thing that is copied is it.</summary>
     void Await(Do what)
     {
+        _signing?.Cancel();
+        (_signing, _view.SigningIn) = (null, false);
         if (Copies.Text(_hwnd) is var had && Fits(what, had)) { Take(what, had); return; }
         (_awaits, _awaitTill, _view.Awaited) = (what, Now + 900, what);
         bool setup = _view.Page == Page.Welcome || _view.Touring;

@@ -1,0 +1,4 @@
+# Google's client file. It only goes into published builds.
+google.json
+client.json
+client_secret*.json

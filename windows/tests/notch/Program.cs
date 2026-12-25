@@ -339,9 +339,9 @@ void Reach()
 void Walks()
 {
     view = new NotchView { Clock = start, Power = new(82, false, 9000), Volume = (0.7, false), Load = (0.23, 0.48) }; view.Settings.Accent = 0;
-    view.ShowAlert(NotchView.UpdatedAlert("2.2.0"), 20); Run(1); Shot("tour-updated"); Check("the pop-up after an update fits", Fits() && view.Goal.Width <= 460); view.DropAlert(); Run(1);
-    var all = view.Route(); var news = view.Route("2.1.0");
-    Check($"a walkthrough of {all.Count} steps, and {news.Count} are new", all.Count >= 12 && news.Count == NotchView.Stops.Count(s => s.Since == "2.2") && all.All(s => !s.OnlyNew) && view.Route("99.0").Count == 0);
+    view.ShowAlert(NotchView.UpdatedAlert("2.3.0"), 20); Run(1); Shot("tour-updated"); Check("the pop-up after an update fits", Fits() && view.Goal.Width <= 460); view.DropAlert(); Run(1);
+    var all = view.Route(); var news = view.Route("2.2.0");
+    Check($"a walkthrough of {all.Count} steps, and {news.Count} are new", all.Count >= 12 && news.Count == NotchView.Stops.Count(s => s.Since == "2.3" && s.If?.Invoke(view.Settings) != false) && all.All(s => !s.OnlyNew) && view.Route("99.0").Count == 0);
     Check("each text has room " + string.Join(", ", all.Where(s => Text.Width(s.Text, 12.5f, SKFontStyleWeight.Normal) > 396).Select(s => s.Title)), all.All(s => Text.Width(s.Text, 12.5f, SKFontStyleWeight.Normal) <= 396));
     foreach (var (route, name) in new[] { (all, "all"), (news, "new") })
     {
@@ -357,6 +357,56 @@ void Walks()
     Run(1.5); double rest = 0; while (view.Moving && rest < 5) { view.Step(1 / 60.0); rest += 1 / 60.0; } Check("and afterwards the page is as before", !view.Moving && view.HitTest(150, view.Goal.Height - 25).What != Do.Tour);
     view.Settings.CopyBar = false; Check("a page that is off is left out", view.Route().All(s => s.Page != Page.Copy)); view.Settings.CopyBar = true;
 }
+// A pretend Google: dotnet run -- output-folder google
+void SignsIn()
+{
+    var door = new System.Net.HttpListener(); int port = 49000 + Environment.ProcessId % 9000; door.Prefixes.Add($"http://127.0.0.1:{port}/"); door.Start();
+    string scope = Google.Scope, challenge = "", form = "", asked = "", bearer = ""; bool gone = false; int refreshed = 0; bool stale = false;
+    const string events = """{"items":[{"status":"confirmed","summary":"Standup","start":{"dateTime":"2026-12-23T10:00:00-08:00"},"end":{"dateTime":"2026-12-23T10:30:00-08:00"},"hangoutLink":"https://meet.google.com/abc-defg-hij"},{"summary":"Birthday","start":{"date":"2026-12-24"},"end":{"date":"2026-12-25"}},{"status":"cancelled","summary":"Off","start":{"dateTime":"2026-12-23T19:00:00Z"}},{"summary":"No thanks","start":{"dateTime":"2026-12-23T20:00:00Z"},"attendees":[{"self":true,"responseStatus":"declined"}]},{"start":{"dateTime":"2026-12-23T21:00:00Z"},"end":{"dateTime":"2026-12-23T22:00:00Z"},"conferenceData":{"entryPoints":[{"entryPointType":"phone","uri":"tel:1"},{"entryPointType":"video","uri":"https://example.zoom.us/j/1?pwd=x"}]}},{"summary":"Trap","start":{"dateTime":"2026-12-23T22:00:00Z"},"location":"https://evil.example/zoom.us/j/1"},{"summary":"Over","start":{"dateTime":"2026-12-23T01:00:00Z"},"end":{"dateTime":"2026-12-23T02:00:00Z"}}]}""";
+    _ = Task.Run(async () =>
+    {
+        while (true)
+        {
+            var c = await door.GetContextAsync(); string path = c.Request.Url!.AbsolutePath, answer = "{}"; c.Response.StatusCode = 200;
+            if (path == "/token")
+            {
+                form = new StreamReader(c.Request.InputStream).ReadToEnd(); var f = System.Web.HttpUtility.ParseQueryString(form);
+                bool proved = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(f["code_verifier"] ?? ""))).TrimEnd('=').Replace('+', '-').Replace('/', '_') == challenge;
+                if (gone || f["grant_type"] == "authorization_code" && !proved) (c.Response.StatusCode, answer) = (400, """{"error":"invalid_grant"}""");
+                else { if (f["grant_type"] == "refresh_token") refreshed++; answer = $$"""{"access_token":"pass{{refreshed}}","expires_in":3599,"scope":"{{scope}}","refresh_token":"keep-me"}"""; }
+            }
+            else if (path == "/events") { asked = c.Request.Url.Query; bearer = c.Request.Headers["Authorization"] ?? ""; if (stale) { stale = false; c.Response.StatusCode = 401; } else answer = events; }
+            else if (path == "/revoke") form = "revoked " + new StreamReader(c.Request.InputStream).ReadToEnd();
+            c.Response.Close(System.Text.Encoding.UTF8.GetBytes(answer), false);
+        }
+    });
+    Google Made(string secret = "") => new("an-id", secret) { Accounts = "https://accounts.example/auth", Tokens = $"http://127.0.0.1:{port}", Events = $"http://127.0.0.1:{port}/events" };
+    using var web = new HttpClient(); string page = "", first = "";
+    async Task<string?> Try(Func<System.Collections.Specialized.NameValueCollection, string> says, Google? with = null)
+    {
+        using var stop = new CancellationTokenSource(8000);
+        return await (with ?? Made()).SignIn(url => { first = url; var q = System.Web.HttpUtility.ParseQueryString(new Uri(url).Query); challenge = q["code_challenge"]!; Task.Run(async () => { await web.GetAsync(q["redirect_uri"] + "/favicon.ico"); await web.GetAsync(q["redirect_uri"] + "/?code=stolen&state=wrong"); page = await web.GetStringAsync(q["redirect_uri"] + "/" + says(q)); }); }, stop.Token);
+    }
+    string Good(System.Collections.Specialized.NameValueCollection q) => "?state=" + Uri.EscapeDataString(q["state"]!) + "&code=4%2F0abc&scope=x";
+    var token = Try(Good).Result; Thread.Sleep(200);
+    Check("signing in with Google gives what it needs", token == "keep-me" && page.Contains("Your calendar is connected") && form.Contains("code=4%2F0abc") && !form.Contains("client_secret") && first.Contains("code_challenge_method=S256") && first.Contains("events.owned.readonly"));
+    File.WriteAllText(Path.Combine(output, "google.html"), page);
+    _ = Try(Good, Made("not-really")).Result; Check("with a secret it goes along", form.Contains("client_secret=not-really"));
+    Check("no is no", Try(q => "?error=access_denied&state=" + q["state"]).Result == null);
+    scope = "openid"; Check("the box for the calendar wasn't ticked", Try(Good).Result == null); scope = Google.Scope;
+    bool threw = false; try { using var soon = new CancellationTokenSource(300); _ = Made().SignIn(_ => { }, soon.Token).Result; } catch (AggregateException e) { threw = e.InnerException is OperationCanceledException; } Check("it stops waiting", threw);
+    var g = Made(); var now = new DateTime(2026, 12, 23, 17, 0, 0, DateTimeKind.Utc); var got = g.Read("keep-me", now).Result;
+    Check("it reads what's coming up: " + string.Join(", ", got.Select(m => m.Title + " " + m.Link)), got.Count == 3 && got[0] == new Meeting("Standup", now.AddHours(1), now.AddHours(1.5), "https://meet.google.com/abc-defg-hij") && got[1].Title == "Busy" && got[1].Link.StartsWith("https://example.zoom.us/") && got[2].Link == "" && asked.Contains("singleEvents=true"));
+    int before = refreshed; _ = g.Read("keep-me", now).Result; Check("it asks for a new pass only when it has to", refreshed == before); stale = true; _ = g.Read("keep-me", now).Result; Check("and when the old one isn't taken", refreshed == before + 1 && bearer == "Bearer pass" + refreshed);
+    gone = true; threw = false; try { _ = g.Read("keep-me", now.AddHours(2)).Result; } catch (AggregateException e) { threw = e.InnerException is SignedOutException; } Check("it knows when it's signed out", threw); gone = false;
+    g.Forget("keep-me").Wait(); Check("and gives the permission back", form == "revoked token=keep-me");
+    Check("Google's own file is read, with and without a secret", Google.From("""{"installed":{"client_id":"a","project_id":"b"}}""") != null && Google.From("""{"installed":{"client_id":"a","client_secret":"c"}}""") != null && Google.From("{}") == null && Google.From("no") == null);
+
+    view = new NotchView { Clock = start, Power = new(82, false, 9000), Open = true, SignsIn = true }; view.Go(Page.Calendar); Run(1.5); Shot("google-0"); bool Has_(int which) => Enumerable.Range(200, 90).Any(y => Enumerable.Range(0, 20).Any(x => view.HitTest(x * 10, y) == new Hot(Do.Agenda, which))); Check("the calendar page has Sign in, and the address as the other way", Fits() && Has_(1) && Has_(2));
+    (view.Awaited, view.SigningIn) = (Do.Agenda, true); Run(1); Shot("google-1"); Check("it waits for the browser", Fits() && Has_(1) && !Has_(2));
+    (view.Awaited, view.SigningIn) = (Do.None, false); view.Settings.Agenda = "x"; view.AgendaState = NotchView.SignedOut; Run(1); Shot("google-2"); Check("signed out can sign in again", Fits() && Has_(1)); view.Settings.Agenda = "";
+}
+if (args.Contains("google")) { SignsIn(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 if (args.Contains("tour")) { Walks(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 if (args.Contains("reach")) { Reach(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 // Whatever changes has to get there in steps that can't be seen one by one: dotnet run -- output-folder jumps
@@ -528,7 +578,7 @@ void Buttons()
     view.Calm = true; view.Pressed = new(Do.Dark); view.Step(1 / 60.0); Check("without animations nothing moves", !view.Moving); view.Calm = false; view.Pressed = default;
 }
 if (args.Contains("buttons")) { Buttons(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
-var first = view; Flows(); Buttons(); Reach(); Walks(); Busy();
+var first = view; Flows(); Buttons(); Reach(); SignsIn(); Walks(); Busy();
 Fresh(); view = first;
 if (!Edition.Ai) { WithoutAi(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 

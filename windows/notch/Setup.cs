@@ -72,7 +72,7 @@ public sealed partial class NotchView
             else if (step == 5)
             {
                 Rows("Weather for", "Google Calendar");
-                Text.Draw(g, "Google Calendar opens. Pick your calendar, then Integrate calendar.", L + 4, 170, 12, White, b * 0.55);
+                Text.Draw(g, SignsIn ? "It only reads your calendar, and you can take that back any time." : "Google Calendar opens. Pick your calendar, then Integrate calendar.", L + 4, 170, 12, White, b * 0.55);
                 Text.Draw(g, "Copy the \"Secret address in iCal format\", and it connects.", L + 4, 187, 12, White, b * 0.55);
             }
             else if (!Edition.OffersAi) Rows("Look for new versions", "Start with Windows", "Icon by the clock");

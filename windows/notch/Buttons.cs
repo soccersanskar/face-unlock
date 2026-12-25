@@ -15,7 +15,7 @@ public sealed partial class NotchView
     /// <summary>A switch is the same button after it was switched, although it would do the opposite now. So are the arrows beside a choice.</summary>
     Hot Same(Hot h)
     {
-        if (h.What is Do.Key or Do.Agenda or Do.Locate) return new(h.What);
+        if (h.What is Do.Key or Do.Locate || h == new Hot(Do.Agenda, 0) || h == new Hot(Do.Agenda, 1)) return new(h.What);
         if (h.What != Do.Setting || Settings.Rows[h.Which / 10] is not { Swatches: null } row) return h;
         int all = row.Choices?.Length ?? 2, start = h.Which - h.Which % 10;
         return all > 3 ? new(h.What, start + (h.Which % 10 == (row.Get(Settings) + 1) % all ? 9 : 8)) : all == 2 && row.Choices == null ? new(h.What, start) : h;

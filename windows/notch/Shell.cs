@@ -20,7 +20,7 @@ sealed partial class Shell(Settings settings)
     public const uint ShowMessage = 0x8001, SetupMessage = 0x8002;
     const uint WorkMessage = 0x8000;
 
-    readonly NotchView _view = new() { Settings = settings };
+    readonly NotchView _view = new() { Settings = settings, SignsIn = Google.Ours != null };
     readonly ConcurrentQueue<Action> _work = new();
     readonly Copies _copies = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -543,10 +543,16 @@ sealed partial class Shell(Settings settings)
     void SetAgenda(string text)
     {
         _view.SetupTrouble = "";
-        if (text == "") { settings.Agenda = ""; settings.Save(); _view.Meetings = []; _view.AgendaState = ""; Did("Calendar disconnected", Row("Google Calendar")); return; }
+        if (text == "") { if (GoogleToken is { } token) Task.Run(() => _google!.Forget(token)); settings.Agenda = ""; settings.Save(); _view.Meetings = []; _view.AgendaState = ""; Did("Calendar disconnected", Row("Google Calendar")); return; }
         if (Agenda.Address(text) is not { } address) { Trouble("Copy the secret address first. It ends in .ics"); return; }
         Unlist(text);
-        settings.Agenda = Secret.Close(address);
+        Keep(address);
+    }
+
+    /// <summary>What it reads the calendar with from now on: an address, or what Google gave after signing in.</summary>
+    void Keep(string key)
+    {
+        settings.Agenda = Secret.Close(key);
         settings.Save();
         _view.AgendaState = "Connecting";
         _agendaAsked = true;
@@ -558,17 +564,17 @@ sealed partial class Shell(Settings settings)
     bool _agendaAsked, _agendaTold;
     void ReadAgenda()
     {
-        if (AgendaAddress is not { } address) return;
+        if (AgendaAddress is not { } address || address.StartsWith(ByGoogle) && _google == null) return;
         var of = settings.Agenda;
         Task.Run(async () =>
         {
             try
             {
-                var all = await Agenda.Read(address, DateTime.UtcNow);
+                var all = address.StartsWith(ByGoogle) ? await _google!.Read(address[ByGoogle.Length..], DateTime.UtcNow) : await Agenda.Read(address, DateTime.UtcNow);
                 Later(() => { if (settings.Agenda != of) return; (_view.Meetings, _view.AgendaState) = (all, "Connected"); if (_agendaAsked) Did("Calendar connected", Row("Google Calendar")); _agendaAsked = false; });
             }
             // What was read before stays. Without a connection there is nothing wrong with the address.
-            catch (Exception e) { Later(() => { if (settings.Agenda != of) return; bool offline = e is HttpRequestException { StatusCode: null } or TaskCanceledException; _view.AgendaState = offline ? "Not online" : "Can't read it"; _agendaAt = Math.Min(_agendaAt, Now + 60); if (_agendaAsked) Trouble(offline ? "Can't get online. It tries again in a minute" : "Google won't open that address, copy it again"); _agendaAsked = offline && _agendaAsked && !_agendaTold; _agendaTold = offline; }); }
+            catch (Exception e) { Later(() => { if (settings.Agenda != of) return; bool offline = e is HttpRequestException { StatusCode: null } or TaskCanceledException; bool gone = e is SignedOutException; _view.AgendaState = gone ? NotchView.SignedOut : offline ? "Not online" : "Can't read it"; if (gone) { _view.Meetings = []; Trouble("Google signed the calendar out"); _agendaAt = double.MaxValue; _agendaAsked = false; _dirty = true; return; } _agendaAt = Math.Min(_agendaAt, Now + 60); if (_agendaAsked) Trouble(offline ? "Can't get online. It tries again in a minute" : address.StartsWith(ByGoogle) ? "Google didn't give the calendar" : "Google won't open that address, copy it again"); _agendaAsked = offline && _agendaAsked && !_agendaTold; _agendaTold = offline; }); }
         });
     }
 
@@ -1020,7 +1026,7 @@ sealed partial class Shell(Settings settings)
             case Do.Pipette: PickColor(own: true); break;
             case Do.MuteMic: MuteMic(); break;
             case Do.Join: if (_view.Next is { Link: not "" } m) { Close(); Start(m.Link); } break;
-            case Do.Agenda: if (n == 1) Await(Do.Agenda); else SetAgenda(""); break;
+            case Do.Agenda: if (n == 0) SetAgenda(""); else if (n == 1 && _google != null) SignIn(); else Await(Do.Agenda); break;
             case Do.Help: Close(); Start(n == 1 ? "ms-settings:notifications" : "ms-settings:privacy-webcam"); break;
             case Do.Key: if (n == 1) Await(Do.Key); else SetKey(""); break;
             case Do.Locate:

@@ -58,7 +58,7 @@ public sealed partial class NotchView
                     Of(Music == null, Music?.CanNext, Music?.CanPrevious, Music?.CanSeek, Weather == null, Weather?.Icon, Settings.HomeWeather, Newer, Soon, Soon is { } m ? Agenda.When(m, Clock) : "", Sung == null);
                     if (Music == null) foreach (var card in Glimpses) Of(card.Page, card.Bad, card.Ring);
                     break;
-                case Page.Calendar: Of(Next, Next is { } n ? Agenda.When(n, Clock) : "", Settings.Agenda == "", AgendaState, Awaited, DateOnly.FromDateTime(Clock)); break;
+                case Page.Calendar: Of(Next, Next is { } n ? Agenda.When(n, Clock) : "", Settings.Agenda == "", AgendaState, Awaited, SigningIn, DateOnly.FromDateTime(Clock)); break;
                 case Page.Claude:
                     Of(Ask, ReadingId, Settings.ClaudeLimits, Sessions.Count > 3);
                     foreach (var s in Sessions.Take(3)) Of(s.Id, s.Doing, s.Agent);
@@ -81,7 +81,7 @@ public sealed partial class NotchView
                     break;
                 case Page.Weather: Of(Weather, TownSet); break;
                 case Page.Settings or Page.Welcome:
-                    Of(Group, WelcomeStep == 0, SetupTrouble, TownTrouble, CanAsk, Awaited, Settings.Agenda == "", AgendaState, Settings.Tone >= Settings.WindowsTone, Town.Focused, Settings.TownName, Settings.HereName, Settings.Here, Settings.Alerts);
+                    Of(Group, WelcomeStep == 0, SetupTrouble, TownTrouble, CanAsk, Awaited, SigningIn, Settings.Agenda == "", AgendaState, Settings.Tone >= Settings.WindowsTone, Town.Focused, Settings.TownName, Settings.HereName, Settings.Here, Settings.Alerts);
                     break;
             }
             return h.ToHashCode();
