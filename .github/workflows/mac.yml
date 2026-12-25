@@ -78,6 +78,7 @@ jobs:
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/FaceNotch.app apps/ai.zip
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/noai/FaceNotch.app apps/noai.zip
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/only/FaceNotch.app apps/only.zip
+          ditto -c -k --norsrc --noextattr --noacl --keepParent build/face/FaceNotch.app apps/face.zip
       - uses: actions/upload-artifact@v4
         with: { name: apps, path: apps, retention-days: 7 }
       - name: Tests
@@ -87,6 +88,11 @@ jobs:
         run: |
           "build/FaceNotch.app/Contents/MacOS/FaceNotch" --shots out build/models/photo2.png &
           p=$!; ( sleep 420; kill $p 2>/dev/null ) & wait $p
+      - name: Two screens
+        if: success()
+        continue-on-error: true
+        timeout-minutes: 4
+        run: bash tools/screens.sh
       - name: Lock this machine and unlock it again
         if: success()
         continue-on-error: true
@@ -105,7 +111,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: apps, path: apps }
-      - run: for e in "" -NoAI -NotchOnly; do echo "=== FaceNotch-Mac$e"; bash tools/try.sh "new$e" "apps/FaceNotch-Mac$e.dmg"; done
+      - run: for e in "" -NoAI -NotchOnly -FaceOnly; do echo "=== FaceNotch-Mac$e"; bash tools/try.sh "new$e" "apps/FaceNotch-Mac$e.dmg"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "new-${{ matrix.os }}", path: try, retention-days: 3 }
@@ -124,7 +130,7 @@ jobs:
   last:
     needs: [plan, pack]
     if: contains(needs.plan.outputs.jobs, 'pack')
-    strategy: { fail-fast: false, matrix: { os: [xcode-27, macos-26, macos-15], edition: [FaceNotch-Mac, FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly] } }
+    strategy: { fail-fast: false, matrix: { os: [xcode-27, macos-26, macos-15], edition: [FaceNotch-Mac, FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly, FaceNotch-Mac-FaceOnly] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:

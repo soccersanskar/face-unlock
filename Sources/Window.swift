@@ -32,9 +32,18 @@ final class Setup: ObservableObject {
     /// Trying it from the settings, not during the setup.
     private(set) var trying = false
 
-    init() { step = !Prefs.setUp ? .welcome : Prefs.toured ? .main : .tour; paint() }
+    init() { step = !Prefs.setUp ? .welcome : Self.toured ? .main : .tour; paint() }
+    /// Without a notch there's nothing to show around.
+    private static var toured: Bool { Prefs.toured || !Edition.notch }
+    /// What the notch would say, where there is none.
+    @Published var note: Mark?
+    func tell(note t: String, _ bad: Bool) {
+        let m = Mark(words: t, bad: bad)
+        withAnimation(.open) { note = m }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in if self?.note == m { withAnimation(.close) { self?.note = nil } } }
+    }
 
-    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Prefs.toured ? .tour : s }; paint() }
+    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint() }
 
     /// What the landscape shows on each step. It's day while face unlock is on.
     func paint() {
@@ -307,6 +316,9 @@ struct MainWindow: View {
             if s.step == .password { return }
             if case .active(let at) = p { s.scene.eyes = CGVector(dx: min(1, max(-1, (at.x - 230) / 220)), dy: min(1, max(-1, (at.y - 237) / 300))) } else { s.scene.eyes = .zero }
         }
+        .overlay(alignment: .top) {
+            if let n = s.note { HStack(spacing: 9) { SignMark(bad: n.bad); Text(n.words).font(.system(size: 13, weight: .semibold)) }.padding(.horizontal, 16).frame(height: 38).background(Capsule().fill(.black).overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.8))).padding(.top, 12).id(n.id).transition(.move(edge: .top).combined(with: .opacity)) }
+        }
         .foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea()
     }
 
@@ -349,7 +361,7 @@ struct MainWindow: View {
             Button("Start") { Prefs.finish(); s.go(.main); s.changed() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
         case .welcome:
             Button("Start") { s.next() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
-            Button("Only use the notch") { Prefs.finish(); Prefs.face = false; s.go(.main); s.changed() }.buttonStyle(Quiet()).arrives(2)
+            if Edition.notch { Button("Only use the notch") { Prefs.finish(); Prefs.face = false; s.go(.main); s.changed() }.buttonStyle(Quiet()).arrives(2) }
         case .camera: Button("Continue") { s.askCamera() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
         case .face, .test:
             if s.problem != nil { Button("Try again") { if s.step == .face { s.learn() } else { s.test(home: s.trying) } }.buttonStyle(Big()).keyboardShortcut(.defaultAction) }
@@ -388,6 +400,7 @@ struct MainPage: View, Rows {
     @State private var sure = false
     @State private var copied = false
     @State private var looking = false
+    @State private var later = false
     @ObservedObject private var newest = Updates.shared
 
     private var missing: String? { _ = s.allowed; return face ? Unlocker.missing : "Switched off" }
@@ -404,10 +417,13 @@ struct MainPage: View, Rows {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
+                // With a notch, it's offered there.
+                if !Edition.notch, newest.found != nil, !later {
+                    UpdatePage(u: newest) { withAnimation(.close) { later = true } }.frame(height: UpdatePage.height(newest) - 24).padding(16).frame(width: 388).modifier(Slab()).padding(.top, 44).padding(.bottom, -20).transition(.opacity.combined(with: .move(edge: .top)))
+                }
                 if Edition.face { faceUnlock } else { head("FaceNotch", "Point at the notch to open it.", awake: true) }
                 group {
-                    row("Settings of the notch", "chevron.right") { s.settings() }
-                    line
+                    if Edition.notch { row("Settings of the notch", "chevron.right") { s.settings() }; line }
                     toggle("Open when I sign in", nil, $login) { on in
                         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { login = SMAppService.mainApp.status == .enabled; s.say("macOS didn't allow it", true) }
                     }
@@ -433,7 +449,7 @@ struct MainPage: View, Rows {
 
     @ViewBuilder private var faceUnlock: some View {
         head(missing == nil ? "Face unlock is on" : face ? "Almost there" : "Face unlock is off",
-             missing == nil ? visitors == 0 ? "Just look at the camera when your Mac is locked." : visitors == 1 ? "Someone else tried to get in." : "Someone else tried to get in \(visitors) times." : face ? missing! + "." : "The notch works without it.", awake: face)
+             missing == nil ? visitors == 0 ? "Just look at the camera when your Mac is locked." : visitors == 1 ? "Someone else tried to get in." : "Someone else tried to get in \(visitors) times." : face ? missing! + "." : Edition.notch ? "The notch works without it." : "Switch it on below.", awake: face)
         Group {
             if face, missing != nil { Button("Finish the setup") { s.next() }.buttonStyle(Broad()) }
             else if face { Button("Lock now and try it") { Unlocker.lockNow() }.buttonStyle(Broad()) }

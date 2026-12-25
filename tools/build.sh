@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build out
 exec > >(tee -a out/log.txt) 2>&1
 if [ "${1:-}" = compile ]; then
-    for e in "" "-D NOAI" "-D NOTCHONLY"; do xcrun swiftc -typecheck $e -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift & p="${p:-} $!"; done; for i in $p; do wait $i; done
+    for e in "" "-D NOAI" "-D NOTCHONLY" "-D FACEONLY"; do xcrun swiftc -typecheck $e -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift & p="${p:-} $!"; done; for i in $p; do wait $i; done
     exit 0
 fi
 xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock
@@ -17,9 +17,11 @@ xcrun swiftc -O -swift-version 5 -target arm64-apple-macos14.0 -module-name Face
 xcrun swiftc -O -D NOAI -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock-noai
 # The edition with only the notch
 xcrun swiftc -O -D NOTCHONLY -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock-only
+# The edition with only face unlock
+xcrun swiftc -O -D FACEONLY -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o build/faceunlock-face
 # What only a debugger needs isn't shipped.
-strip -x build/faceunlock build/faceunlock-noai build/faceunlock-only
-codesign -f -s - build/faceunlock build/faceunlock-noai build/faceunlock-only
+strip -x build/faceunlock build/faceunlock-noai build/faceunlock-only build/faceunlock-face
+codesign -f -s - build/faceunlock build/faceunlock-noai build/faceunlock-only build/faceunlock-face
 
 [ -d build/models/yunet.mlpackage ] && [ -f build/models/dim.json ] || python3 tools/models.py build/models
 if [ ! -d build/adapter/MediaRemoteAdapter.framework ]; then
@@ -60,11 +62,19 @@ cp build/faceunlock-only "$only/Contents/MacOS/FaceNotch"
 rm -r "$only/Contents/Resources/Models"
 plutil -replace NSCameraUsageDescription -string "FaceNotch shows you in the mirror. Pictures never leave this Mac." "$only/Contents/Info.plist"
 sed -i '' -E '/^(YuNet |SFace |MiniFASNet|face-antispoof|The Apache 2|The models were|YuNet,|Glance,)/d' "$only/Contents/Resources/Credits.txt"
+# Without a notch there's no music, and nothing is asked for but the camera.
+face="build/face/FaceNotch.app"
+rm -rf build/face; mkdir -p build/face
+ditto "$app" "$face"
+cp build/faceunlock-face "$face/Contents/MacOS/FaceNotch"
+rm -r "$face/Contents/Frameworks" "$face/Contents/Resources/mediaremote-adapter.pl"
+for k in $(plutil -p "$face/Contents/Info.plist" | sed -n 's/^  "\(NS[A-Za-z]*UsageDescription\)".*/\1/p' | grep -v NSCamera); do plutil -remove "$k" "$face/Contents/Info.plist"; done
 # An update only takes the place of the same edition.
 plutil -insert FaceNotchEdition -string ai "$app/Contents/Info.plist"
 plutil -insert FaceNotchEdition -string noai "$plain/Contents/Info.plist"
 plutil -insert FaceNotchEdition -string only "$only/Contents/Info.plist"
-for a in "$app" "$plain" "$only"; do
+plutil -insert FaceNotchEdition -string face "$face/Contents/Info.plist"
+for a in "$app" "$plain" "$only" "$face"; do
     codesign -f -s "${SIGN:--}" "$a"
     codesign --verify --strict --deep "$a"
     codesign -d -r- "$a"
@@ -77,6 +87,7 @@ build/faceunlock --cover build/cover
 python3 tools/dmg.py "$app" build/cover/cover.png out/FaceNotch-Mac.dmg
 python3 tools/dmg.py "$plain" build/cover/cover.png out/FaceNotch-Mac-NoAI.dmg
 python3 tools/dmg.py "$only" build/cover/cover.png out/FaceNotch-Mac-NotchOnly.dmg
+python3 tools/dmg.py "$face" build/cover/cover.png out/FaceNotch-Mac-FaceOnly.dmg
 # The app has to be whole where people get it, not only here.
 for f in out/*.dmg; do
     m=$(mktemp -d); hdiutil attach -nobrowse -readonly -mountpoint "$m" "$f" >/dev/null
@@ -85,4 +96,4 @@ for f in out/*.dmg; do
     [ -z "$marks" ] || { echo "Marks on the app in $f:"; echo "$marks"; exit 1; }
     hdiutil detach "$m" -force >/dev/null
 done
-ls -l out/*.dmg; du -sk "$app" "$plain" "$only"
+ls -l out/*.dmg; du -sk "$app" "$plain" "$only" "$face"

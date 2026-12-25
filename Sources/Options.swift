@@ -123,7 +123,7 @@ struct SettingsPage: View {
         toggle("Time while music plays", style(\.keepTime))
         toggle("Title of what is playing", style(\.songTitle))
         toggle("Sound bars follow the real sound", style(\.realBars)) { on in
-            if on { state.stay(30); Permission.askForSound { ok in state.changed(); if !ok { Modes.shared.style.realBars = false; state.did("Allow it under Screen & System Audio Recording", bad: true) } } }
+            if on { state.stay(30); Permission.askForSound { ok in state.changed(); if !ok { Modes.shared.style.realBars = false; Permission.openSettings(); state.did("Allow it under Screen & System Audio Recording", bad: true) } } }
         }
         toggle("Own bubble for a second thing", style(\.split))
         toggle("Line that follows the song", style(\.songLine))
@@ -149,9 +149,12 @@ struct SettingsPage: View {
         }
         choice("Temperature", ["°C", "°F"], Binding(get: { weather.fahrenheit ? 1 : 0 }, set: { weather.fahrenheit = $0 == 1 }))
         toggle("Calendars of this Mac", Binding(get: { Prefs.macCalendar }, set: { on in state.stay(30); agenda.useMac(on) { wrong in withAnimation(.small) { turn += 1 }; if let wrong { state.did(wrong, bad: true) } } }))
-        row("Google Calendar", agenda.hasAddress ? agenda.trouble ?? "saved, encrypted" : "its secret iCal address") {
+        row("Google Calendar", agenda.hasAddress ? agenda.trouble ?? "saved, encrypted" : state.errand == .calendar ? "copy its secret iCal address" : "opens Google to sign in") {
             if agenda.hasAddress { pill("Remove") { agenda.removeAddress(); state.did("Calendar removed") } }
-            else { pill("Paste address", strong: true) { if let a = pasted() { if let wrong = agenda.save(a) { state.did(wrong, bad: true) } else { state.did("Calendar saved") } } } }
+            else {
+                if state.errand == .calendar { pill("Paste") { if let a = pasted() { state.take(a) } } }
+                pill(state.errand == .calendar ? "Open again" : "Connect", strong: true) { state.fetch(.calendar) }
+            }
         }
         toggle("Calendar", style(\.calendar))
         toggle("Copy bar", style(\.copies))
@@ -179,10 +182,10 @@ struct SettingsPage: View {
         if Edition.ai {
             Group {
                 toggle("Ask Claude in the search box", kept({ Prefs.quickAsk }, { Prefs.quickAsk = $0 }))
-                row("Claude API key", ask.hasKey ? "saved, encrypted" : "paid from your API account") {
+                row("Claude API key", ask.hasKey ? "saved, encrypted" : state.errand == .key ? "copy it, that's all" : "paid from your API account") {
                     if ask.hasKey { pill("Remove") { ask.removeKey(); state.did("API key removed") } } else {
-                        pill("Get one") { if let u = URL(string: "https://platform.claude.com/settings/keys") { NSWorkspace.shared.open(u) } }
-                        pill("Paste key", strong: true) { if let k = pasted() { do { try ask.save(k); state.did("API key saved") } catch { state.did(error.localizedDescription, bad: true) } } }
+                        pill("Paste") { if let k = pasted() { state.errand = .key; state.take(k) } }
+                        pill("Get key", strong: true) { state.fetch(.key) }
                     }
                 }
                 choice("It answers with", Answers.models.map(\.1), kept({ Prefs.model }, { Prefs.model = $0 }))
@@ -227,9 +230,9 @@ struct SettingsPage: View {
     @ViewBuilder private var general: some View {
         choice("Open it by", ["Pointing", "Clicking"], kept({ Prefs.byClick ? 1 : 0 }, { Prefs.byClick = $0 == 1 }))
         choice("Place", ["Middle", "Left", "Right"], Binding(get: { modes.style.spot }, set: { state.stay(8); Modes.shared.style.spot = $0 }))
-        choice("Screen", [real ? "With the camera" : "Main", "Follow pointer"], kept({ Prefs.followPointer ? 1 : 0 }, { Prefs.followPointer = $0 == 1 }))
+        row("Screen", NSScreen.screens.count < 2 ? "only one is connected" : nil) { Segments(list: ["Main", "Second", "All", "Follow pointer"], value: kept({ Prefs.screen }, { state.stay(3); Prefs.screen = $0 })) }
         toggle("Open when I sign in", Binding(get: { SMAppService.mainApp.status == .enabled }, set: { on in
-            do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { state.did("macOS didn't allow it", bad: true) }
+            do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { SMAppService.openSystemSettingsLoginItems(); state.did("Allow FaceNotch under Login Items", bad: true) }
             withAnimation(.small) { turn += 1 }
         }))
         toggle("Icon in the menu bar", kept({ Prefs.menuIcon }, { Prefs.menuIcon = $0 }))

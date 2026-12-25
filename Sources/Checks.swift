@@ -26,7 +26,7 @@ enum SelfTest {
         do { try visitors() } catch { check(false, "visitors: \(error)") }
         profiles(); volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases()
         do { try agents() } catch { check(false, "agents: \(error)") }
-        check(Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil, "music helper is there")
+        check((Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil) == Edition.notch, "music helper is there if there's a notch")
         let t = Music.track(from: ["title": "A", "artist": "B", "playing": true, "duration": 200.0, "elapsedTime": 10.0, "timestamp": "2026-12-24T04:00:00Z", "bundleIdentifier": "x"])
         check(t?.position(ISO8601DateFormatter().date(from: "2026-12-24T04:00:30Z")!) == 40, "position in a song")
         check(Countdown.text(61.2) == "1:02" && Countdown.text(3600) == "1:00:00", "timer text")
@@ -506,7 +506,7 @@ enum SelfTest {
         let wide = Letters.names.indices.map { Letters.wide("Thursday", 12.5, .semibold, $0) }
         check(wide[4] < wide[0] && wide[5] > wide[0] && Set([wide[0], wide[2], wide[3]]).count == 3, "the fonts are there: \(wide)")
         let n = NotchState(), was = n.style; n.place = Place(width: 187, height: 32, real: true); n.isOpen = true
-        for k in [80, 100, 125] { n.style.size = k; check(abs(n.inner.width * n.style.scale - 187) < 0.01 && n.size.width <= NotchPanel.area.width - 60 && n.size.width > 187 + 300, "fits around the notch at \(k)%: \(Int(n.size.width))") }
+        for k in [80, 100, 125] { n.style.size = k; check(abs(n.inner.width * n.scale - 187) < 0.01 && n.size.width <= NotchPanel.area.width - 60 && n.size.width > 187 + 300, "fits around the notch at \(k)%: \(Int(n.size.width))") }
         n.style = was; n.isOpen = false
         func claude(_ d: AgentSession.Doing) -> [AgentSession] { [AgentSession(id: "a", project: "a", doing: d, line: "", at: Date())] }
         n.agents.pretend(claude(.working), []); let alone = n.sign; n.music.track = Track(title: "a", artist: "b", app: "", playing: true, length: 9, at: 1); let playing = n.sign
@@ -543,6 +543,7 @@ enum SelfTest {
                 ("a device", { s.pop = Pop(symbol: "headphones", left: "Somebody's long headphones", right: "Connected") }), ("a new song", { s.pop = Pop(left: song.title, right: song.artist, kind: .song) }),
                 ("something done", { s.pop = Pop(right: "Copied the color to the clipboard", kind: .done) }), ("a card", { s.pop = Pop(symbol: "bell.fill", left: song.title, right: song.title, tint: .orange, kind: .card) }),
                 ("the lock screen", { s.locked = true; s.look = .checking }), ("another face", { s.locked = true; s.look = .no("Face not recognised") }),
+                ("a long message", { s.did("Weather for San Francisco, California, United States") }), ("a long mark", { s.isOpen = true; s.mark = Mark(words: "Weather for San Francisco, California, United States", bad: false, says: true) }),
                 ("a mark", { s.isOpen = true; s.mark = Mark(words: "That didn't work, try it again", bad: true) }), ("an update", { s.isOpen = true; Updates.shared.pretend(new) }),
                 ("taping", { s.isOpen = true; s.recorder.since = Date(); s.recorder.state = .on }),
             ]
@@ -574,7 +575,7 @@ enum SelfTest {
                 check(bad.isEmpty, "\(mac.name): nothing is behind the camera\(bad.isEmpty ? "" : ", but \(bad.count): \(bad.prefix(6))")")
             }
             print("       \(drawn) pictures of the notch looked at")
-            still(); Updates.shared.pretend(old); s.style = was; Style.most = 1.5
+            still(); Updates.shared.pretend(old); s.style = was; s.most = 1.5
             check(Chime.volume(100) == 1 && Chime.volume(0) == 0 && Chime.volume(50) == 0.25, "the slider for the sounds goes from silent to full")
         }
     }
@@ -862,6 +863,19 @@ enum Shots {
         shot("05-music") { s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91); s.music.cover = cover; s.music.tint = .orange }
         shot("06-controls") { s.page = .controls; s.controls.volume = 0.6; s.controls.brightness = 0.7; s.controls.awake = true }
         shot("06b-mark") { s.did("Dark mode is on") }
+        shot("06d-mark-long") { s.did("Weather for San Francisco, California", says: true) }
+        shot("06e-mark-longer") { s.did("Weather for Llanfairpwllgwyngyll, Isle of Anglesey, Wales, United Kingdom", says: true) }
+        shot("06f-long-closed") { s.mark = nil; s.isOpen = false; s.did("Weather for San Francisco, California", says: true) }
+        shot("06g-long-card") { s.show(Pop(symbol: "calendar", left: "Copy the \u{201C}Secret address in iCal format\u{201D}", right: "Click your calendar at the left, then scroll to the bottom. FaceNotch adds it by itself.", kind: .card, pressing: true)) }
+        shot("06h-middle") { s.pop = nil; s.did("Bluetooth is off") }
+        shot("06i-plain-long") { s.pop = nil; s.place = Place(width: 60, height: 26, real: false); s.did("Weather for San Francisco, California", says: true) }
+        shot("06j-plain-middle") { s.pop = nil; s.did("Mic is off") }
+        shot("06k-plain-mark") { s.pop = nil; s.isOpen = true; s.did("Weather for San Francisco, California", says: true) }
+        shot("06l-plain-closed") { s.mark = nil; s.isOpen = false }
+        shot("06m-plain-face") { s.locked = true; s.look = .looking }
+        shot("06n-plain-yes") { s.look = .yes }
+        shot("06o-plain-no") { s.look = .no("Face not recognised") }
+        shot("06p-back") { s.locked = false; s.look = .off; s.place = real; s.isOpen = true; s.page = .controls }
         shot("06c-mark-wrong") { s.did("Couldn't read that", bad: true) }
         s.mark = nil
         shot("60-gadgets") { s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 47, free: 212_000_000_000), [Gadget(id: "1", name: "AirPods Pro", kind: "Headphones", battery: 75), Gadget(id: "2", name: "MX Keys", kind: "Keyboard", battery: nil, leaving: true)]) }
@@ -972,6 +986,11 @@ enum Shots {
             shot("few-settings-ai") { s.settings(.ai); s.isOpen = true }
             shot("few-home-ai") { s.objectWillChange.send(); s.page = .home; s.isOpen = true }
             Prefs.ai = false; n.state.music.stop(); exit(0)
+        }
+        if few, !Edition.notch {
+            let new = Release(version: "9.9", notes: ["Settings are now a page inside the notch", "Every button moves"], file: URL(string: "https://example.com")!, size: 1, sum: "")
+            step("few-main", .main); Updates.shared.pretend(new); step("few-update", .main); Updates.shared.pretend(nil)
+            m.tell(note: "Password saved", false); wait(0.8); capture("\(out)/few-note.png"); exit(0)
         }
         if few { step("few-main", .main); w.orderOut(nil); shot("few-settings") { s.settings(.pops); s.isOpen = true }; n.state.music.stop(); exit(0) }
         step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }

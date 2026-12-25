@@ -1,14 +1,16 @@
-/// There are three editions of this app: the whole one, one without anything to do with AI, built with -D NOAI, and one
-/// with only the notch, built with -D NOTCHONLY. They share their place, name and signature, so each one replaces the
+/// There are four editions of this app: the whole one, one without anything to do with AI, built with -D NOAI, one with only
+/// the notch, built with -D NOTCHONLY, and one with only face unlock, built with -D FACEONLY. They share their place, name and signature, so each one replaces the
 /// others and finds the same settings.
 enum Edition {
     #if NOTCHONLY
-    static let face = false
+    static let face = false, notch = true
     /// The AI parts are there, but stay out of sight until someone switches them on.
     static var ai: Bool { Prefs.ai }
+    #elseif FACEONLY
+    static let face = true, notch = false, ai = false
     #elseif NOAI
-    static let face = true, ai = false
+    static let face = true, notch = true, ai = false
     #else
-    static let face = true, ai = true
+    static let face = true, notch = true, ai = true
     #endif
 }

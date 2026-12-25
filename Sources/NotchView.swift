@@ -70,7 +70,7 @@ struct NotchView: View {
 
     private func notch(_ l: CGFloat, _ r: CGFloat) -> some View {
         let reach = state.reach, apart = abs(r - l) * reach, z = state.size, card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
-        let shape = NotchShape(top: top, bottom: (state.isOpen ? 34 * state.style.scale : big ? 36 : card ? 24 : min(island ? 16 : 12, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
+        let shape = NotchShape(top: top, bottom: (state.isOpen ? 34 * state.scale : big ? 36 : card ? 24 : min(island ? 16 : 12, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
         return ZStack(alignment: .top) {
             shape.fill(ground(z))
                 .shadow(color: .black.opacity(big ? 0.45 : 0), radius: big ? 16 : 0, y: big ? 7 : 0).padding(.horizontal, -apart / 2)
@@ -107,7 +107,7 @@ struct NotchView: View {
         let state: NotchState
         private func files() -> [URL] { NSPasteboard(name: .drag).readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? [] }
         private func at(_ i: DropInfo) -> Int {
-            let k = state.style.scale, w = state.openWidth * k, left = (NotchPanel.area.width - w) / 2 + state.lean + 24 * k, part = (i.location.x - left) / (w - 48 * k)
+            let k = state.scale, w = state.openWidth * k, left = (NotchPanel.area.width - w) / 2 + state.lean + 24 * k, part = (i.location.x - left) / (w - 48 * k)
             return max(0, min(state.choices.count - 1, Int(part * CGFloat(state.choices.count))))
         }
         func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.fileURL]) }
@@ -148,16 +148,18 @@ struct NotchView: View {
     private var appear: AnyTransition { AnyTransition(.blurReplace).combined(with: .scale(scale: 0.94, anchor: .top)) }
 
     @ViewBuilder private var content: some View {
+        let real = state.place.real
         if state.showsFace {
             HStack(spacing: 10) {
                 FaceMark(look: state.look, size: 32)
                 if case .no(let s) = state.look { Text(s).font(Letters.face(12, .medium)).foregroundStyle(Color.dim).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.16))) }
                 if case .paused(let s) = state.look { Text(s).font(Letters.face(12, .medium)).foregroundStyle(Color.dim).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.16))) }
             }
-            .padding(.top, state.place.height + 3).transition(appear)
+            // In the middle of all the black that can be seen: below a camera, or of the whole notch without one.
+            .frame(width: state.size.width, height: state.size.height - (real ? state.place.height : 0)).padding(.top, real ? state.place.height : 0).transition(appear)
         } else if state.locked { EmptyView() }
         else if state.isOpen { OpenView(page: state.page, state: state, music: music, battery: battery, timer: timer, recorder: recorder)
-                .frame(width: state.openWidth, height: state.size.height / state.style.scale).scaleEffect(state.style.scale, anchor: .top).transition(appear) }
+                .frame(width: state.openWidth, height: state.size.height / state.scale).scaleEffect(state.scale, anchor: .top).transition(appear) }
         else { ClosedView(state: state, music: music, battery: battery, timer: timer, recorder: recorder).transition(.blurReplace) }
     }
 }
@@ -235,7 +237,7 @@ struct ClosedView: View {
             case 2: Text(Words.date(now, state.style.dateAs)).font(Letters.face(12.5, .semibold, state.style.dateLetters)).letters(state.style.dateLetters).foregroundStyle(.white.opacity(0.75))
             case 3: if let p = battery.power { BatteryMark(power: p) }
             case 4: if let w = weather.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5); Text(weather.degrees(w.degrees)) } }
-            case 5: if let l = state.limit { HStack(spacing: 4) { Image(systemName: "sparkle").font(.system(size: 10.5, weight: .semibold)); Text("\(l)%").monospacedDigit() }.foregroundStyle(l >= 90 ? .orange : .white.opacity(0.75)) }
+            case 5: if let l = state.limit { HStack(spacing: 4) { Glyph(name: "sparkle", size: 10.5); Text("\(l)%").monospacedDigit() }.foregroundStyle(l >= 90 ? .orange : .white.opacity(0.75)) }
             case 7: if let m = state.next { HStack(spacing: 4) { Image(systemName: "calendar").font(.system(size: 10.5, weight: .semibold)); Text(m.when(now)) }.foregroundStyle(m.start.timeIntervalSince(now) < 600 ? .white : .white.opacity(0.75)) }
             default: EmptyView()
             }
@@ -253,13 +255,13 @@ struct ClosedView: View {
         if p.kind == .card { card(p) } else {
             switch p.kind {
             case .plain, .card:
-                around(HStack(spacing: 6) { Image(systemName: p.symbol).foregroundStyle(p.tint); Text(p.left).truncationMode(.tail) }.padding(.horizontal, 8).modifier(beside),
-                       Text(p.right).monospacedDigit().foregroundStyle(p.tint).modifier(beside))
+                around(HStack(spacing: 6) { Glyph(name: p.symbol, size: 12.5).foregroundStyle(p.tint); Fit(text: p.left) }.padding(.horizontal, 8).modifier(beside),
+                       Fit(text: p.right).monospacedDigit().foregroundStyle(p.tint).padding(.horizontal, 8).modifier(beside))
             case .level(let v):
                 around(HStack(spacing: 6) { Image(systemName: p.symbol).contentTransition(.symbolEffect(.replace)); Text(p.left) }.modifier(beside),
                        ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.2)); Capsule().fill(state.style.tint).frame(width: 62 * max(0, min(1, v))) }.frame(width: 62, height: 5).modifier(beside))
             case .done, .wrong:
-                around(SignMark(bad: p.kind == .wrong, swatch: p.swatch).modifier(beside), Text(p.right).modifier(beside))
+                around(SignMark(bad: p.kind == .wrong, swatch: p.swatch).modifier(beside), Fit(text: p.right).padding(.horizontal, 10).modifier(beside))
             case .song:
                 around(HStack(spacing: 7) { Cover(image: music.cover, size: 20, corner: 5); Glide(text: p.left, size: 12.5) }.padding(.leading, 12).padding(.trailing, 8).modifier(beside),
                        Text(p.right).foregroundStyle(.white.opacity(0.7)).truncationMode(.tail).padding(.leading, 8).padding(.trailing, 12).modifier(beside))
@@ -271,11 +273,11 @@ struct ClosedView: View {
         HStack(spacing: 12) {
             Group {
                 if let i = p.picture { Image(nsImage: i).resizable().frame(width: 34, height: 34) }
-                else { Image(systemName: p.symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(p.tint).frame(width: 34, height: 34).background(Circle().fill(.white.opacity(0.13))) }
+                else { Glyph(name: p.symbol, size: 15).foregroundStyle(p.tint).frame(width: 34, height: 34).background(Circle().fill(.white.opacity(0.13))) }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(p.left).font(Letters.face(13.5, .semibold)).lineLimit(1)
-                if !p.right.isEmpty { Text(p.right).font(Letters.face(12)).foregroundStyle(Color.dim).lineLimit(1) }
+                Glide(text: p.left, size: 13.5)
+                if !p.right.isEmpty { Glide(text: p.right, size: 12, weight: .regular).foregroundStyle(Color.dim) }
             }
             Spacer(minLength: 0)
         }.padding(.horizontal, 20).frame(height: 54).padding(.top, state.place.real ? state.place.height - 4 : 6)
@@ -433,7 +435,7 @@ struct OpenView: View {
         let on = page.tab == p, open = over == p || state.named == p
         return Button { state.go(p) } label: {
             HStack(spacing: 0) {
-                Image(systemName: p.symbol).font(.system(size: 12.5, weight: .medium)).frame(width: 29, height: 24)
+                Glyph(name: p.symbol, size: 12.5, weight: .medium).frame(width: 29, height: 24)
                 if open { Text(p.name).font(Letters.face(11.5, .semibold)).lineLimit(1).fixedSize().padding(.leading, -2).padding(.trailing, 10).transition(.opacity.combined(with: .move(edge: .leading))) }
             }
             .foregroundStyle(on || open ? .white : Color.dim).clipShape(Capsule())
@@ -452,10 +454,12 @@ struct OpenView: View {
         let named = over ?? state.named, recorded = Letters.wide("88:88", 11.5, .semibold) + 5, news = Letters.wide("Update", 11.5, .semibold) + 4
         // What has to be read takes the place of the tabs for a moment, if there's no room next to them.
         let words = state.mark.flatMap { $0.bad || $0.says ? $0.words : nil }.map { Letters.wide($0, 12, .semibold) }
-        let covers = real && (words ?? 0) > room - 29 * sharing
+        let offers = updates.found != nil && state.mark == nil && !state.taping && page != .update
+        let covers = (words ?? 0) > room - 29 * sharing
+        // Even without the tabs a long one may not fit. It glides past then, and never leaves the notch.
+        let left = CGFloat(split ? covers ? 0 : rest.count : covers ? min(NotchState.beside, tabs.count) : tabs.count), space = max(40, room - 29 * (left + 1) - 8 - (state.taping ? 31 + recorded : 0) - (offers ? 31 : 0))
         // What's left beside the tabs and the gear. The least important makes room first: the words, then the battery.
         let free = real ? room - 29 * sharing - (named.map { !split || rest.contains($0) ? NotchState.wide($0) : 0 } ?? 0) : named == nil ? 1000 : 60
-        let offers = updates.found != nil && state.mark == nil && !state.taping && page != .update
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 // Both sides have a fixed width, so whatever is on them, neither can push the other behind the camera.
@@ -483,7 +487,7 @@ struct OpenView: View {
                     }.buttonStyle(Press()).help("Version \(updates.found?.version ?? "") is here")
                 }
                 // What went wrong needs words, a tick doesn't.
-                if let m = state.mark, m.bad || m.says { Text(m.words).font(Letters.face(12, .semibold)).lineLimit(1).transition(.opacity) }
+                if let m = state.mark, m.bad || m.says { Glide(text: m.words, size: 12).frame(width: min(space, Glide.width(m.words, 12, .semibold) + 1)).transition(.opacity) }
                 else if let p = battery.power, !state.taping, free >= (offers ? 31 + (page == .home && free >= 31 + news ? news : 0) : 0) + 28 { BatteryMark(power: p) }
                 if let m = state.mark { SignMark(bad: m.bad, swatch: m.swatch).id(m.id).frame(width: 29, height: 24).transition(.opacity) }
                 else { Button { if page == .settings { state.go(.home) } else { state.settings(state.part) } } label: { Image(systemName: "gearshape").font(.system(size: 12.5, weight: .medium)).foregroundStyle(page == .settings ? .white : Color.dim).frame(width: 29, height: 24).background { if page == .settings { Capsule().fill(.white.opacity(0.16)).matchedGeometryEffect(id: "tab", in: space) } } }
@@ -536,7 +540,7 @@ struct TwoLines: View {
     var symbol: String, title: String, detail: String
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(width: 20)
+            Glyph(name: symbol, size: 15, weight: .medium).frame(width: 20)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(Letters.face(12.5, .semibold))
                 Text(detail).font(Letters.face(11)).opacity(0.55)
@@ -794,7 +798,7 @@ struct Empty: View {
     var symbol: String, title: String, detail: String
     var body: some View {
         VStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: 22, weight: .regular)).foregroundStyle(Color.dim).padding(.bottom, 3)
+            Glyph(name: symbol, size: 22, weight: .regular).foregroundStyle(Color.dim).padding(.bottom, 3)
             Text(title).font(Letters.face(13, .semibold))
             Text(detail).font(Letters.face(11.5)).foregroundStyle(Color.dim)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -888,4 +892,30 @@ struct ShelfPage: View {
         .onTapGesture(count: 2) { NSWorkspace.shared.open(u) }
         .onDrag { NSItemProvider(contentsOf: u) ?? NSItemProvider() }
     }
+}
+
+/// Claude's burst of rays, drawn by us. Windows has the same.
+struct Rays: Shape {
+    private static let lines: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+        (13.2, 12.1, 21.4, 12.7), (13.0, 12.7, 19.2, 16.7), (12.6, 13.1, 16.3, 20.1), (11.9, 13.2, 11.1, 20.4), (11.3, 13.0, 6.7, 19.9), (10.9, 12.6, 4.3, 16.1),
+        (10.8, 12.0, 2.7, 11.8), (11.0, 11.4, 4.5, 7.3), (11.5, 10.9, 7.9, 4.0), (12.0, 10.8, 12.2, 2.5), (12.7, 11.0, 16.6, 4.9), (13.1, 11.5, 20.2, 8.0)]
+    func path(in r: CGRect) -> Path {
+        let k = min(r.width, r.height) / 24
+        var p = Path()
+        for l in Self.lines { p.move(to: CGPoint(x: r.midX + (l.0 - 12) * k, y: r.midY + (l.1 - 12) * k)); p.addLine(to: CGPoint(x: r.midX + (l.2 - 12) * k, y: r.midY + (l.3 - 12) * k)) }
+        return p
+    }
+}
+/// A symbol of macOS, or Claude's own.
+struct Glyph: View {
+    var name: String, size: CGFloat, weight = Font.Weight.semibold
+    var body: some View {
+        if name == "sparkle" { let s = size * 1.25; Rays().stroke(style: StrokeStyle(lineWidth: s * 0.085, lineCap: .round)).frame(width: s, height: s) }
+        else { Image(systemName: name).font(.system(size: size, weight: weight)) }
+    }
+}
+/// Words as wide as they are, or as wide as there's room. Then they glide past.
+struct Fit: View {
+    var text: String, size: CGFloat = 12.5
+    var body: some View { Glide(text: text, size: size).frame(maxWidth: Glide.width(text, size, .semibold) + 1) }
 }

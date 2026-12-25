@@ -223,8 +223,8 @@ enum Prefs {
     static var pasteOnClick: Bool { get { d.bool(forKey: "pasteOnClick") } set { d.set(newValue, forKey: "pasteOnClick") } }
     /// Opens by a click instead of pointing.
     static var byClick: Bool { get { d.bool(forKey: "byClick") } set { d.set(newValue, forKey: "byClick") } }
-    /// On the screen with the pointer, instead of the one with the real notch.
-    static var followPointer: Bool { get { d.bool(forKey: "followPointer") } set { d.set(newValue, forKey: "followPointer") } }
+    /// Which screen the notch is on: 0 the main one, 1 the second, 2 all of them, 3 the one with the pointer. Up to 1.5 there was only a switch for the last one.
+    static var screen: Int { get { d.object(forKey: "screen") as? Int ?? (d.bool(forKey: "followPointer") ? 3 : 0) } set { d.set(newValue, forKey: "screen") } }
     /// Out of the way of films and games in full screen.
     static var hideFull: Bool { get { d.bool(forKey: "hideFull") } set { d.set(newValue, forKey: "hideFull") } }
     static var menuIcon: Bool { get { d.bool(forKey: "menuIcon") } set { d.set(newValue, forKey: "menuIcon") } }

@@ -10,7 +10,7 @@ struct Spark: View {
         } else { mark }
     }
     private var mark: some View {
-        Image(systemName: doing == .done ? "checkmark" : doing == .failed ? "xmark" : "sparkle").font(.system(size: size, weight: .bold)).foregroundStyle(doing.tone).frame(width: size + 3, height: size + 3)
+        Glyph(name: doing == .done ? "checkmark" : doing == .failed ? "xmark" : "sparkle", size: size, weight: .bold).foregroundStyle(doing.tone).frame(width: size + 3, height: size + 3)
     }
 }
 
@@ -73,13 +73,13 @@ struct AgentsPage: View {
     private var offer: some View {
         HStack(spacing: 10) {
             card("terminal", "Claude Code", "See what it's doing, answer its requests and see your limits. This changes its settings.", agents.busy ? "Connecting" : "Connect") { agents.connect(true) }
-            card("sparkle", "Ask Claude", "Short questions and answers, right here. Uses your own API key.", ask.hasKey ? "Ask" : "Add your key") { if ask.hasKey { state.page = .ask } else { state.settings(.ai) } }
+            card("sparkle", "Ask Claude", "Short questions and answers, right here. Uses your own API key.", ask.hasKey ? "Ask" : "Get key") { if ask.hasKey { state.page = .ask } else { state.fetch(.key) } }
         }.frame(height: 136)
     }
     private func card(_ symbol: String, _ title: String, _ detail: String, _ button: String, _ go: @escaping () -> Void) -> some View {
         Tile {
             VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 8) { Image(systemName: symbol).font(.system(size: 13.5, weight: .medium)); Text(title).font(.system(size: 13.5, weight: .semibold)) }
+                HStack(spacing: 8) { Glyph(name: symbol, size: 13.5, weight: .medium); Text(title).font(.system(size: 13.5, weight: .semibold)) }
                 Text(detail).font(.system(size: 11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Pill(title: button, strong: true, go: go)
@@ -130,7 +130,7 @@ struct AgentsPage: View {
                 }.padding(.top, 8)
             }
             Button { if ask.hasKey { state.page = .ask } else { state.settings(.ai) } } label: {
-                HStack(spacing: 8) { Image(systemName: "sparkle"); Text("Ask Claude"); Spacer() }.font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color.dim).padding(.horizontal, 14).frame(height: 34).background(Capsule().fill(Color.tile))
+                HStack(spacing: 8) { Glyph(name: "sparkle", size: 12.5); Text("Ask Claude"); Spacer() }.font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color.dim).padding(.horizontal, 14).frame(height: 34).background(Capsule().fill(Color.tile))
             }.buttonStyle(Press()).padding(.top, 10)
         }
     }

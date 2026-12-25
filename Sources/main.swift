@@ -37,8 +37,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if let s = self { s.notch.show(s.unlocker.look) } }
         }
         if Edition.face { unlocker.start() }
-        Updates.shared.offer = { [weak self] in self?.notch.offer() }
-        Updates.shared.failed = { [weak self] w in self?.notch.failed(w) }
+        Updates.shared.offer = { [weak self] in if Edition.notch { self?.notch.offer() } else if !Typist.isLocked { self?.open() } }
+        Updates.shared.failed = { [weak self] w in if Edition.notch { self?.notch.failed(w) } }
         Updates.shared.start()
         if updated { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.notch.state.did("Now version \(Updates.mine)") } }
         // Only in the edition where the AI parts can be switched on and off.
@@ -49,8 +49,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             withAnimation(.open) { s.objectWillChange.send() }
             self.notch.tools.letters(); self.fillMenu()
         }
-        notch.tools.shortcuts(); notch.state.modes.start(); notch.state.mixer.start(); Visitors.shared.tidy()
-        if !Prefs.setUp || !Prefs.toured || CommandLine.arguments.contains("--again") { open() }
+        if Edition.notch { notch.tools.shortcuts(); notch.state.modes.start(); notch.state.mixer.start() }
+        Visitors.shared.tidy()
+        if !Prefs.setUp || Edition.notch && !Prefs.toured || CommandLine.arguments.contains("--again") { open() }
     }
 
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { if moving != nil { askToMove() } else { open() }; return true }
@@ -104,6 +105,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         guard let m = item?.menu else { return }
         m.removeAllItems()
         func add(_ t: String, _ s: Selector, _ key: String = "") { let x = NSMenuItem(title: t, action: s, keyEquivalent: key); x.keyEquivalentModifierMask = [.control, .option]; x.target = self; m.addItem(x) }
+        if !Edition.notch { add("Face unlock", #selector(open)); add("Lock Mac", #selector(lock)); m.addItem(.separator()); add("Quit", #selector(quit)); return }
         add("Open the notch", #selector(openNotch), "n"); add("Search", #selector(search), "k"); add("Copies", #selector(copies), "v"); add("Hide or show the notch", #selector(hideNotch), "h"); m.addItem(.separator())
         add("Settings of the notch", #selector(settings)); add(Edition.face ? "Face unlock" : "Open FaceNotch", #selector(open)); add("Lock Mac", #selector(lock)); m.addItem(.separator())
         add("Record the screen, or stop", #selector(record), "r"); add("Copy text from the screen", #selector(grab), "t"); add("Pick a color", #selector(pick), "c"); if Edition.ai { add("Ask Claude", #selector(ask), "a") }; m.addItem(.separator()); add("Quit", #selector(quit))
@@ -196,12 +198,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     /// Some setting is different now.
     private func changed() {
         withAnimation(.open) { notch.state.faceReady = Edition.face && Unlocker.missing == nil }
-        notch.state.copies.start()
-        showIcon(); fillMenu(); notch.put(); notch.readers(); notch.tools.letters()
+        showIcon(); fillMenu(); notch.put()
+        if Edition.notch { notch.state.copies.start(); notch.readers(); notch.tools.letters() }
     }
     @objc func settings() { notch.settings() }
     /// The icon in the menu bar can go. Opening the app again brings its window.
-    func showIcon() { item?.isVisible = Prefs.menuIcon }
+    func showIcon() { item?.isVisible = Prefs.menuIcon || !Edition.notch }
     @objc func quit() { NSApp.terminate(nil) }
 
     @objc func open() {
@@ -209,7 +211,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             let s = Setup()
             s.changed = { [weak self] in self?.changed() }
             s.settings = { [weak self] in self?.notch.settings() }
-            s.say = { [weak self] t, bad in self?.notch.state.did(t, bad: bad) }
+            s.say = { [weak self, weak s] t, bad in if Edition.notch { self?.notch.state.did(t, bad: bad) } else { s?.tell(note: t, bad) } }
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Landscape.size.width, height: Landscape.size.height), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
             w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "FaceNotch"; w.isMovableByWindowBackground = true
             w.backgroundColor = .black; w.appearance = NSAppearance(named: .darkAqua); w.isReleasedWhenClosed = false; w.delegate = self

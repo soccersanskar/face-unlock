@@ -55,7 +55,7 @@ struct SearchPage: View {
                     switch f.kind {
                     case .app, .file: Image(nsImage: NSWorkspace.shared.icon(forFile: f.open)).resizable()
                     case .sum: Image(systemName: "equal").font(.system(size: 14, weight: .semibold))
-                    case .ask: Image(systemName: "sparkle").font(.system(size: 14, weight: .semibold))
+                    case .ask: Glyph(name: "sparkle", size: 14)
                     }
                 }.frame(width: 24, height: 24)
                 Text(f.name).font(Letters.face(13.5, .semibold)).truncationMode(.middle)
@@ -86,7 +86,7 @@ struct CalendarPage: View {
                     Text("With a button to join, and a word before they start.").font(Letters.face(11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 7) {
                         Chip("Use this Mac's calendars", on: true) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
-                        Chip("Google") { state.settings(.pages) }
+                        Chip("Google") { state.fetch(.calendar) }
                     }.padding(.top, 4)
                     Spacer(minLength: 0)
                 } else if agenda.list.isEmpty {
