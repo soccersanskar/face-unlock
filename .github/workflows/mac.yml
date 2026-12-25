@@ -87,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.os == 'macos-26' && 'apps' || 'apps-15' }}", path: apps, retention-days: 7 }
       - name: Tests
-        run: '"build/FaceNotch.app/Contents/MacOS/FaceNotch" --test build/models'
+        run: mkdir -p out && TEST_OUT="$PWD/out" "build/FaceNotch.app/Contents/MacOS/FaceNotch" --test build/models
       - name: Pictures of every screen
         if: success() || failure()
         run: |

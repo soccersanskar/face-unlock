@@ -580,9 +580,10 @@ enum SelfTest {
                         // At a side the notch ends with the camera, whose own round corner is there. Only what shines counts then.
                         // Around the hole nothing is black while there's nothing to show.
                         if s.size.height < 1 { continue }
-                        if light(i, CGRect(x: (w - s.cam.width) / 2 + 1, y: 0, width: s.cam.width - 2, height: s.cam.height - 1)) > 12 {
+                        let seen = light(i, CGRect(x: (w - s.cam.width) / 2 + 1, y: 0, width: s.cam.width - 2, height: s.cam.height - 1))
+                        if seen > 12 {
                             if bad.isEmpty, let o = ProcessInfo.processInfo.environment["TEST_OUT"] { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(o)/cutout-\(m).png")) }
-                            bad.append(what)
+                            bad.append("\(what), light \(seen), \(i.width) x \(i.height), lean \(Int(s.lean))")
                         }
                     }
                 } } }
