@@ -85,8 +85,8 @@ struct CalendarPage: View {
                     Text("Your meetings here").font(Letters.face(13, .semibold))
                     Text("With a button to join, and a word before they start.").font(Letters.face(11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 7) {
-                        Chip("Use this Mac's calendars", on: true) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
-                        if state.errand != .calendar { Chip("Google") { state.fetch(.calendar) } }
+                        Chip("This Mac\u{2019}s calendars", on: true) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
+                        if state.errand != .calendar { Chip("Connect Google") { state.fetch(.calendar) } }
                     }.padding(.top, 4)
                     if state.errand == .calendar { google.padding(.top, 4) }
                     Spacer(minLength: 0)
@@ -105,9 +105,9 @@ struct CalendarPage: View {
     /// Google Calendar is connected and removed here, where its meetings are.
     private var google: some View {
         HStack(spacing: 7) {
-            Text(agenda.hasAddress ? agenda.trouble ?? "Google Calendar" : state.errand == .calendar ? "Copy the secret iCal address" : "Google Calendar").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1)
+            Text(agenda.hasAddress ? agenda.trouble ?? "Google Calendar" : state.errand == .calendar ? "Copy its secret address" : "Google Calendar").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1)
             Spacer(minLength: 4)
-            if agenda.hasAddress { Chip("Remove") { agenda.removeAddress(); state.did("Calendar removed") } }
+            if agenda.hasAddress { Chip("Disconnect") { agenda.removeAddress(); state.did("Calendar disconnected") } }
             else if state.errand == .calendar {
                 Chip("Paste") {
                     let t = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
