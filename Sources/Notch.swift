@@ -238,12 +238,7 @@ final class NotchState: ObservableObject {
     /// The bubbles at the left and at the right, from left to right. Claude is always at the right, and the second thing goes to the left then.
     var bubbles: (left: [Sign], right: [Sign]) {
         let claude: [Sign] = light != nil && !isOpen && !locked && pop?.kind != .card ? [.claude] : [], other = second.map { [$0] } ?? []
-        // Where the notch grows out of one side of a camera, they go to the free side.
-        switch from {
-        case 1: return ([], claude + other)
-        case 2: return (other + claude, [])
-        default: return claude.isEmpty ? ([], other) : (other, claude)
-        }
+        return claude.isEmpty ? ([], other) : (other, claude)
     }
     /// What just happened with Claude. Its bubble grows for it and says it.
     struct News: Equatable { var name: String, words: String, doing: AgentSession.Doing }
