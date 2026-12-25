@@ -446,6 +446,12 @@
     ],
     "mac": [
       {
+        "tag": "mac-v2.5",
+        "version": "2.5",
+        "title": "Looks for updates after an unlock",
+        "notes": "- **Looks for updates after an unlock:** FaceNotch also looks for a new version shortly after you unlock your Mac\n- Unlocking stays as fast as before, because the look comes 20 seconds later\n- You still choose **Update** or **Later**"
+      },
+      {
         "tag": "mac-v2.4",
         "version": "2.4",
         "title": "Updates find you sooner",
