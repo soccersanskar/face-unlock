@@ -457,6 +457,8 @@ enum SelfTest {
         google()
 
         check(Updates.wait(0) == 10800 && Updates.wait(1) == 20 && Updates.wait(5) == 20 && Updates.wait(6) == 1800, "looks for a new version every three hours")
+        let noon = Date(timeIntervalSince1970: 1_800_000_000)
+        check(Updates.due(since: .distantPast, now: noon) && Updates.due(since: noon.addingTimeInterval(-900), now: noon) && !Updates.due(since: noon.addingTimeInterval(-899), now: noon), "looks after an unlock, at most every quarter of an hour")
         let sung = Lyrics.parse("[00:12.50]One\n[00:15.00][01:15.00]Two\nno time")
         check(sung.map(\.at) == [12.5, 15, 75] && sung.map(\.words) == ["One", "Two", "Two"] && Lyrics.now(sung, 16) == 1, "reads lyrics")
         check(Lyrics.clean("Band - Song (Official Video)", "BandVEVO") == ("Song", "Band"), "cleans titles from video sites")
