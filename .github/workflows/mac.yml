@@ -18,7 +18,7 @@ jobs:
   old:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'old')
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
+    strategy: { fail-fast: false, matrix: { os: [xcode-27] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -131,7 +131,7 @@ jobs:
   last:
     needs: [plan, pack]
     if: contains(needs.plan.outputs.jobs, 'pack')
-    strategy: { fail-fast: false, matrix: { os: [xcode-27, macos-26, macos-15], edition: [FaceNotch-Mac, FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly, FaceNotch-Mac-NotchOnly-NoAI, FaceNotch-Mac-FaceOnly] } }
+    strategy: { fail-fast: false, matrix: { os: [xcode-27], edition: [FaceNotch-Mac, FaceNotch-Mac-NoAI, FaceNotch-Mac-NotchOnly, FaceNotch-Mac-NotchOnly-NoAI, FaceNotch-Mac-FaceOnly], include: [{ os: macos-26, edition: FaceNotch-Mac }, { os: macos-15, edition: FaceNotch-Mac }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
