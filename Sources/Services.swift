@@ -370,6 +370,12 @@ final class Controls: ObservableObject {
     @Published private(set) var wifi: Bool?
     private var assertion: IOPMAssertionID = 0
 
+    /// The Mac also changes between dark and light on its own, or in its settings.
+    init() {
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in self?.look() }
+    }
+    func look() { let d = Private.dark; if d != dark { dark = d } }
+
     func refresh() {
         volume = Self.get(output, Self.main, kAudioDevicePropertyScopeOutput) ?? 0
         muted = (Self.get(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput) as UInt32? ?? 0) != 0

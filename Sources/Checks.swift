@@ -754,6 +754,8 @@ enum Shots {
         shot("80-home-cards") { s.controls.pretend(wifi: true) }
         shot("80b-home-cards-busy") { Agenda.shared.pretend(meets); s.reminders.pretend([Reminder(text: "Call home", at: now.addingTimeInterval(3000))]) }
         shot("81-controls") { s.page = .controls }
+        shot("81b-dark") { s.controls.dark = true }
+        shot("81c-light") { s.controls.dark = false }
         shot("82-mirror") { s.mirror.pretend(.refused); s.page = .mirror }
         shot("83-search-empty") { s.search.pretend("", []); s.page = .search }
         shot("84-search") { s.search.pretend("no", [app("Notes", "/System/Applications/Notes.app"), app("Notification Test", "/System/Applications/Utilities/Terminal.app"), Finder.file("/etc/hosts"), Found(kind: .ask, name: "no", more: "Ask Claude", open: "ask")]) }

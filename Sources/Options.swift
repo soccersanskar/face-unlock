@@ -322,7 +322,7 @@ struct Segments: View {
                 Button { withAnimation(.small) { value = i } } label: {
                     Text(list[i]).font(.system(size: 12, weight: .semibold)).fixedSize().foregroundStyle(on ? .black : .white.opacity(0.7)).padding(.horizontal, 12).frame(height: 27)
                         .background { if on { Capsule().fill(.white).matchedGeometryEffect(id: "on", in: space) } }.contentShape(Capsule())
-                }.buttonStyle(.plain)
+                }.buttonStyle(Press())
             }
         }.background(Capsule().fill(.white.opacity(0.12)))
     }

@@ -55,5 +55,18 @@ if curl -sSfL -o old.dmg https://github.com/soccersanskar/face-unlock/releases/d
   open -g /tmp/old/FaceNotch.app; sleep 5; up; open -n /Applications/FaceNotch.app; sleep 8; up; shot 6-old
   hdiutil detach /tmp/old -force >/dev/null 2>&1; rm -f old.dmg
 fi
+version() { /usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" -c "Print FaceNotchEdition" /Applications/FaceNotch.app/Contents/Info.plist | xargs; }
+was=1.5; f=$(basename "$2" .dmg)
+if curl -sSfL -o old.dmg "https://github.com/soccersanskar/face-unlock/releases/download/mac-v$was/$f.dmg"; then
+  echo "--- $was updates itself to this one, with its own installer and signature check"
+  pkill -f FaceNotch.app/Contents/MacOS; sleep 1; sudo rm -rf /Applications/FaceNotch.app; mkdir -p /tmp/old; hdiutil attach old.dmg -mountpoint /tmp/old -nobrowse -quiet
+  ditto /tmp/old/FaceNotch.app /Applications/FaceNotch.app; hdiutil detach /tmp/old -force >/dev/null 2>&1
+  xattr -w com.apple.quarantine "01e3;$(printf %x "$(date +%s)");Safari;$(uuidgen)" /Applications/FaceNotch.app
+  open /Applications/FaceNotch.app; sleep 6; up; echo "before: $(version)"
+  # Started by macOS and not by this shell, so the app's own rights count.
+  open -n -W --stdout "$PWD/update.txt" --stderr "$PWD/update.txt" /Applications/FaceNotch.app --args --test /tmp --update "$PWD/t.dmg"; cat update.txt; echo "after: $(version)"
+  codesign --verify --strict -v /Applications/FaceNotch.app 2>&1 | tail -1
+  open -n /Applications/FaceNotch.app --args --updated; sleep 3; shot 7-updated; pkill -o -f FaceNotch.app/Contents/MacOS; sleep 4; up; again; rm -f old.dmg
+fi
 pkill -f FaceNotch.app/Contents/MacOS; sleep 1; sudo rm -rf /Applications/FaceNotch.app; hdiutil detach /Volumes/FaceNotch -force >/dev/null; rm t.dmg
 ls -t ~/Library/Logs/DiagnosticReports/ | grep -i facenotch; true

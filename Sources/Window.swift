@@ -235,22 +235,24 @@ struct Big: ButtonStyle {
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.system(size: 15.5, weight: .semibold)).foregroundStyle(.black).frame(width: 388, height: 52)
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(over && on ? Color(red: 226 / 255, green: 227 / 255, blue: 230 / 255) : .white))
-            .opacity(on ? 1 : 0.45).scaleEffect(c.isPressed ? 0.965 : 1).animation(.small, value: c.isPressed).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }
+            .opacity(on ? 1 : 0.45).scaleEffect(c.isPressed ? 0.965 : over && on ? 1.012 : 1).animation(.small, value: c.isPressed).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }
     }
 }
 struct Quiet: ButtonStyle {
     @State private var over = false
     func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.white.opacity(c.isPressed ? 0.4 : over ? 0.9 : 0.63)).frame(height: 30).contentShape(Rectangle()).onHover { over = $0 }
+        c.label.font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.white.opacity(c.isPressed ? 0.4 : over ? 0.9 : 0.63)).frame(height: 30).contentShape(Rectangle())
+            .scaleEffect(c.isPressed ? 0.95 : 1).animation(.small, value: c.isPressed).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }
     }
 }
 
 /// The main button of the settings.
-struct Pill: ButtonStyle {
+struct Broad: ButtonStyle {
+    @State private var over = false
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.system(size: 15, weight: .semibold)).foregroundStyle(.black).frame(width: 330, height: 48)
             .background(Capsule().fill(LinearGradient(colors: [.white, Color(white: 0.8)], startPoint: .top, endPoint: .bottom)))
-            .scaleEffect(c.isPressed ? 0.97 : 1).animation(.small, value: c.isPressed)
+            .brightness(over && !c.isPressed ? 0.06 : 0).scaleEffect(c.isPressed ? 0.97 : over ? 1.012 : 1).animation(.small, value: c.isPressed).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }
     }
 }
 /// Black glass with a silver edge, lit from above.
@@ -433,8 +435,8 @@ struct MainPage: View, Rows {
         head(missing == nil ? "Face unlock is on" : face ? "Almost there" : "Face unlock is off",
              missing == nil ? visitors == 0 ? "Just look at the camera when your Mac is locked." : visitors == 1 ? "Someone else tried to get in." : "Someone else tried to get in \(visitors) times." : face ? missing! + "." : "The notch works without it.", awake: face)
         Group {
-            if face, missing != nil { Button("Finish the setup") { s.next() }.buttonStyle(Pill()) }
-            else if face { Button("Lock now and try it") { Unlocker.lockNow() }.buttonStyle(Pill()) }
+            if face, missing != nil { Button("Finish the setup") { s.next() }.buttonStyle(Broad()) }
+            else if face { Button("Lock now and try it") { Unlocker.lockNow() }.buttonStyle(Broad()) }
         }.padding(.top, 20).padding(.bottom, 4)
 
         group {
@@ -474,6 +476,6 @@ struct Switch: ToggleStyle {
         Button { withAnimation(.small) { c.isOn.toggle() } } label: {
             Capsule().fill(c.isOn ? Color.white : .white.opacity(0.16)).frame(width: 42, height: 25)
                 .overlay(alignment: c.isOn ? .trailing : .leading) { Circle().fill(c.isOn ? .black : Color(white: 0.85)).padding(3) }
-        }.buttonStyle(.plain)
+        }.buttonStyle(Press())
     }
 }

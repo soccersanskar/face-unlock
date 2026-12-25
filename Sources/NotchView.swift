@@ -372,10 +372,48 @@ struct BatteryMark: View {
 
 // MARK: Open
 
+/// Every button: a little bigger and brighter when it's pointed at, and pushed in while it's pressed.
 struct Press: ButtonStyle {
-    func makeBody(configuration c: Configuration) -> some View {
-        c.label.contentShape(Rectangle()).scaleEffect(c.isPressed ? 0.92 : 1).opacity(c.isPressed ? 0.7 : 1).animation(.small, value: c.isPressed)
+    /// How much it grows. Wide ones grow less, or they'd touch what's beside them.
+    var grow = 1.03
+    func makeBody(configuration c: Configuration) -> some View { Pushed(label: c.label, down: c.isPressed, grow: grow) }
+}
+struct Pushed<L: View>: View {
+    var label: L, down: Bool, grow = 1.03
+    @State private var over = false
+    @State private var count = 0
+    @Environment(\.isEnabled) private var on
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        label.environment(\.presses, count).contentShape(Rectangle())
+            .scaleEffect(still && !Glide.always ? 1 : down ? min(0.93, grow - 0.06) : over && on ? grow : 1)
+            .brightness(over && on && !down ? 0.07 : 0).opacity(down ? 0.75 : 1)
+            .animation(.small, value: down).animation(.easeOut(duration: 0.15), value: over)
+            .onHover { over = $0 }
+            .onChange(of: down) { _, d in if d { count += 1 } }
     }
+}
+/// How often the button around it was pressed.
+private struct Presses: EnvironmentKey { static let defaultValue = 0 }
+extension EnvironmentValues { var presses: Int { get { self[Presses.self] } set { self[Presses.self] = newValue } } }
+/// A symbol that hops once when the button around it is pressed, and turns into another one instead of jumping.
+struct Hop: View {
+    var name: String
+    @Environment(\.presses) private var presses
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View { Image(systemName: name).contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: still ? 0 : presses).animation(.small, value: name) }
+}
+/// Named after what a press does: a sun while the Mac is dark, a moon while it's light.
+struct Daylight: View {
+    var dark: Bool
+    var body: some View {
+        HStack(spacing: 9) {
+            ZStack { sign("sun.max", dark, -90); sign("moon", !dark, 90) }.frame(width: 20)
+            ZStack(alignment: .leading) { word("Light mode", dark); word("Dark mode", !dark) }
+        }.animation(.open, value: dark)
+    }
+    private func sign(_ s: String, _ here: Bool, _ turn: Double) -> some View { Image(systemName: s).font(.system(size: 14, weight: .medium)).rotationEffect(.degrees(here ? 0 : turn)).scaleEffect(here ? 1 : 0.4).opacity(here ? 1 : 0) }
+    private func word(_ s: String, _ here: Bool) -> some View { Text(s).font(Letters.face(12.5, .semibold)).lineLimit(1).blur(radius: here ? 0 : 4).opacity(here ? 1 : 0).accessibilityHidden(!here) }
 }
 
 struct OpenView: View {
@@ -649,7 +687,7 @@ struct ControlsPage: View {
                     tile(Profile.all[modes.active].0, modes.name, false, "Profiles") { state.page = .profiles }
                 }
                 HStack(spacing: 8) {
-                    tile("moon", "Dark mode", c.dark) { c.toggleDark(); state.did(c.dark ? "Dark mode is on" : "Dark mode is off") }
+                    Button { c.toggleDark(); state.did(c.dark ? "Dark mode is on" : "Light mode is on") } label: { Tile { Daylight(dark: c.dark) }.frame(height: 42) }.buttonStyle(Press()).help("Switch the Mac between dark and light")
                     tile("cup.and.saucer", "Stay awake", c.awake) { let was = c.awake; c.toggleAwake(); state.did(c.awake ? "Staying awake" : "May sleep again", bad: was == c.awake) }
                     if c.micMuted != nil { tile(c.micMuted == true ? "mic.slash" : "mic", c.micMuted == true ? "Mic is off" : "Mute mic", c.micMuted == true) { c.toggleMic(); state.did(c.micMuted == true ? "Mic is off" : "Mic is on") } }
                     else { tile("gearshape", "Settings") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app")) } }
@@ -666,13 +704,13 @@ struct ControlsPage: View {
     }
     private func row(_ s: String, _ v: Double, tap: @escaping () -> Void = {}, change: @escaping (Double) -> Void) -> some View {
         HStack(spacing: 12) {
-            Button(action: tap) { Image(systemName: s).font(.system(size: 14, weight: .medium)).frame(width: 22, height: 22) }.buttonStyle(Press())
+            Button(action: tap) { Hop(name: s).font(.system(size: 14, weight: .medium)).frame(width: 22, height: 22) }.buttonStyle(Press())
             Slide(value: v, change: change)
             Text("\(Int((v * 100).rounded()))").font(Letters.face(12.5, .semibold)).monospacedDigit().frame(width: 28, alignment: .trailing)
         }
     }
     private func tile(_ s: String, _ t: String, _ on: Bool = false, _ help: String = "", go: @escaping () -> Void) -> some View {
-        Button(action: go) { Tile(on: on) { HStack(spacing: 9) { Image(systemName: s).font(.system(size: 14, weight: .medium)).frame(width: 20); Text(t).font(Letters.face(12.5, .semibold)).lineLimit(1) } }.frame(height: 42) }.buttonStyle(Press()).help(help)
+        Button(action: go) { Tile(on: on) { HStack(spacing: 9) { Hop(name: s).font(.system(size: 14, weight: .medium)).frame(width: 20); Text(t).font(Letters.face(12.5, .semibold)).lineLimit(1) } }.frame(height: 42) }.buttonStyle(Press()).help(help)
     }
 }
 

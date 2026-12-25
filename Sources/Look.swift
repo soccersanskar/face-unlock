@@ -97,7 +97,7 @@ extension Rows {
         Button(action: go) { Text(t).font(.system(size: 12, weight: .semibold)).padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(.white.opacity(0.12))) }.buttonStyle(Press())
     }
     func row(_ t: String, _ symbol: String, _ count: Int = 0, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { HStack { Text(t); Spacer(); if count > 0 { Text("\(count)").font(.system(size: 11.5, weight: .bold)).foregroundStyle(.black).padding(.horizontal, 7).frame(minWidth: 20).frame(height: 20).background(Capsule().fill(.white)) }; Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.dim) }.frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press())
+        Button(action: go) { HStack { Text(t); Spacer(); if count > 0 { Text("\(count)").font(.system(size: 11.5, weight: .bold)).foregroundStyle(.black).padding(.horizontal, 7).frame(minWidth: 20).frame(height: 20).background(Capsule().fill(.white)) }; Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.dim) }.frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press(grow: 1.01))
     }
 }
 
