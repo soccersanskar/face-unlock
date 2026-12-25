@@ -5,6 +5,13 @@ extension Animation {
     static var open: Animation { motion == 0 ? .easeOut(duration: 0.24) : .spring(response: motion == 2 ? 0.46 : 0.42, dampingFraction: motion == 2 ? 0.62 : 0.78) }
     static var close: Animation { motion == 0 ? .easeOut(duration: 0.2) : .spring(response: 0.38, dampingFraction: motion == 2 ? 0.82 : 0.95) }
     static var small: Animation { motion == 0 ? .easeOut(duration: 0.16) : .spring(response: 0.3, dampingFraction: motion == 2 ? 0.6 : 0.75) }
+    /// The two edges of the notch while it flows to another place, without a bounce. Windows moves the same way.
+    static var front: Animation? { flow(16) }
+    static var back: Animation? { flow(9.5) }
+    private static func flow(_ pull: Double) -> Animation? {
+        let w = pull / (motion == 0 ? 0.75 : motion == 2 ? 0.5 : 0.6)
+        return NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !Glide.always ? nil : .spring(Spring(mass: 1, stiffness: w * w, damping: 2 * w))
+    }
     /// Calm, normal or lively.
     static var motion = 1
 }

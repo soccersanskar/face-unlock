@@ -186,9 +186,9 @@ final class Vault {
 
 enum Prefs {
     private static let d = UserDefaults.standard
-    static func start() { d.register(defaults: ["face": true, "closed": 0, "copies": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true,
+    static func start() { d.register(defaults: ["face": true, "loud": 100, "closed": 0, "copies": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true,
                                                  "quickAsk": true, "pasteOnClick": true, "hideFull": true, "menuIcon": true, "openKeys": true, "copyKeys": true, "wordKeys": true, "tapeKeys": true, "colorKeys": true, "askKeys": true, "followApps": true])
-        #if NOTCHONLY
+        #if NOTCHONLY && !NOAI
         ai = startsWithAI(d.object(forKey: "ai") as? Bool, connected: claude || codex, away: claudeAway)
         #endif
     }
@@ -212,6 +212,8 @@ enum Prefs {
     static var codex: Bool { get { d.bool(forKey: "codex") } set { d.set(newValue, forKey: "codex") } }
     static var doneSound: Bool { get { d.bool(forKey: "doneSound") } set { d.set(newValue, forKey: "doneSound") } }
     static var updates: Bool { get { d.bool(forKey: "updates") } set { d.set(newValue, forKey: "updates") } }
+    /// How loud the sounds of the notch are, in percent.
+    static var loud: Int { get { d.integer(forKey: "loud") } set { d.set(newValue, forKey: "loud") } }
     static var tone: Int { get { d.integer(forKey: "tone") } set { d.set(newValue, forKey: "tone") } }
     static var model: Int { get { d.integer(forKey: "model") } set { d.set(newValue, forKey: "model") } }
     /// Ask Claude in the search box.
@@ -221,8 +223,8 @@ enum Prefs {
     static var pasteOnClick: Bool { get { d.bool(forKey: "pasteOnClick") } set { d.set(newValue, forKey: "pasteOnClick") } }
     /// Opens by a click instead of pointing.
     static var byClick: Bool { get { d.bool(forKey: "byClick") } set { d.set(newValue, forKey: "byClick") } }
-    /// On the screen with the pointer, instead of the one with the real notch.
-    static var followPointer: Bool { get { d.bool(forKey: "followPointer") } set { d.set(newValue, forKey: "followPointer") } }
+    /// Which screen the notch is on: 0 the main one, 1 the second, 2 all of them, 3 the one with the pointer. Up to 1.5 there was only a switch for the last one.
+    static var screen: Int { get { d.object(forKey: "screen") as? Int ?? (d.bool(forKey: "followPointer") ? 3 : 0) } set { d.set(newValue, forKey: "screen") } }
     /// Out of the way of films and games in full screen.
     static var hideFull: Bool { get { d.bool(forKey: "hideFull") } set { d.set(newValue, forKey: "hideFull") } }
     static var menuIcon: Bool { get { d.bool(forKey: "menuIcon") } set { d.set(newValue, forKey: "menuIcon") } }

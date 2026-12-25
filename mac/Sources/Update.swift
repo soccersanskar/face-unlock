@@ -41,8 +41,12 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
     private static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("FaceNotch update")
 
     static var mine: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
-    #if NOTCHONLY
+    #if NOTCHONLY && NOAI
+    static let edition = "bare", file = "FaceNotch-Mac-NotchOnly-NoAI.dmg"
+    #elseif NOTCHONLY
     static let edition = "only", file = "FaceNotch-Mac-NotchOnly.dmg"
+    #elseif FACEONLY
+    static let edition = "face", file = "FaceNotch-Mac-FaceOnly.dmg"
     #elseif NOAI
     static let edition = "noai", file = "FaceNotch-Mac-NoAI.dmg"
     #else

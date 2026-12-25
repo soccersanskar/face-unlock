@@ -102,7 +102,7 @@ enum Private {
     }
     private static let sky = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
     static var dark: Bool {
-        get { UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleInterfaceStyle"] as? String == "Dark" }
+        get { find(sky, "SLSGetAppearanceThemeLegacy", as: (@convention(c) () -> Bool).self)?() ?? (UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleInterfaceStyle"] as? String == "Dark") }
         set { find(sky, "SLSSetAppearanceThemeLegacy", as: (@convention(c) (Bool) -> Void).self)?(newValue) }
     }
 

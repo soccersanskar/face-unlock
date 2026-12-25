@@ -2,7 +2,10 @@ import AVFoundation
 import ServiceManagement
 import SwiftUI
 
-enum Step: Equatable { case welcome, camera, face, test, password, typing, done, main, visitors, look, options(Part), tour }
+enum Step: Equatable { case welcome, camera, face, test, password, typing, done, main, visitors, tour
+    /// The setup has its landscape. The window's own pages are plain, so that nothing distracts from them.
+    var isPlain: Bool { self == .main || self == .visitors }
+}
 
 /// What the window shows and does. The views only draw it.
 final class Setup: ObservableObject {
@@ -19,6 +22,8 @@ final class Setup: ObservableObject {
     @Published var checking = false
     @Published var allowed = Typist.allowed
     @Published var asked = false
+    /// The settings of the notch are in the notch.
+    var settings: () -> Void = {}
     var changed: () -> Void = {}, say: (String, Bool) -> Void = { _, _ in }
 
     let scene = Landscape()
@@ -27,9 +32,18 @@ final class Setup: ObservableObject {
     /// Trying it from the settings, not during the setup.
     private(set) var trying = false
 
-    init() { step = !Prefs.setUp ? .welcome : Prefs.toured ? .main : .tour; paint() }
+    init() { step = !Prefs.setUp ? .welcome : Self.toured ? .main : .tour; paint() }
+    /// Without a notch there's nothing to show around.
+    private static var toured: Bool { Prefs.toured || !Edition.notch }
+    /// What the notch would say, where there is none.
+    @Published var note: Mark?
+    func tell(note t: String, _ bad: Bool) {
+        let m = Mark(words: t, bad: bad)
+        withAnimation(.open) { note = m }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in if self?.note == m { withAnimation(.close) { self?.note = nil } } }
+    }
 
-    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Prefs.toured ? .tour : s }; paint() }
+    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint() }
 
     /// What the landscape shows on each step. It's day while face unlock is on.
     func paint() {
@@ -44,7 +58,7 @@ final class Setup: ObservableObject {
         case .done: scene.smile = 1; scene.show(.small, sun: 1, bright: true); scene.jump()
         case .main: scene.forget(); (scene.open, scene.smile) = on ? (1, 1) : (0, 0.25); scene.show(.small, sun: day)
         case .tour: scene.forget(); scene.show(.plain, sun: day, bright: true)
-        case .visitors, .look, .options: scene.floor = 104; scene.show(.plain, sun: day)
+        case .visitors: scene.floor = 104; scene.show(.plain, sun: day)
         }
     }
 
@@ -230,13 +244,44 @@ struct Big: ButtonStyle {
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.system(size: 15.5, weight: .semibold)).foregroundStyle(.black).frame(width: 388, height: 52)
             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(over && on ? Color(red: 226 / 255, green: 227 / 255, blue: 230 / 255) : .white))
-            .opacity(on ? 1 : 0.45).scaleEffect(c.isPressed ? 0.965 : 1).animation(.small, value: c.isPressed).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }
+            .opacity(on ? 1 : 0.45).scaleEffect(c.isPressed ? 0.965 : over && on ? 1.012 : 1).animation(.small, value: c.isPressed).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }
     }
 }
 struct Quiet: ButtonStyle {
     @State private var over = false
     func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.white.opacity(c.isPressed ? 0.4 : over ? 0.9 : 0.63)).frame(height: 30).contentShape(Rectangle()).onHover { over = $0 }
+        c.label.font(.system(size: 13.5, weight: .semibold)).foregroundStyle(.white.opacity(c.isPressed ? 0.4 : over ? 0.9 : 0.63)).frame(height: 30).contentShape(Rectangle())
+            .scaleEffect(c.isPressed ? 0.95 : 1).animation(.small, value: c.isPressed).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }
+    }
+}
+
+/// The main button of the settings.
+struct Broad: ButtonStyle {
+    @State private var over = false
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.font(.system(size: 15, weight: .semibold)).foregroundStyle(.black).frame(width: 330, height: 48)
+            .background(Capsule().fill(LinearGradient(colors: [.white, Color(white: 0.8)], startPoint: .top, endPoint: .bottom)))
+            .brightness(over && !c.isPressed ? 0.06 : 0).scaleEffect(c.isPressed ? 0.97 : over ? 1.012 : 1).animation(.small, value: c.isPressed).animation(.easeOut(duration: 0.14), value: over).onHover { over = $0 }
+    }
+}
+/// Black glass with a silver edge, lit from above.
+struct Slab: ViewModifier {
+    var corner = 18.0
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        content.background {
+            shape.fill(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.07), .black], startPoint: .top, endPoint: .bottom))
+                .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.1)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        }
+    }
+}
+/// What the settings lie on.
+struct Plain: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(white: 0.09), .black], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [.white.opacity(0.07), .clear], center: UnitPoint(x: 0.5, y: 0.25), startRadius: 0, endRadius: 300)
+        }
     }
 }
 
@@ -253,18 +298,16 @@ struct MainWindow: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            LandscapeView(scene: s.scene, live: s.step == .face || s.step == .test)
+            if s.step.isPlain { Plain() } else { LandscapeView(scene: s.scene, live: s.step == .face || s.step == .test) }
             Group {
                 switch s.step {
                 case .main: MainPage(s: s)
                 case .visitors: VisitorsPage(s: s)
-                case .look: LookPage(s: s)
-                case .options(let p): OptionsPage(s: s, part: p)
                 case .tour: Tour(s: s)
                 default: words
                 }
             }
-            .id(String(describing: s.step)).transition(.asymmetric(insertion: .identity, removal: .opacity.combined(with: .offset(y: -8)).animation(.easeOut(duration: 0.15))))
+            .id(String(describing: s.step)).transition(.asymmetric(insertion: s.step.isPlain ? .opacity : .identity, removal: .opacity.combined(with: .offset(y: -8)).animation(.easeOut(duration: 0.15))))
         }
         .frame(width: Landscape.size.width, height: Landscape.size.height).coordinateSpace(name: "window")
         .onPreferenceChange(Floor.self) { [scene = s.scene] y in if y != 0 { scene.floor = Double(y) } }
@@ -272,6 +315,9 @@ struct MainWindow: View {
         .onContinuousHover { p in
             if s.step == .password { return }
             if case .active(let at) = p { s.scene.eyes = CGVector(dx: min(1, max(-1, (at.x - 230) / 220)), dy: min(1, max(-1, (at.y - 237) / 300))) } else { s.scene.eyes = .zero }
+        }
+        .overlay(alignment: .top) {
+            if let n = s.note { HStack(spacing: 9) { SignMark(bad: n.bad); Text(n.words).font(.system(size: 13, weight: .semibold)) }.padding(.horizontal, 16).frame(height: 38).background(Capsule().fill(.black).overlay(Capsule().strokeBorder(.white.opacity(0.18), lineWidth: 0.8))).padding(.top, 12).id(n.id).transition(.move(edge: .top).combined(with: .opacity)) }
         }
         .foregroundStyle(.white).environment(\.colorScheme, .dark).ignoresSafeArea()
     }
@@ -315,7 +361,7 @@ struct MainWindow: View {
             Button("Start") { Prefs.finish(); s.go(.main); s.changed() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
         case .welcome:
             Button("Start") { s.next() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
-            Button("Only use the notch") { Prefs.finish(); Prefs.face = false; s.go(.main); s.changed() }.buttonStyle(Quiet()).arrives(2)
+            if Edition.notch { Button("Only use the notch") { Prefs.finish(); Prefs.face = false; s.go(.main); s.changed() }.buttonStyle(Quiet()).arrives(2) }
         case .camera: Button("Continue") { s.askCamera() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
         case .face, .test:
             if s.problem != nil { Button("Try again") { if s.step == .face { s.learn() } else { s.test(home: s.trying) } }.buttonStyle(Big()).keyboardShortcut(.defaultAction) }
@@ -339,7 +385,7 @@ struct MainWindow: View {
         case .done:
             Button("Lock now and try it") { s.go(.main); Unlocker.lockNow() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
             Button("Done") { s.go(.main) }.buttonStyle(Quiet()).arrives(2)
-        case .main, .visitors, .look, .options, .tour: EmptyView()
+        case .main, .visitors, .tour: EmptyView()
         }
     }
     private func send() { guard !password.isEmpty, !s.checking else { return }; let p = password; password = ""; s.save(p) }
@@ -349,67 +395,38 @@ struct MainPage: View, Rows {
     @ObservedObject var s: Setup
     @State private var face = Prefs.face
     @State private var careful = Prefs.careful
-    @State private var tapeSound = Prefs.tapeSound
     @State private var visitors = Visitors.shared.new
-    @ObservedObject private var modes = Modes.shared
-    @State private var copies = Prefs.copies
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var sure = false
-    @ObservedObject private var agents = Agents.shared
-    @ObservedObject private var ask = AskState.shared
-    @State private var answers = Prefs.claudeAnswers
-    @State private var doneSound = Prefs.doneSound
-    @State private var model = Prefs.model
-    @State private var key = ""
     @State private var copied = false
-    @State private var tone = Prefs.tone
-    @State private var town = ""
-    @State private var updates = Prefs.updates
     @State private var looking = false
+    @State private var later = false
     @ObservedObject private var newest = Updates.shared
-    @ObservedObject private var weather = Weather.shared
-
-    /// The words the small face sits on.
-    private func head(_ t: String, _ d: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(t).font(.system(size: 30, weight: .semibold)).tracking(-0.6).id(t).transition(.blurReplace)
-            Text(d).font(.system(size: 15)).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true).id(d).transition(.blurReplace)
-        }.frame(maxWidth: .infinity, alignment: .leading).floor().arrives(0)
-    }
 
     private var missing: String? { _ = s.allowed; return face ? Unlocker.missing : "Switched off" }
 
+    /// The face, and what there is to know in one line.
+    private func head(_ t: String, _ d: String, awake: Bool) -> some View {
+        VStack(spacing: 0) {
+            LivingEyes(open: awake ? 1 : 0, smile: 1, colour: .white.opacity(0.92)).frame(width: 62, height: 62).frame(width: 84, height: 84).modifier(Slab(corner: 26)).padding(.top, 44)
+            Text(t).font(.system(size: 24, weight: .semibold)).tracking(-0.4).padding(.top, 16)
+            Text(d).font(.system(size: 13.5)).foregroundStyle(Color.dim).multilineTextAlignment(.center).padding(.top, 5)
+        }.frame(width: 388)
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if Edition.face { faceUnlock } else { head("FaceNotch", "Point at the notch to open it.") }
-                group {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) { Text("Profile"); Text("Keeps the settings below").font(.system(size: 11.5)).foregroundStyle(Color.dim) }
-                        Spacer()
-                        Picker("", selection: Binding(get: { modes.active }, set: { modes.choose($0) })) { ForEach(Profile.all.indices, id: \.self) { Text(Profile.all[$0].1).tag($0) } }.labelsHidden().fixedSize()
-                    }.frame(height: 54)
-                    line
-                    ForEach(Part.allCases, id: \.self) { p in row(p.title, "chevron.right") { s.go(.options(p)) }; line }
-                    row("Colors, fonts and size", "chevron.right") { s.go(.look) }
+            VStack(spacing: 0) {
+                // With a notch, it's offered there.
+                if !Edition.notch, newest.found != nil, !later {
+                    UpdatePage(u: newest) { withAnimation(.close) { later = true } }.frame(height: UpdatePage.height(newest) - 24).padding(16).frame(width: 388).modifier(Slab()).padding(.top, 44).padding(.bottom, -20).transition(.opacity.combined(with: .move(edge: .top)))
                 }
-                forecast
-                if !Edition.face {
-                    group { toggle("Claude and Codex", agents.ai ? "Off disconnects both" : "See what they're doing, and ask Claude things", Binding(get: { agents.ai }, set: { agents.setAI($0) })) { _ in }.disabled(agents.busy) }
-                }
-                if Edition.ai { claude }
+                if Edition.face { faceUnlock } else { head("FaceNotch", "Point at the notch to open it.", awake: true) }
                 group {
-                    HStack { Text("Sounds of the notch"); Spacer(); Picker("", selection: $tone) { ForEach(Chime.tones.indices, id: \.self) { Text(Chime.tones[$0]).tag($0) } }.labelsHidden().fixedSize().onChange(of: tone) { _, n in Prefs.tone = n; Chime.play(.good) } }.frame(height: 46)
-                    line
-                    toggle("Sound in screen recordings", "What the Mac plays, never the microphone", $tapeSound) { Prefs.tapeSound = $0 }
-                    line
-                    toggle("Remember what I copy", "The last 40, until the app quits", $copies) { Prefs.copies = $0; s.changed() }
-                    line
+                    if Edition.notch { row("Settings of the notch", "chevron.right") { s.settings() }; line }
                     toggle("Open when I sign in", nil, $login) { on in
                         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { login = SMAppService.mainApp.status == .enabled; s.say("macOS didn't allow it", true) }
                     }
-                    line
-                    toggle("Tell me about new versions", "Asks GitHub at the start, sends nothing about you", $updates) { Prefs.updates = $0 }
                     line
                     HStack {
                         Text("Version \(Updates.mine)"); Spacer()
@@ -424,44 +441,22 @@ struct MainPage: View, Rows {
                     if Edition.face || AskState.kept { Button(Edition.face ? "Delete my data" : "Delete my API key") { sure = true }.buttonStyle(Quiet()) }
                     Button("Quit") { NSApp.terminate(nil) }.buttonStyle(Quiet())
                 }.padding(.vertical, 16)
-            }.frame(width: 388).padding(.top, 206).frame(maxWidth: .infinity)
+            }.frame(maxWidth: .infinity)
         }
         .scrollIndicators(.never)
         .confirmationDialog(Edition.face ? "Delete your face and the stored password?" : "Delete your API key?", isPresented: $sure) { Button("Delete", role: .destructive) { s.deleteAll() } } message: { Text(!Edition.face ? "It's the only secret kept here. Your settings stay." : Edition.ai ? "The pictures of who tried to get in and your API key go too." : "The pictures of who tried to get in go too.") }
     }
 
-    @ViewBuilder private var forecast: some View {
-        group {
-            HStack(spacing: 8) {
-                TextField("", text: $town, prompt: Text(weather.spot?.name ?? "Your town, for the weather").foregroundColor(.white.opacity(weather.spot == nil ? 0.35 : 0.9))).textFieldStyle(.plain).onSubmit(setTown)
-                if weather.busy { ProgressView().controlSize(.small) }
-                else if !town.isEmpty { small("Set", setTown) }
-                else if weather.spot != nil { small("Remove") { weather.put(nil); s.say("Weather is off", false) } }
-                else { small("Find me") { weather.findMe(then: told) } }
-            }.frame(height: 46)
-            if weather.spot == nil { Text("Find me asks ipwho.is where your internet address is. The weather comes from open-meteo.com or met.no.").font(.system(size: 11.5)).foregroundStyle(Color.dim).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(.bottom, 12) } else {
-                line
-                HStack { Text("Degrees"); Spacer(); Picker("", selection: $weather.fahrenheit) { Text("Celsius").tag(false); Text("Fahrenheit").tag(true) }.labelsHidden().fixedSize() }.frame(height: 46)
-                line
-                toggle("Weather on the home page", nil, style(\.homeWeather))
-                line
-                toggle("Weather in the closed notch", "Only when nothing else goes on", style(\.closedWeather))
-            }
-        }
-    }
-    private func setTown() { weather.choose(town, then: told) }
-    private func told(_ wrong: String?) { if let wrong { s.say(wrong, true) } else { town = ""; s.say("Weather for \(weather.spot?.name ?? "")", false) } }
-
     @ViewBuilder private var faceUnlock: some View {
         head(missing == nil ? "Face unlock is on" : face ? "Almost there" : "Face unlock is off",
-             missing == nil ? visitors == 0 ? "Just look at the camera when your Mac is locked." : visitors == 1 ? "Someone else tried to get in." : "Someone else tried to get in \(visitors) times." : face ? missing! + "." : "The notch works without it.")
+             missing == nil ? visitors == 0 ? "Just look at the camera when your Mac is locked." : visitors == 1 ? "Someone else tried to get in." : "Someone else tried to get in \(visitors) times." : face ? missing! + "." : Edition.notch ? "The notch works without it." : "Switch it on below.", awake: face)
         Group {
-            if face, missing != nil { Button("Finish the setup") { s.next() }.buttonStyle(Big()) }
-            else if face { Button("Lock now and try it") { Unlocker.lockNow() }.buttonStyle(Big()) }
-        }.padding(.top, 20).arrives(1)
+            if face, missing != nil { Button("Finish the setup") { s.next() }.buttonStyle(Broad()) }
+            else if face { Button("Lock now and try it") { Unlocker.lockNow() }.buttonStyle(Broad()) }
+        }.padding(.top, 20).padding(.bottom, 4)
 
         group {
-            toggle("Unlock with my face", nil, $face) { Prefs.face = $0; s.paint(); if $0 { s.scene.jump() }; s.changed() }
+            toggle("Unlock with my face", nil, $face) { Prefs.face = $0; s.changed() }
             line
             toggle("Stricter photo check", "Harder to fool with a picture, but slower in poor light", $careful) { Prefs.careful = $0 }
         }
@@ -469,53 +464,11 @@ struct MainPage: View, Rows {
             group {
                 ForEach(s.faces) { f in FaceRow(s: s, f: f); line }
                 if s.faces.count < 5 { row("Add a face", "plus") { s.addFace() }; line }
-                if !s.faces.isEmpty { row("Try it here", "chevron.right") { s.test(home: true) }; line }
                 row("Change password", "chevron.right") { s.changePassword() }
                 line
                 row("Who tried to get in", "chevron.right", visitors) { s.go(.visitors) }
             }
         }
-    }
-
-    @ViewBuilder private var claude: some View {
-        group {
-            toggle("Claude Code", agents.claude ? "Switch this off before you ever delete the app" : "See what it's doing. This changes its settings", Binding(get: { agents.claude }, set: { agents.connect($0) })) { _ in }.disabled(agents.busy)
-            if agents.claude {
-                line
-                toggle("Answer its requests here", nil, $answers) { Prefs.claudeAnswers = $0 }
-                line
-                toggle("Claude's limits", "In its status line and in the notch", Binding(get: { agents.showsLimits }, set: { agents.setLimits($0) })) { _ in }.disabled(agents.busy)
-            }
-            line
-            toggle("Codex", "Only reads the log it keeps on this Mac", Binding(get: { agents.codex }, set: { agents.setCodex($0) })) { _ in }
-            line
-            toggle("Sound when one is done", nil, $doneSound) { Prefs.doneSound = $0 }
-        }
-        group {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) { Text("Ask Claude"); Text("Short questions, with Control Option A").font(.system(size: 11.5)).foregroundStyle(Color.dim) }
-                Spacer()
-                Picker("", selection: $model) { ForEach(Answers.models.indices, id: \.self) { Text(Answers.models[$0].1).tag($0) } }.labelsHidden().fixedSize().onChange(of: model) { _, n in Prefs.model = n }
-            }.frame(height: 54)
-            line
-            if ask.hasKey {
-                HStack { Text("API key"); Spacer(); Text("Saved, encrypted").font(.system(size: 12)).foregroundStyle(Color.dim); small("Remove") { ask.removeKey(); s.say("API key removed", false) } }.frame(height: 46)
-            } else {
-                HStack(spacing: 8) {
-                    SecureField("", text: $key, prompt: Text("Paste your API key").foregroundColor(.white.opacity(0.35))).textFieldStyle(.plain).onSubmit(saveKey)
-                    if key.isEmpty { small("Get one") { if let u = URL(string: "https://platform.claude.com/settings/keys") { NSWorkspace.shared.open(u) } } } else { small("Save", saveKey) }
-                }.frame(height: 46)
-                Text("Questions go to Anthropic and are paid from your API account, apart from a Claude plan.").font(.system(size: 11.5)).foregroundStyle(Color.dim).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(.bottom, 12)
-            }
-        }
-    }
-    private func saveKey() {
-        let k = key
-        if k.isEmpty { return }
-        do { try ask.save(k); key = ""; s.say("API key saved", false) } catch { s.say(error.localizedDescription, true) }
-    }
-    private func row(_ t: String, _ symbol: String, _ count: Int = 0, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { HStack { Text(t); Spacer(); if count > 0 { Text("\(count)").font(.system(size: 11.5, weight: .bold)).foregroundStyle(.black).padding(.horizontal, 7).frame(minWidth: 20).frame(height: 20).background(Capsule().fill(.white)) }; Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.dim) }.frame(height: 46).contentShape(Rectangle()) }.buttonStyle(Press())
     }
 }
 
@@ -539,6 +492,6 @@ struct Switch: ToggleStyle {
         Button { withAnimation(.small) { c.isOn.toggle() } } label: {
             Capsule().fill(c.isOn ? Color.white : .white.opacity(0.16)).frame(width: 42, height: 25)
                 .overlay(alignment: c.isOn ? .trailing : .leading) { Circle().fill(c.isOn ? .black : Color(white: 0.85)).padding(3) }
-        }.buttonStyle(.plain)
+        }.buttonStyle(Press())
     }
 }

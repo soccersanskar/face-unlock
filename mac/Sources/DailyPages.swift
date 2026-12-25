@@ -55,7 +55,7 @@ struct SearchPage: View {
                     switch f.kind {
                     case .app, .file: Image(nsImage: NSWorkspace.shared.icon(forFile: f.open)).resizable()
                     case .sum: Image(systemName: "equal").font(.system(size: 14, weight: .semibold))
-                    case .ask: Image(systemName: "sparkle").font(.system(size: 14, weight: .semibold))
+                    case .ask: Glyph(name: "sparkle", size: 14)
                     }
                 }.frame(width: 24, height: 24)
                 Text(f.name).font(Letters.face(13.5, .semibold)).truncationMode(.middle)
@@ -70,7 +70,7 @@ struct SearchPage: View {
 
 struct CalendarPage: View {
     @ObservedObject var agenda = Agenda.shared
-    var state: NotchState
+    @ObservedObject var state: NotchState
     @State private var month = 0
     @Environment(\.style) private var style
 
@@ -85,9 +85,10 @@ struct CalendarPage: View {
                     Text("Your meetings here").font(Letters.face(13, .semibold))
                     Text("With a button to join, and a word before they start.").font(Letters.face(11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 7) {
-                        Chip("Use this Mac's calendars", on: true) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
-                        Chip("Google") { state.openSettings() }
+                        Chip("This Mac\u{2019}s calendars", on: true) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
+                        if state.errand != .calendar { Chip("Connect Google") { state.fetch(.calendar) } }
                     }.padding(.top, 4)
+                    if state.errand == .calendar { google.padding(.top, 4) }
                     Spacer(minLength: 0)
                 } else if agenda.list.isEmpty {
                     Empty(symbol: "calendar", title: agenda.trouble ?? "Nothing coming up", detail: agenda.trouble == nil ? "The next seven days are free." : "It tries again in a few minutes.")
@@ -96,8 +97,25 @@ struct CalendarPage: View {
                         ScrollView { VStack(spacing: 6) { ForEach(agenda.list) { row($0, t.date) } } }.scrollIndicators(.never)
                     }
                 }
+                if agenda.connected { google }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+    }
+
+    /// Google Calendar is connected and removed here, where its meetings are.
+    private var google: some View {
+        HStack(spacing: 7) {
+            Text(agenda.hasAddress ? agenda.trouble ?? "Google Calendar" : state.errand == .calendar ? "Copy its secret address" : "Google Calendar").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1)
+            Spacer(minLength: 4)
+            if agenda.hasAddress { Chip("Disconnect") { agenda.removeAddress(); state.did("Calendar disconnected") } }
+            else if state.errand == .calendar {
+                Chip("Paste") {
+                    let t = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    if t.isEmpty { state.did("Copy it first", bad: true) } else { state.take(t) }
+                }
+                Chip("Open again") { state.fetch(.calendar) }
+            } else { Chip("Connect") { state.fetch(.calendar) } }
+        }.frame(height: 26)
     }
 
     private func row(_ m: Meeting, _ now: Date) -> some View {
@@ -127,7 +145,7 @@ struct CalendarPage: View {
             VStack(spacing: 1) { ForEach(0..<6, id: \.self) { week in HStack(spacing: 2) { ForEach(0..<7, id: \.self) { day in
                     let d = week * 7 + day - first + 1, here = month == 0 && d == c.component(.day, from: today)
                     Text(d > 0 && d <= count ? "\(d)" : "").font(Letters.face(11.5, here ? .bold : .medium)).monospacedDigit().foregroundStyle(here ? .black : .white.opacity(0.85)).frame(width: 24, height: 24).background(Circle().fill(here ? style.tint : .clear)).frame(width: 28)
-            } } } }
+            } } } }.id(month).transition(.blurReplace)
         }
     }
     private func arrow(_ s: String, _ by: Int) -> some View {

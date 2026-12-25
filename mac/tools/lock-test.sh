@@ -34,6 +34,12 @@ only="$PWD/build/only/FaceNotch.app/Contents/MacOS/FaceNotch"
 "$only" --test build/models || c=1
 cat build/only/FaceNotch.app/Contents/Resources/Credits.txt | head -5
 mkdir -p out/only; "$only" --shots out/only build/models/photo2.png --few & p=$!; ( sleep 60; kill $p 2>/dev/null ) & wait $p
+bare="$PWD/build/bare/FaceNotch.app/Contents/MacOS/FaceNotch"
+"$bare" --test build/models || c=1
+mkdir -p out/bare; "$bare" --shots out/bare build/models/photo2.png --few & p=$!; ( sleep 60; kill $p 2>/dev/null ) & wait $p
+face="$PWD/build/face/FaceNotch.app/Contents/MacOS/FaceNotch"
+"$face" --test build/models || c=1
+mkdir -p out/face; "$face" --shots out/face build/models/photo2.png --few & p=$!; ( sleep 60; kill $p 2>/dev/null ) & wait $p
 # Another copy explains what macOS is about to ask, and the edition with only the notch deletes it without asking.
 limit() { "$@" & p=$!; ( sleep 15; kill $p 2>/dev/null && screencapture -x out/waiting.png ) & wait $p; }
 kept() { security find-generic-password -s "Face Unlock" >/dev/null 2>&1; }

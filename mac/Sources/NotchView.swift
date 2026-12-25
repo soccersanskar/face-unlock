@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 extension Color {
     static let tile = Color.white.opacity(0.09), dim = Color.white.opacity(0.55)
+    static let sensor = Color(red: 1, green: 0.624, blue: 0.039)
     static let alarm = Color(red: 1, green: 0.27, blue: 0.23)
 }
 
@@ -54,11 +55,26 @@ struct NotchView: View {
     @ObservedObject var updates = Updates.shared
 
     var body: some View {
-        let z = state.size, card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, side = state.place.real ? 0 : state.style.spot, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
-        let shape = NotchShape(top: top, bottom: (state.isOpen ? 34 * state.style.scale : big ? 36 : card ? 24 : min(island ? 16 : 12, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
-        ZStack(alignment: .top) {
+        let right = state.flowsRight
+        // Each edge has a spring of its own. The one in front leaves first, and the other follows.
+        Edge(at: state.goal) { l in
+            Edge(at: state.goal) { r in notch(l, r) }.animation(right ? .front : .back, value: state.goal)
+        }.animation(right ? .back : .front, value: state.goal)
+    }
+    /// Between two edges that are on their way: 0 is the middle, -1 the left, 1 the right.
+    private struct Edge<C: View>: View, Animatable {
+        var at: CGFloat
+        @ViewBuilder var content: (CGFloat) -> C
+        var animatableData: CGFloat { get { at } set { at = newValue } }
+        var body: some View { content(at) }
+    }
+
+    private func notch(_ l: CGFloat, _ r: CGFloat) -> some View {
+        let reach = state.reach, apart = abs(r - l) * reach, z = state.size, card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
+        let shape = NotchShape(top: top, bottom: (state.isOpen ? 34 * state.scale : big ? 36 : card ? 24 : min(island ? 16 : 12, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
+        return ZStack(alignment: .top) {
             shape.fill(ground(z))
-                .shadow(color: .black.opacity(big ? 0.45 : 0), radius: big ? 16 : 0, y: big ? 7 : 0)
+                .shadow(color: .black.opacity(big ? 0.45 : 0), radius: big ? 16 : 0, y: big ? 7 : 0).padding(.horizontal, -apart / 2)
             content.frame(width: z.width, height: z.height, alignment: .top)
                 .clipShape(shape.inset(by: top))
             if let l = state.line { Line(line: l).padding(.horizontal, 18).frame(width: z.width, height: z.height - 2.5, alignment: .bottom).transition(.opacity) }
@@ -66,15 +82,15 @@ struct NotchView: View {
         .frame(width: z.width + 2 * top, height: z.height)
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 4) { ForEach(state.bubbles.right, id: \.self) { bubble($0, .leading) } }
-                .fixedSize().alignmentGuide(.trailing) { $0[.leading] }.offset(x: 4 - top, y: island ? 0 : 3)
+                .fixedSize().alignmentGuide(.trailing) { $0[.leading] }.offset(x: 4 - top + apart / 2, y: island ? 0 : 3)
         }
         .overlay(alignment: .topLeading) {
             HStack(spacing: 4) { ForEach(state.bubbles.left, id: \.self) { bubble($0, .trailing) } }
-                .fixedSize().alignmentGuide(.leading) { $0[.trailing] }.offset(x: top - 4, y: island ? 0 : 3)
+                .fixedSize().alignmentGuide(.leading) { $0[.trailing] }.offset(x: top - 4 - apart / 2, y: island ? 0 : 3)
         }
         .opacity(z.height < 1 ? 0 : 1)
-        .padding(.top, island ? 5 : 0).padding(.horizontal, side == 0 ? 0 : 14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side == 1 ? .topLeading : side == 2 ? .topTrailing : .top)
+        .padding(.top, island ? 5 : 0).offset(x: (l + r) / 2 * reach)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.open, value: state.sign).animation(.open, value: state.second).animation(.open, value: state.light)
         .animation(.open, value: state.search.found.count).animation(.open, value: state.reminders.list.count)
         .animation(.open, value: state.page)
@@ -92,7 +108,7 @@ struct NotchView: View {
         let state: NotchState
         private func files() -> [URL] { NSPasteboard(name: .drag).readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? [] }
         private func at(_ i: DropInfo) -> Int {
-            let w = state.openWidth * state.style.scale, left = (NotchPanel.area.width - w) / 2 + 24 * state.style.scale, part = (i.location.x - left) / (w - 48 * state.style.scale)
+            let k = state.scale, w = state.openWidth * k, left = (NotchPanel.area.width - w) / 2 + state.lean + 24 * k, part = (i.location.x - left) / (w - 48 * k)
             return max(0, min(state.choices.count - 1, Int(part * CGFloat(state.choices.count))))
         }
         func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.fileURL]) }
@@ -133,16 +149,18 @@ struct NotchView: View {
     private var appear: AnyTransition { AnyTransition(.blurReplace).combined(with: .scale(scale: 0.94, anchor: .top)) }
 
     @ViewBuilder private var content: some View {
+        let real = state.place.real
         if state.showsFace {
             HStack(spacing: 10) {
                 FaceMark(look: state.look, size: 32)
                 if case .no(let s) = state.look { Text(s).font(Letters.face(12, .medium)).foregroundStyle(Color.dim).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.16))) }
                 if case .paused(let s) = state.look { Text(s).font(Letters.face(12, .medium)).foregroundStyle(Color.dim).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.16))) }
             }
-            .padding(.top, state.place.height + 3).transition(appear)
+            // In the middle of all the black that can be seen: below a camera, or of the whole notch without one.
+            .frame(width: state.size.width, height: state.size.height - (real ? state.place.height : 0)).padding(.top, real ? state.place.height : 0).transition(appear)
         } else if state.locked { EmptyView() }
         else if state.isOpen { OpenView(page: state.page, state: state, music: music, battery: battery, timer: timer, recorder: recorder)
-                .frame(width: state.openWidth, height: state.size.height / state.style.scale).scaleEffect(state.style.scale, anchor: .top).transition(appear) }
+                .frame(width: state.openWidth, height: state.size.height / state.scale).scaleEffect(state.scale, anchor: .top).transition(appear) }
         else { ClosedView(state: state, music: music, battery: battery, timer: timer, recorder: recorder).transition(.blurReplace) }
     }
 }
@@ -174,6 +192,7 @@ struct ClosedView: View {
             if let p = state.pop { pop(p) }
             else if state.size.height > 12, !real || state.wing > 0 {
                 let left = HStack(spacing: 7) {
+                    if !song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted == true) }
                     if let s = state.sign { mark(s).transition(.blurReplace) }
                     if song { if state.style.songTitle, state.closedStyle == 0, let m = music.track { Glide(text: m.title, size: 12.5) } } else { slot(state.style.left, t.date) }
                 }
@@ -183,15 +202,15 @@ struct ClosedView: View {
                         if real { middle(t.date) }
                         slot(state.style.right, t.date)
                     }
-                    InUse(watch: state.watch, on: state.style.sensors)
+                    if song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted == true) }
                 }
                 if real {
                     if song {
                         // The cover and the bars sit at the outer ends, like in the Dynamic Island.
-                        HStack(spacing: 0) { left.padding(.leading, 12).frame(width: state.wing, alignment: .leading); gap; right.padding(.trailing, 12).frame(width: state.wing, alignment: .trailing) }
+                        around(left.padding(.leading, 12).frame(width: state.wing, alignment: .leading), right.padding(.trailing, 12).frame(width: state.wing, alignment: .trailing))
                     } else {
                         // Each side sits in the middle of its wing, so the space left and right of it is the same.
-                        HStack(spacing: 0) { left.padding(.horizontal, 6).frame(width: state.wing); gap; right.padding(.horizontal, 6).frame(width: state.wing) }.minimumScaleFactor(0.7)
+                        around(left.padding(.horizontal, 6).frame(width: state.wing), right.padding(.horizontal, 6).frame(width: state.wing)).minimumScaleFactor(0.7)
                     }
                 } else {
                     // The same gap on both sides of the time, however long the date is.
@@ -220,7 +239,7 @@ struct ClosedView: View {
             case 2: Text(Words.date(now, state.style.dateAs)).font(Letters.face(12.5, .semibold, state.style.dateLetters)).letters(state.style.dateLetters).foregroundStyle(.white.opacity(0.75))
             case 3: if let p = battery.power { BatteryMark(power: p) }
             case 4: if let w = weather.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5); Text(weather.degrees(w.degrees)) } }
-            case 5: if let l = state.limit { HStack(spacing: 4) { Image(systemName: "sparkle").font(.system(size: 10.5, weight: .semibold)); Text("\(l)%").monospacedDigit() }.foregroundStyle(l >= 90 ? .orange : .white.opacity(0.75)) }
+            case 5: if let l = state.limit { HStack(spacing: 4) { Glyph(name: "sparkle", size: 10.5); Text("\(l)%").monospacedDigit() }.foregroundStyle(l >= 90 ? .orange : .white.opacity(0.75)) }
             case 7: if let m = state.next { HStack(spacing: 4) { Image(systemName: "calendar").font(.system(size: 10.5, weight: .semibold)); Text(m.when(now)) }.foregroundStyle(m.start.timeIntervalSince(now) < 600 ? .white : .white.opacity(0.75)) }
             default: EmptyView()
             }
@@ -236,25 +255,18 @@ struct ClosedView: View {
     private var beside: Beside { Beside(width: state.place.real ? state.wing : nil) }
     @ViewBuilder private func pop(_ p: Pop) -> some View {
         if p.kind == .card { card(p) } else {
-            HStack(spacing: 0) {
-                switch p.kind {
-                case .plain, .card:
-                    HStack(spacing: 6) { Image(systemName: p.symbol).foregroundStyle(p.tint); Text(p.left).truncationMode(.tail) }.padding(.horizontal, 8).modifier(beside)
-                    gap
-                    Text(p.right).monospacedDigit().foregroundStyle(p.tint).modifier(beside)
-                case .level(let v):
-                    HStack(spacing: 6) { Image(systemName: p.symbol).contentTransition(.symbolEffect(.replace)); Text(p.left) }.modifier(beside)
-                    gap
-                    ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.2)); Capsule().fill(state.style.tint).frame(width: 62 * max(0, min(1, v))) }.frame(width: 62, height: 5).modifier(beside)
-                case .done, .wrong:
-                    SignMark(bad: p.kind == .wrong, swatch: p.swatch).modifier(beside)
-                    gap
-                    Text(p.right).modifier(beside)
-                case .song:
-                    HStack(spacing: 7) { Cover(image: music.cover, size: 20, corner: 5); Glide(text: p.left, size: 12.5) }.padding(.leading, 12).padding(.trailing, 8).modifier(beside)
-                    gap
-                    Text(p.right).foregroundStyle(.white.opacity(0.7)).truncationMode(.tail).padding(.leading, 8).padding(.trailing, 12).modifier(beside)
-                }
+            switch p.kind {
+            case .plain, .card:
+                around(HStack(spacing: 6) { Glyph(name: p.symbol, size: 12.5).foregroundStyle(p.tint); Fit(text: p.left) }.padding(.horizontal, 8).modifier(beside),
+                       Fit(text: p.right).monospacedDigit().foregroundStyle(p.tint).padding(.horizontal, 8).modifier(beside))
+            case .level(let v):
+                around(HStack(spacing: 6) { Image(systemName: p.symbol).contentTransition(.symbolEffect(.replace)); Text(p.left) }.modifier(beside),
+                       ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.2)); Capsule().fill(state.style.tint).frame(width: 62 * max(0, min(1, v))) }.frame(width: 62, height: 5).modifier(beside))
+            case .done, .wrong:
+                around(SignMark(bad: p.kind == .wrong, swatch: p.swatch).modifier(beside), Fit(text: p.right).padding(.horizontal, 10).modifier(beside))
+            case .song:
+                around(HStack(spacing: 7) { Cover(image: music.cover, size: 20, corner: 5); Glide(text: p.left, size: 12.5) }.padding(.leading, 12).padding(.trailing, 8).modifier(beside),
+                       Text(p.right).foregroundStyle(.white.opacity(0.7)).truncationMode(.tail).padding(.leading, 8).padding(.trailing, 12).modifier(beside))
             }
         }
     }
@@ -263,16 +275,20 @@ struct ClosedView: View {
         HStack(spacing: 12) {
             Group {
                 if let i = p.picture { Image(nsImage: i).resizable().frame(width: 34, height: 34) }
-                else { Image(systemName: p.symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(p.tint).frame(width: 34, height: 34).background(Circle().fill(.white.opacity(0.13))) }
+                else { Glyph(name: p.symbol, size: 15).foregroundStyle(p.tint).frame(width: 34, height: 34).background(Circle().fill(.white.opacity(0.13))) }
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(p.left).font(Letters.face(13.5, .semibold)).lineLimit(1)
-                if !p.right.isEmpty { Text(p.right).font(Letters.face(12)).foregroundStyle(Color.dim).lineLimit(1) }
+                Glide(text: p.left, size: 13.5)
+                if !p.right.isEmpty { Glide(text: p.right, size: 12, weight: .regular).foregroundStyle(Color.dim) }
             }
             Spacer(minLength: 0)
         }.padding(.horizontal, 20).frame(height: 54).padding(.top, state.place.real ? state.place.height - 4 : 6)
     }
     private var gap: some View { Color.clear.frame(width: state.place.real ? state.place.width : 12, height: 1) }
+    /// Both sides of what's shown, with the camera between them, or at the end when the notch grows to one side.
+    private func around<L: View, R: View>(_ l: L, _ r: R) -> some View {
+        HStack(spacing: 0) { if state.from == 2 { gap }; l; if state.from == 0 { gap }; r; if state.from == 1 { gap } }
+    }
 }
 
 /// What goes on, as one small picture.
@@ -300,12 +316,12 @@ struct SignOf: View {
     }
 }
 
-/// A small red dot while some app uses the microphone or the camera.
+/// A small orange dot while some app uses the microphone or the camera. It's pale while the microphone is muted.
 struct InUse: View {
     @ObservedObject var watch: Watch
-    var on: Bool
+    var on: Bool, muted = false
     var body: some View {
-        if on, watch.mic || watch.camera { Circle().fill(Color.alarm).frame(width: 6, height: 6).transition(.scale.combined(with: .opacity)).help(watch.camera ? "The camera is in use" : "The microphone is in use") }
+        if on, watch.mic || watch.camera { Circle().fill(muted && !watch.camera ? .white.opacity(0.5) : Color.sensor).frame(width: 6, height: 6).transition(.scale.combined(with: .opacity)).help(watch.camera ? "The camera is in use" : "The microphone is in use") }
     }
 }
 
@@ -360,10 +376,48 @@ struct BatteryMark: View {
 
 // MARK: Open
 
+/// Every button: a little bigger and brighter when it's pointed at, and pushed in while it's pressed.
 struct Press: ButtonStyle {
-    func makeBody(configuration c: Configuration) -> some View {
-        c.label.contentShape(Rectangle()).scaleEffect(c.isPressed ? 0.92 : 1).opacity(c.isPressed ? 0.7 : 1).animation(.small, value: c.isPressed)
+    /// How much it grows. Wide ones grow less, or they'd touch what's beside them.
+    var grow = 1.03
+    func makeBody(configuration c: Configuration) -> some View { Pushed(label: c.label, down: c.isPressed, grow: grow) }
+}
+struct Pushed<L: View>: View {
+    var label: L, down: Bool, grow = 1.03
+    @State private var over = false
+    @State private var count = 0
+    @Environment(\.isEnabled) private var on
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        label.environment(\.presses, count).contentShape(Rectangle())
+            .scaleEffect(still && !Glide.always ? 1 : down ? min(0.93, grow - 0.06) : over && on ? grow : 1)
+            .brightness(over && on && !down ? 0.07 : 0).opacity(down ? 0.75 : 1)
+            .animation(.small, value: down).animation(.easeOut(duration: 0.15), value: over)
+            .onHover { over = $0 }
+            .onChange(of: down) { _, d in if d { count += 1 } }
     }
+}
+/// How often the button around it was pressed.
+private struct Presses: EnvironmentKey { static let defaultValue = 0 }
+extension EnvironmentValues { var presses: Int { get { self[Presses.self] } set { self[Presses.self] = newValue } } }
+/// A symbol that hops once when the button around it is pressed, and turns into another one instead of jumping.
+struct Hop: View {
+    var name: String
+    @Environment(\.presses) private var presses
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View { Image(systemName: name).contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: still ? 0 : presses).animation(.small, value: name) }
+}
+/// Named after what a press does: a sun while the Mac is dark, a moon while it's light.
+struct Daylight: View {
+    var dark: Bool
+    var body: some View {
+        HStack(spacing: 9) {
+            ZStack { sign("sun.max", dark, -90); sign("moon", !dark, 90) }.frame(width: 20)
+            ZStack(alignment: .leading) { word("Light mode", dark); word("Dark mode", !dark) }
+        }.animation(.open, value: dark)
+    }
+    private func sign(_ s: String, _ here: Bool, _ turn: Double) -> some View { Image(systemName: s).font(.system(size: 14, weight: .medium)).rotationEffect(.degrees(here ? 0 : turn)).scaleEffect(here ? 1 : 0.4).opacity(here ? 1 : 0) }
+    private func word(_ s: String, _ here: Bool) -> some View { Text(s).font(Letters.face(12.5, .semibold)).lineLimit(1).blur(radius: here ? 0 : 4).opacity(here ? 1 : 0).accessibilityHidden(!here) }
 }
 
 struct OpenView: View {
@@ -383,7 +437,7 @@ struct OpenView: View {
         let on = page.tab == p, open = over == p || state.named == p
         return Button { state.go(p) } label: {
             HStack(spacing: 0) {
-                Image(systemName: p.symbol).font(.system(size: 12.5, weight: .medium)).frame(width: 29, height: 24)
+                Glyph(name: p.symbol, size: 12.5, weight: .medium).frame(width: 29, height: 24)
                 if open { Text(p.name).font(Letters.face(11.5, .semibold)).lineLimit(1).fixedSize().padding(.leading, -2).padding(.trailing, 10).transition(.opacity.combined(with: .move(edge: .leading))) }
             }
             .foregroundStyle(on || open ? .white : Color.dim).clipShape(Capsule())
@@ -394,20 +448,26 @@ struct OpenView: View {
         .fontDesign(nil).fontWidth(nil)
     }
 
+    private var camera: some View { Color.clear.frame(width: state.inner.width, height: 1) }
     var body: some View {
-        let real = state.place.real, tabs = state.tabs, first = real ? min(NotchState.beside, tabs.count) : tabs.count, rest = tabs.dropFirst(first)
+        let real = state.place.real, from = state.from, split = real && from == 0, tabs = state.tabs, first = split ? min(NotchState.beside, tabs.count) : tabs.count, rest = tabs.dropFirst(first)
+        // How wide the row beside the camera is, and how many tabs share it with the gear.
+        let room = split ? state.side : 2 * state.side, sharing = CGFloat((split ? rest.count : tabs.count) + 1)
         let named = over ?? state.named, recorded = Letters.wide("88:88", 11.5, .semibold) + 5, news = Letters.wide("Update", 11.5, .semibold) + 4
         // What has to be read takes the place of the tabs for a moment, if there's no room next to them.
         let words = state.mark.flatMap { $0.bad || $0.says ? $0.words : nil }.map { Letters.wide($0, 12, .semibold) }
-        let covers = real && (words ?? 0) > state.side - 29 * CGFloat(rest.count + 1)
-        // What's left beside the tabs and the gear. The least important makes room first: the words, then the battery.
-        let free = real ? state.side - 29 * CGFloat(rest.count + 1) - (named.map { rest.contains($0) ? NotchState.wide($0) : 0 } ?? 0) : named == nil ? 1000 : 60
         let offers = updates.found != nil && state.mark == nil && !state.taping && page != .update
+        let covers = (words ?? 0) > room - 29 * sharing
+        // Even without the tabs a long one may not fit. It glides past then, and never leaves the notch.
+        let left = CGFloat(split ? covers ? 0 : rest.count : covers ? min(NotchState.beside, tabs.count) : tabs.count), spare = max(40, room - 29 * (left + 1) - 8 - (state.taping ? 31 + recorded : 0) - (offers ? 31 : 0))
+        // What's left beside the tabs and the gear. The least important makes room first: the words, then the battery.
+        let free = real ? room - 29 * sharing - (named.map { !split || rest.contains($0) ? NotchState.wide($0) : 0 } ?? 0) : named == nil ? 1000 : 60
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 // Both sides have a fixed width, so whatever is on them, neither can push the other behind the camera.
-                HStack(spacing: 0) { ForEach(tabs.prefix(first)) { tab($0) }; Spacer(minLength: 0) }.frame(width: real ? state.side : nil)
-                if state.place.real { Color.clear.frame(width: state.inner.width, height: 1) }
+                if from == 2 { camera }
+                HStack(spacing: 0) { ForEach(tabs.prefix(covers && !split ? NotchState.beside : first)) { tab($0) }; Spacer(minLength: 0) }.frame(width: split ? state.side : nil)
+                if split { camera }
                 HStack(spacing: 0) {
                 if !covers { ForEach(rest) { tab($0) } }
                 Spacer(minLength: 0)
@@ -429,19 +489,20 @@ struct OpenView: View {
                     }.buttonStyle(Press()).help("Version \(updates.found?.version ?? "") is here")
                 }
                 // What went wrong needs words, a tick doesn't.
-                if let m = state.mark, m.bad || m.says { Text(m.words).font(Letters.face(12, .semibold)).lineLimit(1).transition(.opacity) }
+                if let m = state.mark, m.bad || m.says { Glide(text: m.words, size: 12).frame(width: min(spare, Glide.width(m.words, 12, .semibold) + 1)).transition(.opacity) }
                 else if let p = battery.power, !state.taping, free >= (offers ? 31 + (page == .home && free >= 31 + news ? news : 0) : 0) + 28 { BatteryMark(power: p) }
                 if let m = state.mark { SignMark(bad: m.bad, swatch: m.swatch).id(m.id).frame(width: 29, height: 24).transition(.opacity) }
-                else { Button { state.openSettings() } label: { Image(systemName: "gearshape").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color.dim).frame(width: 29, height: 24) }
+                else { Button { if page == .settings { state.go(.home) } else { state.settings(state.part) } } label: { Image(systemName: "gearshape").font(.system(size: 12.5, weight: .medium)).foregroundStyle(page == .settings ? .white : Color.dim).frame(width: 29, height: 24).background { if page == .settings { Capsule().fill(.white.opacity(0.16)).matchedGeometryEffect(id: "tab", in: space) } } }
                     .buttonStyle(Press()).help("Settings") }
-                }.frame(width: real ? state.side : nil)
+                }.frame(width: split ? state.side : nil)
+                if from == 1 { camera }
             }
             .padding(.horizontal, 16).frame(height: max(30, state.inner.height)).padding(.top, 2)
             Group {
                 switch page {
                 case .home: HomePage(state: state, music: music, battery: battery, timer: timer)
                 case .controls: ControlsPage(state: state, c: state.controls, modes: state.modes, recorder: recorder, monitor: state.monitor)
-                case .weather: WeatherPage(openSettings: state.openSettings)
+                case .weather: WeatherPage { state.settings(.pages) }
                 case .mixer: MixerPage(mixer: state.mixer) { state.page = .controls }
                 case .profiles: ProfilesPage(modes: state.modes) { state.page = .controls }
                 case .copies: CopiesPage(state: state, copies: state.copies)
@@ -455,6 +516,7 @@ struct OpenView: View {
                 case .claude: AgentsPage(state: state, agents: state.agents, ask: state.ask).fontDesign(nil).fontWidth(nil)
                 case .ask: AskPage(state: state, ask: state.ask).fontDesign(nil).fontWidth(nil)
                 case .update: UpdatePage(u: updates, later: state.later)
+                case .settings: SettingsPage(state: state).fontDesign(nil).fontWidth(nil)
                 }
             }
             .transition(.blurReplace)
@@ -480,7 +542,7 @@ struct TwoLines: View {
     var symbol: String, title: String, detail: String
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(width: 20)
+            Glyph(name: symbol, size: 15, weight: .medium).frame(width: 20)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(Letters.face(12.5, .semibold))
                 Text(detail).font(Letters.face(11)).opacity(0.55)
@@ -598,7 +660,7 @@ struct Slide: View {
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { e in let n = max(0, min(1, e.location.x / g.size.width)); held = n; if live { change(n) } }
                 .onEnded { e in let n = max(0, min(1, e.location.x / g.size.width)); change(n); held = nil })
-            .animation(.small, value: held == nil)
+            .animation(.small, value: held == nil).animation(live && held == nil ? .small : nil, value: value)
         }.frame(height: 14)
     }
 }
@@ -631,7 +693,7 @@ struct ControlsPage: View {
                     tile(Profile.all[modes.active].0, modes.name, false, "Profiles") { state.page = .profiles }
                 }
                 HStack(spacing: 8) {
-                    tile("moon", "Dark mode", c.dark) { c.toggleDark(); state.did(c.dark ? "Dark mode is on" : "Dark mode is off") }
+                    Button { c.toggleDark(); state.did(c.dark ? "Dark mode is on" : "Light mode is on") } label: { Tile { Daylight(dark: c.dark) }.frame(height: 42) }.buttonStyle(Press()).help("Switch the Mac between dark and light")
                     tile("cup.and.saucer", "Stay awake", c.awake) { let was = c.awake; c.toggleAwake(); state.did(c.awake ? "Staying awake" : "May sleep again", bad: was == c.awake) }
                     if c.micMuted != nil { tile(c.micMuted == true ? "mic.slash" : "mic", c.micMuted == true ? "Mic is off" : "Mute mic", c.micMuted == true) { c.toggleMic(); state.did(c.micMuted == true ? "Mic is off" : "Mic is on") } }
                     else { tile("gearshape", "Settings") { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app")) } }
@@ -643,18 +705,18 @@ struct ControlsPage: View {
                 }
                 HealthRow(monitor: monitor)
                 ForEach(monitor.gadgets.prefix(3)) { GadgetRow(monitor: monitor, g: $0).transition(.opacity) }
-            }.padding(.top, 3)
+            }.padding(.top, 3).animation(.open, value: monitor.gadgets.map(\.id))
         }
     }
     private func row(_ s: String, _ v: Double, tap: @escaping () -> Void = {}, change: @escaping (Double) -> Void) -> some View {
         HStack(spacing: 12) {
-            Button(action: tap) { Image(systemName: s).font(.system(size: 14, weight: .medium)).frame(width: 22, height: 22) }.buttonStyle(Press())
+            Button(action: tap) { Hop(name: s).font(.system(size: 14, weight: .medium)).frame(width: 22, height: 22) }.buttonStyle(Press())
             Slide(value: v, change: change)
             Text("\(Int((v * 100).rounded()))").font(Letters.face(12.5, .semibold)).monospacedDigit().frame(width: 28, alignment: .trailing)
         }
     }
     private func tile(_ s: String, _ t: String, _ on: Bool = false, _ help: String = "", go: @escaping () -> Void) -> some View {
-        Button(action: go) { Tile(on: on) { HStack(spacing: 9) { Image(systemName: s).font(.system(size: 14, weight: .medium)).frame(width: 20); Text(t).font(Letters.face(12.5, .semibold)).lineLimit(1) } }.frame(height: 42) }.buttonStyle(Press()).help(help)
+        Button(action: go) { Tile(on: on) { HStack(spacing: 9) { Hop(name: s).font(.system(size: 14, weight: .medium)).frame(width: 20); Text(t).font(Letters.face(12.5, .semibold)).lineLimit(1).contentTransition(.interpolate) } }.frame(height: 42) }.buttonStyle(Press()).help(help).animation(.small, value: on).animation(.small, value: t)
     }
 }
 
@@ -682,7 +744,7 @@ struct MixerPage: View {
             } else if mixer.apps.isEmpty {
                 Empty(symbol: "speaker.wave.2", title: "Nothing is playing", detail: "Apps show up here as soon as they make a sound.")
             } else {
-                ScrollView { VStack(spacing: 5) { ForEach(mixer.apps) { row($0) } } }.scrollIndicators(.never)
+                ScrollView { VStack(spacing: 5) { ForEach(mixer.apps) { row($0).transition(.opacity) } }.animation(.open, value: mixer.apps.map(\.id)) }.scrollIndicators(.never)
                 if Permission.sound == .unknown { Text("macOS asks once to record sound. That's how one app can be turned down. Nothing is kept.").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1).minimumScaleFactor(0.85) }
             }
         }
@@ -738,7 +800,7 @@ struct Empty: View {
     var symbol: String, title: String, detail: String
     var body: some View {
         VStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: 22, weight: .regular)).foregroundStyle(Color.dim).padding(.bottom, 3)
+            Glyph(name: symbol, size: 22, weight: .regular).foregroundStyle(Color.dim).padding(.bottom, 3)
             Text(title).font(Letters.face(13, .semibold))
             Text(detail).font(Letters.face(11.5)).foregroundStyle(Color.dim)
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -760,7 +822,7 @@ struct CopiesPage: View {
                     Button("Clear") { withAnimation(.small) { copies.clear() } }.buttonStyle(Press()).font(Letters.face(11.5, .semibold)).foregroundStyle(Color.dim)
                 }
                 ScrollView(.horizontal) {
-                    HStack(spacing: 9) { ForEach(copies.list) { card($0) } }
+                    HStack(spacing: 9) { ForEach(copies.list) { card($0).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.open, value: copies.list.map(\.id))
                 }.scrollIndicators(.never)
             }
         }
@@ -806,7 +868,7 @@ struct ShelfPage: View {
             if shelf.files.isEmpty { Empty(symbol: "tray.and.arrow.down", title: dropping ? "Let go to keep it here" : "Drop files here", detail: "Drag them out again wherever you need them.") }
             else {
                 HStack(spacing: 12) {
-                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(shelf.files, id: \.self) { file($0) } }.padding(.horizontal, 10) }.scrollIndicators(.never)
+                    ScrollView(.horizontal) { HStack(spacing: 8) { ForEach(shelf.files, id: \.self) { file($0).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.open, value: shelf.files).padding(.horizontal, 10) }.scrollIndicators(.never)
                     VStack(spacing: 8) {
                         small("AirDrop", "dot.radiowaves.left.and.right") { shelf.share() }
                         small("Clear", "xmark") { withAnimation(.small) { shelf.clear() } }
@@ -832,4 +894,30 @@ struct ShelfPage: View {
         .onTapGesture(count: 2) { NSWorkspace.shared.open(u) }
         .onDrag { NSItemProvider(contentsOf: u) ?? NSItemProvider() }
     }
+}
+
+/// Claude's burst of rays, drawn by us. Windows has the same.
+struct Rays: Shape {
+    private static let lines: [(CGFloat, CGFloat, CGFloat, CGFloat)] = [
+        (13.2, 12.1, 21.4, 12.7), (13.0, 12.7, 19.2, 16.7), (12.6, 13.1, 16.3, 20.1), (11.9, 13.2, 11.1, 20.4), (11.3, 13.0, 6.7, 19.9), (10.9, 12.6, 4.3, 16.1),
+        (10.8, 12.0, 2.7, 11.8), (11.0, 11.4, 4.5, 7.3), (11.5, 10.9, 7.9, 4.0), (12.0, 10.8, 12.2, 2.5), (12.7, 11.0, 16.6, 4.9), (13.1, 11.5, 20.2, 8.0)]
+    func path(in r: CGRect) -> Path {
+        let k = min(r.width, r.height) / 24
+        var p = Path()
+        for l in Self.lines { p.move(to: CGPoint(x: r.midX + (l.0 - 12) * k, y: r.midY + (l.1 - 12) * k)); p.addLine(to: CGPoint(x: r.midX + (l.2 - 12) * k, y: r.midY + (l.3 - 12) * k)) }
+        return p
+    }
+}
+/// A symbol of macOS, or Claude's own.
+struct Glyph: View {
+    var name: String, size: CGFloat, weight = Font.Weight.semibold
+    var body: some View {
+        if name == "sparkle" { let s = size * 1.25; Rays().stroke(style: StrokeStyle(lineWidth: s * 0.085, lineCap: .round)).frame(width: s, height: s) }
+        else { Image(systemName: name).font(.system(size: size, weight: weight)) }
+    }
+}
+/// Words as wide as they are, or as wide as there's room. Then they glide past.
+struct Fit: View {
+    var text: String, size: CGFloat = 12.5
+    var body: some View { Glide(text: text, size: size).frame(maxWidth: Glide.width(text, size, .semibold) + 1) }
 }

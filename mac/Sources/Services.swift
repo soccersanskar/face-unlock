@@ -275,7 +275,7 @@ final class Copies: ObservableObject {
             if s.utf8.count > 200_000 { return nil }
             let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
             // An API key isn't something to show around.
-            if t.hasPrefix("sk-ant-") { return nil }
+            if t.hasPrefix("sk-ant-") || t.contains("calendar.google.com/calendar/ical/") && t.contains("/private-") { return nil }
             if !t.contains(where: \.isWhitespace), let u = URL(string: t), ["http", "https"].contains(u.scheme?.lowercased() ?? "") { return .link(t) }
             return .text(s)
         }
@@ -369,6 +369,12 @@ final class Controls: ObservableObject {
     @Published var awake = false
     @Published private(set) var wifi: Bool?
     private var assertion: IOPMAssertionID = 0
+
+    /// The Mac also changes between dark and light on its own, or in its settings.
+    init() {
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil, queue: .main) { [weak self] _ in self?.look() }
+    }
+    func look() { let d = Private.dark; if d != dark { dark = d } }
 
     func refresh() {
         volume = Self.get(output, Self.main, kAudioDevicePropertyScopeOutput) ?? 0
