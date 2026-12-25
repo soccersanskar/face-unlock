@@ -56,6 +56,9 @@ const wall = id => `<svg class="n-wall" viewBox="0 0 1200 600" preserveAspectRat
 <rect width="1200" height="600" filter="url(#${id}g)" opacity=".1"/>
 </svg>`;
 
+/* the app's own landscape: night while locked, dawn when it opens */
+const scene = n => `<picture><source media="(max-width:679px)" srcset="images/scene/${n}-small.webp"><img class="n-wall" src="images/scene/${n}.webp" alt=""></picture>`;
+
 /* ---------- work only while on screen ---------- */
 const onScreen = (el, fn) => {
   let seen = false;
@@ -136,8 +139,8 @@ function buildDemo(host) {
   const padlock = '<svg class="n-pad" viewBox="0 0 20 20"><path d="M6.3 9V6.6a3.7 3.7 0 0 1 7.4 0V9" fill="none" stroke="currentColor" stroke-width="1.9"/><rect x="4" y="8.7" width="12" height="8.8" rx="2.3" fill="currentColor"/></svg>';
   const pieces = '<i class="n-disc"></i><i class="n-disc"></i><i class="n-slab"></i><i class="n-slab"></i>';
 
-  host.innerHTML = `<div class="n-root n-demo"><div class="n-stage">${wall('nw')}<div class="n-night"></div><div class="n-flash"></div>
-    <div class="n-lock" aria-hidden="true">${wall('nk')}<div class="n-dusk"></div><div class="n-when"><span></span><b></b></div></div>
+  host.innerHTML = `<div class="n-root n-demo"><div class="n-stage">${scene('dawn')}<div class="n-night"></div><div class="n-flash"></div>
+    <div class="n-lock" aria-hidden="true">${scene('night')}<div class="n-dusk"></div><div class="n-when"><span></span><b></b></div></div>
     <div class="n-notch"><div class="n-shape" aria-hidden="true"><i class="n-shadow"></i><div class="n-rim">${pieces}</div><div>${pieces}<i class="n-ear"></i><i class="n-ear"></i></div></div><div class="n-body">
       <button type="button" class="n-closed" aria-label="Open the notch"><span class="n-c n-c-idle"><span class="n-c-left"></span><b>8:41</b>${battery}</span><span class="n-c n-c-song"><span class="n-c-title"><i class="n-cover" data-song="0"><i></i><i></i><i></i></i><span></span></span>${bars}<span class="n-hair"><i></i></span></span></button>
       <div class="n-open"><div class="n-head"><div class="n-tabs" role="tablist" aria-label="Pages of the notch"><span class="n-pillbg"></span>${TABS.map(([k, t], i) => `<button type="button" role="tab" id="n-tab-${k}" aria-controls="n-panel-${k}" aria-label="${t}" title="${t}" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${ico(k)}</button>`).join('')}</div>
