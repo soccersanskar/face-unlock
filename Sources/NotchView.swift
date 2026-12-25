@@ -521,6 +521,7 @@ struct OpenView: View {
                 case .controls: ControlsPage(state: state, c: state.controls, recorder: recorder, monitor: state.monitor)
                 case .weather: WeatherPage { state.settings(.pages) }
                 case .mixer: MixerPage(mixer: state.mixer) { state.page = .controls }
+                case .discord: DiscordPage(call: .shared) { state.page = .controls }
                 case .desktop: DesktopPage(state: state) { state.page = .controls }
                 case .tray, .copies: TrayPart(state: state) { CopiesPage(state: state, copies: state.copies) }
                 case .shelf: TrayPart(state: state) { if state.dropping, state.choices.count > 1 { DropZones(choices: state.choices, over: state.over).transition(.blurReplace) } else { ShelfPage(shelf: state.shelf, dropping: state.dropping) } }
@@ -719,6 +720,7 @@ struct ControlsPage: View {
                     tile("lock", "Lock Mac") { Unlocker.lockNow() }
                 }
                 ForEach(monitor.gadgets.prefix(3)) { GadgetRow(monitor: monitor, g: $0).transition(.opacity) }
+                DiscordRow(state: state)
             }.padding(.top, 3).animation(.open, value: monitor.gadgets.map(\.id))
         }
     }

@@ -28,7 +28,7 @@ enum SelfTest {
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
         looksKept(); if Edition.notch { do { try desktop() } catch { check(false, "desktop: \(error)") } }
-        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases()
+        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check) }
         do { try agents() } catch { check(false, "agents: \(error)") }
         check((Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil) == Edition.notch, "music helper is there if there's a notch")
         let t = Music.track(from: ["title": "A", "artist": "B", "playing": true, "duration": 200.0, "elapsedTime": 10.0, "timestamp": "2026-12-24T04:00:00Z", "bundleIdentifier": "x"])
@@ -1033,6 +1033,15 @@ enum Shots {
         shot("06e-apps-empty") { s.page = .mixer }
         s.mixer.follow(false)
         shot("06f-apps") { s.mixer.apps = [AppVolume(id: "a", name: "Music", path: "/System/Applications/Music.app", level: 0.8, playing: true), AppVolume(id: "b", name: "Safari", path: "/Applications/Safari.app", level: 0.35, playing: true), AppVolume(id: "c", name: "FaceTime", path: "/System/Applications/FaceTime.app", muted: true), AppVolume(id: "d", name: "TV", path: "/System/Applications/TV.app")] }
+        let friends = [Talker(id: "1", name: "Sam", talking: true), Talker(id: "2", name: "Kim", muted: true), Talker(id: "3", name: "Lee", muted: true, deaf: true), Talker(id: "4", name: "Ana")], call = DiscordCall.shared
+        shot("07l-discord") { s.page = .discord; call.pretend(here: true) }
+        shot("07m-discord-steps") { call.pretend(here: true, step: .steps) }
+        shot("07n-discord-trouble") { call.pretend(here: true, step: .steps, trouble: "That isn't your own app. Make one first") }
+        shot("07o-discord-no-call") { call.pretend(here: true, linked: true, VoiceNow()) }
+        shot("07p-discord-call") { call.pretend(here: true, linked: true, VoiceNow(muted: true, room: VoiceRoom(id: "1", name: "Study room", people: friends))) }
+        shot("07q-discord-full") { call.pretend(here: true, linked: true, VoiceNow(room: VoiceRoom(id: "1", name: "Study room", people: friends + (5...12).map { Talker(id: "\($0)", name: "Friend \($0)") }))) }
+        shot("07r-discord-controls") { s.page = .controls }
+        call.pretend(here: false)
         shot("06f-controls-again") { s.page = .controls }
         shot("06g-tools") { s.controlPart = 1 }
         shot("06h-this-mac") { s.controlPart = 2 }

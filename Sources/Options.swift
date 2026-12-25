@@ -153,6 +153,7 @@ struct SettingsPage: View {
         choice("Temperature", ["°C", "°F"], Binding(get: { weather.fahrenheit ? 1 : 0 }, set: { weather.fahrenheit = $0 == 1 }))
         toggle("Calendars of this Mac", Binding(get: { Prefs.macCalendar }, set: { on in state.stay(30); agenda.useMac(on) { wrong in withAnimation(.small) { turn += 1 }; if let wrong { state.did(wrong, bad: true) } } }))
         toggle("Calendar", style(\.calendar))
+        toggle("Discord in the controls while it runs", kept({ Prefs.discord }, { Prefs.discord = $0; DiscordCall.shared.look() }))
         toggle("Tray: what I copied", style(\.copies))
         toggle("Remember what I copy", kept({ Prefs.copies }, { Prefs.copies = $0 }))
         toggle("Clicking a copy pastes it", Typist.allowed ? nil : "needs Accessibility", kept({ Prefs.pasteOnClick }, { Prefs.pasteOnClick = $0; if $0, !Typist.allowed { Typist.ask() } }))

@@ -237,7 +237,7 @@ final class Setup: ObservableObject {
     func deleteAll() {
         if Edition.notch { Sender.shared.stop(); Wallpaper.shared.putBack() }
         // The calendar is kept with the same key, so it has to go too.
-        Agenda.shared.forget()
+        Agenda.shared.forget(); DiscordCall.shared.forget()
         if !Edition.face { Vault.shared.deleteAll(); AskState.shared.removeKey(); say("API key deleted", false); objectWillChange.send(); return }
         Vault.shared.deleteAll(); Visitors.shared.deleteAll(); AskState.shared.removeKey(); faces = []; Prefs.setUp = false; Prefs.fails = 0; scene.photo = nil; go(.welcome); changed()
     }

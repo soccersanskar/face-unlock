@@ -41,7 +41,7 @@ struct Place: Equatable {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, mirror, desktop, ask, update, news, settings
+    case home, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, discord, mirror, desktop, ask, update, news, settings
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -55,6 +55,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .timer: return "timer"
         case .note: return "square.and.pencil"
         case .mixer: return "speaker.wave.2"
+        case .discord: return "headphones"
         case .desktop: return "macwindow"
         case .mirror: return "person.crop.square"
         case .claude, .ask: return "sparkle"
@@ -75,6 +76,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .timer: return "Timer"
         case .note: return "Note"
         case .mixer: return "App volume"
+        case .discord: return "Discord"
         case .desktop: return "Desktop"
         case .mirror: return "Mirror"
         case .claude: return "Claude"
@@ -85,7 +87,7 @@ enum Page: String, CaseIterable, Identifiable {
         }
     }
     /// The tab it belongs to. Some pages open from another one.
-    var tab: Page { [.mixer, .mirror].contains(self) || self == .desktop && !Modes.shared.style.desktop ? .controls : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self }
+    var tab: Page { [.mixer, .discord, .mirror].contains(self) || self == .desktop && !Modes.shared.style.desktop ? .controls : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self }
     /// The pages the notch can open on, after Home and the last one.
     static let landings: [Page] = [.copies, .shelf, .timer, .calendar, .note, .search, .weather]
 }
@@ -189,7 +191,7 @@ final class NotchState: ObservableObject {
         watch = twin?.watch ?? Watch()
         Letters.current = style.font; Animation.motion = style.motion
         // What these know changes the size of the notch.
-        let parts: [ObservableObjectPublisher] = [lapse.objectWillChange, reminders.objectWillChange, search.objectWillChange, watch.objectWillChange, Agenda.shared.objectWillChange, Lyrics.shared.objectWillChange, Sender.shared.objectWillChange]
+        let parts: [ObservableObjectPublisher] = [lapse.objectWillChange, reminders.objectWillChange, search.objectWillChange, watch.objectWillChange, Agenda.shared.objectWillChange, Lyrics.shared.objectWillChange, Sender.shared.objectWillChange, DiscordCall.shared.resized]
         for p in parts { p.sink { [weak self] in self?.objectWillChange.send() }.store(in: &ears) }
     }
     private var ears: Set<AnyCancellable> = []
@@ -443,9 +445,10 @@ final class NotchState: ObservableObject {
             let body: CGFloat
             switch page {
             case .home: body = music.track != nil ? 208 + (Prefs.lyrics && Lyrics.shared.lines?.isEmpty == false ? 87 : 0) : 156
-            case .controls: body = controlPart == 0 ? 230 + CGFloat(min(3, monitor.gadgets.count)) * 50 : controlPart == 1 ? 166 : 206
+            case .controls: body = controlPart == 0 ? 230 + CGFloat(min(3, monitor.gadgets.count) + (DiscordCall.shared.here ? 1 : 0)) * 50 : controlPart == 1 ? 166 : 206
             case .weather: body = Weather.shared.now == nil ? 168 : 238
             case .mixer: body = 236
+            case .discord: body = DiscordPage.height(DiscordCall.shared)
             case .desktop: body = DesktopPage.height
             case .tray, .copies: body = 220
             case .shelf: body = Sender.shared.on ? 246 : 204
@@ -643,6 +646,7 @@ final class NotchController {
         state.modes.onChange = { [weak self] s in withAnimation(.open) { self?.state.style = s }; self?.put(); self?.readers() }
         watchers += [state.music.$track.receive(on: DispatchQueue.main).sink { [weak self] t in self?.heard(t) },
                     state.$page.combineLatest(state.$isOpen).map { $0 == .mixer && $1 }.removeDuplicates().sink { [weak self] on in self?.state.mixer.follow(on) },
+                    state.$page.combineLatest(state.$isOpen).map { $0 == .discord && $1 }.removeDuplicates().receive(on: DispatchQueue.main).sink { DiscordCall.shared.follow($0) },
                     state.$page.combineLatest(state.$isOpen).map { $0 == .controls && $1 }.removeDuplicates().sink { [weak self] on in self?.state.monitor.follow(on) },
                     state.$page.combineLatest(state.$isOpen, state.ask.$hasKey).map { ($0 == .ask && $2 || $0 == .search || $0 == .note || $0 == .timer || $0 == .settings) && $1 }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.typing(on) }]
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in
@@ -654,6 +658,13 @@ final class NotchController {
         }) { monitors.append(m) }
         state.later = { [weak self] in self?.close() }
         state.monitor.did = { [weak self] t, bad in self?.state.did(t, bad: bad) }
+        let call = DiscordCall.shared
+        call.did = { [weak self] t, bad in self?.state.did(t, bad: bad) }
+        call.close = { [weak self] in self?.close() }
+        call.show = { [weak self] p in self?.state.show(p, for: 14) }
+        call.gone = { [weak self] in if let s = self?.state, s.page == .discord { s.go(.controls) } }
+        call.keyboard = { [weak self] on in self?.borrow(on) ?? false }
+        call.start()
         listen()
         Weather.shared.start(); Agenda.shared.start(); state.reminders.start(); state.watch.start(); state.monitor.refresh()
         watchMore()
@@ -836,6 +847,14 @@ final class NotchController {
         w.isReleasedWhenClosed = false; w.alphaValue = 0; w.ignoresMouseEvents = true; w.hidesOnDeactivate = false; w.animationBehavior = .none
         w.orderFrontRegardless(); w.makeKey(); w.orderOut(nil)
     }
+    /// Takes the keyboard for the moment that a shortcut needs, and gives it back. A page that types keeps it.
+    private func borrow(_ on: Bool) -> Bool {
+        if on { typedBefore = panel.types; panel.types = true; panel.makeKey(); return panel.isKeyWindow }
+        panel.types = typedBefore
+        if !typedBefore, panel.isKeyWindow { giveBack() }
+        return true
+    }
+    private var typedBefore = false
     private final class Leaver: NSPanel { override var canBecomeKey: Bool { true } }
 
     /// Shows that there's a newer version, as soon as nobody is in the middle of something. After a while without an answer it goes away, like after Later.
