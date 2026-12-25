@@ -12,6 +12,7 @@ const data = JSON.parse(read('data.json'));
 const esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '$1').replace(/\[(.+?)\]\((https:.+?)\)/g, '<a href="$2">$1</a>');
 
+// The mark below and google596fdc199639e313.html in site/ show Google that this site is ours. Both have to stay.
 const nav = [['features.html', 'Features'], ['guide.html', 'Setup'], ['safety.html', 'Safety'], ['faq.html', 'Questions'], ['changelog.html', "What's new"]];
 const pages = {
   'index.html': ['FaceNotch', 'Unlock your Windows PC or Mac with the webcam you already have, and get a notch with your music, controls and copies. Free and open source.', ['notch', 'pics']],
@@ -45,7 +46,7 @@ for (const [file, [title, about, extra]] of Object.entries(pages)) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="claude:search" content="${file === 'index.html' ? 'Website of FaceNotch, a free app for Windows and Mac that unlocks a computer by webcam and adds a notch at the top of the screen. Visitors pick a download, try the unlock and the notch, and follow a setup guide with pictures. Several pages in black, white and silver.' : esc(about)}">
-<meta name="description" content="${esc(about)}">
+${file === 'index.html' ? '<meta name="google-site-verification" content="ipLePyhb-Y3vbVlH5vVr4H5EdH6g7Htc_KvqgUGjza0">\n' : ''}<meta name="description" content="${esc(about)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(about)}">
 <meta property="og:type" content="website">
