@@ -87,10 +87,14 @@ struct CalendarPage: View {
                     Text("Your meetings here").font(Letters.face(13, .semibold))
                     Text("With a button to join, and a word before they start.").font(Letters.face(11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 7) {
-                        Chip("This Mac\u{2019}s calendars", on: true) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
-                        if state.errand != .calendar { Chip("Connect Google") { state.fetch(.calendar) } }
+                        if agenda.google != nil, agenda.link == .off, state.errand != .calendar { Chip("Sign in with Google", on: true, go: signIn) }
+                        if agenda.link != .waiting {
+                            Chip(agenda.google == nil ? "This Mac\u{2019}s calendars" : "This Mac\u{2019}s", on: agenda.google == nil) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
+                            if agenda.google == nil, state.errand != .calendar { Chip("Connect Google") { state.fetch(.calendar) } }
+                        }
                     }.padding(.top, 4)
-                    if state.errand == .calendar { google.padding(.top, 4) }
+                    if agenda.link == .waiting || state.errand == .calendar { google.padding(.top, 4) }
+                    else if agenda.google != nil { address.padding(.top, 2) }
                     Spacer(minLength: 0)
                 } else if agenda.list.isEmpty {
                     Empty(symbol: "calendar", title: agenda.trouble ?? "Nothing coming up", detail: agenda.trouble == nil ? "The next seven days are free." : "It tries again in a few minutes.").transition(.blurReplace)
@@ -101,24 +105,48 @@ struct CalendarPage: View {
                 }
                 if agenda.connected { google }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .animation(.open, value: agenda.connected).animation(.open, value: agenda.list.map(\.id)).animation(.open, value: state.errand).animation(.open, value: agenda.hasAddress)
+                .animation(.open, value: agenda.connected).animation(.open, value: agenda.list.map(\.id)).animation(.open, value: state.errand).animation(.open, value: agenda.hasAddress).animation(.open, value: agenda.link)
         }
     }
 
     /// Google Calendar is connected and removed here, where its meetings are.
     private var google: some View {
         HStack(spacing: 7) {
-            Text(agenda.hasAddress ? agenda.trouble ?? "Google Calendar" : state.errand == .calendar ? "Copy its secret address" : "Google Calendar").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1)
+            Text(says).font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1).contentTransition(.opacity)
             Spacer(minLength: 4)
-            if agenda.hasAddress { Chip("Disconnect") { agenda.removeAddress(); state.did("Calendar disconnected") } }
+            if agenda.link == .waiting {
+                Chip("Cancel") { agenda.cancelSignIn() }
+                Chip("Open again", go: signIn)
+            }
+            else if agenda.link == .again { Chip("Disconnect") { agenda.signOut() }; Chip("Sign in again", on: true, go: signIn) }
+            else if agenda.link == .on { Chip("Disconnect") { agenda.signOut(); state.did("Calendar disconnected") } }
+            else if agenda.hasAddress { Chip("Disconnect") { agenda.removeAddress(); state.did("Calendar disconnected") } }
             else if state.errand == .calendar {
                 Chip("Paste") {
                     let t = NSPasteboard.general.string(forType: .string)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                     if t.isEmpty { state.did("Copy it first", bad: true) } else { state.take(t) }
                 }
                 Chip("Open again") { state.fetch(.calendar) }
-            } else { Chip("Connect") { state.fetch(.calendar) } }
+            }
+            else if agenda.google != nil { address; Chip("Sign in with Google", go: signIn) }
+            else { Chip("Connect") { state.fetch(.calendar) } }
         }.frame(height: 26)
+    }
+    private var says: String {
+        switch agenda.link {
+        case .waiting: return "Finish in your browser"
+        case .again: return "Google signed you out"
+        case .on: return agenda.trouble ?? "Google Calendar"
+        case .off: return agenda.hasAddress ? agenda.trouble ?? "Google Calendar" : state.errand == .calendar ? "Copy its secret address" : agenda.google == nil ? "Google Calendar" : ""
+        }
+    }
+    /// For other calendars, and for whoever doesn't want to sign in.
+    private var address: some View {
+        Button { state.fetch(.calendar) } label: { Text("Use a calendar address").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1).fixedSize().contentShape(Rectangle()) }.buttonStyle(Press())
+    }
+    private func signIn() {
+        state.later()
+        agenda.signIn { wrong in state.did(wrong ?? "Calendar connected", bad: wrong != nil) }
     }
 
     private func row(_ m: Meeting, _ now: Date) -> some View {

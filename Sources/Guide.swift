@@ -21,7 +21,7 @@ struct Lesson: Equatable {
             Lesson(title: "Copy bar", words: "What you copied is kept here. Click one to paste it.", symbol: "doc.on.clipboard", page: .copies),
             Lesson(title: "File shelf", words: "Drop files on the notch to keep them at hand, then drag them out.", symbol: "tray", page: .shelf),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer),
-            Lesson(title: "Google Calendar", words: "Choose Connect, and your next meeting shows here.", symbol: "calendar", page: .calendar, since: "2.0"),
+            Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, since: Google.own == nil ? "2.0" : "2.3"),
             Lesson(title: "Weather", words: "The next hours and days for your town.", symbol: "cloud.sun", page: .weather),
             Lesson(title: "Note", words: "One note that's always here.", symbol: "square.and.pencil", page: .note),
             Lesson(title: "Claude Code and Codex", words: "See what they're doing, and answer their requests here.", symbol: "sparkle", page: .claude),
