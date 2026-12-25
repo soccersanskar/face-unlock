@@ -270,6 +270,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v2.4",
+        "version": "2.4",
+        "title": "Updates find you sooner",
+        "notes": "- **New versions reach you sooner:** FaceNotch looks for one every 3 hours while it runs, so you don't have to restart it. It still asks first\n- **Only face unlock** does this too, and offers the same version at most once a day\n- The licenses of everything inside come along, in **Licenses.txt** in the app's folder\n- The second weather service is asked less often"
+      },
+      {
         "tag": "v2.3",
         "version": "2.3",
         "title": "Sign in with Google",
