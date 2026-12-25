@@ -1,7 +1,7 @@
 {
 const D = window.FaceNotchDownloads, G = window.FaceNotchGuide;
 const $ = s => document.querySelector(s);
-const main = $('#main'), guide = $('#guide'), get = $('#hero-get');
+const main = $('#main'), guide = $('#guide'), heroes = [...document.querySelectorAll('[data-hero]')];
 let started = '';
 
 const phone = /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
@@ -18,7 +18,7 @@ function links() {
     const { version, size } = files.full;
     box.querySelector('.version').textContent = version ? `Version ${version}, ${size}` : '';
   }
-  if (mine && get) { get.textContent = `Download for ${mine === 'mac' ? 'Mac' : 'Windows'}`; outside(get, D.files[mine].full.url); }
+  if (!phone) for (const a of heroes) outside(a, D.files[a.dataset.hero].full.url); // a phone goes to the download page instead
 }
 links();
 D.refresh().then(links, () => {});
@@ -26,7 +26,10 @@ D.refresh().then(links, () => {});
 // The download goes on by itself: the link points at a file, so the page stays. Then the guide opens.
 function open(system, edition) { started = `${system}-${edition}`; setTimeout(() => { location.hash = `setup-${started}`; }, 350); }
 $('#downloads')?.addEventListener('click', e => { const a = e.target.closest('.get'); if (a) open(a.closest('.system').dataset.system, a.dataset.edition); });
-get?.addEventListener('click', () => { if (mine) open(mine, 'full'); });
+for (const a of heroes) {
+  a.addEventListener('click', () => { if (!phone) open(a.dataset.hero, 'full'); });
+  if (mine && a.dataset.hero !== mine) { a.classList.add('ghost'); a.parentNode.append(a); } // your own system comes first
+}
 
 const always = 'always' in guide.dataset;
 let shown = '';

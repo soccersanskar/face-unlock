@@ -23,10 +23,10 @@ section{padding-block:clamp(72px,10vw,136px)}
 .light :focus-visible,.mist :focus-visible{outline-color:#0a63d6}
 .hero{padding-block:clamp(48px,6vw,88px) clamp(40px,6vw,72px);text-align:center}
 .hero h1{max-width:21ch;font-size:clamp(38px,5.4vw,64px);margin-inline:auto}
-.lead{max-width:37em;margin:22px auto 0;font-size:clamp(17px,1.7vw,20px);color:var(--silver);text-wrap:pretty}
+.lead{max-width:37em;text-wrap:balance;margin:22px auto 0;font-size:clamp(17px,1.7vw,20px);color:var(--silver)}
 .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:32px}
 .fine{margin-top:18px;font-size:15px;color:var(--grey)}
-#unlock{margin-top:clamp(36px,5vw,64px);text-align:left}
+#demo #notch-demo{margin-top:clamp(36px,4.5vw,56px);text-align:left}.fine a{color:var(--silver)}
 .head{display:grid;gap:14px;margin-bottom:clamp(32px,4.5vw,56px);max-width:42em}
 .head p{font-size:clamp(17px,1.6vw,19px);color:var(--grey-on-light);max-width:36em}.dark .head p{color:var(--silver)}
 

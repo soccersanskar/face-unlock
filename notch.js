@@ -239,10 +239,11 @@ function buildDemo(host) {
     setText($('.n-date span', host), f({ month: 'long', day: 'numeric' }));
     today = f({ weekday: 'short' }) + ' ' + d.getDate(); paintClosed();
   };
+  let quiet = false; // while the page plays the first unlock by itself, the focus stays where it is
   const offer = (next, force) => {
     const f = document.activeElement, mine = force || bar.contains(f) || f === document.body;
     btn('lock').hidden = locked; btn('look').hidden = btn('other').hidden = !locked;
-    if (mine) btn(next).focus({ preventScroll: true });
+    if (mine && !quiet) btn(next).focus({ preventScroll: true });
   };
   const lock = () => {
     drop(); locked = true; paintWhen();
@@ -448,6 +449,17 @@ function buildDemo(host) {
   new ResizeObserver(reshape).observe(notch);
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('n-ready')));
   onScreen(stage, v => { live = v; if (v) { paintWhen(); paintTimer(); } else { if (ending) ending(); if (goal) snap(); } loop(); });
+  if ('intro' in host.dataset && !still.matches) {
+    quiet = true; lock(); tell('Watch it unlock. After that, it is yours to try.');
+    const seen = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      seen.disconnect();
+      setTimeout(() => { if (quiet) scan(true); }, 1000);
+      setTimeout(() => { quiet = false; }, 2600);
+    }, { threshold: .25 });
+    seen.observe(stage);
+    bar.addEventListener('click', () => { quiet = false; }, true);
+  }
 }
 
 /* ================= 2. customizer ================= */

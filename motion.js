@@ -30,22 +30,12 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObse
   // following a link into the page or printing shows everything at once
   addEventListener('beforeprint', () => document.querySelectorAll('.m,.m-tick').forEach(el => el.classList.add('m-in', 'm-done')));
 
-  const line = document.querySelector('.say p'), guide = document.querySelector('#guide');
-  let words = [];
-  if (line) {
-    const text = line.textContent; line.setAttribute('aria-label', text); line.setAttribute('role', 'text');
-    line.replaceChildren(...text.split(' ').flatMap(w => { const s = document.createElement('span'); s.ariaHidden = 'true'; s.textContent = w; return [s, ' ']; }));
-    words = [...line.querySelectorAll('span')];
-  }
+  const guide = document.querySelector('#guide');
   const bar = document.createElement('i'); bar.className = 'm-bar'; bar.hidden = true;
   document.querySelector('.nav').append(bar);
   let due = 0;
   const paint = () => {
     due = 0;
-    if (words.length) {
-      const r = line.getBoundingClientRect(), lit = (innerHeight * .86 - r.top) / (innerHeight * .42 + r.height * .5) * words.length;
-      words.forEach((w, i) => w.classList.toggle('lit', i < lit));
-    }
     if (guide && !guide.hidden) {
       const list = guide.querySelector('.steps')?.getBoundingClientRect();
       if (list) { bar.hidden = false; bar.style.transform = `scaleX(${Math.max(0, Math.min(1, (innerHeight * .6 - list.top) / list.height))})`; }
