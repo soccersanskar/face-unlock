@@ -94,4 +94,4 @@ You don't have to take our word for it: the code is in [`windows/`](windows) and
 
 ## License
 
-The code is under the [MIT license](LICENSE). The face models, fonts and libraries it uses keep their own licenses: see the credits for [Windows](windows/README.md#credits) and [Mac](mac/Resources/Credits.txt). One of the models that check for photos was probably trained on pictures for non-commercial research only, so check that before you sell anything built on it.
+The code is under the [MIT license](LICENSE). The face models, fonts and libraries it uses keep their own licenses: see the credits for [Windows](windows/README.md#credits) and [Mac](mac/Resources/Credits.txt). One of the models that check for photos was probably trained on pictures for non-commercial research only, so check that before you sell anything built on it. By using the app you agree to the [terms of use](https://soccersanskar.github.io/face-unlock/terms.html): it is free, comes without a warranty, and you use it at your own risk.
