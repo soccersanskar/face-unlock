@@ -1,3 +1,4 @@
+import CryptoKit
 import AVFoundation
 import AppKit
 import CoreAudio
@@ -453,6 +454,8 @@ enum SelfTest {
         check(m?.count == 1 && m?.first?.title == "Team, weekly" && m?.first?.start == ISO8601DateFormatter().date(from: "2026-12-24T13:00:00Z") && m?.first?.link?.absoluteString == "https://meet.google.com/abc-defg-hij", "reads a calendar: \(m ?? [])")
         check(Ical.read("<html>", day) == nil && Ical.address("webcal://a.com/x.ics")?.scheme == "https" && Ical.address("http://a.com/x.ics") == nil && Meeting.room(["https://evil.com/?https://zoom.us.evil.com/j/1"]) == nil, "and nothing else")
 
+        google()
+
         let sung = Lyrics.parse("[00:12.50]One\n[00:15.00][01:15.00]Two\nno time")
         check(sung.map(\.at) == [12.5, 15, 75] && sung.map(\.words) == ["One", "Two", "Two"] && Lyrics.now(sung, 16) == 1, "reads lyrics")
         check(Lyrics.clean("Band - Song (Official Video)", "BandVEVO") == ("Song", "Band"), "cleans titles from video sites")
@@ -617,6 +620,65 @@ enum SelfTest {
     }
 
     /// Only on the build machine, with the permissions given: records its screen, and turns down a sound.
+    /// The whole way of signing in with Google, with a pretend Google and a pretend browser. Only the way back to the app is real.
+    private static func google() {
+        final class Pretend: URLProtocol {
+            static var asked: [String] = [], unticked = false
+            override class func canInit(with r: URLRequest) -> Bool { true }
+            override class func canonicalRequest(for r: URLRequest) -> URLRequest { r }
+            override func stopLoading() {}
+            override func startLoading() {
+                var body = request.httpBody ?? Data()
+                if let s = request.httpBodyStream { s.open(); var b = [UInt8](repeating: 0, count: 4096); while case let n = s.read(&b, maxLength: 4096), n > 0 { body.append(contentsOf: b[..<n]) }; s.close() }
+                let to = request.url!.absoluteString, words = String(decoding: body, as: UTF8.self); Pretend.asked.append(to + " " + words)
+                var code = 200, back = "{}"
+                if to == Google.tokens {
+                    if words.contains("refresh_token=gone") { code = 400; back = #"{"error":"invalid_grant"}"# }
+                    else { back = #"{"access_token":"pass","expires_in":3599,"refresh_token":"keep","scope":"\#(Pretend.unticked ? "openid" : "openid " + Google.scope)"}"# }
+                } else if to.hasPrefix(Google.events) {
+                    if request.value(forHTTPHeaderField: "Authorization") != "Bearer pass" { code = 401 }
+                    back = """
+                    {"items":[{"status":"confirmed","summary":"Plan","start":{"dateTime":"2026-12-24T14:00:00+01:00"},"end":{"dateTime":"2026-12-24T15:00:00+01:00"},"hangoutLink":"https://meet.google.com/abc-defg-hij"},
+                    {"summary":"Whole day","start":{"date":"2026-12-24"},"end":{"date":"2026-12-25"}},{"status":"cancelled","summary":"Off","start":{"dateTime":"2026-12-24T14:00:00Z"},"end":{"dateTime":"2026-12-24T15:00:00Z"}},
+                    {"summary":"No","start":{"dateTime":"2026-12-24T14:00:00Z"},"end":{"dateTime":"2026-12-24T15:00:00Z"},"attendees":[{"self":true,"responseStatus":"declined"}]}]}
+                    """
+                }
+                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: Data(back.utf8)); client?.urlProtocolDidFinishLoading(self)
+            }
+        }
+        let conf = URLSessionConfiguration.ephemeral; conf.protocolClasses = [Pretend.self]
+        let who = Google.Client.read(Data(#"{"installed":{"client_id":"1-a.apps.googleusercontent.com"}}"#.utf8))
+        check(who == Google.Client(id: "1-a.apps.googleusercontent.com", secret: nil) && Google.Client.read(Data(#"{"web":{}}"#.utf8)) == nil, "reads Google's client")
+        var page: URLComponents?, pages: [String] = []
+        func item(_ n: String) -> String { page?.queryItems?.first { $0.name == n }?.value ?? "" }
+        func get(_ q: String) { let u = URL(string: item("redirect_uri") + "/" + q)!; URLSession.shared.dataTask(with: u) { d, _, _ in DispatchQueue.main.async { pages.append(String(decoding: d ?? Data(), as: UTF8.self)) } }.resume() }
+        func until(_ done: () -> Bool) { let end = Date().addingTimeInterval(8); while !done(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) } }
+        let g = Google(who!, web: URLSession(configuration: conf)) { page = URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+        func sign(_ q: @escaping () -> [String]) -> Result<String, Google.Wrong>? {
+            page = nil; pages = []; var r: Result<String, Google.Wrong>?
+            g.signIn { r = $0 }
+            until { page != nil }; let l = q(); for (i, x) in l.enumerated() { get(x); until { pages.count > i } }
+            until { r != nil }; return r
+        }
+        let yes = sign { ["favicon.ico", "?code=evil&state=wrong", "?state=\(item("state"))&code=4%2Fabc"] }
+        check(yes == .success("keep") && pages.count == 3 && pages[0].contains("Nothing here") && pages[1].contains("Nothing here") && pages[2].contains("Connected"), "signs in with Google, and only when the browser comes from its page")
+        check(item("redirect_uri").hasPrefix("http://127.0.0.1:") && item("scope") == Google.scope && item("code_challenge_method") == "S256", "asks for nothing but to read the calendar")
+        let sent = Pretend.asked.first ?? "", proof = sent.components(separatedBy: "code_verifier=").last?.components(separatedBy: "&").first ?? ""
+        check(Pretend.asked.count == 1 && sent.contains("code=4%2Fabc") && Data(SHA256.hash(data: Data(proof.utf8))).urlSafe == item("code_challenge") && !sent.contains("client_secret"), "proves that it's the same app")
+        check(sign { ["?error=access_denied&state=\(item("state"))"] } == .failure(.says("Google Calendar wasn't connected")), "takes no for an answer")
+        Pretend.unticked = true
+        check(sign { ["?code=a&state=\(item("state"))"] } == .failure(.says("Tick the calendar on Google's page")), "says when the calendar was left out"); Pretend.unticked = false
+        func meets(_ k: String) -> Result<[Meeting], Google.Wrong>? {
+            var r: Result<[Meeting], Google.Wrong>?
+            let fresh = Google(who!, web: URLSession(configuration: conf)) { _ in }
+            Task { @MainActor in do { r = .success(try await fresh.meetings(k, ISO8601DateFormatter().date(from: "2026-12-24T09:00:00Z")!)) } catch { r = .failure(error as? Google.Wrong ?? .says("\(error)")) } }
+            until { r != nil }; return r
+        }
+        let m = try? meets("keep")?.get()
+        check(m?.map(\.title) == ["Plan"] && m?.first?.start == ISO8601DateFormatter().date(from: "2026-12-24T13:00:00Z") && m?.first?.link?.host == "meet.google.com", "reads the meetings from Google")
+        check(meets("gone") == .failure(.signedOut), "notices when Google signed out")
+    }
     private static func tools() -> Int32 {
         guard let out = ProcessInfo.processInfo.environment["TEST_OUT"] else { return 2 }
         func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
@@ -783,6 +845,12 @@ enum Shots {
         shot("87-calendar-empty") { Agenda.shared.pretend([]) }
         shot("87b-calendar-google") { s.errand = .calendar }
         s.errand = nil
+        let pretend = Google(Google.Client(id: "x.apps.googleusercontent.com", secret: nil))
+        shot("87c-google-offer") { Agenda.shared.pretend(pretend, .off, address: false) }
+        shot("87d-google-waiting") { Agenda.shared.pretend(pretend, .waiting, address: false) }
+        shot("87e-google-on") { Agenda.shared.pretend(pretend, .on, address: false) }
+        shot("87f-google-again") { Agenda.shared.pretend(pretend, .again, address: false) }
+        Agenda.shared.pretend(nil, .off, address: true)
         s.note.load()
         shot("88-note") { s.page = .note; s.note.text = "Things for Thursday\n- Bread\n- Call the bank" }
         s.note.text = ""

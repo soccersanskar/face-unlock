@@ -20,7 +20,7 @@ After the setup, a short walkthrough goes through everything that edition has, i
 
 The weather goes online only once a town is chosen, and sends nothing but the place. Lyrics are off until you switch them on, and then send the names of song and singer to lrclib.net.
 
-macOS asks for a permission only when something needs it: Bluetooth for Disconnect, the camera for the mirror, calendars for your meetings, the sound of this Mac for bars that follow the music, and Accessibility for pasting with a click and for showing other apps' notifications. macOS lets no app replace its own banners and volume sign, so those stay.
+macOS asks for a permission only when something needs it: Bluetooth for Disconnect, the camera for the mirror, calendars for your meetings, the sound of this Mac for bars that follow the music, and Accessibility for pasting with a click and for showing other apps' notifications. macOS lets no app replace its own banners and volume sign, so those stay. The calendar page can also sign in with Google: your browser opens Google's own page, and FaceNotch only gets to read your events. That button needs a Google client of your own when you build the app yourself (`GOOGLE_CLIENT`, the contents of the file Google gives out for a desktop app); without one, the page takes a calendar's address.
 
 - `Sources/`: the app. `Checks.swift` holds the tests (`--test`), pictures of every screen (`--shots`), the icon (`--icon`) and what's behind the app in the disk image (`--cover`).
 - `tools/build.sh` builds all editions, `tools/models.py` gets and converts the face models, `tools/fonts.py` gets two of the fonts, `tools/dmg.py` makes the disk images. `SIGN` names a certificate from your keychain, without it the app is signed for this Mac only.

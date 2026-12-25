@@ -185,7 +185,7 @@ enum Ical {
     }
 }
 
-/// What's coming up: from macOS' own calendar, from a private address, or from both.
+/// What's coming up: from macOS' own calendar, from Google, and from a private address.
 final class Agenda: ObservableObject {
     static let shared = Agenda()
     @Published private(set) var list: [Meeting] = []
@@ -199,7 +199,15 @@ final class Agenda: ObservableObject {
     private var online: [Meeting] = [], timer: Timer?, told: Set<String> = [], readAt = Date.distantPast, still = false
     static var file: URL { Store.folder.appendingPathComponent("calendar.dat") }
 
-    var connected: Bool { hasAddress || mac }
+    /// Signed in with Google, on the way there, or signed out by it.
+    enum Link { case off, waiting, on, again }
+    @Published private(set) var link = Link.off
+    /// Nil in an app that was built without Google's client. Then there's only the address.
+    private(set) var google = Google.own.map { Google($0) }
+    private var signed: [Meeting] = [], reading = false, linkTrouble: String?
+    static var googleFile: URL { Store.folder.appendingPathComponent("google.dat") }
+
+    var connected: Bool { hasAddress || mac || link == .on || link == .again }
 
     func start() {
         look()
@@ -209,6 +217,7 @@ final class Agenda: ObservableObject {
     }
     func look() {
         hasAddress = FileManager.default.fileExists(atPath: Self.file.path)
+        if link == .off, google != nil, FileManager.default.fileExists(atPath: Self.googleFile.path) { link = .on }
         mac = Prefs.macCalendar && EKEventStore.authorizationStatus(for: .event) == .fullAccess
         gather(); refresh()
     }
@@ -228,14 +237,58 @@ final class Agenda: ObservableObject {
     /// Whoever has the address can read the calendar, so it's kept like the API key.
     func save(_ typed: String) -> String? {
         guard let u = Ical.address(typed) else { return "Copy the secret address in iCal format first" }
+        guard Self.keep(u.absoluteString, Self.file) else { return "Couldn't save it" }
+        readAt = .distantPast; look()
+        return nil
+    }
+    private static func keep(_ s: String, _ at: URL) -> Bool {
         do {
             let v = Vault.shared
             if try v.seal(Data()) == nil { try v.setFaces(v.faces) }
-            guard let d = try v.seal(Data(u.absoluteString.utf8)) else { return "Couldn't save it" }
-            try d.write(to: Self.file, options: .atomic)
-        } catch { return "Couldn't save it" }
-        readAt = .distantPast; look()
-        return nil
+            guard let d = try v.seal(Data(s.utf8)) else { return false }
+            try d.write(to: at, options: .atomic)
+            return true
+        } catch { return false }
+    }
+    private static func kept(_ at: URL) -> String? { (try? Data(contentsOf: at)).flatMap { try? Vault.shared.unseal($0) }.map { String(decoding: $0, as: UTF8.self) } }
+
+    /// Google's page opens in the browser, and the calendar is there when the person comes back.
+    func signIn(then: @escaping (String?) -> Void) {
+        guard let google else { return }
+        let was = without
+        link = .waiting
+        google.signIn { [weak self] r in
+            guard let self else { return }
+            switch r {
+            case .success(let k):
+                guard Self.keep(k, Self.googleFile) else { self.link = was; return then("Couldn't save it") }
+                self.link = .on; self.linkTrouble = nil; self.readAt = .distantPast; self.look(); then(nil)
+            case .failure(let w): self.link = was; if case .says(let s) = w { then(s) } else { then("Google couldn't sign you in") }
+            }
+        }
+    }
+    func cancelSignIn() { google?.stop(); link = without }
+    /// What it is again if nothing comes of it.
+    private var without: Link { FileManager.default.fileExists(atPath: Self.googleFile.path) ? .again : .off }
+    /// Before the key that opens them is deleted.
+    func forget() { if link != .off { signOut() }; if hasAddress { removeAddress() } }
+    func signOut() {
+        if let k = Self.kept(Self.googleFile) { google?.leave(k) }
+        try? FileManager.default.removeItem(at: Self.googleFile)
+        link = .off; signed = []; linkTrouble = nil; look()
+    }
+    private func readGoogle() {
+        guard link == .on, !reading, let google else { return }
+        // After starting over, nothing can open it any more.
+        guard let k = Self.kept(Self.googleFile) else { link = .again; return }
+        reading = true; readAt = Date()
+        Task { @MainActor in
+            do { let l = try await google.meetings(k, Date()); if self.link == .on { self.signed = l; self.linkTrouble = nil } }
+            catch Google.Wrong.signedOut { if self.link == .on { self.link = .again; self.signed = [] } }
+            catch Google.Wrong.says(let s) { self.linkTrouble = s }
+            catch { self.linkTrouble = "Can't reach Google" }
+            self.reading = false; self.gather()
+        }
     }
     func removeAddress() { try? FileManager.default.removeItem(at: Self.file); online = []; trouble = nil; look() }
 
@@ -253,6 +306,7 @@ final class Agenda: ObservableObject {
     }
 
     func refresh() {
+        readGoogle()
         guard hasAddress, !busy, let d = try? Data(contentsOf: Self.file), let k = try? Vault.shared.unseal(d), let u = URL(string: String(decoding: k, as: UTF8.self)) else { return }
         busy = true; readAt = Date()
         var r = URLRequest(url: u); r.cachePolicy = .reloadIgnoringLocalCacheData; r.timeoutInterval = 25
@@ -271,6 +325,8 @@ final class Agenda: ObservableObject {
         if still { return }
         let now = Date()
         var all = hasAddress ? online.filter { $0.end > now } : []
+        if link == .on { for m in signed where m.end > now && !all.contains(where: { $0.id == m.id }) { all.append(m) } }
+        if link == .on, linkTrouble != trouble, !hasAddress { trouble = linkTrouble }
         if mac {
             let p = events.predicateForEvents(withStart: now, end: now.addingTimeInterval(7 * 86400), calendars: nil)
             for e in events.events(matching: p) where !e.isAllDay && e.status != .canceled && e.endDate > now {
@@ -282,4 +338,6 @@ final class Agenda: ObservableObject {
         if all != list { list = all }
     }
     func pretend(_ l: [Meeting]) { still = true; hasAddress = true; list = l }
+    /// For the pictures and tests.
+    func pretend(_ g: Google?, _ l: Link, address: Bool) { still = true; google = g; link = l; hasAddress = address; trouble = nil }
 }

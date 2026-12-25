@@ -44,6 +44,8 @@ cp Resources/scene/*.jpg "$app/Contents/Resources/"
 cp Resources/Credits.txt build/adapter/mediaremote-adapter.pl "$app/Contents/Resources/"
 [ -f build/fonts/Pixel-Bold.ttf ] || { python3 -m pip install -q fonttools==4.60.1; python3 tools/fonts.py build/fonts; }
 cp -R build/fonts "$app/Contents/Resources/fonts"
+# What Google knows the app by. Without it, the calendar page offers the calendar's address only.
+[ -z "${GOOGLE_CLIENT:-}" ] || printf %s "$GOOGLE_CLIENT" > "$app/Contents/Resources/google.json"
 ditto build/adapter/MediaRemoteAdapter.framework "$app/Contents/Frameworks/MediaRemoteAdapter.framework"
 for m in yunet sface minifasnet minifasnet_se minifas_se; do xcrun coremlc compile build/models/$m.mlpackage "$app/Contents/Resources/Models" >/dev/null; done
 build/faceunlock --icon build/AppIcon.iconset
@@ -75,6 +77,7 @@ rm -rf build/face; mkdir -p build/face
 ditto "$app" "$face"
 cp build/faceunlock-face "$face/Contents/MacOS/FaceNotch"
 rm -r "$face/Contents/Frameworks" "$face/Contents/Resources/mediaremote-adapter.pl"
+rm -f "$face/Contents/Resources/google.json"
 for k in $(plutil -p "$face/Contents/Info.plist" | sed -n 's/^  "\(NS[A-Za-z]*UsageDescription\)".*/\1/p' | grep -v NSCamera); do plutil -remove "$k" "$face/Contents/Info.plist"; done
 # An update only takes the place of the same edition.
 plutil -insert FaceNotchEdition -string ai "$app/Contents/Info.plist"
