@@ -1,4 +1,4 @@
-# FaceNotch for Windows 1.10.2
+# FaceNotch for Windows 1.10.3
 
 Unlocks the Windows lock screen with an ordinary webcam. Inspired by [Glance](https://github.com/jonnyoo/glance) for Mac.
 Needs 64-bit Windows 10 or 11 on an Intel or AMD processor, and an account that has a password.

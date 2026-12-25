@@ -8,6 +8,34 @@ string output = args[0];
 Directory.CreateDirectory(output);
 CultureInfo.CurrentCulture = new CultureInfo("en-US");
 int failed = 0;
+// A player that changes its title at once and its picture when it gets to it.
+void Covers()
+{
+    byte[] Picture(SKColor c) { using var b = new SKBitmap(40, 40); b.Erase(c); using var d = b.Encode(SKEncodedImageFormat.Png, 100); return d.ToArray(); }
+    byte[] red = Picture(SKColors.Red), blue = Picture(SKColors.Blue), green = Picture(SKColors.Lime);
+    string song = ""; int now = 0, told = 0; var plan = new List<(int At, Action Do)>();
+    byte[]? picture = null;
+    var s = new Sleeve(() => Task.FromResult((song, picture)), (_, b) => new(0, 0, b.Width, b.Height), () => told++, ms =>
+    {
+        now += ms;
+        foreach (var p in plan.Where(p => p.At <= now).ToList()) { plan.Remove(p); p.Do(); }
+        return Task.CompletedTask;
+    });
+    SKColor? Shows() { if (s.Art == null) return null; using var b = SKBitmap.FromImage(s.Art); return b.GetPixel(20, 20); }
+    void Play(string title, byte[]? first, params (int, Action)[] later) { song = title; picture = first; now = 0; told = 0; plan.Clear(); plan.AddRange(later); s.Look(title).Wait(5000); }
+
+    Play("spotify\nOne", red); Check("a song has its cover", Shows() == SKColors.Red && told == 1);
+    Play("spotify\nTwo", red, (600, () => picture = blue)); Check("the cover follows when the player is late with it", Shows() == SKColors.Blue && told == 1);
+    Play("spotify\nThree", red, (5000, () => picture = green)); Check("also when it is very late", Shows() == SKColors.Lime);
+    var before = s.Art; Play("spotify\nFour", green); Check("another song of the same album keeps the cover", s.Art == before && told == 0);
+    Play("spotify\nFive", null, (600, () => picture = red)); Check("a cover that isn't there yet comes later", Shows() == SKColors.Red);
+    Play("spotify\nSix", null); Check("a song without a cover doesn't keep the old one", s.Art == null && told == 1);
+    Play("spotify\nSeven", [1, 2, 3], (300, () => picture = blue)); Check("a broken picture does no harm", Shows() == SKColors.Blue);
+    Play("spotify\nEight", blue, (300, () => { song = "spotify\nNine"; s.Look(song); }), (700, () => picture = red)); Check("skipping quickly ends at the last song's cover", Shows() == SKColors.Red && s.Song == "spotify\nNine");
+    picture = green; s.Look(song).Wait(5000); Check("a new picture for the same song is shown", Shows() == SKColors.Lime);
+    Play("browser\nTen", null); Check("another player never shows the last one's cover", s.Art == null);
+}
+
 void Check(string what, bool ok) { Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}"); if (!ok) failed++; }
 
 SKImage Art()
@@ -109,6 +137,8 @@ void Busy()
     var timeless = new Settings { Made = 3, Left = Slot.Date, Middle = Slot.Weather, Right = Slot.Battery, Size = 100, Corners = 1 }; timeless.Tidy(); timeless.Renew(); var again = timeless.Middle; timeless.Middle = Slot.Weather; timeless.Renew();
     Check("the time comes back once, and only once", again == Slot.Clock && timeless is { Left: Slot.Date, Middle: Slot.Weather, Right: Slot.Battery, Corners: 1, Renewed: false });
 }
+Covers();
+if (args.Contains("covers")) return failed;
 if (args.Contains("closed")) { Busy(); return failed; }
 
 // The pop-up for a new version, the line on the home page, and even steps.

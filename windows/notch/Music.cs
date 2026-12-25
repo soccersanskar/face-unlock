@@ -1,6 +1,7 @@
 using SkiaSharp;
 using Windows.Media.Control;
 using Session = Windows.Media.Control.GlobalSystemMediaTransportControlsSession;
+using Properties = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties;
 using Manager = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager;
 
 namespace FaceUnlock.Notch;
@@ -11,11 +12,12 @@ sealed class Music(Action<Track?> changed)
     Manager? _all;
     Session? _now;
     int _asked;
-    string _artFor = "";
-    SKImage? _art;
+    volatile bool _newProps;
+    Sleeve? _sleeve;
 
     public async Task Start()
     {
+        _sleeve = new(Picture, Part, Read, Task.Delay);
         // Right after signing in, this part of Windows may not be up yet.
         for (int i = 0; _all == null; i++)
         {
@@ -37,7 +39,7 @@ sealed class Music(Action<Track?> changed)
         catch (Exception) { _now = null; } // the player closed in the middle of this
         Read();
     }
-    void Props(Session s, MediaPropertiesChangedEventArgs e) => Read();
+    void Props(Session s, MediaPropertiesChangedEventArgs e) { _newProps = true; Read(); }
     void Playback(Session s, PlaybackInfoChangedEventArgs e) => Read();
     void Timeline(Session s, TimelinePropertiesChangedEventArgs e) => Read();
 
@@ -56,45 +58,37 @@ sealed class Music(Action<Track?> changed)
             if (mine != _asked) return;
             var time = s.GetTimelineProperties();
             var can = info.Controls;
-            string title = props.Title ?? "", artist = props.Artist is { Length: > 0 } a ? a : props.AlbumArtist ?? "", key = s.SourceAppUserModelId + "\n" + title + "\n" + artist;
+            var (title, artist) = Names(props);
+            string song = Song(s, props);
             if (title == "" && artist == "") { changed(null); return; }
             bool playing = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
-            Track Make() => new(title, artist, _art, playing, time.Position - time.StartTime, time.EndTime - time.StartTime,
-                time.LastUpdatedTime.Year < 2000 ? DateTime.UtcNow : time.LastUpdatedTime.UtcDateTime, can.IsPlaybackPositionEnabled, can.IsNextEnabled, can.IsPreviousEnabled);
-
-            if (key != _artFor)
-            {
-                _art = null; // not disposed, because the window may still be drawing it
-                changed(Make());
-            }
-            // The cover often arrives a little after the title.
-            for (int i = 0; i < 3 && _art == null && mine == _asked; i++)
-            {
-                if (i > 0) { await Task.Delay(500); props = await s.TryGetMediaPropertiesAsync(); }
-                if (props.Title == title && await Cover(props, s.SourceAppUserModelId) is { } art && mine == _asked) _art = art;
-            }
-            if (mine != _asked) return;
-            _artFor = key;
-            changed(Make());
+            // The player may have a new picture for the same song, too.
+            if (song != _sleeve!.Song || _newProps) { _newProps = false; _ = _sleeve.Look(song); }
+            changed(new(title, artist, _sleeve.Art, playing, time.Position - time.StartTime, time.EndTime - time.StartTime,
+                time.LastUpdatedTime.Year < 2000 ? DateTime.UtcNow : time.LastUpdatedTime.UtcDateTime, can.IsPlaybackPositionEnabled, can.IsNextEnabled, can.IsPreviousEnabled));
         }
         catch (Exception) { if (mine == _asked) changed(null); } // whatever a player gets wrong, the notch goes on without it
     }
 
-    static async Task<SKImage?> Cover(GlobalSystemMediaTransportControlsSessionMediaProperties props, string app)
+    static (string Title, string Artist) Names(Properties props) => (props.Title ?? "", props.Artist is { Length: > 0 } a ? a : props.AlbumArtist ?? "");
+    static string Song(Session s, Properties props) { var (title, artist) = Names(props); return s.SourceAppUserModelId + "\n" + title + "\n" + artist; }
+
+    async Task<(string, byte[]?)> Picture()
     {
-        if (props.Thumbnail == null) return null;
+        if (_now is not { } s) return ("", null);
+        var props = await s.TryGetMediaPropertiesAsync();
+        string song = Song(s, props);
+        if (props.Thumbnail == null) return (song, null);
         using var stream = await props.Thumbnail.OpenReadAsync();
-        if (stream.Size is 0 or > 20_000_000) return null;
+        if (stream.Size is 0 or > 20_000_000) return (song, null);
         using var copy = new MemoryStream();
         await stream.AsStreamForRead().CopyToAsync(copy);
-        copy.Position = 0;
-        using var full = SKBitmap.Decode(copy);
-        if (full == null) return null;
-        // Spotify's cover has a wide border with its logo below.
-        var part = app.Contains("spotify", StringComparison.OrdinalIgnoreCase) && full is { Width: 300, Height: 300 } ? new SKRectI(33, 0, 267, 234) : new SKRectI(0, 0, full.Width, full.Height);
-        using var cut = new SKBitmap();
-        return full.ExtractSubset(cut, part) ? SKImage.FromBitmap(cut) : SKImage.FromBitmap(full);
+        return (song, copy.ToArray());
     }
+
+    /// <summary>Spotify's cover has a wide border with its logo below.</summary>
+    static SKRectI Part(string song, SKBitmap full) =>
+        song.Split('\n')[0].Contains("spotify", StringComparison.OrdinalIgnoreCase) && full is { Width: 300, Height: 300 } ? new(33, 0, 267, 234) : new(0, 0, full.Width, full.Height);
 
     async void Ask(Func<Session, Windows.Foundation.IAsyncOperation<bool>> what)
     {
