@@ -7,11 +7,11 @@
 
 | | Windows | Mac |
 | --- | --- | --- |
-| **Full** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.2/FaceNotch-Mac.dmg)** |
-| **Full, no AI features** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.2/FaceNotch-Mac-NoAI.dmg) |
-| **Only notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.2/FaceNotch-Mac-NotchOnly.dmg) |
-| **Only notch, no AI features** | [FaceNotchSetup-NotchOnly-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly-NoAI.exe) | [FaceNotch-Mac-NotchOnly-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.2/FaceNotch-Mac-NotchOnly-NoAI.dmg) |
-| **Only face unlock** | [FaceNotchSetup-FaceOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-FaceOnly.exe) | [FaceNotch-Mac-FaceOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.2/FaceNotch-Mac-FaceOnly.dmg) |
+| **Full** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.3/FaceNotch-Mac.dmg)** |
+| **Full, no AI features** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.3/FaceNotch-Mac-NoAI.dmg) |
+| **Only notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.3/FaceNotch-Mac-NotchOnly.dmg) |
+| **Only notch, no AI features** | [FaceNotchSetup-NotchOnly-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly-NoAI.exe) | [FaceNotch-Mac-NotchOnly-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.3/FaceNotch-Mac-NotchOnly-NoAI.dmg) |
+| **Only face unlock** | [FaceNotchSetup-FaceOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-FaceOnly.exe) | [FaceNotch-Mac-FaceOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.3/FaceNotch-Mac-FaceOnly.dmg) |
 | Needs | Windows 10 or 11, 64-bit (Intel or AMD) | macOS 14 or newer, Apple silicon |
 
 - **Not sure?** Take **Full**. The AI parts do nothing until you connect them.
@@ -47,7 +47,7 @@ The app was called Face Unlock before, so two of the Windows files still have th
 | A slim strip while a window fills the screen | ✓ | ✓ |
 | Weather, fonts, own colors, size and see-through | ✓ | ✓ |
 | Search, calendar, notes, reminders, lyrics | ✓ | ✓ |
-| Sign in with Google for the calendar | ✓ | soon, with 2.3 |
+| Sign in with Google for the calendar | ✓ | ✓ |
 | Claude Code status and requests, Claude limits, Codex, Ask Claude (not in the two *no AI features* downloads) | ✓ | ✓ |
 
 On a Mac, the volume of each app needs macOS 14.4. Ask Claude needs your own API key, which is paid per question.
