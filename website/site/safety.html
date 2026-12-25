@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How safe is FaceNotch?</title>
+<meta name="claude:search" content="How FaceNotch recognizes you, how easily it can be fooled, what it stores and what goes online.">
+<meta name="description" content="How FaceNotch recognizes you, how easily it can be fooled, what it stores and what goes online.">
+<meta property="og:title" content="How safe is FaceNotch?">
+<meta property="og:description" content="How FaceNotch recognizes you, how easily it can be fooled, what it stores and what goes online.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="images/icon.png">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="motion.css">
+<script src="downloads.js" defer></script>
+<script src="guide.js" defer></script>
+<script src="site.js" defer></script>
+<script src="motion.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="nav">
+  <nav class="wrap" aria-label="Main">
+    <a class="brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch</a>
+    <div class="links" id="menu"><a class="navlink" href="features.html">Features</a><a class="navlink" href="guide.html">Setup</a><a class="navlink" href="safety.html" aria-current="page">Safety</a><a class="navlink" href="faq.html">Questions</a><a class="navlink" href="changelog.html">What's new</a></div>
+    <a class="pill small" href="download.html">Download</a>
+    <button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="dark page">
+    <div class="wrap">
+      <div class="head"><h1>How safe is it?</h1><p>Treat face unlock as a convenience. It is clearly weaker than Windows Hello or Apple's Face ID, because an ordinary webcam sees a flat picture and can't sense depth. A good photo or video of you can fool it.</p></div>
+      <div class="tests">
+        <div><strong>5 of 56</strong><p><b>The developer's own hands-on test.</b> 56 tries with photos, a phone screen and videos, and 5 got in.</p></div>
+        <div><strong>9 of 34</strong><p><b>A recorded test of the Windows app.</b> 34 clips of printed photos and screens held up to a camera. The check was tuned on these same clips, so expect it to do a little worse. The Mac still has the older check, where 15 of the 34 got in.</p><p>A life-size paper print or mask of your face gets in almost every time.</p></div>
+      </div>
+      <p class="verdict">If someone might really try to get into your computer, leave face unlock off. The notch works without it.</p>
+    </div>
+  </section>
+  <section class="light">
+    <div class="wrap">
+      <div class="head"><h2>What happens when you look at it</h2></div>
+      <ol class="flow">
+        <li><h3>It finds a face</h3><p>Only faces close to the computer count. Someone walking past in the distance doesn't.</p></li>
+        <li><h3>It compares</h3><p>The face becomes a list of numbers, which is compared with the ones you saved during setup.</p></li>
+        <li><h3>It checks for a fake</h3><p>Small models look for signs of a photo or a screen. This is the part that can be fooled.</p></li>
+        <li><h3>It signs you in</h3><p>FaceNotch gives your password to the lock screen, as if you had typed it.</p></li>
+      </ol>
+    </div>
+  </section>
+  <section class="mist">
+    <div class="wrap split">
+      <h2>What it keeps on your computer</h2>
+      <dl class="onlight">
+        <div><dt>Your face, as numbers</dt><dd>No photo of you is saved during setup.</dd></div>
+        <div><dt>Your password, encrypted</dt><dd>It is needed to unlock. On Windows, an administrator of the PC could recover it. So could someone who takes the drive, unless BitLocker is on. On a Mac, it's encrypted with a key in the keychain.</dd></div>
+        <div><dt>Pictures of strangers, encrypted</dt><dd>One small picture when someone else is turned down, for up to 30 days. You can delete them or switch this off. Tell the people you share the computer with.</dd></div>
+      </dl>
+    </div>
+  </section>
+  <section class="light" id="online">
+    <div class="wrap split">
+      <h2>What goes online</h2>
+      <div>
+        <p class="lead">Face unlock never uses the internet. The notch does, for these things only:</p>
+        <dl class="onlight">
+          <div><dt>New versions</dt><dd>It looks at the FaceNotch page on GitHub.</dd></div>
+          <div><dt>Weather</dt><dd>Once you set a town. It asks open-meteo.com or the Norwegian weather service.</dd></div>
+          <div><dt>Calendar</dt><dd>Once you connect it. The notch can only read it.</dd></div>
+          <div><dt>Lyrics</dt><dd>Once you switch them on. The title, artist and length of the song go to lrclib.net.</dd></div>
+          <div><dt>Ask Claude</dt><dd>Once you add your own key. Your questions go to Anthropic.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+  <section class="dark">
+    <div class="wrap split">
+      <h2>Make it safer</h2>
+      <dl>
+        <div><dt>Lock as you turn away</dt><dd>It unlocks whenever you're near and look that way.</dd></div>
+        <div><dt>Only add people you trust</dt><dd>Everyone in the list gets into your whole account. A close lookalike, such as a twin, might too.</dd></div>
+        <div><dt>Encrypt your drive</dt><dd>Turn on BitLocker on Windows or FileVault on a Mac.</dd></div>
+        <div><dt>Use only the notch at work</dt><dd>Where others could try your computer, take the edition without face unlock.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+</main>
+<div id="guide" class="guide" hidden></div>
+<footer>
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch</a><p>Free, open source and built by one person.</p></div>
+      <div><b>App</b><a href="features.html">Features</a><a href="download.html">Download</a><a href="changelog.html">What's new</a></div>
+      <div><b>Help</b><a href="guide.html">Setup guide</a><a href="faq.html">Questions</a><a href="https://github.com/soccersanskar/face-unlock/issues">Report a problem</a></div>
+      <div><b>Project</b><a href="safety.html">Safety</a><a href="about.html">About</a><a href="https://github.com/soccersanskar/face-unlock">Code on GitHub</a></div>
+    </div>
+    <p class="legal">FaceNotch isn't made by or connected to Microsoft, Apple, Anthropic or OpenAI. This site has no trackers and no cookies. To link the newest files, it asks GitHub what is published.</p>
+  </div>
+</footer>
+</body>
+</html>

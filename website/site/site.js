@@ -1,0 +1,60 @@
+{
+const D = window.FaceNotchDownloads, G = window.FaceNotchGuide;
+const $ = s => document.querySelector(s);
+const main = $('#main'), guide = $('#guide'), get = $('#hero-get');
+let started = '';
+
+const phone = /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
+const mine = phone ? '' : /mac/i.test(navigator.platform) ? 'mac' : /win/i.test(navigator.platform) ? 'windows' : '';
+const box = mine && $(`[data-system=${mine}]`);
+if (box) box.classList.add('mine');
+
+const isFile = url => /\.(exe|dmg|zip)$/.test(url);
+const outside = (a, url) => { a.href = url; if (isFile(url)) a.removeAttribute('target'); else { a.target = '_blank'; a.rel = 'noopener'; } };
+function links() {
+  for (const box of document.querySelectorAll('.system')) {
+    const files = D.files[box.dataset.system];
+    for (const a of box.querySelectorAll('.get')) outside(a, files[a.dataset.edition].url);
+    const { version, size } = files.full;
+    box.querySelector('.version').textContent = version ? `Version ${version}, ${size}` : '';
+  }
+  if (mine && get) { get.textContent = `Download for ${mine === 'mac' ? 'Mac' : 'Windows'}`; outside(get, D.files[mine].full.url); }
+}
+links();
+D.refresh().then(links, () => {});
+
+// The download goes on by itself: the link points at a file, so the page stays. Then the guide opens.
+function open(system, edition) { started = `${system}-${edition}`; setTimeout(() => { location.hash = `setup-${started}`; }, 350); }
+$('#downloads')?.addEventListener('click', e => { const a = e.target.closest('.get'); if (a) open(a.closest('.system').dataset.system, a.dataset.edition); });
+get?.addEventListener('click', () => { if (mine) open(mine, 'full'); });
+
+const always = 'always' in guide.dataset;
+let shown = '';
+function route() {
+  let [, system, edition] = location.hash.match(/^#setup-(\w+)-(\w+)$/) || [];
+  const asked = !!system && G.has(system, edition);
+  if (!asked && always && !shown) [system, edition] = [mine || 'windows', 'full'];
+  const show = asked || (always && !shown), was = shown;
+  if (show) {
+    shown = `${system}-${edition}`;
+    guide.innerHTML = G.html(system, edition, started === shown);
+    const again = guide.querySelector('[data-again]'); outside(again, again.href);
+    guide.hidden = false; if (!always) main.hidden = true;
+    if (asked) {
+      const swapped = always && was; // only another version was picked: stay near the steps
+      if (!swapped) scrollTo({ top: 0, behavior: 'instant' });
+      guide.querySelector(swapped ? `[href="#setup-${shown}"]` : 'h1').focus({ preventScroll: true });
+    }
+  } else if (was && !always) {
+    shown = ''; guide.hidden = true; guide.innerHTML = ''; main.hidden = false;
+    scrollTo({ top: 0, behavior: 'instant' });
+  }
+}
+addEventListener('hashchange', route);
+route();
+
+const burger = $('.burger'), menu = $('#menu');
+const toggle = on => { burger.setAttribute('aria-expanded', on); menu.classList.toggle('open', on); };
+burger.addEventListener('click', () => toggle(burger.getAttribute('aria-expanded') !== 'true'));
+addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('open')) { toggle(false); burger.focus(); } });
+}
