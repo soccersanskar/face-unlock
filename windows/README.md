@@ -1,4 +1,4 @@
-# FaceNotch for Windows 2.1
+# FaceNotch for Windows 2.2
 
 Unlocks the Windows lock screen with an ordinary webcam. Inspired by [Glance](https://github.com/jonnyoo/glance) for Mac.
 Needs 64-bit Windows 10 or 11 on an Intel or AMD processor, and an account that has a password.
@@ -80,7 +80,7 @@ A small black bar at the top of the screen that opens when you point at it. It s
 - **Claude light:** a small bubble of its own at the right of the closed notch, always in the same place, while Claude Code or Codex works. Point at it to open its page. It is blue while it works, green when it's done, red when it failed, for instance because your plan's limit was reached, and yellow when it needs you. Green and red go out once you have opened the notch, or after 5 minutes. Pop-ups and the glow use the same colors, and you can change them under *Settings > AI*. For Codex it is only blue or green.
 - **Bluetooth:** a pop-up when a device connects or disconnects, with its battery, and its picture in a ring that shows its battery at the right of the closed notch while one is connected. Not every device tells its battery. Then only its picture shows.
 - **Pop-ups:** volume changes, a new song, charging, low battery, finished downloads, rain on its way, Caps Lock and Num Lock, and a short animation when your face unlocked the PC.
-- **Screens:** *Screen* under *Settings > General* has the main screen, the second one, all of them, or the one with the pointer. On all of them, each screen has the closed notch, and the one you point at opens. When you unplug the second screen, the notch goes to the main one, and it goes back when you plug it in again.
+- **Screens:** *Screen* under *Settings > General* has the main screen, the second one, all of them, or the one with the pointer. Following the pointer, the notch slides out over the edge of one screen and in on the other. On all of them, each screen has the closed notch, and the one you point at opens. When you unplug the second screen, the notch goes to the main one, and it goes back when you plug it in again.
 - **Settings:** the gear at the right, or right-click the notch. *Ctrl+Alt+N* opens the notch and *Ctrl+Alt+H* hides it. On a keyboard where Ctrl+Alt with that key types a letter, it's left alone. Colors, fonts, backgrounds, notch or island shape, corners, size, how lively it moves, where it sits (choose left, middle or right and it flows over there), which screen it is on, what each spot shows, and a switch for each part.
 
 It hides while something fills the whole screen. If you closed it or switched off *Start with Windows*, open **FaceNotch - Open the notch** from the Start menu.

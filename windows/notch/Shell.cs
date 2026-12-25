@@ -124,6 +124,7 @@ sealed partial class Shell(Settings settings)
             if ((_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && DateTime.Now.Second != _view.Clock.Second) _dirty = true;
             passed = now;
             if (now >= _pollAt) { Poll(); _pollAt = now + 0.5; }
+            Follow(now);
             OverTwins();
             Pointing(now);
             Attend();
@@ -144,7 +145,7 @@ sealed partial class Shell(Settings settings)
                 if (_view.Power.PluggedIn) InStep(now, 0.012); else Wait(33);
                 continue;
             }
-            Wait(Math.Min(Math.Min(Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : 500, (int)(_view.Until * 1000) + 5), (_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && !_locked ? 1003 - DateTime.Now.Millisecond : 500));
+            Wait(Math.Min(Math.Min(Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : Following ? 150 : 500, (int)(_view.Until * 1000) + 5), (_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && !_locked ? 1003 - DateTime.Now.Millisecond : 500));
             last = Now - 1 / 60.0;
             _pace.Restart();
         }
@@ -201,7 +202,7 @@ sealed partial class Shell(Settings settings)
             _scale = _view.Calm || !on || Math.Abs(_scale - _scaleTo) < 0.0015 ? _scaleTo : _scaleTo + (_scale - _scaleTo) * Math.Exp(-14 * dt);
             _dirty = true;
         }
-        _pane.Paint(_view, Middle, _screen.Top, _scale);
+        _pane.Paint(_view, Middle, _screen, _scale);
         DrawTwins(dt);
     }
 
@@ -215,7 +216,11 @@ sealed partial class Shell(Settings settings)
         Pair();
         if (!always && monitor == _monitor && scale == _scaleTo && r.Equals(_screen)) return;
         bool other = monitor != _monitor;
-        if (other && _monitor != 0 && _view.Visible && !_view.Calm && !_locked) { _view.Rising = _dirty = true; return; }
+        if (other && _monitor != 0 && _view.Visible && !_view.Calm && !_locked) 
+        {
+            if (_view.Shut && settings.Screen != OnAll) Cross(monitor, r, scale); else _view.Rising = _dirty = true;
+            return;
+        }
         (_monitor, _screen, _scaleTo, _dirty) = (monitor, r, scale, true);
         if (other || !_view.Visible || _view.Calm) _scale = scale;
         if (other) Pair();
@@ -237,6 +242,7 @@ sealed partial class Shell(Settings settings)
         if (_locked) return;
         // Also after another profile came on. A slider that is still held isn't set yet.
         if ((_tone, _toneVolume) != (settings.Tone, settings.ToneVolume) && _down.What != Do.Slide) Tones();
+        _several = settings.Screen == OnPointers && Monitors().Count > 1;
         if (!_view.Open) Place();
         var before = (_view.Hidden, _view.Slim, _view.Clock.Minute, _view.Power);
         nint front = GetForegroundWindow();

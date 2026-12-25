@@ -222,6 +222,23 @@ void Flows()
     Strip("flow-closed", 0.8, 12, 44, () => view.Settings.Place = 1); Rests(); Check("it arrives at the left", view.At == 0 && view.Stretch == 0 && !view.Moving);
     Strip("flow-across", 0.8, 12, 44, () => view.Settings.Place = 2); Rests(); Check("and at the right", view.At == 1 && !view.Moving);
 
+    // From one screen to the one at its right: what leaves looks the same as before, and neither jumps.
+    view = Fresh_(); view.Travel = travel; Run(1.5);
+    foreach (int side in new[] { 1, -1, 0 })
+    {
+        using var one = SKSurface.Create(new SKImageInfo(700, 60)); using var two = SKSurface.Create(new SKImageInfo(700, 60));
+        byte[] Of(NotchView v, SKSurface s) { s.Canvas.ResetMatrix(); s.Canvas.Clear(SKColors.Gray); s.Canvas.Translate(350, 0); v.Draw(s.Canvas); using var i = s.Snapshot(); using var m = SKBitmap.FromImage(i); return m.Bytes; }
+        view.Travel = travel; Run(1); var gone = new NotchView(); gone.Copy(view); bool same = Of(view, one).Zip(Of(gone, two)).Count(p => Math.Abs(p.First - p.Second) > 12) < 40;
+        gone.Leave(side); view.Enter(-side); double left = -1, came = -1, most = 0, was = view.At, went = gone.At; bool away = !view.Visible || Math.Abs(view.At - 0.5) > 0.5;
+        for (int i = 1; i <= 120; i++)
+        {
+            gone.Step(1 / 60.0); view.Step(1 / 60.0); if (left < 0) most = Math.Max(most, Math.Abs(gone.At - went)); most = Math.Max(most, Math.Abs(view.At - was)); (went, was) = (gone.At, view.At);
+            if (left < 0 && gone.Left) left = i / 60.0; if (came < 0 && view.Visible && Math.Abs(view.At - 0.5) < 0.01 && view.Goal.Width - view.Extent.Width < 0 && i > 3) came = i / 60.0;
+        }
+        Check($"to another screen, side {side}: gone after {left:0.00} s, there after {came:0.00} s, at most {most * travel:0} points a step", same && away && left is > 0.05 and < 0.6 && came is > 0.05 and < 1 && view.At == 0.5 && !view.Flowing && most * travel < 160);
+    }
+
+    view = Fresh_(); view.Settings.Place = 2; Run(1.5);
     double lastAt = view.At, back = 0, wide = 0, step = 0; view.Settings.Place = 1; bool fits = true;
     for (int i = 0; i < 90; i++)
     {
@@ -322,9 +339,9 @@ void Reach()
 void Walks()
 {
     view = new NotchView { Clock = start, Power = new(82, false, 9000), Volume = (0.7, false), Load = (0.23, 0.48) }; view.Settings.Accent = 0;
-    view.ShowAlert(NotchView.UpdatedAlert("2.1.0"), 20); Run(1); Shot("tour-updated"); Check("the pop-up after an update fits", Fits() && view.Goal.Width <= 460); view.DropAlert(); Run(1);
-    var all = view.Route(); var news = view.Route("2.0.0");
-    Check($"a walkthrough of {all.Count} steps, and {news.Count} are new", all.Count >= 12 && news.Count == NotchView.Stops.Count(s => s.Since == "2.1") && view.Route("99.0").Count == 0);
+    view.ShowAlert(NotchView.UpdatedAlert("2.2.0"), 20); Run(1); Shot("tour-updated"); Check("the pop-up after an update fits", Fits() && view.Goal.Width <= 460); view.DropAlert(); Run(1);
+    var all = view.Route(); var news = view.Route("2.1.0");
+    Check($"a walkthrough of {all.Count} steps, and {news.Count} are new", all.Count >= 12 && news.Count == NotchView.Stops.Count(s => s.Since == "2.2") && all.All(s => !s.OnlyNew) && view.Route("99.0").Count == 0);
     Check("each text has room " + string.Join(", ", all.Where(s => Text.Width(s.Text, 12.5f, SKFontStyleWeight.Normal) > 396).Select(s => s.Title)), all.All(s => Text.Width(s.Text, 12.5f, SKFontStyleWeight.Normal) <= 396));
     foreach (var (route, name) in new[] { (all, "all"), (news, "new") })
     {
@@ -342,6 +359,121 @@ void Walks()
 }
 if (args.Contains("tour")) { Walks(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 if (args.Contains("reach")) { Reach(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
+// Whatever changes has to get there in steps that can't be seen one by one: dotnet run -- output-folder jumps
+void Jumps()
+{
+    var utc = start.ToUniversalTime();
+    NotchView Full(bool open = true, Page page = Page.Home)
+    {
+        var v = new NotchView { Clock = start, Power = new(82, false, 9000), Volume = (0.7, false), Load = (0.23, 0.48), More = (0.3, 0.2), Wifi = true, BluetoothOn = true, CanTape = true, Brightness = 0.6 };
+        v.Weather = Sky_(57, 2); v.Gadgets = [new("Buds", "headphones", 80) { Address = "1" }]; v.NoteText.Text = "Milk"; v.Settings.Town = "Springfield"; v.Settings.Reminders = [new("Water the plants", utc.AddHours(1)), new("Call home", utc.AddHours(2))];
+        v.Clips = [new Clip(1, "Some words", null, false), new Clip(2, "Pinned words", null, true)]; v.Files = [new("/x/photo.jpg", Art()), new("/x/Projects", null)]; v.Apps = [new("a", "Player", 0.5, false, true), new("b", "Browser", 0.8, false, false)];
+        if (Edition.Ai) { v.Settings.ClaudeCode = true; v.Limits = [new("Claude", 40, utc.AddHours(2), 20, utc.AddDays(3))]; v.Sessions = [new("1", "website", Doing.Working, "Reading files", utc), new("2", "shop", Doing.Waiting, "Waiting", utc)]; }
+        v.Open = open; v.Go(page); return v;
+    }
+    WeatherNow Sky_(double degrees, int code) => new(degrees, code, true, "Springfield") { Feels = degrees - 3, Damp = 40 + degrees / 10, Wind = $"{degrees:0} km/h", Hours = [.. Enumerable.Range(0, 24).Select(i => new WeatherHour(start.AddHours(i), degrees - i, code, true, i * 3))], Days = [.. Enumerable.Range(0, 5).Select(i => new WeatherDay(DateOnly.FromDateTime(start).AddDays(i), code, degrees - 9 - i, degrees + i, 20))] };
+    Track Song_(string title, bool plays = true, double at = 91) => new(title, "The Made-Up Band", Art(), plays, TimeSpan.FromSeconds(at), TimeSpan.FromSeconds(243), utc, true, true, true);
+    const int W = 540, H = 470, T = 20; using var b = new SKBitmap(new SKImageInfo(W, H, SKColorType.Bgra8888, SKAlphaType.Premul)); using var g = new SKCanvas(b);
+    byte[] Look_() { g.ResetMatrix(); g.Clear(new SKColor(120, 132, 156)); g.Translate(W / 2, 0); view.Draw(g); return b.Bytes; }
+    const int Wide = W / T, High = H / T;
+    void Differs(byte[] p, byte[] q, int[] to)
+    {
+        Array.Clear(to); int n = System.Numerics.Vector<byte>.Count;
+        for (int y = 0; y < High * T; y++)
+        {
+            int row = y * W * 4, end = row + W * 4;
+            for (int i = row; i < end; i += n)
+            {
+                // Most of it stays the same.
+                if (i + n <= end && new System.Numerics.Vector<byte>(p, i) == new System.Numerics.Vector<byte>(q, i)) continue;
+                for (int j = i; j < Math.Min(i + n, end); j++) to[y / T * Wide + (j - row) / 4 / T] += Math.Abs(p[j] - q[j]);
+            }
+        }
+    }
+    // Here something slides or a number counts so quickly that a place is through with it within one step.
+    var moves = new System.Text.RegularExpressions.Regex("(comes|goes|scrolls|size|own color|volume|mute|brightness|level|seek|place in the song|day|hour|minute|move on|pointer|chooses|Shape|Welcome)");
+    // Letters come as they are typed, the bar in the list crosses several rows at once, and here the clock is put 25 minutes ahead.
+    var skips = new System.Text.RegularExpressions.Regex("(types|Find chooses|timer ends)$");
+    Action<NotchView>? hold = null; var jumpy = new List<string>(); int tried = 0; var only = args.SkipWhile(x => x != "jumps").Skip(1).FirstOrDefault(x => !x.Contains('/')); var part = args.FirstOrDefault(x => x.Length == 3 && x[1] == '/') is { } share ? (share[0] - '0', share[2] - '0') : (0, 1); int asked = 0;
+    void Try(string name, NotchView v, Action<NotchView> change)
+    {
+        if (only != null && !name.Contains(only)) { hold = null; return; } if (asked++ % part.Item2 != part.Item1) { hold = null; return; }
+        view = v; for (int i = 0; i < 75; i++) { if (i % 14 == 0) hold?.Invoke(v); view.Step(1 / 25.0); if (i > 60) Look_(); }
+        hold = null; const int frames = 170; var pictures = new List<byte[]>(frames) { Look_() }; change(view);
+        var (step, way, most) = (new int[Wide * High], new int[Wide * High], new int[Wide * High]); var at = new int[Wide * High];
+        for (int f = 1; f < frames; f++) { view.Step(1 / 240.0); pictures.Add(Look_()); Differs(pictures[f - 1], pictures[f], step); for (int i = 0; i < step.Length; way[i] += step[i], i++) if (step[i] > most[i]) (most[i], at[i]) = (step[i], f); }
+        tried++;
+        // A place that changed much, most of it within a single step.
+        var bad = Enumerable.Range(0, way.Length).Where(i => most[i] > 7000 && most[i] > 0.5 * way[i]).ToList();
+        if (bad.Count == 0 || bad.Count <= 8 && moves.IsMatch(name) || skips.IsMatch(name)) return;
+        jumpy.Add($"{name}: {bad.Count} at {string.Join(" ", bad.Take(4).Select(i => $"({i % Wide * T - W / 2},{i / Wide * T} f{at[i]})"))}");
+        using var strip = SKSurface.Create(new SKImageInfo(W * 3, H)); int w = at[bad.MaxBy(i => most[i])]; int n = 0;
+        foreach (var f in new[] { w - 1, w, frames - 1 }) { using var one = new SKBitmap(b.Info); System.Runtime.InteropServices.Marshal.Copy(pictures[f], 0, one.GetPixels(), pictures[f].Length); strip.Canvas.DrawBitmap(one, W * n++, 0); }
+        using var img = strip.Snapshot(); using var data = img.Encode(SKEncodedImageFormat.Png, 90); File.WriteAllBytes(Path.Combine(output, "jump-" + string.Concat(name.Select(c => char.IsLetterOrDigit(c) ? c : '-')) + ".png"), data.ToArray());
+    }
+    // Every setting, on its own page, with the notch closed, and with music.
+    for (int i = 0; i < Settings.Rows.Length; i++)
+    {
+        var row = Settings.Rows[i]; if (row.Group == "" || row.Paste != Do.None || row.Typed || row.Slide != null) continue;
+        void Next(NotchView v) => row.Set(v.Settings, (row.Get(v.Settings) + 1) % row.Count);
+        var v = Full(true, Page.Settings); v.GoGroup(Array.IndexOf(Settings.Groups, row.Group)); Try($"setting {row.Label}", v, Next);
+        if (row.Group is "AI" or "Pop-ups" or "General" && row.Label is not ("Place" or "Temperature")) continue;
+        Try($"closed {row.Label}", Full(false), Next); v = Full(false); v.Track = Song_("Paper Boats"); Try($"playing {row.Label}", v, Next);
+        if (row.Group is "Look" or "Fonts" or "Pages") Try($"home {row.Label}", Full(), Next);
+    }
+    // What happens by itself, with the notch closed.
+    foreach (bool music in new[] { false, true })
+    {
+        void Shut(string name, Action<NotchView> change, Action<NotchView>? before = null) { var v = Full(false); if (music) v.Track = Song_("Paper Boats"); before?.Invoke(v); Try((music ? "music " : "rest ") + name, v, change); }
+        Shut("day", v => v.Clock = v.Clock.AddDays(1)); Shut("minute", v => v.Clock = v.Clock.AddMinutes(1)); Shut("hour", v => v.Clock = v.Clock.AddHours(-11)); Shut("battery", v => v.Power = new(9, false, 900)); Shut("charging", v => v.Power = new(82, true, 0)); Shut("no battery", v => v.Power = default);
+        Shut("weather", v => v.Weather = Sky_(9, 61), v => v.Settings.Right = Slot.Weather); Shut("weather gone", v => v.Weather = null, v => v.Settings.Right = Slot.Weather); Shut("meeting", v => v.Meetings = [new("Standup", utc.AddMinutes(30), utc.AddMinutes(60), "")], v => v.Settings.Left = Slot.Meeting); Shut("meeting nearer", v => v.Clock = v.Clock.AddMinutes(12), v => { v.Settings.Left = Slot.Meeting; v.Meetings = [new("Standup", utc.AddMinutes(30), utc.AddMinutes(60), "")]; });
+        Shut("device leaves", v => v.Gadgets = []); Shut("device changes", v => v.Gadgets = [new("Mouse", "mouse", 12)]); Shut("device battery", v => v.Gadgets = [new("Buds", "headphones", 40)]); Shut("mic", v => v.InUse = ("Zoom", null)); Shut("mic muted", v => v.MicMuted = true, v => v.InUse = ("Zoom", null)); Shut("mic done", v => v.InUse = default, v => v.InUse = ("Zoom", null));
+        Shut("timer", v => v.Timer.Start(utc)); Shut("timer paused", v => v.Timer.Pause(utc), v => v.Timer.Start(utc)); Shut("timer stops", v => v.Timer.Reset(), v => v.Timer.Start(utc)); Shut("timer ends", v => v.Clock = v.Clock.AddMinutes(24.9), v => v.Timer.Start(utc)); Shut("watch", v => v.Watch.Start(utc)); Shut("download", v => v.Downloading = 1); Shut("downloaded", v => v.Downloading = 0, v => v.Downloading = 1); Shut("recording", v => (v.Tape, v.TapeSince) = (Taping.On, utc)); Shut("recorded", v => v.Tape = Taping.No, v => (v.Tape, v.TapeSince) = (Taping.On, utc));
+        Shut("strip", v => v.Slim = true); Shut("strip ends", v => v.Slim = false, v => v.Slim = true); Shut("hides", v => v.Hidden = true); Shut("comes back", v => v.Hidden = false, v => v.Hidden = true); Shut("opens", v => v.Open = true); Shut("closes", v => v.Open = false, v => v.Open = true); Shut("pointer", v => v.Pointer = (0, 10)); Shut("pointer on strip", v => v.Pointer = (0, 4), v => v.Slim = true);
+        if (Edition.Ai) { Shut("Claude done", v => v.Sessions = [v.Sessions[0] with { Doing = Doing.Done, At = utc }]); Shut("Claude failed", v => v.Sessions = [v.Sessions[0] with { Doing = Doing.Failed, At = utc }]); Shut("Claude asks", v => v.Sessions = [v.Sessions[0] with { Doing = Doing.Asking }]); Shut("Claude leaves", v => v.Sessions = []); Shut("other agent", v => v.Sessions = [v.Sessions[0] with { Agent = "Codex" }]); Shut("limit", v => v.Limits = [new("Claude", 95, utc.AddHours(2), 20, utc.AddDays(3))], v => v.Settings.Right = Slot.Limit); }
+        Shut("message", v => v.Note("Caps Lock on", false, 9)); Shut("second message", v => v.Note("Num Lock off", true, 9, "down"), v => v.Note("Caps Lock on", false, 20)); Shut("icon of a message", v => v.Note("Caps Lock on", false, 9), v => v.Note("Something", false, 20, "down")); Shut("tick", v => v.Say("Saved")); Shut("tick to cross", v => v.Say("That failed", true), v => hold = x => x.Say("Saved")); Shut("message to tick", v => v.Say("Saved"), v => v.Note("Caps Lock on", false, 20)); Shut("volume", v => v.NoteVolume()); Shut("volume moves", v => { v.Volume = (0.2, false); v.NoteVolume(); }, v => hold = x => x.NoteVolume()); Shut("volume to message", v => v.Note("Caps Lock on", false, 9), v => hold = x => x.NoteVolume());
+        Shut("pop-up", v => v.ShowAlert(new("Mail", "Lunch?", "At noon", "x", null, "bell", Button: "Show"), 9)); Shut("next pop-up", v => v.ShowAlert(new("", "FaceNotch is out", "Would you like it now?", "x", null, "down", Button: "Update", Second: "Later"), 9), v => v.ShowAlert(new("Mail", "Lunch?", "At noon", "x", null, "bell", Button: "Show"), 20)); Shut("pop-up leaves", v => v.DropAlert(), v => v.ShowAlert(new("Mail", "Lunch?", "At noon", "x", null, "bell"), 20)); Shut("pop-up to message", v => v.Note("Time's up", true, 9), v => v.ShowAlert(new("Mail", "Lunch?", "At noon", "x", null, "bell"), 20)); Shut("message to pop-up", v => v.ShowAlert(new("Mail", "Lunch?", "At noon", "x", null, "bell"), 9), v => v.Note("Caps Lock on", false, 20)); Shut("device message", v => v.NoteGadget(v.Gadgets[0], true)); Shut("device goes", v => v.NoteGadget(v.Gadgets[0], false), v => hold = x => x.NoteGadget(x.Gadgets[0], true));
+        Shut("face", v => v.PlayFace()); Shut("face over message", v => v.PlayFace(), v => v.Note("Caps Lock on", false, 20)); Shut("light and dark", v => v.Dark = true);
+        if (music) { Shut("next song", v => v.Track = Song_("Another One")); Shut("pause", v => v.Track = Song_("Paper Boats", false)); Shut("music ends", v => v.Track = null); Shut("another place in the song", v => v.Track = Song_("Paper Boats", true, 210)); } else Shut("music begins", v => v.Track = Song_("Paper Boats"));
+    }
+    // And on every page.
+    void On(Page page, string name, Action<NotchView> change, Action<NotchView>? before = null) { var v = Full(true, page); before?.Invoke(v); Try($"{page} {name}", v, change); }
+    foreach (var page in Enum.GetValues<Page>()) if (page is not (Page.Home or Page.Welcome) && (page != Page.Claude || Edition.Ai)) { On(page, "comes", v => v.Go(page), v => v.Go(Page.Home)); On(page, "goes", v => v.Go(Page.Home)); On(page, "closes", v => v.Open = false); }
+    foreach (bool music in new[] { false, true })
+    {
+        void Home(string name, Action<NotchView> change, Action<NotchView>? before = null) => On(Page.Home, (music ? "with music " : "") + name, change, v => { if (music) v.Track = Song_("Paper Boats"); before?.Invoke(v); });
+        Home("weather", v => v.Weather = Sky_(9, 61)); Home("no weather", v => v.Weather = null); Home("day", v => v.Clock = v.Clock.AddDays(1)); Home("new version", v => v.Newer = "2.0"); Home("version gone", v => v.Newer = "", v => v.Newer = "2.0"); Home("meeting", v => v.Meetings = [new("Standup", utc.AddMinutes(30), utc.AddMinutes(60), "https://x")]); Home("meeting over", v => v.Meetings = [], v => v.Meetings = [new("Standup", utc.AddMinutes(30), utc.AddMinutes(60), "https://x")]); Home("timer", v => v.Timer.Start(utc)); Home("device leaves", v => v.Gadgets = []); Home("battery", v => v.Power = new(9, false, 900)); Home("charging", v => v.Power = new(82, true, 0)); Home("mic", v => v.InUse = ("Zoom", null));
+        if (music) { Home("next", v => v.Track = Song_("Another One")); Home("pause", v => v.Track = Song_("Paper Boats", false)); Home("ends", v => v.Track = null); Home("seek", v => v.Track = Song_("Paper Boats", true, 210)); Home("lyrics", v => { v.Settings.Lyrics = true; v.Sung = [new(80, "First line"), new(90, "Second line"), new(100, "Third line")]; }); Home("lyrics move on", v => v.Track = Song_("Paper Boats", true, 101), v => { v.Settings.Lyrics = true; v.Sung = [new(80, "First line"), new(90, "Second line"), new(100, "Third line")]; }); Home("no lyrics", v => v.Sung = [], v => v.Settings.Lyrics = true); Home("lyrics off", v => v.Settings.Lyrics = false, v => { v.Settings.Lyrics = true; v.Sung = [new(80, "First line"), new(90, "Second line"), new(100, "Third line")]; }); Home("no seeking", v => v.Track = Song_("Paper Boats") with { CanNext = false }); }
+        else { Home("music", v => v.Track = Song_("Paper Boats")); Home("copies", v => v.Clips = [], v => { v.Gadgets = []; v.Settings.Reminders = []; }); }
+    }
+    On(Page.Copy, "copies", v => v.Clips = [new Clip(3, "New words", null, false), .. v.Clips]); On(Page.Copy, "pins", v => v.Clips = [v.Clips[0] with { Pinned = true }, v.Clips[1]]); On(Page.Copy, "forgets", v => v.Clips = [v.Clips[1]]); On(Page.Copy, "clears", v => v.Clips = []); On(Page.Copy, "first", v => v.Clips = [new Clip(3, "New words", null, false)], v => v.Clips = []);
+    On(Page.Shelf, "forgets", v => v.Files = [v.Files[1]]); On(Page.Shelf, "clears", v => v.Files = []); On(Page.Shelf, "icon", v => v.Files = [v.Files[0], v.Files[1] with { Icon = Art() }]); On(Page.Shelf, "dragged over", v => { v.Choices = [new(DropDo.Keep, "shelf", "Keep"), new(DropDo.Zip, "zip", "Zip")]; v.Dropping = true; });
+    foreach (var (name, change, before) in new (string, Action<NotchView>, Action<NotchView>?)[] { ("starts", v => v.Timer.Start(utc), null), ("pauses", v => v.Timer.Pause(utc), v => v.Timer.Start(utc)), ("stops", v => v.Timer.Reset(), v => { v.Timer.Start(utc); v.Clock = v.Clock.AddMinutes(12); }), ("is nearly up", v => v.Clock = v.Clock.AddMinutes(24.9), v => { v.Timer.Start(utc); v.Clock = v.Clock.AddMinutes(12); }), ("length", v => v.Timer.Length = TimeSpan.FromMinutes(50), null), ("scrolls", v => v.Wheel(1), null), ("focus", v => v.Settings.Focus = true, null), ("stopwatch", v => v.TimerMode = 1, null), ("reminders", v => v.TimerMode = 2, null), ("watch starts", v => v.Watch.Start(utc), v => v.TimerMode = 1), ("round", v => v.Watch.Round(v.Clock.ToUniversalTime()), v => { v.TimerMode = 1; v.Watch.Start(utc); v.Clock = v.Clock.AddSeconds(20); }), ("watch pauses", v => v.Watch.Pause(utc), v => { v.TimerMode = 1; v.Watch.Start(utc); }), ("resets", v => v.Watch.Reset(), v => { v.TimerMode = 1; v.Watch.Start(utc); v.Watch.Round(utc.AddSeconds(5)); v.Clock = v.Clock.AddSeconds(20); }), ("ticks off", v => v.Settings.Reminders = [v.Settings.Reminders[1]], v => v.TimerMode = 2), ("last one ticked off", v => v.Settings.Reminders = [], v => { v.TimerMode = 2; v.Settings.Reminders = [v.Settings.Reminders[1]]; }), ("adds", v => v.Settings.Reminders = [.. v.Settings.Reminders, new("Third", utc.AddHours(3))], v => v.TimerMode = 2), ("due", v => v.Clock = v.Clock.AddMinutes(61), v => v.TimerMode = 2), ("when", v => v.RemindIn = 0, v => v.TimerMode = 2), ("types", v => v.Remind.Focused = true, v => v.TimerMode = 2) }) On(Page.Timer, name, change, before);
+    On(Page.Quick, "volume", v => v.Volume = (0.2, false)); On(Page.Quick, "mute", v => v.Volume = (0.7, true)); On(Page.Quick, "brightness", v => v.Brightness = 0.1); On(Page.Quick, "no brightness", v => v.Brightness = null); On(Page.Quick, "Wi-Fi", v => v.Wifi = false); On(Page.Quick, "no Wi-Fi", v => v.Wifi = null); On(Page.Quick, "dark", v => v.Dark = true); On(Page.Quick, "mic", v => v.MicMuted = true); On(Page.Quick, "awake", v => v.Awake = true); On(Page.Quick, "records", v => (v.Tape, v.TapeSince) = (Taping.On, utc)); On(Page.Quick, "in use", v => v.InUse = ("Zoom", "Zoom")); On(Page.Quick, "only mic", v => v.InUse = ("Zoom", null), v => v.InUse = ("Zoom", "Zoom")); On(Page.Quick, "device", v => v.Gadgets = [.. v.Gadgets, new("Mouse", "mouse", 12)]); On(Page.Quick, "device leaves", v => v.Gadgets = [v.Gadgets[0]], v => v.Gadgets = [new("Mouse", "mouse", 12), .. v.Gadgets]); On(Page.Quick, "last device leaves", v => v.Gadgets = []); On(Page.Quick, "disconnects", v => v.Leaving = "Buds"); On(Page.Quick, "device battery", v => v.Gadgets = [v.Gadgets[0] with { Battery = 9 }]); On(Page.Quick, "load", v => (v.Load, v.More) = ((0.95, 0.8), (0.9, 0.7))); On(Page.Quick, "no graphics", v => v.More = (null, 0.2)); On(Page.Quick, "profile", v => v.Settings.Active = 1);
+    On(Page.Mixer, "mute", v => v.Apps = [v.Apps![0] with { Muted = true }, v.Apps[1]]); On(Page.Mixer, "app leaves", v => v.Apps = [v.Apps![1]]); On(Page.Mixer, "app comes", v => v.Apps = [.. v.Apps!, new("c", "Game", 1, false, true)]); On(Page.Mixer, "none", v => v.Apps = []); On(Page.Mixer, "found", v => v.Apps = Full().Apps, v => v.Apps = null); On(Page.Mixer, "level", v => v.Apps = [v.Apps![0] with { Level = 0.1 }, v.Apps[1]]);
+    On(Page.Profiles, "chooses", v => v.Settings.Active = 2); On(Page.Profiles, "app", v => v.InFront = new("x.exe", "Writer")); On(Page.Profiles, "adds", v => v.Settings.Profiles[1].Apps.Add(new("x.exe", "Writer")), v => { v.Settings.Tidy(); v.InFront = new("x.exe", "Writer"); });
+    On(Page.Weather, "changes", v => v.Weather = Sky_(9, 61)); On(Page.Weather, "goes", v => v.Weather = null); On(Page.Weather, "found", v => v.Weather = Sky_(9, 61), v => v.Weather = null); On(Page.Weather, "scrolls", v => v.Wheel(-2));
+    On(Page.Calendar, "month", v => v.TurnMonth(1)); On(Page.Calendar, "today", v => v.TurnMonth(0), v => v.TurnMonth(3)); On(Page.Calendar, "midnight", v => v.Clock = v.Clock.AddDays(1)); On(Page.Calendar, "meeting", v => v.Meetings = [new("Standup", utc.AddMinutes(30), utc.AddMinutes(60), "https://x")]); On(Page.Calendar, "meeting over", v => v.Meetings = [], v => v.Meetings = [new("Standup", utc.AddMinutes(30), utc.AddMinutes(60), "https://x")]); On(Page.Calendar, "next meeting", v => v.Meetings = [new("Lunch", utc.AddMinutes(90), utc.AddMinutes(160), "")], v => v.Meetings = [new("Standup", utc.AddMinutes(30), utc.AddMinutes(60), "https://x")]); On(Page.Calendar, "waits", v => v.Awaited = Do.Agenda); On(Page.Calendar, "connected", v => { v.Settings.Agenda = "x"; v.AgendaState = "Connected"; }, v => v.Awaited = Do.Agenda); On(Page.Calendar, "state", v => v.AgendaState = "Can't read it", v => { v.Settings.Agenda = "x"; v.AgendaState = "Connected"; });
+    On(Page.Note, "clears", v => v.NoteText.Text = ""); On(Page.Note, "types", v => v.NoteText.Focused = true); On(Page.Note, "first letter", v => v.NoteText.Type("a"), v => { v.NoteText.Text = ""; v.NoteText.Focused = true; });
+    On(Page.Mirror, "picture", v => v.Reflection = Art()); On(Page.Mirror, "picture goes", v => v.Reflection = null, v => v.Reflection = Art()); On(Page.Mirror, "trouble", v => v.MirrorTrouble = "No camera");
+    Found[] found = [new("app", "Calculator", "App", "a"), new("app", "Calendar", "App", "b"), new("file", "Plans.docx", "Documents", "c")];
+    On(Page.Find, "finds", v => v.Results = found); On(Page.Find, "finds less", v => v.Results = [found[1]], v => v.Results = found); On(Page.Find, "finds nothing", v => v.Results = [], v => { v.Query.Text = "x"; v.Results = found; }); On(Page.Find, "chooses", v => v.Chosen = 2, v => v.Results = found); On(Page.Find, "types", v => { v.Query.Focused = true; v.Query.Type("c"); });
+    if (Edition.Ai)
+    {
+        On(Page.Find, "asks", v => (v.Asked, v.Answering) = ("Why is the sky blue?", Answering.Thinking), v => v.Results = found); On(Page.Find, "answers", v => (v.Answer, v.Answering) = ("Because of the way light scatters in the air above us, and blue scatters the most of all.", Answering.Writing), v => (v.Asked, v.Answering) = ("Why?", Answering.Thinking)); On(Page.Find, "done", v => v.Answering = Answering.Done, v => (v.Asked, v.Answer, v.Answering) = ("Why?", "Because.", Answering.Writing)); On(Page.Find, "new question", v => v.Answering = Answering.No, v => (v.Asked, v.Answer, v.Answering) = ("Why?", "Because.", Answering.Done));
+        On(Page.Claude, "done", v => v.Sessions = [v.Sessions[0] with { Doing = Doing.Done, Line = "All done, and it works well" }, v.Sessions[1]]); On(Page.Claude, "fails", v => v.Sessions = [v.Sessions[0] with { Doing = Doing.Failed, Line = "It stopped" }, v.Sessions[1]]); On(Page.Claude, "waits", v => v.Sessions = [v.Sessions[0] with { Doing = Doing.Waiting }, v.Sessions[1]]); On(Page.Claude, "leaves", v => v.Sessions = [v.Sessions[1]]); On(Page.Claude, "last leaves", v => v.Sessions = []); On(Page.Claude, "comes", v => v.Sessions = [new("3", "game", Doing.Working, "Thinking", utc), .. v.Sessions]); On(Page.Claude, "asks", v => v.Ask = new("1", "website", "wants to run", "npm test")); On(Page.Claude, "next request", v => v.Ask = new("1", "website", "wants to edit", "a file\nwith two lines"), v => v.Ask = new("1", "website", "wants to run", "npm test")); On(Page.Claude, "answered", v => v.Ask = null, v => v.Ask = new("1", "website", "wants to run", "npm test")); On(Page.Claude, "limits", v => v.Limits = [new("Claude", 95, utc.AddHours(3), 60, utc.AddDays(3))]); On(Page.Claude, "no limits", v => v.Limits = []); On(Page.Claude, "second agent", v => v.Limits = [.. v.Limits, new("Codex", 10, utc.AddHours(3), 60, utc.AddDays(3))]); On(Page.Claude, "reads", v => v.ReadingId = "9", v => v.Sessions = [new("9", "site", Doing.Done, "All done, and it works well", utc)]);
+    }
+    void Set(string name, string group, Action<NotchView> change, Action<NotchView>? before = null) => On(Page.Settings, name, change, v => { v.GoGroup(Array.IndexOf(Settings.Groups, group)); before?.Invoke(v); });
+    for (int i = 1; i < Settings.Groups.Length; i++) { int n = i; Set("group " + Settings.Groups[i], Settings.Groups[0], v => v.GoGroup(n)); }
+    Set("scrolls", "Pop-ups", v => v.Wheel(-2)); Set("town", "Pages", v => v.TownTrouble = "Can't find that town"); Set("town found", "Pages", v => (v.TownTrouble, v.Weather, v.Settings.TownName) = ("", Sky_(9, 61), "Springfield, Oregon"), v => { v.Weather = null; v.TownTrouble = "Can't find that town"; v.Town.Text = "Springfield"; }); Set("looks for it", "Pages", v => v.Locating = true, v => { v.Weather = null; v.Settings.Town = ""; }); Set("types a town", "Pages", v => v.Town.Focused = true, v => v.Town.Text = "Springfield"); Set("tick", "Look", v => v.Mark(Settings.Find("Shape"))); Set("size", "Look", v => v.SlideTo(Settings.Find("Size"), 100)); Set("own color", "Look", v => v.SlideTo(Settings.Find("Your own color"), 60));
+    if (Edition.Ai) { Set("key awaited", "AI", v => v.Awaited = Do.Key); Set("key", "AI", v => v.CanAsk = true, v => v.Awaited = Do.Key); }
+    foreach (int i in Enumerable.Range(0, NotchView.LastStep)) { On(Page.Welcome, "step " + (i + 1), v => v.WelcomeStep = i + 1, v => v.WelcomeStep = i); }
+    On(Page.Welcome, "trouble", v => v.SetupTrouble = "Can't find that town", v => v.WelcomeStep = 5); On(Page.Welcome, "chip", v => v.Settings.Lyrics = !v.Settings.Lyrics, v => v.WelcomeStep = 3); On(Page.Welcome, "weather", v => v.Weather = Sky_(9, 61), v => { v.Weather = null; v.WelcomeStep = 5; }); On(Page.Welcome, "done", v => v.Go(Page.Home), v => v.WelcomeStep = NotchView.LastStep);
+    On(Page.Home, "tour starts", v => v.Walk(v.Route())); On(Page.Home, "tour goes on", v => v.TourTo(1), v => v.Walk(v.Route())); On(Page.Home, "tour to another page", v => v.TourTo(3), v => { v.Walk(v.Route()); v.TourTo(2); }); On(Page.Home, "tour ends", v => v.EndTour(), v => v.Walk(v.Route()));
+    foreach (var j in jumpy) Console.WriteLine("jumps  " + j);
+    Check($"nothing jumps in {tried} changes ({jumpy.Count} do)", jumpy.Count == 0 && (only != null || asked > 300));
+}
+if (args.Contains("jumps")) { Jumps(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 // Everything that can be clicked has to answer to the pointer and to a press: dotnet run -- output-folder buttons
 void Buttons()
 {

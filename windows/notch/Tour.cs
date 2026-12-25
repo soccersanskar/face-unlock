@@ -11,12 +11,14 @@ public sealed partial class NotchView
     /// <param name="Since">The version that brought it. "See what's new" has everything newer than the version before.</param>
     /// <param name="Row">A setting to go to, and to light up.</param>
     /// <param name="If">When it's worth showing. A page that is switched off is always left out.</param>
-    public sealed record Stop(string Since, Page Page, string Title, string Text, string Row = "", Func<Settings, bool>? If = null);
+    /// <param name="OnlyNew">Only worth telling to someone who knows how it was before.</param>
+    public sealed record Stop(string Since, Page Page, string Title, string Text, string Row = "", Func<Settings, bool>? If = null, bool OnlyNew = false);
 
     // A new feature is one more line here, at the place where it belongs. Each text has to fit on one line; a test checks that.
     public static readonly Stop[] Stops =
     [
         new("1.0", Page.Home, "This is your notch", "Point at the top of the screen to open it. Move away to close it."),
+        new("2.2", Page.Home, "Everything moves now", "What changes fades, rolls or slides into place, on every page.", OnlyNew: true),
         new("1.0", Page.Home, "Everything has a tab", "Point at a picture above to see its name. Click it to go there."),
         new("1.0", Page.Quick, "Controls", "Volume, brightness, Bluetooth, screenshots, recording and more."),
         new("1.0", Page.Find, "Search", "Type an app, a file or a sum. Ctrl+Alt+K opens it from anywhere."),
@@ -30,13 +32,15 @@ public sealed partial class NotchView
         .. Edition.Ai ? [new Stop("1.0", Page.Claude, "Claude Code and Codex", "See what they're doing, and answer their requests from here.", If: s => s.ClaudeCode || s.Codex || Edition.OffersAi)] : Array.Empty<Stop>(),
         new("2.1", Page.Settings, "The orange dot", "It shows while an app uses your microphone or camera.", "Mic and camera in use"),
         new("1.0", Page.Settings, "Make it yours", "Colors, fonts, size and shape. You see each change right away.", "Color"),
+        new("1.0", Page.Settings, "A slim strip", "The notch can shrink to a strip while a window fills the screen.", "Slim strip over maximised windows"),
         new("2.1", Page.Settings, "More than one screen", "Show it on the main screen, the second one, or all of them.", "Screen"),
+        new("2.2", Page.Settings, "From screen to screen", "With Follow pointer, the notch slides over to where you are.", "Screen", OnlyNew: true),
         new("2.1", Page.Settings, "See this again", "The walkthrough and what's new are always here.", "Walkthrough"),
     ];
 
     /// <summary>What to walk through: everything, or only what came after a version.</summary>
     public List<Stop> Route(string? after = null) =>
-        [.. Stops.Where(s => (after == null || Number(s.Since) > Number(after)) && Has(s.Page) && s.If?.Invoke(Settings) != false && (s.Row == "" || Settings.Find(s.Row) >= 0))];
+        [.. Stops.Where(s => (after == null ? !s.OnlyNew : Number(s.Since) > Number(after)) && Has(s.Page) && s.If?.Invoke(Settings) != false && (s.Row == "" || Settings.Find(s.Row) >= 0))];
     static Version Number(string v) => Version.TryParse(v, out var n) ? new(n.Major, n.Minor, Math.Max(0, n.Build)) : new(0, 0, 0);
 
     /// <summary>What is being walked through, or nothing.</summary>

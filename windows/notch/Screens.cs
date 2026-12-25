@@ -15,8 +15,8 @@ sealed class Pane(nint hwnd) : IDisposable
     bool _shown;
 
     /// <param name="middle">Where its middle is on the desktop, which can be between two dots while it flows.</param>
-    /// <param name="top">The upper edge of its screen.</param>
-    public void Paint(NotchView view, double middle, int top, double scale)
+    /// <param name="screen">Nothing of it is drawn past the sides of this one, as another can be next to it.</param>
+    public void Paint(NotchView view, double middle, Rc screen, double scale)
     {
         if (!view.Visible) { if (_shown) { ShowWindow(hwnd, 0); _shown = false; } return; }
         var (w, h) = view.Extent;
@@ -29,13 +29,15 @@ sealed class Pane(nint hwnd) : IDisposable
         g.Save();
         g.ClipRect(SKRect.Create(pw, ph));
         g.Clear(SKColors.Transparent);
+        int corner = (int)whole - half;
+        g.ClipRect(new SKRect(screen.Left - corner, 0, screen.Right - corner, ph));
         g.Translate(half + (view.Flowing ? (float)(middle - whole) : 0), 0);
         g.Scale((float)scale);
         view.Draw(g);
         g.Restore();
         g.Flush();
 
-        var at = new Pt { X = (int)whole - half, Y = top };
+        var at = new Pt { X = corner, Y = screen.Top };
         var size = new Sz { W = pw, H = ph };
         var from = new Pt();
         var blend = new Blend { Alpha = 255, Format = 1 };
@@ -81,6 +83,8 @@ sealed unsafe partial class Shell
         public nint Monitor = monitor;
         public Rc Screen;
         public double Scale = 1;
+        /// <summary>It only shows how the notch leaves this screen for another one.</summary>
+        public bool Leaving;
     }
     readonly List<Twin> _twins = [];
     bool _twinClass;
@@ -124,6 +128,7 @@ sealed unsafe partial class Shell
         var all = settings.Screen == OnAll ? Monitors() : [];
         foreach (var t in _twins)
         {
+            if (t.Leaving) continue;
             bool stays = all.Contains(t.Monitor) && t.Monitor != _monitor;
             if (t.View.Rising == stays) { t.View.Rising = !stays; _dirty = true; }
             if (!stays) continue;
@@ -133,21 +138,58 @@ sealed unsafe partial class Shell
         }
         foreach (var m in all)
         {
-            if (m == _monitor || _twins.Any(t => t.Monitor == m)) continue;
-            const string name = ClassName + "Twin"; // another name, so that nobody who looks for the notch finds this one
-            if (!_twinClass)
-            {
-                var c = new WindowClass { Size = Marshal.SizeOf<WindowClass>(), Proc = _proc, Instance = GetModuleHandleW(null), Cursor = _arrow, Name = name };
-                if (!(_twinClass = RegisterClassExW(ref c) != 0)) return;
-            }
-            nint made = CreateWindowExW(0x80000 | 0x8 | 0x80 | 0x8000000, name, "FaceNotch", 0x80000000, 0, 0, 1, 1, 0, 0, GetModuleHandleW(null), 0);
-            if (made == 0) return;
-            var twin = new Twin(made, m) { Screen = MonitorRect(m) };
-            twin.Scale = ScaleOn(m, twin.Screen);
-            if (_view.Tape != Taping.No) SetWindowDisplayAffinity(made, 0x11);
-            _twins.Add(twin);
-            _dirty = true;
+            if (m == _monitor || _twins.Any(t => t.Monitor == m && !t.Leaving)) continue;
+            var screen = MonitorRect(m);
+            if (Another(m, screen, ScaleOn(m, screen)) == null) return;
         }
+    }
+
+    Twin? Another(nint monitor, Rc screen, double scale)
+    {
+        const string name = ClassName + "Twin"; // another name, so that nobody who looks for the notch finds this one
+        if (!_twinClass)
+        {
+            var c = new WindowClass { Size = Marshal.SizeOf<WindowClass>(), Proc = _proc, Instance = GetModuleHandleW(null), Cursor = _arrow, Name = name };
+            if (!(_twinClass = RegisterClassExW(ref c) != 0)) return null;
+        }
+        nint made = CreateWindowExW(0x80000 | 0x8 | 0x80 | 0x8000000, name, "FaceNotch", 0x80000000, 0, 0, 1, 1, 0, 0, GetModuleHandleW(null), 0);
+        if (made == 0) return null;
+        var twin = new Twin(made, monitor) { Screen = screen, Scale = scale };
+        if (_view.Tape != Taping.No) SetWindowDisplayAffinity(made, 0x11);
+        _twins.Add(twin);
+        _dirty = true;
+        return twin;
+    }
+
+    /// <summary>
+    /// Another screen: it slides out over the edge next to that one and comes in from there, as if it were one long
+    /// screen. For a screen above or below, it goes up here and comes down there.
+    /// </summary>
+    void Cross(nint monitor, Rc to, double scale)
+    {
+        int side = to.Left >= _screen.Right ? 1 : to.Right <= _screen.Left ? -1 : 0;
+        if (Another(_monitor, _screen, _scale) is { } goes)
+        {
+            goes.Leaving = true;
+            goes.View.Copy(_view);
+            goes.View.Leave(side);
+        }
+        (_monitor, _screen, _scale, _scaleTo, _dirty) = (monitor, to, scale, scale, true);
+        _view.Travel = (Side(1) - Side(-1)) / _scale;
+        _view.Enter(-side);
+        _view.Pointer = null;
+        (_inside, _overSince) = (false, -1);
+    }
+
+    double _crossAt;
+    bool _several;
+    /// <summary>With the pointer on another screen it shouldn't take long to follow.</summary>
+    bool Following => settings.Screen == OnPointers && _several && !_locked;
+    void Follow(double now)
+    {
+        if (!Following || now < _crossAt) return;
+        _crossAt = now + 0.1;
+        if (!_view.Open && Wanted() != _monitor) Place();
     }
 
     void TellTwins() { foreach (var t in _twins) t.View.Mirror(_view); }
@@ -162,8 +204,8 @@ sealed unsafe partial class Shell
             double left = Side(-1, t.Screen, t.Scale), right = Side(1, t.Screen, t.Scale);
             t.View.Travel = (right - left) / t.Scale;
             t.View.Move(dt);
-            t.Pane.Paint(t.View, left + (right - left) * t.View.At, t.Screen.Top, t.Scale);
-            if (!t.View.Rising || t.View.Visible) continue;
+            t.Pane.Paint(t.View, left + (right - left) * t.View.At, t.Screen, t.Scale);
+            if (!t.View.Left && (t.View.Visible || !t.View.Rising)) continue;
             _twins.RemoveAt(i);
             t.Pane.Dispose();
             DestroyWindow(t.Hwnd);
@@ -173,7 +215,7 @@ sealed unsafe partial class Shell
     /// <summary>The notch that can be opened goes to the twin's screen, and the twin to where that was.</summary>
     void Switch(Twin t)
     {
-        if (!_view.Shut || _locked || _menu || t.View.Rising || _view.Rising) return;
+        if (!_view.Shut || _locked || _menu || t.Leaving || t.View.Rising || _view.Rising) return;
         (_monitor, t.Monitor) = (t.Monitor, _monitor);
         (_screen, t.Screen) = (t.Screen, _screen);
         (_scale, _scaleTo, t.Scale) = (t.Scale, t.Scale, _scaleTo);

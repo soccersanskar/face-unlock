@@ -36,7 +36,7 @@ public sealed partial class NotchView
     void Finding(SKCanvas g, double a)
     {
         bool on = Query.Focused;
-        Tile(g, QueryBox, 19, a, on ? 0.13 : 0.09 + 0.04 * Hover(Do.Query));
+        Tile(g, QueryBox, 19, a, Lerp(0.09 + 0.04 * Hover(Do.Query), 0.13, Seen("query", on)));
         Icon(g, "find", L + 20, QueryBox.MidY, 17, White, a * 0.7);
         Spot(QueryBox, Do.Query);
         g.Save();

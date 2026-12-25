@@ -752,14 +752,14 @@ public sealed class SetupWindow : Window
     async void CopyLockLog()
     {
         var log = _backend.LockLog;
-        if (Clipboard is { } c) await c.SetTextAsync("FaceNotch 2.1\n" + (log == "" ? "nothing yet" : log.Length > 12_000 ? log[^12_000..] : log));
+        if (Clipboard is { } c) await c.SetTextAsync("FaceNotch 2.2\n" + (log == "" ? "nothing yet" : log.Length > 12_000 ? log[^12_000..] : log));
         Tell("Copied. It has times and events only, no names or passwords.");
     }
 
     async void CopyLog()
     {
         string text;
-        lock (_log) text = "FaceNotch 2.1\n" + string.Join("\n", _log);
+        lock (_log) text = "FaceNotch 2.2\n" + string.Join("\n", _log);
         if (Clipboard is { } c) { await c.SetTextAsync(text); Tell("Copied. Only numbers, no pictures."); }
     }
 }

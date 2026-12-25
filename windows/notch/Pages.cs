@@ -384,7 +384,7 @@ public sealed partial class NotchView
             int from = _hot.Count;
             // Once a page is leaving it goes quickly, so two are never readable at once.
             double seen = side == 0 ? Ramp(shown, 0.15, 1) : Ramp(shown, 0.35, 1);
-            Soft(g, seen * a, side * 26 + (side == 0 && _open > 0.97 ? _cameFrom * 26 : 0), _open > 0.97 ? 0 : 10, area, () => draw(seen * a));
+            Soft(g, seen * a, side * 26 + (side == 0 && _open > 0.97 ? _cameFrom * 26 : 0), _open > 0.97 ? 0 : 10, page == Page.Welcome ? new(area.Left, 0, area.Right, area.Bottom) : area, () => draw(seen * a));
             // Only the page that is staying can be clicked, not one that is on its way out.
             if (page != Page || shown < 0.5) _hot.RemoveRange(from, _hot.Count - from);
         }
@@ -593,7 +593,7 @@ public sealed partial class NotchView
     void Writing(SKCanvas g, double a)
     {
         bool on = NoteText.Focused;
-        Tile(g, Paper, 14, a, (on ? 0.13 : 0.09 + 0.03 * Hover(Do.Type)));
+        Tile(g, Paper, 14, a, Lerp(0.09 + 0.03 * Hover(Do.Type), 0.13, Seen("writing", on)));
         Spot(Paper, Do.Type);
         var rows = NoteText.Rows(WriteSize, WriteW);
         var (row, x) = NoteText.Where(WriteSize, WriteW);
@@ -1187,7 +1187,7 @@ public sealed partial class NotchView
         if (row.Typed)
         {
             var box = new SKRect(-20, cy - 13, R - 2, cy + 13);
-            Tile(g, box, 13, seen, (Town.Focused ? 0.2 : 0.12 + 0.05 * Hover(Do.Town)));
+            Tile(g, box, 13, seen, Lerp(0.12 + 0.05 * Hover(Do.Town), 0.2, Seen("town", Town.Focused)));
             var town = Settings.Here && !Town.Focused ? Settings.HereName != "" ? Settings.HereName : "Where this PC is" : !Town.Focused && Settings.TownName != "" && Town.Text.Trim() == Settings.Town ? Settings.TownName : Town.Text;
             if (town == "" && !Town.Focused) Text.Draw(g, "Your town", box.Left + 13, cy + 4.6f, 13, White, seen * 0.45);
             else Text.Draw(g, town, box.Left + 13, cy + 4.6f, 13, White, seen, room: box.Width - 94);

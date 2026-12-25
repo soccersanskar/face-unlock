@@ -17,6 +17,19 @@ public sealed partial class NotchView
         (_alert, _alertHit, _noteSign, _noteColor) = (of._alert, of._alertHit, of._noteSign, of._noteColor);
     }
 
+    /// <summary>Looks exactly like that one, and moves on from there.</summary>
+    public void Copy(NotchView of)
+    {
+        (Travel, Hidden, Slim) = (of.Travel, of.Hidden, of.Slim);
+        Mirror(of);
+        // Everything in it is in its place at once.
+        Calm = true;
+        Move(0.001);
+        Calm = of.Calm;
+        (_w, _h, _r, _front, _behind) = (of._w, of._h, of._r, of._front, of._behind);
+        (_rest, _swell, _note, _face, _island, _lightColour, _turned, _headed) = (of._rest, of._swell, of._note, of._face, of._island, of._lightColour, of._turned, of._headed);
+    }
+
     /// <summary>The two change places, each on the other's screen, without a visible jump.</summary>
     public void Trade(NotchView with)
     {

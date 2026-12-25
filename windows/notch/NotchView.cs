@@ -253,6 +253,7 @@ public sealed partial class NotchView
     {
         _moved += dt;
         Wear();
+        Notice();
         (_glides, _glideAt) = (false, 0); // drawing it says so again
         if (RestMusic) _cleanUntil = _time + 2;
         var t = Target;
@@ -399,19 +400,22 @@ public sealed partial class NotchView
         g.Save();
         g.ClipPath(shape, SKClipOperation.Intersect, true);
         Sheen(g, shape, h, Math.Max(_open, Lerp(0.35, 0.6, _island)));
+        // Kept, for when something in it is suddenly different.
+        using (var recorder = new SKPictureRecorder())
+        {
+            Within(recorder.BeginRecording(new SKRect(-all / 2 - 20, -10, all / 2 + 20, h + 20)), shape, w);
+            _shown?.Dispose();
+            _shown = recorder.EndRecording();
+        }
         if (_before is { } before)
         {
             // Added together, what is the same in both doesn't dim halfway.
             g.SaveLayer();
-            using (var comes = Ink(White, 1 - _melt)) g.SaveLayer(comes);
-            Within(g, shape, w);
-            g.Restore();
-            using (var goes = Ink(White, _melt)) { goes.BlendMode = SKBlendMode.Plus; g.SaveLayer(goes); }
-            g.DrawPicture(before);
-            g.Restore();
+            using (var comes = Ink(White, 1 - _melt)) g.DrawPicture(_shown, comes);
+            using (var goes = Ink(White, _melt)) { goes.BlendMode = SKBlendMode.Plus; g.DrawPicture(before, goes); }
             g.Restore();
         }
-        else Within(g, shape, w);
+        else g.DrawPicture(_shown);
         g.Restore();
     }
 
@@ -580,6 +584,7 @@ public sealed partial class NotchView
             {
                 // It fades out where the middle begins, so a long title never touches it, also while the notch is still growing.
                 float from = left + 37, middle = Shown(Settings.Middle) is var s && s != Slot.Nothing ? -(float)Wide(s) / 2 - 12 : right - 40;
+                middle = (float)Ease("song ends", middle - right, 12) + right;
                 float to = Math.Min(from + SongRoom + 2, middle);
                 if (to > from + 8)
                 {

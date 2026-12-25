@@ -58,6 +58,7 @@ public sealed partial class NotchView
             g.Translate(0, tile.Top);
             // As large as it would be, compared to how large it is now.
             float grown = _draft is { } d && d.Row == Settings.Find("Size") ? d.Value / (float)Math.Clamp(Settings.Size, 75, 150) : 1;
+            grown = (float)Ease("sample grown", grown, 22);
             g.Scale(Math.Min(grown, (R - L - 12) / (float)(s._w.X + 2 * Flare)));
             s.Draw(g);
             Wear();

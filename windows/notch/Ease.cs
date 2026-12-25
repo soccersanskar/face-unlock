@@ -122,6 +122,7 @@ public sealed partial class NotchView
             if (_slots[i] == wanted[i]) { _slotIn[i] = Fade(_slotIn[i], 1, dt, 12); continue; }
             _slotIn[i] = _placed && !Calm && _rest * (1 - _open) > 0.02 ? Fade(_slotIn[i], 0, dt, 20) : 0;
             if (_slotIn[i] > 0.05) continue;
+            Keep();
             _slots[i] = wanted[i];
             if (!_placed || Calm || _rest * (1 - _open) <= 0.02) _slotIn[i] = 1; else _fading = true;
         }

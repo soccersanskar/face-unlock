@@ -93,10 +93,11 @@ public sealed partial class NotchView
         {
             var left = Timer.Left(utc);
             bool soon = left.TotalSeconds <= 10;
-            Dial(left / Timer.Length, soon ? Red : Accent, Timer.Paused);
+            var warm = Mix(Accent, Red, Seen("dial soon", soon, 8));
+            Dial(left / Timer.Length, warm, Timer.Paused);
             // Minutes, and the last one in seconds.
             double seconds = Math.Ceiling(left.TotalSeconds);
-            Number(seconds <= 60 ? $"{seconds:0}" : $"{Math.Ceiling(seconds / 60):0}", soon ? Red : White, Timer.Paused);
+            Number(seconds <= 60 ? $"{seconds:0}" : $"{Math.Ceiling(seconds / 60):0}", Mix(White, Red, Seen("dial soon", soon, 8)), Timer.Paused);
         }
         else
         {
@@ -108,14 +109,15 @@ public sealed partial class NotchView
 
         void Dial(double part, SKColor c, bool rests)
         {
+            double calm = Seen("dial rests" + d.Side, rests);
             using (var rail = Line(White, a * 0.2, 2.2)) g.DrawCircle(0, cy, r, rail);
-            using var arc = Line(c, a * (rests ? 0.5 : 1), 2.2);
+            using var arc = Line(c, a * Lerp(1, 0.5, calm), 2.2);
             if (part > 0.004) g.DrawArc(SKRect.Create(-r, cy - r, 2 * r, 2 * r), -90, 360 * (float)Math.Min(part, 0.9999), false, arc);
         }
         void Number(string text, SKColor c, bool rests)
         {
             float size = text.Length > 2 ? 8.5f : 10.5f;
-            Text.Draw(g, text, -Text.Width(text, size, Semi) / 2, cy + size * 0.36f, size, c, a * (rests ? 0.6 : 1), Semi);
+            Turn(g, "drop" + d.Side, text, a, new SKRect(-r, cy - r, r, cy + r), (words, k) => Text.Draw(g, words, -Text.Width(words, size, Semi) / 2, cy + size * 0.36f, size, c, k * Lerp(1, 0.6, Seen("dial rests" + d.Side, rests)), Semi));
         }
     }
 
@@ -204,7 +206,7 @@ public sealed partial class NotchView
     {
         bool on = Remind.Focused;
         var now = Clock;
-        Tile(g, RemindBox, 18, a, on ? 0.13 : 0.09 + 0.04 * Hover(Do.Remind));
+        Tile(g, RemindBox, 18, a, Lerp(0.09 + 0.04 * Hover(Do.Remind), 0.13, Seen("remind", on)));
         Icon(g, "bell", L + 20, RemindBox.MidY, 16, White, a * 0.7);
         Spot(RemindBox, Do.Remind);
         var (_, written) = Reminder.Read(Remind.Text, now);

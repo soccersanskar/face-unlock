@@ -100,8 +100,11 @@ public sealed partial class NotchView
     ClaudeSession? Light => Sessions.FirstOrDefault(s => s.Doing == Doing.Asking) ?? Sessions.FirstOrDefault(s => s.Doing == Doing.Working)
         ?? Sessions.FirstOrDefault(s => s.Doing is Doing.Done or Doing.Failed && s.At > _lookedAt && Clock.ToUniversalTime() - s.At < TimeSpan.FromMinutes(LightMinutes));
 
+    double _turned;
+
     void StepLight(double dt)
     {
+        if (!Calm && _lit is { Doing: Doing.Working }) _turned = (_turned + dt * 40) % 360;
         // What was there when the notch was open has been seen.
         if (Open && _open > 0.9) _lookedAt = Clock.ToUniversalTime();
         var now = Light;
@@ -133,8 +136,12 @@ public sealed partial class NotchView
         using (var glow = Ink(_lightColour, seen * (Few ? 0.3 : 0.55) * breath)) using (var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 4)) { glow.MaskFilter = blur; g.DrawRoundRect(at, 6.5f, 6.5f, glow); }
         using (var back = Ink(_lightColour, seen)) g.DrawRoundRect(at, 6.5f, 6.5f, back);
         g.Save();
-        if (s.Agent == "Claude" && s.Doing == Doing.Working) g.RotateDegrees((float)(t * 40 % 360), at.MidX, at.MidY);
-        Icon(g, s.Agent == "Claude" ? "spark" : "prompt", at.MidX, at.MidY, size * 0.72f, Look.On(_lightColour), seen);
+        Turn(g, "light", s.Agent == "Claude" ? "spark" : "prompt", seen, at, (icon, k) =>
+        {
+            // It stops where it is once the work is done.
+            if (icon == "spark") g.RotateDegrees((float)_turned, at.MidX, at.MidY);
+            Icon(g, icon, at.MidX, at.MidY, size * 0.72f, Mix(White, SKColors.Black, Seen("light mark", Look.On(_lightColour) == SKColors.Black, 9)), k);
+        });
         g.Restore();
     }
 
