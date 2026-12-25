@@ -86,8 +86,24 @@ final class Watch: ObservableObject {
     }
 
     private static var listening: Bool {
-        guard let d: AudioObjectID = Sound.get(Sound.system, kAudioHardwarePropertyDefaultInputDevice, 0), d != 0 else { return false }
-        return (Sound.get(d, kAudioDevicePropertyDeviceIsRunningSomewhere, UInt32(0)) ?? 0) != 0
+        func streams(_ d: AudioObjectID, _ scope: AudioObjectPropertyScope) -> Bool {
+            var a = Sound.address(kAudioDevicePropertyStreams), size = UInt32(0)
+            a.mScope = scope
+            return AudioObjectGetPropertyDataSize(d, &a, 0, nil, &size) == noErr && size > 0
+        }
+        var both = false
+        for d in Sound.list(Sound.system, kAudioHardwarePropertyDevices) {
+            guard (Sound.get(d, kAudioDevicePropertyDeviceIsRunningSomewhere, UInt32(0)) ?? 0) != 0, streams(d, kAudioObjectPropertyScopeInput),
+                  // The bars that follow the sound listen to a made-up device like this, not to a microphone.
+                  Sound.get(d, kAudioDevicePropertyTransportType, UInt32(0)) != kAudioDeviceTransportTypeAggregate else { continue }
+            if !streams(d, kAudioObjectPropertyScopeOutput) { return true }
+            both = true
+        }
+        // A headset that is one device for both also runs while it only plays, so the apps have to tell.
+        guard both, #available(macOS 14.4, *) else { return false }
+        return Sound.list(Sound.system, kAudioHardwarePropertyProcessObjectList).contains {
+            (Sound.get($0, kAudioProcessPropertyIsRunningInput, UInt32(0)) ?? 0) != 0 && Sound.get($0, kAudioProcessPropertyPID, pid_t(-1)) != getpid()
+        }
     }
     private static var watching: Bool {
         var a = CMIOObjectPropertyAddress(mSelector: CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices), mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal), mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))

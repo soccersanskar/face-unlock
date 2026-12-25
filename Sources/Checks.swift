@@ -536,9 +536,9 @@ enum SelfTest {
             let song = Track(title: "A very long title that never ends", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91)
             let busy = [AgentSession(id: "a", project: "a", doing: .working, line: "", at: Date())]
             s.battery.power = Power(percent: 100, charging: false, plugged: false, minutes: 100)
-            func still() { s.isOpen = false; s.page = .home; s.pop = nil; s.named = nil; s.mark = nil; s.locked = false; s.look = .off; s.music.track = nil; s.timer.stop(); s.recorder.state = .no; s.agents.pretend([], []); Updates.shared.pretend(nil) }
+            func still() { s.isOpen = false; s.page = .home; s.pop = nil; s.named = nil; s.mark = nil; s.locked = false; s.look = .off; s.music.track = nil; s.timer.stop(); s.recorder.state = .no; s.agents.pretend([], []); s.watch.pretend(mic: false, camera: false, loading: nil); Updates.shared.pretend(nil) }
             var states: [(String, () -> Void)] = [
-                ("closed", {}), ("music", { s.music.track = song }), ("music, a timer and Claude", { s.music.track = song; s.timer.start(600); s.agents.pretend(busy, []) }),
+                ("closed", {}), ("the microphone in use", { s.watch.pretend(mic: true, camera: false, loading: nil) }), ("music", { s.music.track = song }), ("music and the camera in use", { s.music.track = song; s.watch.pretend(mic: false, camera: true, loading: nil) }), ("music, a timer and Claude", { s.music.track = song; s.timer.start(600); s.agents.pretend(busy, []) }),
                 ("a recording", { s.recorder.since = Date(); s.recorder.state = .on }), ("volume", { s.pop = Pop(symbol: "speaker.wave.3.fill", left: "Volume", kind: .level(1)) }),
                 ("a device", { s.pop = Pop(symbol: "headphones", left: "Somebody's long headphones", right: "Connected") }), ("a new song", { s.pop = Pop(left: song.title, right: song.artist, kind: .song) }),
                 ("something done", { s.pop = Pop(right: "Copied the color to the clipboard", kind: .done) }), ("a card", { s.pop = Pop(symbol: "bell.fill", left: song.title, right: song.title, tint: .orange, kind: .card) }),
@@ -560,13 +560,14 @@ enum SelfTest {
                     for (name, set) in states {
                         still(); set()
                         // As wide as the screen, so that the camera is in the middle of the picture.
-                        let r = ImageRenderer(content: NotchView(state: s, music: s.music, battery: s.battery, timer: s.timer, recorder: s.recorder, monitor: s.monitor).frame(width: w, height: 90, alignment: .top).background(.white))
+                        let r = ImageRenderer(content: NotchView(state: s, music: s.music, battery: s.battery, timer: s.timer, recorder: s.recorder, monitor: s.monitor).frame(width: w, height: 90, alignment: .top).background(spot == 0 ? Color.white : .black))
                         guard let i = r.cgImage else { bad.append("\(name) can't be drawn"); continue }
                         drawn += 1
                         let what = "\(name) at \(Int(w)), font \(font), \(size)%, place \(spot)"
                         if s.size.width / 2 + 14 + abs(s.lean) > w / 2 { bad.append("\(what): outside of the screen") }
                         // At a side, the camera is at the end of the notch, and all of it is on that side.
                         if spot != 0, !s.locked, !s.isOpen, abs(abs(s.lean) + s.place.width / 2 - s.size.width / 2) > 0.6 { bad.append("\(what): not beside the camera") }
+                        // At a side the notch ends with the camera, whose own round corner is there. Only what shines counts then.
                         // Around the hole nothing is black while there's nothing to show.
                         if s.size.height < 1 { continue }
                         if light(i, CGRect(x: (w - s.place.width) / 2 + 1, y: 0, width: s.place.width - 2, height: s.place.height - 1)) > 12 { bad.append(what) }

@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 extension Color {
     static let tile = Color.white.opacity(0.09), dim = Color.white.opacity(0.55)
+    static let sensor = Color(red: 1, green: 0.58, blue: 0)
     static let alarm = Color(red: 1, green: 0.27, blue: 0.23)
 }
 
@@ -314,12 +315,12 @@ struct SignOf: View {
     }
 }
 
-/// A small red dot while some app uses the microphone or the camera.
+/// A small orange dot while some app uses the microphone or the camera.
 struct InUse: View {
     @ObservedObject var watch: Watch
     var on: Bool
     var body: some View {
-        if on, watch.mic || watch.camera { Circle().fill(Color.alarm).frame(width: 6, height: 6).transition(.scale.combined(with: .opacity)).help(watch.camera ? "The camera is in use" : "The microphone is in use") }
+        if on, watch.mic || watch.camera { Circle().fill(Color.sensor).frame(width: 7, height: 7).transition(.scale.combined(with: .opacity)).help(watch.camera ? "The camera is in use" : "The microphone is in use") }
     }
 }
 
