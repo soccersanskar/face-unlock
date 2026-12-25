@@ -34,7 +34,7 @@ for (const a of heroes) {
 const always = 'always' in guide.dataset;
 let shown = '';
 function route() {
-  let [, system, edition] = location.hash.match(/^#setup-(\w+)-(\w+)$/) || [];
+  let [, system, edition, n = 1] = location.hash.match(/^#setup-(\w+)-(\w+?)(?:-(\d+))?$/) || [];
   const asked = !!system && G.has(system, edition);
   if (!asked && always && !shown) [system, edition] = [mine || 'windows', 'full'];
   const show = asked || (always && !shown), was = shown;
@@ -43,6 +43,8 @@ function route() {
     guide.innerHTML = G.html(system, edition, started === shown);
     const again = guide.querySelector('[data-again]'); outside(again, again.href);
     guide.hidden = false; if (!always) main.hidden = true;
+    let first = true; // the address keeps the step, so a reload or a shared link opens the same one
+    G.play(guide, system, edition, n - 1, i => { if (!first) history.replaceState(null, '', `#setup-${shown}${i ? '-' + (i + 1) : ''}`); first = false; });
     if (asked) {
       const swapped = always && was; // only another version was picked: stay near the steps
       if (!swapped) scrollTo({ top: 0, behavior: 'instant' });

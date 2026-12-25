@@ -13,8 +13,8 @@ const nav = [['features.html', 'Features'], ['guide.html', 'Setup'], ['safety.ht
 const pages = {
   'index.html': ['FaceNotch', 'Unlock your Windows PC or Mac with the webcam you already have, and get a notch with your music, controls and copies. Free and open source.', ['notch', 'pics']],
   'features.html': ['Features of FaceNotch', 'Everything FaceNotch does at the lock screen and in the notch, on Windows and Mac.', ['notch', 'pics']],
-  'download.html': ['Download FaceNotch', 'Free downloads of FaceNotch for Windows and Mac: everything, without AI, or only the notch.', []],
-  'guide.html': ['Set up FaceNotch', 'Step by step setup with pictures for Windows and Mac, and help when something goes wrong.', []],
+  'download.html': ['Download FaceNotch', 'Free downloads of FaceNotch for Windows and Mac: everything, without AI, or only the notch.', ['pics']],
+  'guide.html': ['Set up FaceNotch', 'Step by step setup with pictures for Windows and Mac, and help when something goes wrong.', ['pics']],
   'safety.html': ['How safe is FaceNotch?', 'How FaceNotch recognizes you, how easily it can be fooled, what it stores and what goes online.', ['pics']],
   'faq.html': ['Questions about FaceNotch', 'Answers about setup, unlocking, safety, the notch and removing FaceNotch.', []],
   'changelog.html': ["What's new in FaceNotch", 'Every version of FaceNotch for Windows and Mac and what changed.', []],

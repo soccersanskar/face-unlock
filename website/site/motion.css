@@ -15,5 +15,3 @@ details>p{animation:m-start .45s var(--ease)}
 .trio a:hover{transform:translateY(-6px)}
 .actions .pill:hover{transform:scale(1.03)}.actions .pill:active{transform:scale(.97)}
 }
-/* thin line under the header that fills while you follow the setup */
-.m-bar{position:absolute;left:0;bottom:-1px;height:2px;width:100%;background:#fff;transform:scaleX(0);transform-origin:0 0}
