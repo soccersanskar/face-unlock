@@ -69,9 +69,7 @@ struct NotchView: View {
     }
 
     private func notch(_ l: CGFloat, _ r: CGFloat) -> some View {
-        let reach = state.reach, apart = abs(r - l) * reach, whole = state.size
-        // Stretched, a drop gets thinner. Beside a camera it can't, or the camera would stick out.
-        let z = CGSize(width: whole.width, height: state.isOpen || state.place.real ? whole.height : whole.height * (1 - 0.3 * apart / (apart + 220))), card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
+        let reach = state.reach, apart = abs(r - l) * reach, z = state.size, card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
         let shape = NotchShape(top: top, bottom: (state.isOpen ? 34 * state.style.scale : big ? 36 : card ? 24 : min(island ? 16 : 12, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
         return ZStack(alignment: .top) {
             shape.fill(ground(z))

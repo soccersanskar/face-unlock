@@ -205,7 +205,7 @@ struct SettingsPage: View {
         steps("Sound of notifications", Chime.tones, kept({ Prefs.tone }, { Prefs.tone = $0; Chime.play(.good) }))
         if Prefs.tone != Chime.none {
             row("Volume of notifications", "this app's own sounds") {
-                Slide(value: Double(Prefs.loud) / 100, tint: .white, live: false) { x in Prefs.loud = Int((x * 100).rounded()); withAnimation(.small) { turn += 1 }; Chime.play(.good) }.frame(width: 150)
+                Slide(value: Double(Prefs.loud) / 100, tint: .white, live: false) { x in Prefs.loud = Int((x * 20).rounded()) * 5; withAnimation(.small) { turn += 1 }; Chime.play(.good) }.frame(width: 150)
                 Text("\(Prefs.loud)%").monospacedDigit().foregroundStyle(Color.dim).contentTransition(.numericText()).frame(width: 42, alignment: .trailing)
             }.transition(.blurReplace)
         }
