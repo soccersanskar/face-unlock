@@ -7,16 +7,19 @@
 
 | | Windows | Mac |
 | --- | --- | --- |
-| **Everything** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.5/FaceNotch-Mac.dmg)** |
-| **Without AI** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.5/FaceNotch-Mac-NoAI.dmg) |
-| **Only the notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v1.5/FaceNotch-Mac-NotchOnly.dmg) |
+| **Full** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.0/FaceNotch-Mac.dmg)** |
+| **Full, no AI features** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.0/FaceNotch-Mac-NoAI.dmg) |
+| **Only notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.0/FaceNotch-Mac-NotchOnly.dmg) |
+| **Only notch, no AI features** | [FaceNotchSetup-NotchOnly-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly-NoAI.exe) | [FaceNotch-Mac-NotchOnly-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.0/FaceNotch-Mac-NotchOnly-NoAI.dmg) |
+| **Only face unlock** | [FaceNotchSetup-FaceOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-FaceOnly.exe) | [FaceNotch-Mac-FaceOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v2.0/FaceNotch-Mac-FaceOnly.dmg) |
 | Needs | Windows 10 or 11, 64-bit (Intel or AMD) | macOS 14 or newer, Apple silicon |
 
-- **Not sure?** Take the first row. The AI parts do nothing until you connect them.
-- **Without AI** leaves out everything for Claude and Codex. Recognizing your face still uses small models that run only on your computer.
-- **Only the notch** has no face unlock and never asks for your password. Its AI parts are there, but switched off.
+- **Not sure?** Take **Full**. The AI parts do nothing until you connect them.
+- **Full, no AI features** leaves out everything for Claude and Codex. Recognizing your face still uses small models that run only on your computer.
+- **Only notch** has no face unlock and never asks for your password. Its AI parts are there, but switched off. **Only notch, no AI features** leaves them out completely.
+- **Only face unlock** has no notch and no AI parts. It unlocks your computer and stays out of the way.
 
-Installing one replaces the other. The first two keep your face and settings when you switch. *Only the notch* removes your saved faces and password.
+Installing one replaces the other. Your saved faces and password stay when you switch, except when you switch to *Only notch* or *Only notch, no AI features*, which remove them.
 
 The app was called Face Unlock before, so two of the Windows files still have that name. [All versions](https://github.com/soccersanskar/face-unlock/releases)
 
@@ -26,21 +29,23 @@ The app was called Face Unlock before, so two of the Windows files still have th
 | --- | --- |
 | <img src="docs/images/windows-home.png" alt="The open notch on Windows with the time, the weather and a music player"> | <img src="docs/images/mac-home.png" alt="The open notch on a Mac with the time, the date and a music player"> |
 | <img src="docs/images/windows-controls.png" alt="The controls page on Windows"> | <img src="docs/images/mac-controls.png" alt="The controls page on a Mac"> |
-| <img src="docs/images/windows-look.png" alt="Settings for the size, color and shape of the notch on Windows"> | <img src="docs/images/mac-look.png" alt="Settings for the size, color and shape of the notch on a Mac"> |
+| <img src="docs/images/windows-look.png" alt="Settings for the size, color and shape of the notch on Windows"> | <img src="docs/images/mac-look.png" alt="The settings inside the notch on a Mac, with a live preview"> |
 | <img src="docs/images/windows-setup.png" width="300" alt="The face setup on Windows, with a drawn person in front of the camera"> | <img src="docs/images/mac-setup.png" width="300" alt="The face setup on a Mac, with a drawn person in front of the camera"> |
 
 ## What it does
 
 | | Windows | Mac |
 | --- | :---: | :---: |
-| Face unlock at the lock screen (not in *Only the notch*) | ✓ | ✓ |
+| Face unlock at the lock screen (not in *Only notch*) | ✓ | ✓ |
+| Pictures of who tried to get in (not in *Only notch*) | ✓ | ✓ |
+| Looks for new versions by itself | ✓ | ✓ |
+| **The notch** (not in *Only face unlock*) | | |
 | Music, copied items, file shelf, timer, battery | ✓ | ✓ |
 | Volume per app, screen recording, copy text, color picker, profiles | ✓ | ✓ |
-| Pictures of who tried to get in (not in *Only the notch*) | ✓ | ✓ |
+| More than one screen, and a dot while an app uses the microphone or camera | ✓ | ✓ |
 | Weather, fonts, own colors, size and see-through | ✓ | ✓ |
-| Looks for new versions by itself | ✓ | ✓ |
 | Search, calendar, notes, reminders, lyrics | ✓ | ✓ |
-| Claude Code status and requests, Claude limits, Codex, Ask Claude (not in *Without AI*) | ✓ | ✓ |
+| Claude Code status and requests, Claude limits, Codex, Ask Claude (not in the two *no AI features* downloads) | ✓ | ✓ |
 
 On a Mac, the volume of each app needs macOS 14.4. Ask Claude needs your own API key, which is paid per question.
 
@@ -67,7 +72,7 @@ If the lock screen ever misbehaves, sign in with your PIN or password, then turn
 After a restart, macOS always wants your password first.
 After each update, macOS asks once for your Mac password before the app can read your saved face. That is because the app isn't signed through Apple.
 
-*Only the notch* skips steps 3 and 4.
+*Only notch* skips steps 3 and 4.
 If you connected Claude Code, switch that off in FaceNotch before you delete the app.
 </details>
 
