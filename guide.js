@@ -25,26 +25,26 @@ const windowsNotch = [
   { h: 'Add your weather', p: `Type your town, or click <b>Find me</b>. Google Calendar is optional. On the last screen, leave <b>Look for new versions</b> on and click <b>Start using it</b>.`, scene: [notch('weather-and-meetings', [64.5, 74.1, 25.5, 11.6])] },
 ];
 const windowsFace = [
-  { h: 'Start the setup', p: `Click <b>Set up my face</b>. Sit where you normally do, with some light on your face.`, scene: [face('welcome', [14, 85.8, 72, 6.8])] },
-  { h: 'Look, then turn your head', p: `Look at the camera, then slowly turn your head to one side and then the other, until the line around the picture is closed. This teaches it your face, so later one look is enough.`, scene: [face('look'), face('turn')] },
-  { h: 'Type your Windows password once', p: `Use your password, <b>not your PIN</b>. With a Microsoft account, it's the one for outlook.com. Your PIN keeps working as before.`, scene: [face('password', [14, 79.4, 72, 6.8])] },
-  { h: 'Add it to your lock screen', p: `Click <b>Turn on face unlock</b>, then <b>Yes</b> when Windows asks.`, scene: [face('lock', [14, 79.4, 72, 6.8])] },
-  { h: 'Try it', p: `Click <b>Lock now and try it</b> and look at the camera. There is nothing to press.`, note: `If it doesn't open, sign in with your PIN or password as always.`, scene: [face('done', [14, 74.5, 72, 6.8])] },
+  { h: 'Start the setup', p: `Click <b>Start</b>. Sit where you normally do, with some light on your face.`, scene: [face('welcome'), face('sunrise'), face('open', [7.7, 88.5, 84.6, 7.3])] },
+  { h: 'Look, then turn your head', p: `Look at the camera, then slowly turn your head to one side and then the other, until all the marks under your chin are lit. This teaches it your face, so later one look is enough.`, scene: [face('look'), face('turn'), face('turn2'), face('you')] },
+  { h: 'Type your Windows password once', p: `Use your password, <b>not your PIN</b>. With a Microsoft account, it's the one for outlook.com. Your PIN keeps working as before.`, scene: [face('password', [7.7, 82, 84.6, 7.3])] },
+  { h: 'Add it to your lock screen', p: `Click <b>Turn on face unlock</b>, then <b>Yes</b> when Windows asks.`, scene: [face('lock', [7.7, 82, 84.6, 7.3])] },
+  { h: 'Try it', p: `Click <b>Lock now and try it</b> and look at the camera. There is nothing to press.`, note: `If it doesn't open, sign in with your PIN or password as always.`, scene: [face('done', [7.7, 74.2, 84.6, 7.3])] },
 ];
 const macOpen = [
-  { h: 'Drag FaceNotch into Applications', p: `Open <b>${FILE}</b> and drag FaceNotch onto the Applications folder. <b>Do this first</b>, then open it from Applications, not from this window.`, scene: [mac('disk-image', [65, 27, 19, 23])] },
+  { h: 'Drag FaceNotch into Applications', p: `Open <b>${FILE}</b> and drag FaceNotch onto the Applications folder. <b>Do this first</b>, then open it from Applications, not from this window.`, note: `If you tried an older version and nothing opened, restart your Mac before you open the new one.`, scene: [mac('disk-image', [65, 27, 19, 23])] },
   { h: 'macOS blocks it, so click Done', p: `macOS says it can't check the app, because it isn't registered with Apple. Click <b>Done</b>, not Move to Trash.`, scene: [mac('not-opened', [6, 85, 88, 9.5])] },
-  { h: 'Choose Open Anyway', p: `If you trust it, open <b>System Settings &gt; Privacy &amp; Security</b> and scroll down. Click <b>Open Anyway</b> next to FaceNotch and type your Mac password. You only do this once.`, note: `Nothing happens after that? Close System Settings and answer the question behind it. Still nothing? Restart your Mac and open FaceNotch from Applications again. If the Open Anyway button is gone, open FaceNotch once more.`, scene: [mac('open-anyway', [81, 65, 15, 4.5])] },
+  { h: 'Choose Open Anyway', p: `If you trust it, open <b>System Settings &gt; Privacy &amp; Security</b> and scroll down. Click <b>Open Anyway</b> next to FaceNotch and type your Mac password. You only do this once.`, note: `Nothing happens after that? Close System Settings and see if FaceNotch is behind it. Still nothing? Restart your Mac and open FaceNotch from Applications again. If the Open Anyway button is gone, open FaceNotch once more.`, scene: [mac('open-anyway', [81, 65, 15, 4.5])] },
 ];
 const macFace = [
-  { h: 'Start the setup', p: `Click <b>Set up my face</b>.`, scene: [mac('welcome', [14.5, 84.3, 71.5, 7.2])] },
-  { h: 'Let it see you', p: `Click <b>Continue</b>, and allow the camera when macOS asks.`, scene: [mac('camera', [14.5, 90.1, 71.5, 6.8])] },
-  { h: 'Look, then turn your head', p: `Look at the camera and slowly turn your head. This is only for the setup, never for unlocking. When your face is learned, it goes on by itself.`, scene: [mac('face'), mac('captured')] },
-  { h: 'Type your Mac password once', p: `FaceNotch types it for you at the lock screen. It's kept encrypted on this Mac.`, scene: [mac('password', [14.5, 84.6, 71.5, 7])] },
-  { h: 'Let it unlock your Mac', p: `Click <b>Open the settings</b> and switch on FaceNotch in the list. Come back and click <b>I've allowed it, start again</b>. This gives the app a lot of control over your Mac. It uses it to type your password at the lock screen.`, note: `On macOS 27.3 or newer, the settings open System &amp; App Protection Override. Click +, choose FaceNotch, then Override System Protections.`, scene: [mac('typing', [14.5, 84.3, 71.5, 7.2]), mac('typing-help', [30, 87, 40, 4.4])] },
-  { h: 'Try it', p: `Click <b>Lock now and try it</b> and look at the camera.`, note: `After a restart, a Mac always wants your password first.`, scene: [mac('done', [14.5, 84.3, 71.5, 7.2])] },
+  { h: 'Start the setup', p: `Click <b>Start</b>.`, scene: [mac('welcome', [7.4, 83.2, 84.6, 7.3])] },
+  { h: 'Let it see you', p: `Click <b>Continue</b>, and allow the camera when macOS asks.`, scene: [mac('camera', [7.4, 87.7, 84.6, 7.3])] },
+  { h: 'Look, then turn your head', p: `Look at the camera and slowly turn your head. This is only for the setup, never for unlocking. Then look at the camera once more, to see that it knows you.`, scene: [mac('face'), mac('try')] },
+  { h: 'Type your Mac password once', p: `FaceNotch types it for you at the lock screen. It's kept encrypted on this Mac.`, scene: [mac('password', [7.4, 83.2, 84.6, 7.3])] },
+  { h: 'Let it unlock your Mac', p: `Click <b>Open the settings</b> and switch on FaceNotch in the list. Come back and click <b>I've allowed it, start again</b>. This gives the app a lot of control over your Mac. It uses it to type your password at the lock screen.`, note: `On macOS 27.3 or newer, the settings open System &amp; App Protection Override. Click +, choose FaceNotch, then Override System Protections.`, scene: [mac('typing', [7.4, 82.6, 84.6, 7.3]), mac('typing-help', [5.6, 91.9, 40, 4.4])] },
+  { h: 'Try it', p: `Click <b>Lock now and try it</b> and look at the camera.`, note: `After a restart, a Mac always wants your password first.`, scene: [mac('done', [7.4, 82.6, 84.6, 7.3])] },
 ];
-const macNotch = { h: 'Start the notch', p: `Click <b>Start</b>, then point at the top of the screen. The notch opens. The gear at its right has all the settings.`, scene: [mac('notch-only', [14.5, 90.1, 71.5, 6.8])] };
+const macNotch = { h: 'Start the notch', p: `Click <b>Start</b>, then point at the top of the screen. The notch opens. The gear at its right has all the settings.`, scene: [mac('notch-only', [7.4, 87.7, 84.6, 7.3])] };
 
 const steps = {
   windows: { full: [...windowsOpen, ...windowsFace, ...windowsNotch], noai: [...windowsOpen, ...windowsFace, ...windowsNotch], notch: [...windowsOpen, ...windowsNotch] },

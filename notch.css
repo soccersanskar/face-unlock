@@ -264,10 +264,12 @@
 .n-bubble.n-asks i{background:#ffd338;color:#000;box-shadow:0 0 1.2em #ffd33859}
 
 /* live demo: lock screen */
-.n-lock{position:absolute;inset:0;overflow:hidden;border-radius:inherit;visibility:hidden;transform:translateY(-102%);transition:transform .6s cubic-bezier(.5,0,.2,1),visibility 0s .6s}
-.n-locked .n-lock{visibility:visible;transform:none;transition:transform .62s var(--ease,cubic-bezier(.22,1,.36,1)),visibility 0s}
+.n-lock{position:absolute;inset:0;overflow:hidden;border-radius:inherit;visibility:hidden;-webkit-mask:linear-gradient(90deg,#0000 38%,#000 62%) 0 0/300% 100%;mask:linear-gradient(90deg,#0000 38%,#000 62%) 0 0/300% 100%;transition:-webkit-mask-position 1.2s cubic-bezier(.45,0,.3,1),mask-position 1.2s cubic-bezier(.45,0,.3,1),visibility 0s 1.2s}
+.n-locked .n-lock{visibility:visible;-webkit-mask-position:100% 0;mask-position:100% 0;transition:-webkit-mask-position .7s cubic-bezier(.3,0,.2,1),mask-position .7s cubic-bezier(.3,0,.2,1),visibility 0s}
 .n-lock .n-wall{z-index:auto}
-.n-dusk{position:absolute;inset:0;background:linear-gradient(#0a0b0dc7,#0a0b0d8c)}
+.n-demo .n-stage>picture::after{content:'';position:absolute;inset:55% 0 0;z-index:-3;background:linear-gradient(#0000,#17121ab8)}
+.n-demo img.n-wall{object-fit:cover;object-position:50% 60%}
+.n-dusk{position:absolute;inset:0;background:linear-gradient(#0a0b0d66,#0a0b0d1a)}
 .n-when{position:absolute;inset:112px 0 auto;text-align:center;transition:transform .6s var(--spring)}
 .n-when span{display:block;font-size:20px;font-weight:500;color:#ffffffd9}
 .n-when b{display:block;font-size:104px;font-weight:600;line-height:1.1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
@@ -407,7 +409,7 @@
   .n-root *,.n-root ::before,.n-root ::after{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}
   .n-panel,.n-closed{transform:none!important}
   .n-open{scale:1!important}
-  .n-root .n-lock{transform:none!important;opacity:0;transition:opacity .3s,visibility 0s .3s!important}
+  .n-root .n-lock{-webkit-mask:none;mask:none;opacity:0;transition:opacity .3s,visibility 0s .3s!important}
   .n-root .n-locked .n-lock{opacity:1;transition:opacity .3s!important}
   .n-root :is(.n-face,.n-pad,.n-check,.n-glyph>*,.n-open){transform:none!important;transition:opacity .25s!important}
   .n-root .n-open{transform:translateX(-50%)!important}
