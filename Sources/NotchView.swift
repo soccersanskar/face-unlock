@@ -457,7 +457,7 @@ struct OpenView: View {
         let offers = updates.found != nil && state.mark == nil && !state.taping && page != .update
         let covers = (words ?? 0) > room - 29 * sharing
         // Even without the tabs a long one may not fit. It glides past then, and never leaves the notch.
-        let left = CGFloat(split ? covers ? 0 : rest.count : covers ? min(NotchState.beside, tabs.count) : tabs.count), space = max(40, room - 29 * (left + 1) - 8 - (state.taping ? 31 + recorded : 0) - (offers ? 31 : 0))
+        let left = CGFloat(split ? covers ? 0 : rest.count : covers ? min(NotchState.beside, tabs.count) : tabs.count), spare = max(40, room - 29 * (left + 1) - 8 - (state.taping ? 31 + recorded : 0) - (offers ? 31 : 0))
         // What's left beside the tabs and the gear. The least important makes room first: the words, then the battery.
         let free = real ? room - 29 * sharing - (named.map { !split || rest.contains($0) ? NotchState.wide($0) : 0 } ?? 0) : named == nil ? 1000 : 60
         VStack(spacing: 0) {
@@ -487,7 +487,7 @@ struct OpenView: View {
                     }.buttonStyle(Press()).help("Version \(updates.found?.version ?? "") is here")
                 }
                 // What went wrong needs words, a tick doesn't.
-                if let m = state.mark, m.bad || m.says { Glide(text: m.words, size: 12).frame(width: min(space, Glide.width(m.words, 12, .semibold) + 1)).transition(.opacity) }
+                if let m = state.mark, m.bad || m.says { Glide(text: m.words, size: 12).frame(width: min(spare, Glide.width(m.words, 12, .semibold) + 1)).transition(.opacity) }
                 else if let p = battery.power, !state.taping, free >= (offers ? 31 + (page == .home && free >= 31 + news ? news : 0) : 0) + 28 { BatteryMark(power: p) }
                 if let m = state.mark { SignMark(bad: m.bad, swatch: m.swatch).id(m.id).frame(width: 29, height: 24).transition(.opacity) }
                 else { Button { if page == .settings { state.go(.home) } else { state.settings(state.part) } } label: { Image(systemName: "gearshape").font(.system(size: 12.5, weight: .medium)).foregroundStyle(page == .settings ? .white : Color.dim).frame(width: 29, height: 24).background { if page == .settings { Capsule().fill(.white.opacity(0.16)).matchedGeometryEffect(id: "tab", in: space) } } }
