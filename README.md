@@ -58,8 +58,8 @@ If the lock screen ever misbehaves, sign in with your PIN or password, then turn
 <details>
 <summary><b>Mac</b></summary>
 
-1. Open the .dmg, then open **FaceNotch**. macOS blocks it the first time, because it isn't notarized by Apple. Click **Done**.
-2. If you trust this page, go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+1. Open the .dmg and drag **FaceNotch** into **Applications**. Then open it from there. macOS blocks it the first time, because it isn't notarized by Apple. Click **Done**.
+2. If you trust this page, go to **System Settings > Privacy & Security** and choose **Open Anyway**. If nothing seems to happen after that, close System Settings: a question from FaceNotch may be waiting behind it.
 3. Follow the setup: allow the camera, let it learn your face and type your Mac password once.
 4. Let it type at the lock screen when it asks. On macOS 27.3 or newer this step is called **Override System Protections**. It gives the app a lot of control over your Mac, which it uses to type your password at the lock screen.
 
