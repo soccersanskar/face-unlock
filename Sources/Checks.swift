@@ -594,13 +594,13 @@ enum SelfTest {
             s.music.track = nil
         }
         // A click that leads to a smaller page doesn't close the notch.
-        var k = Stay(); let tall = NSRect(x: 0, y: 0, width: 400, height: 300), low = NSRect(x: 0, y: 120, width: 400, height: 180), p = NSPoint(x: 200, y: 60), t0 = Date()
+        var k = Stay(); let tall = NSRect(x: 0, y: 0, width: 400, height: 300), short = NSRect(x: 0, y: 120, width: 400, height: 180), p = NSPoint(x: 200, y: 60), t0 = Date()
         _ = k.counts(true, was: true, open: true, tall, p, t0)
-        check(k.counts(false, was: true, open: true, low, p, t0) && k.counts(false, was: true, open: true, low, p, t0 + 60), "a smaller page stays open under a pointer that rests")
-        check(k.counts(false, was: true, open: true, low, NSPoint(x: 200, y: 110), t0 + 1) && k.counts(true, was: true, open: true, low, NSPoint(x: 200, y: 150), t0 + 2) && !k.counts(false, was: true, open: true, low, NSPoint(x: 200, y: 100), t0 + 3), "it can be reached, and closes when it's left")
-        k = Stay(); _ = k.counts(true, was: true, open: true, tall, p, t0); _ = k.counts(false, was: true, open: true, low, p, t0)
-        check(!k.counts(false, was: true, open: true, low, NSPoint(x: 100, y: 60), t0 + 4) && !k.counts(false, was: false, open: true, low, p, t0 + 4), "also when the pointer goes on elsewhere")
-        k = Stay(); check(k.opened(true, low, NSPoint(x: -20, y: 200), t0) && k.counts(false, was: true, open: true, low, NSPoint(x: -20, y: 200), t0 + 9) && !k.counts(false, was: true, open: true, low, NSPoint(x: -80, y: 200), t0 + 9), "and a bubble beside it opens it for good")
+        check(k.counts(false, was: true, open: true, short, p, t0) && k.counts(false, was: true, open: true, short, p, t0 + 60), "a smaller page stays open under a pointer that rests")
+        check(k.counts(false, was: true, open: true, short, NSPoint(x: 200, y: 110), t0 + 1) && k.counts(true, was: true, open: true, short, NSPoint(x: 200, y: 150), t0 + 2) && !k.counts(false, was: true, open: true, short, NSPoint(x: 200, y: 100), t0 + 3), "it can be reached, and closes when it's left")
+        k = Stay(); _ = k.counts(true, was: true, open: true, tall, p, t0); _ = k.counts(false, was: true, open: true, short, p, t0)
+        check(!k.counts(false, was: true, open: true, short, NSPoint(x: 100, y: 60), t0 + 4) && !k.counts(false, was: false, open: true, short, p, t0 + 4), "also when the pointer goes on elsewhere")
+        k = Stay(); check(k.opened(true, short, NSPoint(x: -20, y: 200), t0) && k.counts(false, was: true, open: true, short, NSPoint(x: -20, y: 200), t0 + 9) && !k.counts(false, was: true, open: true, short, NSPoint(x: -80, y: 200), t0 + 9), "and a bubble beside it opens it for good")
         var y = Style(); (y.left, y.middle, y.right) = (2, 1, 3); y.put(3, \.middle); check((y.left, y.middle, y.right) == (2, 3, 1), "two places change over")
         y.put(8, \.middle); check((y.left, y.middle, y.right) == (3, 8, 0), "the date and the time take both: \(y.left) \(y.middle) \(y.right)")
         s.style = was
