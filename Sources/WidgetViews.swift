@@ -871,6 +871,7 @@ private struct GraphsWidget: View {
     private func line(_ t: String, _ v: Int?, _ l: [Int], _ c: Color) -> some View {
         HStack(spacing: 10) {
             if size != .small { Text(t).font(Letters.face(12, .medium)).foregroundStyle(pale).frame(width: 66, alignment: .leading) }
+            else { Text(t == "Processor" ? "CPU" : t == "Graphics" ? "GPU" : "RAM").font(Letters.face(10, .semibold)).foregroundStyle(pale).frame(width: 26, alignment: .leading) }
             Trace(values: l, tint: c).frame(maxWidth: .infinity)
             Text(v.map { "\($0)%" } ?? "\u{2013}").font(Letters.face(12, .semibold)).monospacedDigit().rolls(v).frame(width: 38, alignment: .trailing)
         }.lineLimit(1).frame(maxHeight: .infinity).accessibilityElement(children: .ignore).accessibilityLabel("\(t) \(v ?? 0) percent")

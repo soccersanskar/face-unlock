@@ -86,7 +86,7 @@ struct Guide: Equatable {
     var lessons: [Lesson], at = 0
     var lesson: Lesson { lessons[at] }
     var last: Bool { at == lessons.count - 1 }
-    static let height: CGFloat = 112
+    static let height: CGFloat = 128
     /// First the tab, a moment later the thing itself. For the settings it's the gear.
     var step = 0
     var aims: [String] {
@@ -184,11 +184,11 @@ struct GuideBar: View {
                         Text(l.title).font(.system(size: 14, weight: .semibold)).layoutPriority(1)
                         if let at { Text(at).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.75)).padding(.horizontal, 7).frame(height: 17).background(Capsule().fill(.white.opacity(0.12))) }
                     }
-                    Text(l.words).font(.system(size: 12)).foregroundStyle(Color.dim).minimumScaleFactor(0.85)
+                    Text(l.words).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(2).minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
                 }.lineLimit(1)
                 Spacer(minLength: 0)
                 if let p = l.part { Button { SettingsWindow.shared.open(p); if let r = l.row { SettingsWindow.shared.model.go(p, to: r) } } label: { Text("Show").font(.system(size: 12, weight: .semibold)).padding(.horizontal, 14).frame(height: 28).background(Capsule().fill(.white.opacity(0.13))) }.buttonStyle(Press()) }
-            }.frame(height: 40).id(guide.at).transition(.blurReplace).padding(.top, 12)
+            }.frame(height: 56).id(guide.at).transition(.blurReplace).padding(.top, 12)
             ZStack {
                 Dots(count: guide.lessons.count, at: guide.at)
                 HStack {

@@ -151,7 +151,7 @@ enum DockChecks {
         let k = DockKeeper.shared, s = NotchState(), paths = ["/System/Library/CoreServices/Finder.app"] + AppleTiles.plain
         var icons: [String: CGImage] = [:]
         let apps: [DockItem] = paths.compactMap { p in DockKeeper.who(p).map { DockItem(id: $0.id, path: p, name: $0.name) } }.enumerated().map { n, i in
-            var i = i; if n % 3 == 0 { i.pids = [1] }; icons[i.id] = DockIcons.picture(NSWorkspace.shared.icon(forFile: i.path), 150); return i
+            var i = i; if n % 3 == 0 { i.pids = [1] }; icons[i.id] = DockIcons.picture(NSWorkspace.shared.icon(forFile: URL(fileURLWithPath: i.path).resolvingSymlinksInPath().path), 150); return i
         }
         let trash = DockItem(id: DockItem.trash, path: "", name: "Trash", kind: .trash)
         icons[trash.id] = NSImage(named: NSImage.trashFullName).flatMap { DockIcons.picture($0, 150) }

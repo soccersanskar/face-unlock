@@ -1260,7 +1260,7 @@ enum Shots {
         if few { step("few-main", .main); w.orderOut(nil); shot("few-settings") { SettingsWindow.shared.state = s; s.settings(.pops) }; n.state.music.stop(); exit(0) }
         step("19-choose", .choose); step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }
         m.resize = { w.setContentSize($0); w.center() }
-        m.needs = .camera; step("21-allow-camera", .allow); m.needs = .accessibility; step("21b-allow-accessibility", .allow)
+        m.holds = true; m.needs = .camera; step("21-allow-camera", .allow); m.needs = .accessibility; step("21b-allow-accessibility", .allow)
         /// Somebody who doesn't exist, drawn by a computer, for the pictures on the website.
         func person(_ n: String) -> CGImage? { NSImage(contentsOfFile: "tools/person/\(n).png")?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
         let me = person("front")
@@ -1275,7 +1275,7 @@ enum Shots {
         shot("23c-no") { m.title = "Face not recognised"; m.hint = "Let's try that again."; m.wrong = true; m.scene.checking = false; m.scene.shake() }
         shot("23d-you") { m.captured = true; m.wrong = false; m.title = "That's you"; m.hint = ""; m.scene.show(.done, sun: 1) }
         step("24-password", .password); shot("24b-wrong") { m.problem = "That isn't the password of this Mac" }
-        step("27-done", .done); shot("site-done") {}
+        m.holds = true; step("27-done", .done); shot("site-done") {}
         // The first setup as somebody sees it who wants to use their face, for the guide on the website.
         do {
             let was = (Prefs.face, Prefs.setUp); Prefs.face = true; Prefs.setUp = false; m.problem = nil

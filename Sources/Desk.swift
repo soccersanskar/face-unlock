@@ -327,12 +327,12 @@ struct DeskFace: View {
     var drag: (Bool, Bool) -> Void = { _, _ in }
     var body: some View {
         DeskClock(desk: keeper.desk, now: keeper.now, hours: modes.style.hours, above: keeper.lines(1), below: keeper.lines(2))
-            .padding(.horizontal, 34).padding(.vertical, 30)
+            .padding(.horizontal, 34).padding(.top, keeper.moving ? 56 : 30).padding(.bottom, 30)
             .background { if keeper.moving { RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.black.opacity(0.35)).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.2, dash: [6, 5]))).padding(4).transition(.opacity) } }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global).onChanged { _ in drag(true, false) }.onEnded { _ in drag(false, true) }, including: keeper.moving ? .all : .subviews)
             .overlay(alignment: .topTrailing) { if keeper.moving { Chip("Done", "checkmark", on: true) { keeper.move(false) }.padding(14).transition(.blurReplace) } }
             .environment(\.colorScheme, .dark)
-            .onChange(of: keeper.lines(1) + keeper.lines(2)) { keeper.refit() }.onChange(of: modes.style.hours) { keeper.refit() }
+            .onChange(of: keeper.lines(1) + keeper.lines(2)) { keeper.refit() }.onChange(of: modes.style.hours) { keeper.refit() }.onChange(of: keeper.moving) { keeper.refit() }
     }
 }

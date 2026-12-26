@@ -18,7 +18,7 @@ enum Variant: String, CaseIterable {
         switch self {
         case .ai: return "Face unlock, the notch and the AI help."
         case .noai: return "Face unlock and the notch, without anything AI."
-        case .only: return "The notch without face unlock. AI stays off until you switch it on."
+        case .only: return "The notch without face unlock. AI starts switched off."
         case .bare: return "Just the notch. No face unlock, no AI."
         case .face: return "Unlocks your Mac with your face. No notch."
         }

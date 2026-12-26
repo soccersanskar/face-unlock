@@ -448,7 +448,7 @@ final class DockKeeper: ObservableObject {
         guard !l.isEmpty else { return }
         DispatchQueue.global(qos: .userInitiated).async {
             var new: [String: CGImage] = [:]
-            for i in l where i.kind != .trash { autoreleasepool { new[i.id] = DockIcons.picture(NSWorkspace.shared.icon(forFile: i.path), n) } }
+            for i in l where i.kind != .trash { autoreleasepool { new[i.id] = DockIcons.picture(NSWorkspace.shared.icon(forFile: URL(fileURLWithPath: i.path).resolvingSymlinksInPath().path), n) } }
             if l.contains(where: { $0.kind == .trash }) {
                 new["trash"] = NSImage(named: NSImage.trashEmptyName).flatMap { DockIcons.picture($0, n) }
                 new["trash full"] = NSImage(named: NSImage.trashFullName).flatMap { DockIcons.picture($0, n) }

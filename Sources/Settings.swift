@@ -182,7 +182,7 @@ struct SettingsView: View {
     // MARK: The side
 
     private var side: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 8) {
             field
             ScrollView {
                 VStack(spacing: 0) { if model.typed.isEmpty { ForEach(Part.shown) { item($0) } } else { results } }.pill(model.part, corner: 11, upright: true)
@@ -192,7 +192,7 @@ struct SettingsView: View {
                 quiet("Uninstall FaceNotch", "trash", on: false) { withAnimation(.open) { model.leaving = true } }
             }
         }
-        .padding(.horizontal, 12).padding(.top, 44).padding(.bottom, 12).frame(maxHeight: .infinity, alignment: .top)
+        .padding(.horizontal, 12).padding(.top, 40).padding(.bottom, 8).frame(maxHeight: .infinity, alignment: .top)
         .background { Ground(surface: modes.style.surface, corner: 0).animation(.open, value: modes.style.surface) }
         .overlay(alignment: .trailing) { Rectangle().fill(.white.opacity(0.07)).frame(width: 0.5) }
     }
@@ -209,7 +209,7 @@ struct SettingsView: View {
     private func quiet(_ t: String, _ s: String, on: Bool, _ go: @escaping () -> Void) -> some View {
         Button(action: go) {
             HStack(spacing: 12) { Image(systemName: s).font(.system(size: 13, weight: .medium)).frame(width: 20); Text(t).font(.system(size: 12.5, weight: .medium)); Spacer(minLength: 0) }
-                .foregroundStyle(.white.opacity(on ? 1 : 0.7)).padding(.horizontal, 11).frame(height: 32)
+                .foregroundStyle(.white.opacity(on ? 1 : 0.7)).padding(.horizontal, 11).frame(height: 28)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(on ? 0.14 : 0))).contentShape(Rectangle()).animation(.small, value: on)
         }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(on ? .isSelected : [])
     }

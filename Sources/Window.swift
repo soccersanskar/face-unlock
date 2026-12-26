@@ -28,6 +28,8 @@ final class Setup: ObservableObject {
     /// Where the page of permissions was opened from.
     private(set) var place = Permits.Place.main
     let chooser = Chooser.shared
+    /// The build machine takes its pictures of one screen and stays on it, whatever is already allowed there.
+    var holds = false
     /// The one permission the setup is at.
     @Published var needs = Permit.camera
     var say: (String, Bool) -> Void = { _, _ in }
@@ -59,7 +61,7 @@ final class Setup: ObservableObject {
     }
 
     func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint(); resize(Self.size(step)); if s == .main, Edition.notch, !inside { if !Prefs.toured { walk() } else if Prefs.setUp { close() } } }
-    static func size(_ s: Step) -> CGSize { s == .choose ? CGSize(width: 520, height: 600) : s == .permits ? PermitsView.size(rows: PermitsView.rows, room: PermitsView.room) : s == .main ? CGSize(width: Landscape.size.width, height: min(Landscape.size.height, PermitsView.room)) : Landscape.size }
+    static func size(_ s: Step) -> CGSize { s == .choose ? CGSize(width: 520, height: 570) : s == .permits ? PermitsView.size(rows: PermitsView.rows, room: PermitsView.room) : s == .main ? CGSize(width: Landscape.size.width, height: min(Landscape.size.height, PermitsView.room)) : Landscape.size }
 
     /// What the landscape shows on each step. It's day while face unlock is on.
     func paint() {
@@ -111,7 +113,7 @@ final class Setup: ObservableObject {
     }
     /// It's been given.
     func granted() {
-        guard step == .allow else { return }
+        guard step == .allow, !holds else { return }
         if single, needs == .camera { go(.face); learn() } else { next() }
     }
     /// "Not now": what's there is kept, and the rest can be done later in the settings.
