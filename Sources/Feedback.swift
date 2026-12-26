@@ -76,8 +76,23 @@ struct FeedbackView: View {
 enum Uninstall {
     /// All names under which one of the editions keeps something in the keychain.
     static let items = ["Face Unlock", "FaceNotch"]
-    static var goes: [String] { ["The app itself, into the Trash", Edition.face ? "Your saved face and password, for good" : "Everything it saved, for good", "Its settings, notes, widgets and permissions"] }
+    static var goes: [String] { ["The app itself, into the Trash", "The installer you downloaded, into the Trash", Edition.face ? "Your saved face and password, for good" : "Everything it saved, for good", "Its settings, notes, widgets and permissions"] }
     static var comes: [String] { (DockKeeper.shared.book.on ? ["Apple's Dock"] : []) + (Wallpaper.shared.on ? ["Your old wallpaper"] : []) }
+
+    /// Our own installer, under any of its five names, also as a second copy that the browser numbered.
+    static func isInstaller(_ name: String) -> Bool { name.hasPrefix("FaceNotch-Mac") && name.lowercased().hasSuffix(".dmg") }
+    /// Puts away an installer that's still open, and moves the downloaded files into the Trash. Where macOS doesn't allow
+    /// a look into a folder, what's in it stays.
+    private static func clearInstallers() {
+        let files = FileManager.default
+        for v in files.mountedVolumeURLs(includingResourceValuesForKeys: nil) ?? [] where v.lastPathComponent.hasPrefix("FaceNotch") && files.fileExists(atPath: v.appendingPathComponent("FaceNotch.app").path) {
+            try? NSWorkspace.shared.unmountAndEjectDevice(at: v)
+        }
+        for d in [FileManager.SearchPathDirectory.downloadsDirectory, .desktopDirectory] {
+            guard let folder = files.urls(for: d, in: .userDomainMask).first else { continue }
+            for f in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] where isInstaller(f.lastPathComponent) { try? files.trashItem(at: f, resultingItemURL: nil) }
+        }
+    }
 
     /// Calls back only if the app couldn't be moved. Otherwise it's gone.
     static func go(_ failed: @escaping (String) -> Void) {
@@ -91,6 +106,7 @@ enum Uninstall {
                 Log.add("Uninstall: \(error.localizedDescription)")
                 return failed("macOS didn't let it go. Quit it and drag FaceNotch from Applications to the Trash.")
             }
+            clearInstallers()
             for s in items { SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: s] as CFDictionary) }
             try? files.removeItem(at: Store.folder)
             if let id = Bundle.main.bundleIdentifier {

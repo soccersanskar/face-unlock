@@ -24,6 +24,9 @@ enum PermitsChecks {
         let one = Data("[{\"tag_name\":\"mac-v4.0\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"FaceNotch-Mac-NoAI.dmg\",\"browser_download_url\":\"\(Release.page)/download/mac-v4.0/FaceNotch-Mac-NoAI.dmg\",\"size\":1}]}]".utf8)
         check(Release.newest(one, file: Variant.noai.file, than: "4.0") == nil && Release.newest(one, file: Variant.noai.file, than: "4.0", orSame: true)?.version == "4.0" && Release.newest(one, file: Variant.noai.file, than: "4.1", orSame: true) == nil, "another kind is fetched in this version or a newer one, never an older one")
 
+        func had(_ setUp: Bool, _ toured: Bool, _ known: String?, _ updated: Bool) -> Bool { Variant.had(setUp: setUp, toured: toured, known: known, updated: updated, now: "4.0") }
+        check(had(true, true, "3.4", true) && had(true, false, nil, false) && had(false, false, "3.4", false) && had(false, false, nil, true) && !had(false, false, nil, false) && !had(false, false, "4.0", false), "coming from 3.4 or older never asks which kind, a new download does, also the second time it's opened")
+
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 944), small = CGSize(width: 292, height: 190)
         func at(_ r: CGRect?) -> CGRect { CGRect(origin: Coach.spot(small, beside: r, in: screen), size: small) }
         let left = CGRect(x: 100, y: 200, width: 715, height: 620), right = CGRect(x: 780, y: 200, width: 715, height: 620), wide = CGRect(x: 10, y: 260, width: 1490, height: 660), full = CGRect(x: 0, y: 0, width: 1512, height: 944)

@@ -90,7 +90,7 @@ enum SettingsChecks {
         let u = Feedback.gitHub(1, "It's & broken\nHere"), q = u.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
         check(u?.host == "github.com" && q.first?.value == "Bug: It's & broken" && q.last?.value?.contains("Here") == true && q.last?.value?.contains(NSUserName()) == false, "a bug goes to GitHub with its words, and nobody's name")
         check(String(decoding: Feedback.body(0, "a&b=c"), as: UTF8.self).contains("=a%26b%3Dc&"), "and into the form as it was written")
-        check(Uninstall.goes.count == 3, "says what goes")
+        check(Uninstall.goes.count == 4 && Uninstall.isInstaller("FaceNotch-Mac.dmg") && Uninstall.isInstaller("FaceNotch-Mac-NoAI (1).dmg") && !Uninstall.isInstaller("Other.dmg") && !Uninstall.isInstaller("FaceNotch-Mac.zip"), "says what goes, and only our own installers do")
 
         var w = DeskWidget(.world); w.zones = ["Asia/Tokyo", "nowhere", "Europe/London"]; w.title = String(repeating: "a", count: 90)
         check(w.sound.zones == ["Asia/Tokyo", "Europe/London"] && w.sound.title?.count == 40, "a widget only keeps what it knows")

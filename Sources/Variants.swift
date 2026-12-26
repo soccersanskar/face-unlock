@@ -33,6 +33,8 @@ enum Variant: String, CaseIterable {
         case .face: return "FaceNotch-Mac-FaceOnly.dmg"
         }
     }
+    /// Whoever had FaceNotch before keeps the kind they have, after an update or when the download is put over it.
+    static func had(setUp: Bool, toured: Bool, known: String?, updated: Bool, now: String) -> Bool { setUp || toured || updated || known != nil && known != now }
     /// Only the one that people download asks, and only before anything was set up.
     static var asks: Bool { Updates.edition == Variant.ai.rawValue && !Prefs.setUp && !Prefs.picked }
 }

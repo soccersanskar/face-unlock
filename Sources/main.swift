@@ -60,6 +60,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         Updates.shared.offer = { [weak self] in if Edition.notch { self?.notch.offer() } else { self?.offerWindow() } }
         Updates.shared.failed = { [weak self] w in if Edition.notch { self?.notch.failed(w) } }
         Updates.shared.start()
+        if Variant.had(setUp: Prefs.setUp, toured: Prefs.toured, known: Prefs.known, updated: updated, now: Updates.mine) { Prefs.picked = true }
         let before = Lesson.before(Updates.mine, known: Prefs.known, used: Prefs.setUp && (Prefs.toured || !Edition.notch))
         Prefs.known = Updates.mine
         if let before { Prefs.since = before; Prefs.toured = true }
