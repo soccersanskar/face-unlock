@@ -1100,12 +1100,14 @@ enum Shots {
         s.isOpen = true
         call.pretend(here: false)
         shot("06f-controls-again") { s.page = .controls }
-        shot("06g-tools") { s.controlPart = 1 }
-        shot("06h-this-mac") { s.controlPart = 2 }
-        shot("06h-main-again") { s.controlPart = 0 }
+        shot("06g-controls-edit") { s.editing = true }
+        shot("06h-this-mac") { s.editing = false; s.page = .health }
+        shot("06h-more") { s.page = .more }
         shot("06h-timer") { s.page = .timer }
-        shot("06h-tools-at-once") { s.controlPart = 1; s.page = .controls }
-        s.controlPart = 0; Wallpaper.shared.drawNow()
+        shot("06h-controls-music") { s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91); s.music.cover = cover; s.music.tint = .orange; s.page = .controls }
+        shot("06h-home-music") { s.page = .home }
+        shot("06h-home-player") { s.style.player = true }
+        s.style.player = false; s.music.track = nil; Wallpaper.shared.drawNow()
         for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 0; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130; $0.tint = [0, 4, 9, 0][i] } } }
         shot("06j-screens-two") { DeskKeeper.shared.pretend(screens: 2) { $0.screen = 0 } }
         shot("06j-screens-four") { DeskKeeper.shared.pretend(screens: 4) { $0.screen = 3 } }

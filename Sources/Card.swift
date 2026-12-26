@@ -72,11 +72,12 @@ struct CardView: View {
         let all = Alive.flat, i = all ? 1 : icon, r = all ? 1 : ring, a = all ? 1 : first, b = all ? 1 : second, g = all ? 0.28 : glow
         HStack(spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(tint, lineWidth: 2).frame(width: 40, height: 40).scaleEffect(1 + 0.75 * r).opacity(still ? 0 : 0.7 * (1 - r))
+                RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(tint, lineWidth: 2).frame(width: 40, height: 40).scaleEffect(1 + 0.6 * r).opacity(still ? 0 : 0.7 * (1 - r))
                 Group {
                     if let p = pop.picture { Image(nsImage: p).resizable().interpolation(.high).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)) }
                     else if ["checkmark", "xmark"].contains(pop.symbol) { SignMark(bad: pop.symbol == "xmark", size: 36) }
-                    else { Glyph(name: pop.symbol, size: 19).modifier(Act(symbol: pop.symbol)).foregroundStyle(tint).frame(width: 42, height: 42).background(Circle().fill(tint.opacity(0.2))) }
+                    else { Glyph(name: pop.symbol, size: 20).modifier(Act(symbol: pop.symbol)).foregroundStyle(tint).frame(width: 44, height: 44)
+                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LinearGradient(colors: [tint.opacity(tint == .white ? 0.24 : 0.46), tint.opacity(tint == .white ? 0.16 : 0.3)], startPoint: .top, endPoint: .bottom))) }
                 }
                 .scaleEffect(still ? 1 : 0.45 + 0.55 * i).rotationEffect(.degrees(still ? 0 : -14 * (1 - i))).opacity(min(1, max(0, i * 2)))
             }.frame(width: 44, height: 44)

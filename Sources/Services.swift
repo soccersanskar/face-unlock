@@ -47,6 +47,9 @@ final class Music: ObservableObject {
     @Published var track: Track?
     @Published var cover: NSImage?
     @Published var tint = Color.white
+    /// Two colors of the cover, for the ground of its row.
+    @Published private var pair: (Color, Color)?
+    var tints: (Color, Color) { cover == nil || tint == .white ? (.white.opacity(0.3), .white.opacity(0.2)) : pair ?? (tint, tint) }
     private var process: Process?, buffer = Data(), sleeve = Sleeve(), shown = "", looks = 0, starts = 0
     private let queue = DispatchQueue(label: "music")
 
@@ -100,8 +103,8 @@ final class Music: ObservableObject {
     private func show() {
         guard sleeve.art != shown else { return }
         shown = sleeve.art
-        let image = Data(base64Encoded: shown, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:)), colour = image.map(Self.average) ?? .white
-        DispatchQueue.main.async { self.cover = image; self.tint = colour }
+        let image = Data(base64Encoded: shown, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:)), colour = image.map { Self.average($0) } ?? .white, two = image.map { (Self.average($0, 0, deep: true), Self.average($0, 1, deep: true)) }
+        DispatchQueue.main.async { self.cover = image; self.tint = colour; self.pair = two }
     }
 
     /// Looks for the picture of a new song a few more times, until one comes that isn't the last song's.
@@ -155,10 +158,12 @@ final class Music: ObservableObject {
     }
 
     /// A colour that goes with the cover, bright enough to see on black.
-    private static func average(_ i: NSImage) -> Color {
+    /// The color of a cover, or of its upper or lower half. A deep one lies under white words.
+    private static func average(_ i: NSImage, _ half: Int? = nil, deep: Bool = false) -> Color {
         guard let c = i.cgImage(forProposedRect: nil, context: nil, hints: nil), let f = Frame(c) else { return .white }
-        let s = f.part(x: 0, y: 0, width: f.width, height: f.height, to: (1, 1))
+        let s = f.part(x: 0, y: half == 1 ? f.height / 2 : 0, width: f.width, height: half == nil ? f.height : max(1, f.height / 2), to: (1, 1))
         let n = NSColor(srgbRed: CGFloat(s.bytes[2]) / 255, green: CGFloat(s.bytes[1]) / 255, blue: CGFloat(s.bytes[0]) / 255, alpha: 1)
+        if deep { return Color(nsColor: NSColor(hue: n.hueComponent, saturation: min(0.8, n.saturationComponent * 1.5), brightness: min(0.95, max(0.5, n.brightnessComponent * 1.15)), alpha: 1)) }
         return Color(nsColor: NSColor(hue: n.hueComponent, saturation: min(0.65, n.saturationComponent * 1.4), brightness: max(0.85, n.brightnessComponent), alpha: 1))
     }
 

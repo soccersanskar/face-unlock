@@ -41,7 +41,7 @@ struct Place: Equatable {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, discord, mirror, desktop, ask, update, news, settings
+    case home, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, discord, mirror, desktop, health, more, ask, update, news, settings
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -61,6 +61,8 @@ enum Page: String, CaseIterable, Identifiable {
         case .claude, .ask: return "sparkle"
         case .update, .news: return "arrow.down.circle.fill"
         case .settings: return "gearshape"
+        case .health: return "cpu"
+        case .more: return "ellipsis"
         }
     }
     var name: String {
@@ -84,10 +86,12 @@ enum Page: String, CaseIterable, Identifiable {
         case .update: return "Update"
         case .news: return "What's new"
         case .settings: return "Settings"
+        case .health: return "This Mac"
+        case .more: return "More"
         }
     }
     /// The tab it belongs to. Some pages open from another one.
-    var tab: Page { [.mixer, .discord, .mirror].contains(self) || self == .desktop && !Modes.shared.style.desktop ? .controls : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self }
+    var tab: Page { [.mixer, .discord, .mirror, .health].contains(self) || self == .desktop && !Modes.shared.style.desktop ? .controls : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self }
     /// The pages the notch can open on, after Home and the last one.
     static let landings: [Page] = [.copies, .shelf, .timer, .calendar, .note, .search, .weather]
 }
@@ -135,9 +139,9 @@ final class NotchState: ObservableObject {
     var tray: [Page] { (style.copies ? [.copies] : []) + (style.shelf ? [.shelf] : []) + (style.note ? [.note] : []) }
     var trayPage: Page { tray.contains(lastTray) ? lastTray : tray.first ?? .home }
     /// Whether a page can be opened at all.
-    func has(_ p: Page) -> Bool { p.tab == .tray && p != .tray ? tray.contains(p) : tabs.contains(p.tab) }
-    /// Which part of the controls is open: Main, Tools or PC.
-    @Published var controlPart = 0
+    func has(_ p: Page) -> Bool { p.tab == .tray && p != .tray ? tray.contains(p) : p == .more ? rest.count > 1 : tabs.contains(p.tab) }
+    /// The buttons under Controls are being chosen.
+    @Published var editing = false
     /// Which part of the desktop page: the clock or the wallpaper.
     @Published var deskPart = 0
     /// Which kind of wallpapers is open.
@@ -270,12 +274,22 @@ final class NotchState: ObservableObject {
         if Edition.ai, style.claude { l.append(.claude) }
         return l
     }
+    /// How many of them are in the row. The others are under More.
+    static let across = 5
+    /// The chosen ones first, filled up with others.
+    var row: [Page] {
+        let all = tabs, own = style.row.compactMap(Page.init).filter(all.contains)
+        return Array((own + all.filter { !own.contains($0) }).prefix(Self.across))
+    }
+    var rest: [Page] { let r = row; return tabs.filter { !r.contains($0) } }
+    /// What stands behind the row: More, the one of its pages that's open, or the only one there is.
+    var last: Page? { let r = rest; return r.contains(page.tab) ? page.tab : r.count > 1 ? .more : r.first }
     /// The page it opens on.
     var landing: Page {
         // During a call its buttons come first.
         if DiscordCall.shared.inCall { return .home }
         let i = style.opensOn
-        if i == 1 { return page == .settings ? .home : page.tab }
+        if i == 1 { return page == .settings || page == .more ? .home : page.tab }
         let p = Page.landings.indices.contains(i - 2) ? Page.landings[i - 2] : .home
         return has(p) ? p : .home
     }
@@ -285,22 +299,15 @@ final class NotchState: ObservableObject {
 
     /// The open notch is laid out at its normal size and then made larger or smaller, so the real one is the other way round in there.
     var inner: Place { Place(width: place.width / scale, height: place.height / scale, real: place.real) }
-    /// Five tabs, one of them with its name, have to fit beside a real notch. The others go to its right.
-    var openWidth: CGFloat { inner.real ? max(540, inner.width + 2 * side(busy: taping || Updates.shared.found != nil) + 32) : max(540, CGFloat(200 + 29 * tabs.count)) }
-    static let beside = 5
-    /// How much room the tabs need on each side of a real notch, also in a wide font. Nothing may slide behind the camera.
-    private func side(busy: Bool) -> CGFloat {
-        let l = tabs, left = l.prefix(Self.beside), right = l.dropFirst(Self.beside)
-        func most(_ t: ArraySlice<Page>) -> CGFloat { t.map(Self.wide).max() ?? 0 }
-        // At the right there's the gear too, and the button that stops a recording or gets an update.
-        return max(207, CGFloat(93 + 29 * right.count), 29 * CGFloat(left.count) + most(left), 29 * CGFloat(right.count + 1) + most(right) + (busy ? 31 : 0))
-    }
-    /// The room at each side as it is now.
-    var side: CGFloat { (openWidth - 32 - inner.width) / 2 }
-    /// How much a tab grows when its name slides out.
-    static func wide(_ p: Page) -> CGFloat { Letters.wide(p.name, 11.5, .semibold) + 9 }
+    /// The tabs are below a real notch, so it only has to be wider than that.
+    var openWidth: CGFloat { inner.real ? max(468, inner.width + 150) : 468 }
+    static let inset: CGFloat = 20
+    /// What's above a page: the camera, the tabs, and the air around them.
+    var above: CGFloat { (inner.real ? inner.height + 2 : 12) + 34 }
+    /// How wide the open tab is, with its name.
+    static func wide(_ p: Page) -> CGFloat { Letters.wide(p.name, 12.5, .semibold) + 47 }
     /// The widest it can get, for the window around it.
-    var widest: CGFloat { inner.real ? max(540, inner.width + 2 * side(busy: true) + 32) : openWidth }
+    var widest: CGFloat { openWidth }
     /// -1 is the left, 1 the right.
     static func side(_ spot: Int) -> CGFloat { spot == 1 ? -1 : spot == 2 ? 1 : 0 }
     /// Where each edge of the notch is going. They get there one after the other, so it flows over like a drop.
@@ -479,34 +486,35 @@ final class NotchState: ObservableObject {
         if isOpen {
             var body: CGFloat
             switch page {
-            case .home: body = music.track != nil ? 208 + (Prefs.lyrics && Lyrics.shared.lines?.isEmpty == false ? 87 : 0) : 156; if DiscordCall.shared.inCall { body += 58 }
-            case .controls: body = controlPart == 0 ? 230 + CGFloat(min(3, monitor.gadgets.count) + (DiscordCall.shared.row ? 1 : 0)) * 50 : controlPart == 1 ? 166 : 206
-            case .weather: body = Weather.shared.now == nil ? 168 : 238
+            case .home: body = HomePage.height(self)
+            case .controls: body = ControlsPage.height(self)
+            case .health: body = 204
+            case .more: body = MorePage.height(rest.count)
+            case .weather: body = Weather.shared.now == nil ? 168 : 258
             case .mixer: body = 236
             case .discord: body = DiscordPage.height(DiscordCall.shared)
             case .desktop: body = DesktopPage.height(deskPart, DeskKeeper.shared.screens)
-            case .tray, .copies: body = 220
-            case .shelf: body = Sender.shared.on ? 246 : 204
-            case .timer: body = timerPart == 2 ? 30 + 36 + 9 + 38 + 26 + 4 + RemindersPart.height(reminders.list.count) : 186
+            case .tray, .copies: body = 230
+            case .shelf: body = Sender.shared.on ? 246 : 230
+            case .timer: body = timerPart == 2 ? 30 + 42 + 9 + 38 + 26 + 4 + RemindersPart.height(reminders.list.count) : 192
             case .search: body = SearchPage.height(search)
-            case .calendar: body = 226
-            case .note: body = 240
+            case .calendar: body = 244
+            case .note: body = 246
             case .mirror: body = 330
-            case .claude: body = AgentsPage.height(agents, openWidth - 48)
-            case .ask: body = AskPage.height(ask, openWidth - 48)
+            case .claude: body = AgentsPage.height(agents, openWidth - 40)
+            case .ask: body = AskPage.height(ask, openWidth - 40)
             case .update: body = UpdatePage.height(Updates.shared)
             case .news: body = NewsPage.height
             case .settings: body = part.height
             }
-            // The row of tabs needs its height too, where the notch is lower than that.
-            return CGSize(width: openWidth * scale, height: max(h, 30 * scale) + (body + (guide == nil ? 0 : Guide.height)) * scale)
+            return CGSize(width: openWidth * scale, height: (above + body + (guide == nil ? 0 : Guide.height)) * scale)
         }
         if pop?.kind == .card { return CGSize(width: max(place.real ? place.width + 150 : 0, CardView.width), height: (place.real ? h - 6 : 6) + CardView.height(pop!)) }
         let under: CGFloat = line == nil ? 0 : 4
         // With nothing to say, macOS' own island stands there alone.
         if place.pill, wing == 0 { return CGSize(width: place.width, height: 0) }
         if place.real { return CGSize(width: place.width + 2 * wing, height: h + under + (hover ? 3 : 0)) }
-        if pop != nil { return CGSize(width: max(280, 2 * wing + 30), height: h) }
+        if pop != nil { return CGSize(width: max(300, 2 * wing + 30), height: max(h, 38)) }
         if thin { return hover ? CGSize(width: 112, height: 10) : CGSize(width: 104, height: 7) }
         if closedStyle == 2, !taping { return CGSize(width: 90, height: hover ? 8 : 4) }
         let s = sides
@@ -688,7 +696,7 @@ final class NotchController {
         watchers += [state.music.$track.receive(on: DispatchQueue.main).sink { [weak self] t in self?.heard(t) },
                     state.$page.combineLatest(state.$isOpen).map { $0 == .mixer && $1 }.removeDuplicates().sink { [weak self] on in self?.state.mixer.follow(on) },
                     state.$page.combineLatest(state.$isOpen).map { $0 == .discord && $1 }.removeDuplicates().receive(on: DispatchQueue.main).sink { DiscordCall.shared.follow($0) },
-                    state.$page.combineLatest(state.$isOpen).map { $0 == .controls && $1 }.removeDuplicates().sink { [weak self] on in self?.state.monitor.follow(on) },
+                    state.$page.combineLatest(state.$isOpen).map { ($0 == .controls || $0 == .health) && $1 }.removeDuplicates().sink { [weak self] on in self?.state.monitor.follow(on) },
                     state.$page.combineLatest(state.$isOpen, state.ask.$hasKey).map { ($0 == .ask && $2 || $0 == .search || $0 == .note || $0 == .timer || $0 == .settings) && $1 }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.typing(on) }]
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in
             guard let self, e.window === self.panel else { return e }
@@ -711,7 +719,7 @@ final class NotchController {
         Weather.shared.start(); Agenda.shared.start(); state.reminders.start(); state.watch.start(); state.monitor.refresh()
         watchMore()
         state.music.start(); state.battery.start(); state.copies.start(); state.controls.refresh()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.warm([.home, .controls, .settings, .weather, .calendar, .copies]) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.warm([.home, .controls, .settings, .weather, .calendar, .copies, .desktop, .more]) }
     }
     /// The first time a page is drawn takes several times as long as every time after. So each is drawn once where nobody sees it, one after the other.
     private func warm(_ l: [Page]) {

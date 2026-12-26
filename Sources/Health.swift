@@ -86,9 +86,9 @@ struct Gadget: Identifiable, Equatable {
     }
 
     /// Reads what macOS' own system report says about Bluetooth. That needs no permission.
-    static func read(_ d: Data) -> [Gadget] {
+    static func read(_ d: Data, connected: Bool = true) -> [Gadget] {
         guard let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let parts = j["SPBluetoothDataType"] as? [[String: Any]] else { return [] }
-        return parts.flatMap { $0["device_connected"] as? [[String: Any]] ?? [] }.flatMap { one in
+        return parts.flatMap { $0[connected ? "device_connected" : "device_not_connected"] as? [[String: Any]] ?? [] }.flatMap { one in
             one.compactMap { name, v -> Gadget? in
                 guard let v = v as? [String: Any], let address = v["device_address"] as? String else { return nil }
                 func percent(_ k: String) -> Int? { (v[k] as? String).flatMap { Int($0.filter(\.isNumber)) } }
@@ -102,6 +102,8 @@ struct Gadget: Identifiable, Equatable {
 final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     @Published private(set) var health = Health()
     @Published private(set) var gadgets: [Gadget] = []
+    /// What's known and not connected right now.
+    @Published private(set) var paired: [Gadget] = []
     /// Whether Bluetooth is on. Nil until macOS has told.
     @Published private(set) var power: Bool?
     var did: (String, Bool) -> Void = { _, _ in }
@@ -146,16 +148,19 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
             let p = Process(), out = Pipe()
             p.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler"); p.arguments = ["-json", "SPBluetoothDataType"]
             p.standardOutput = out; p.standardError = FileHandle.nullDevice
-            var list: [Gadget]?, power: Bool?
-            if (try? p.run()) != nil { let d = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); list = Gadget.read(d); power = Gadget.power(d) }
+            var list: [Gadget]?, away: [Gadget] = [], power: Bool?
+            if (try? p.run()) != nil { let d = out.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit(); list = Gadget.read(d); away = Gadget.read(d, connected: false); power = Gadget.power(d) }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.reading = false
                 guard var list, !self.still else { then?(); return }
+                var away = away
                 if self.power != power { withAnimation(.small) { self.power = power } }
                 let before = self.gadgets, first = !self.known
                 self.known = true
                 for i in list.indices { list[i].leaving = self.gadgets.first { $0.id == list[i].id }?.leaving ?? false }
+                for i in away.indices { away[i].leaving = self.paired.first { $0.id == away[i].id }?.leaving ?? false }
+                if away != self.paired { withAnimation(.open) { self.paired = away } }
                 if list != self.gadgets { withAnimation(.open) { self.gadgets = list } }
                 if !first {
                     for g in list where !before.contains(where: { $0.id == g.id }) { self.news?(g, true) }
@@ -170,6 +175,18 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
 
     /// macOS asks once whether this app may use Bluetooth. That happens here, when it's needed, and never before.
     func disconnect(_ g: Gadget) { allowed { self.leave(g) } }
+
+    /// Asks a known device to come back. That may take a few seconds, so it happens beside everything else.
+    func connect(_ g: Gadget) {
+        allowed {
+            func mark(_ on: Bool) { if let i = self.paired.firstIndex(where: { $0.id == g.id }) { withAnimation(.small) { self.paired[i].leaving = on } } }
+            mark(true)
+            DispatchQueue.global(qos: .userInitiated).async {
+                let ok = IOBluetoothDevice(addressString: g.id)?.openConnection() == kIOReturnSuccess
+                DispatchQueue.main.async { self.devices { mark(false); if !ok { self.did("\(g.name) didn't answer", true) } } }
+            }
+        }
+    }
 
     /// Switches all of Bluetooth on or off.
     func toggleBluetooth() {
@@ -217,7 +234,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     }
 
     /// For the pictures of the build machine and the preview in the settings.
-    func pretend(_ h: Health, _ g: [Gadget], power: Bool? = true) { still = true; self.power = power; timer?.invalidate(); timer = nil; health = h; gadgets = g }
+    func pretend(_ h: Health, _ g: [Gadget], power: Bool? = true, paired: [Gadget] = []) { still = true; self.power = power; timer?.invalidate(); timer = nil; health = h; gadgets = g; self.paired = paired }
 }
 
 /// Four small meters next to each other.

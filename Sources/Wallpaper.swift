@@ -210,80 +210,73 @@ struct DesktopPage: View {
     @Environment(\.style) private var style
     @Namespace private var grow
     var back: () -> Void
-    static func height(_ part: Int, _ screens: Int) -> CGFloat { part == 0 ? 252 + (screens > 1 ? 38 : 0) : 348 }
+    static func height(_ part: Int, _ screens: Int) -> CGFloat { part == 0 ? 296 + (screens > 1 ? 40 : 0) : 354 }
     private var desk: Desk { keeper.desk }
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 0) {
+            HStack(spacing: 10) {
                 Parts(names: ["Clock", "Wallpaper"], at: state.deskPart) { state.deskPart = $0 }
-                Spacer(minLength: 0)
                 if !style.desktop { Button(action: back) { Text("Done").font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).padding(.horizontal, 6).frame(height: 26) }.buttonStyle(Press()) }
-            }.frame(height: 26)
-            Group { if state.deskPart == 0 { clock } else { pictures } }.frame(height: state.deskPart == 0 ? (keeper.screens > 1 ? 220 : 182) : 278).transition(.blurReplace)
+            }.frame(height: 32)
+            Group { if state.deskPart == 0 { clock } else { pictures } }.frame(height: state.deskPart == 0 ? (keeper.screens > 1 ? 264 : 224) : 278).transition(.blurReplace)
         }.onAppear { paper.draw() }
     }
 
     // MARK: The clock
 
     private var clock: some View {
-        HStack(spacing: 16) {
-            VStack(spacing: 0) {
+        VStack(spacing: 10) {
+            HStack(spacing: 14) {
                 preview
-                Text("Click a dot to put it there").font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(height: 30, alignment: .bottom)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Toggle("", isOn: Binding(get: { desk.on }, set: { v in keeper.change { $0.on = v } })).toggleStyle(Switch()).labelsHidden()
-                    Text("On the desktop").font(Letters.face(12.5, .semibold)).lineLimit(1)
-                    Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 6) {
+                    flag("On the desktop", desk.on, strong: true) { v in keeper.change { $0.on = v } }
+                    flag("Weather and music", desk.extra) { v in keeper.change { $0.extra = v } }
                     if desk.on { Chip(keeper.moving ? "Done" : "Move it", keeper.moving ? "checkmark" : "arrow.up.and.down.and.arrow.left.and.right", on: keeper.moving) { keeper.move(!keeper.moving) }.transition(.blurReplace) }
-                }.frame(height: 30)
-                if keeper.screens > 1 {
-                    let n = keeper.screens
-                    HStack(spacing: 8) {
-                        Text("Screen").font(Letters.face(12)).foregroundStyle(Color.dim).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Segments(list: Desk.places(n), value: Binding(get: { desk.screen == 0 ? n : desk.shown(n).lowerBound }, set: { v in keeper.change { $0.screen = v == n ? 0 : v + 1 } }))
-                    }.frame(height: 30).transition(.blurReplace)
-                }
-                Parts(names: Desk.kinds, at: desk.kind) { v in keeper.change { $0.kind = v } }.padding(.leading, -11).frame(height: 30)
-                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    Text("Click a dot to put it there").font(Letters.face(11.5)).foregroundStyle(Color.dim)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(height: 132)
+            Parts(names: Desk.kinds, at: desk.kind) { v in keeper.change { $0.kind = v } }
+            if keeper.screens > 1 {
+                let n = keeper.screens
+                Parts(names: Desk.places(n), at: desk.screen == 0 ? n : desk.shown(n).lowerBound) { v in keeper.change { $0.screen = v == n ? 0 : v + 1 } }.help("On which screen").frame(height: 30).transition(.blurReplace)
+            }
+            HStack(spacing: 14) {
+                HStack(spacing: 1) {
                     ForEach(0...Desk.tints.count, id: \.self) { i in
                         let own = i == Desk.tints.count
                         Button { if own { Colours.shared.open(desk.own) { v in keeper.change { $0.tint = i; $0.own = v } } }; keeper.change { $0.tint = i } } label: {
                             Circle().fill(own ? AnyShapeStyle(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center)) : AnyShapeStyle(Desk.tints[i]))
                                 .overlay { if own { Circle().fill(desk.ownColour).padding(4) } }
-                                .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.8)).frame(width: 16, height: 16)
+                                .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.8)).frame(width: 17, height: 17)
                                 .padding(3).overlay { if desk.tint == i { Circle().strokeBorder(.white, lineWidth: 1.5).transition(.scale(scale: 0.7).combined(with: .opacity)) } }.contentShape(Circle())
                         }.buttonStyle(Press()).help(own ? "Any other color" : "Color of the clock")
-                        if !own { Spacer(minLength: 0) }
                     }
-                }.frame(height: 30)
-                HStack(spacing: 10) {
-                    Text("Size").font(Letters.face(12)).foregroundStyle(Color.dim)
-                    Slide(value: Double(desk.size - 50) / 150) { v in keeper.change { $0.size = 50 + Int((v * 30).rounded()) * 5 } }
-                    Text("\(desk.size)%").font(Letters.face(12)).monospacedDigit().foregroundStyle(Color.dim).frame(width: 38, alignment: .trailing)
-                }.frame(height: 30)
-                HStack(spacing: 8) {
-                    Text("Weather and music").font(Letters.face(12)).foregroundStyle(Color.dim).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Toggle("", isOn: Binding(get: { desk.extra }, set: { v in keeper.change { $0.extra = v } })).toggleStyle(Switch()).labelsHidden()
-                }.frame(height: 30)
-            }.frame(maxWidth: .infinity)
+                }.fixedSize()
+                Slide(value: Double(desk.size - 50) / 150) { v in keeper.change { $0.size = 50 + Int((v * 30).rounded()) * 5 } }.help("Size of the clock")
+                Text("\(desk.size)%").font(Letters.face(12)).monospacedDigit().foregroundStyle(Color.dim).frame(width: 38, alignment: .trailing)
+            }.frame(height: 40)
         }
+    }
+    private func flag(_ t: String, _ on: Bool, strong: Bool = false, _ go: @escaping (Bool) -> Void) -> some View {
+        HStack(spacing: 6) {
+            Text(t).font(Letters.face(12.5, strong ? .semibold : .regular)).foregroundStyle(.white.opacity(strong ? 1 : 0.8)).lineLimit(1).minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
+            Toggle("", isOn: Binding(get: { on }, set: go)).toggleStyle(Switch()).labelsHidden()
+        }.frame(height: 28)
     }
     /// A small desktop. A click on one of the nine spots puts the clock there.
     private var preview: some View {
-        let z = CGSize(width: 236, height: 152)
+        let z = CGSize(width: 210, height: 132)
         return ZStack {
             picture(paper.name).frame(width: z.width, height: z.height)
             ForEach(Desk.spots.indices, id: \.self) { i in
-                Button { keeper.change { $0.x = Desk.spots[i].x; $0.y = Desk.spots[i].y } } label: { Circle().fill(.white.opacity(desk.spot == i ? 0 : 0.4)).frame(width: 5, height: 5).frame(width: 46, height: 38).contentShape(Rectangle()) }
+                Button { keeper.change { $0.x = Desk.spots[i].x; $0.y = Desk.spots[i].y } } label: { Circle().fill(.white.opacity(desk.spot == i ? 0 : 0.4)).frame(width: 5, height: 5).frame(width: 42, height: 34).contentShape(Rectangle()) }
                     .buttonStyle(Press()).position(x: z.width * Desk.spots[i].x, y: z.height * Desk.spots[i].y).help("Put the clock here")
             }
             DeskClock(desk: { var d = desk; d.size = 100; return d }(), now: keeper.now, hours: style.hours, extra: keeper.extra)
-                .scaleEffect(0.16 * CGFloat(desk.size) / 100).frame(width: 1, height: 1).position(x: z.width * desk.x, y: z.height * desk.y).opacity(desk.on ? 1 : 0.45).allowsHitTesting(false)
+                .scaleEffect(0.142 * CGFloat(desk.size) / 100).frame(width: 1, height: 1).position(x: z.width * desk.x, y: z.height * desk.y).opacity(desk.on ? 1 : 0.45).allowsHitTesting(false)
         }
         .frame(width: z.width, height: z.height).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
     }
@@ -354,7 +347,7 @@ private struct FanOut: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var out = false
     func body(content: Content) -> some View {
-        content.offset(x: out || calm ? 0 : CGFloat(column) * -170, y: out || calm ? 0 : CGFloat(row) * -84).opacity(out ? 1 : 0)
+        content.offset(x: out || calm ? 0 : CGFloat(column) * -146, y: out || calm ? 0 : CGFloat(row) * -84).opacity(out ? 1 : 0)
             .onAppear { withAnimation(.spring(duration: 0.55, bounce: 0.12).delay(0.03 * Double(column + row))) { out = true } }
     }
 }
@@ -370,7 +363,7 @@ private struct WallTile: View {
         Button { paper.choose(s) { state.did($0 ?? "\(s.name) is on the desktop", bad: $0 != nil) } } label: {
             Color.white.opacity(0.06).overlay { if let i = paper.small[s.kept] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) } }
                 .overlay { if over { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom).transition(.opacity) } }
-                .overlay(alignment: .bottomLeading) { if over { Text(s.name).font(Letters.face(10.5, .semibold)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 5).transition(.opacity) } }
+                .overlay(alignment: .bottomLeading) { if over { Text(s.name).font(Letters.face(11, .semibold)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 5).transition(.opacity) } }
                 .overlay {
                     if busy {
                         ZStack { Circle().fill(.black.opacity(0.45)); Circle().stroke(.white.opacity(0.25), lineWidth: 2.5).padding(5); Circle().trim(from: 0, to: max(0.04, paper.part)).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)).padding(5) }

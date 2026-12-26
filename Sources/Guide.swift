@@ -13,11 +13,11 @@ struct Lesson: Equatable {
         var l = [
             Lesson(title: "This is your notch", words: "Point at the top of the screen and it opens. Move away and it closes.", symbol: "cursorarrow.rays"),
             Lesson(title: "Everything has a tab", words: "Point at a picture above to see its name. Click it to go there.", symbol: "hand.point.up.left"),
-            Lesson(title: "Controls", words: "Main has the sound and switches, Tools has screenshots and recording.", symbol: "slider.horizontal.3", page: .controls, since: "3.0"),
+            Lesson(title: "Controls", words: "Click a round button to switch it, its name to open it. Edit chooses the buttons.", symbol: "slider.horizontal.3", page: .controls, since: "3.0"),
             Lesson(title: "Calmer while nothing goes on", words: "Only the time now. The date and the battery can come back here.", symbol: "clock", page: .settings, part: .closed, since: "3.3"),
             Lesson(title: "Rain and the sun at a glance", words: "When rain comes, or when the sun rises or sets next.", symbol: "sunset", page: .home, since: "3.3"),
             Lesson(title: "Your Discord call, right here", words: "In a call it's beside the notch, and here with mute and deafen.", symbol: "headphones", page: .home, since: "3.2"),
-            Lesson(title: "Discord, easier to find", words: "It has a row under Main now, and opens from there too.", symbol: "headphones", page: .controls, since: "3.4"),
+            Lesson(title: "Discord, easier to find", words: "It has a row under Controls, and opens from there too.", symbol: "headphones", page: .controls, since: "3.4"),
             Lesson(title: "Search", words: "Type an app, a file or a sum.", symbol: "magnifyingglass", page: .search),
         ]
         if Edition.ai { l.append(Lesson(title: "Ask Claude", words: "Type a question in the same box. It needs an API key.", symbol: "sparkle", page: .search)) }
@@ -30,8 +30,8 @@ struct Lesson: Equatable {
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, since: Google.own == nil ? "2.0" : "2.3"),
             Lesson(title: "Reminded in time", words: "30 minutes before an event, and when your calendar says so.", symbol: "bell", page: .calendar, since: "3.3"),
-            Lesson(title: "Notifications live here now", words: "Not at the side any more. Switch \u{201C}Only in the notch\u{201D} off to change that.", symbol: "bell.badge", page: .settings, part: .pops, since: "4.0"),
-            Lesson(title: "In the color of the app", words: "A notification is larger now, and lights up the notch as it comes.", symbol: "sparkles", since: "4.0"),
+            Lesson(title: "Only in the notch", words: Typist.allowed ? "Notifications show here, not at the side. Switch it off here." : "Notifications can show here, not at the side. Switch it on here.", symbol: "bell.badge", page: .settings, part: .pops, since: "4.0"),
+            Lesson(title: "Notifications that light up", words: "Bigger, livelier, and in the color of the app they're from.", symbol: "sparkles", since: "4.0"),
             Lesson(title: "Before the sun sets", words: "A heads-up 30 minutes before. Dawn and dusk can be added.", symbol: "sunset", page: .settings, part: .pops, since: "3.3"),
             Lesson(title: "Weather", words: "The next hours and days for your town.", symbol: "cloud.sun", page: .weather),
             Lesson(title: "Claude Code and Codex", words: "See what they're doing, and answer their requests here.", symbol: "sparkle", page: .claude),
@@ -90,7 +90,7 @@ extension NotchState {
 
     private func turn(_ g: Guide) {
         let l = g.lesson
-        withAnimation(.open) { named = nil; guide = g; if let p = l.part { part = p }; if let d = l.deskPart { deskPart = d }; if l.page == .controls { controlPart = 0 }; page = l.page }
+        withAnimation(.open) { named = nil; guide = g; if let p = l.part { part = p }; if let d = l.deskPart { deskPart = d }; page = l.page }
         // The names of the tabs slide out one after the other, as if somebody pointed at them.
         guard l.title == "Everything has a tab" else { return }
         for (i, p) in (tabs.map { Optional($0) } + [nil]).enumerated() {
