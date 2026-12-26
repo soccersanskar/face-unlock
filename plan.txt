@@ -1,2 +1,2 @@
-jobs=check
+jobs=build
 run=0
