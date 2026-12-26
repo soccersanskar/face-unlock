@@ -151,7 +151,7 @@ jobs:
   memory:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'memory')
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
