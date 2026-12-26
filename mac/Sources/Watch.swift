@@ -15,7 +15,7 @@ final class Watch: ObservableObject {
     /// How far the downloads are that are coming in, or nil if there are none. Below 0 when the browser doesn't tell.
     @Published private(set) var loading: Double?
 
-    var onVolume: ((Float, Bool) -> Void)?, onCaps: ((Bool) -> Void)?, onFile: ((URL) -> Void)?, onDevices: (() -> Void)?, onNotice: ((Notice) -> Void)?
+    var onVolume: ((Float, Bool) -> Void)?, onCaps: ((Bool) -> Void)?, onFile: ((URL) -> Void)?, onDevices: (() -> Void)?, onNotice: ((Notice) -> Bool)?
     private var timer: Timer?, caps = false, heard: (Float, Bool)?, speaker = AudioObjectID(0), ports: IONotificationPortRef?, devices: DispatchWorkItem?
     private var subscriber: Any?, coming: [ObjectIdentifier: Progress] = [:], alerts: Notices?
     private var volumeListener: AudioObjectPropertyListenerBlock?
@@ -150,8 +150,14 @@ final class Watch: ObservableObject {
 
     /// Only with the permission under Accessibility, because macOS has no other way.
     func readNotices(_ on: Bool) {
-        if on, alerts == nil, Typist.allowed { alerts = Notices { [weak self] n in self?.onNotice?(n) } } else if !on { alerts = nil }
+        if on, alerts == nil, Typist.allowed { alerts = Notices { [weak self] n in self?.onNotice?(n) ?? false } } else if !on { alerts = nil }
     }
+    /// Whether the banner itself stays out of sight while the notch shows it.
+    func hideBanners(_ on: Bool) { alerts?.hides = on }
+    /// The same as a click on the banner. False when it's gone already.
+    func pressNotice() -> Bool { alerts?.press() ?? false }
+    /// Puts everything back where macOS had it.
+    func leaveBanners() { alerts?.back() }
     func pretend(mic: Bool, camera: Bool, loading: Double?) { timer?.invalidate(); (self.mic, self.camera, self.loading) = (mic, camera, loading) }
 }
 
@@ -175,9 +181,14 @@ struct Notice: Equatable {
 
 /// Reads the banners that macOS shows, at the moment they appear.
 final class Notices {
-    private var observer: AXObserver?, center: AXUIElement?, came: (Notice) -> Void, last: (Notice, Date)?, started: NSObjectProtocol?
+    private var observer: AXObserver?, center: AXUIElement?, came: (Notice) -> Bool, last: (Notice, Date)?, started: NSObjectProtocol?
+    /// macOS has no switch for showing banners somewhere else, but their window can be moved. So it goes beside the screens
+    /// for as long as the banner lasts, and macOS still puts it into its list afterwards. One with buttons to answer stays where it is.
+    var hides = false { didSet { if !hides { back() } } }
+    private var away: (window: AXUIElement, from: CGPoint)?, minder: Timer?, newest: AXUIElement?, taken = false, there: [Notice] = []
 
-    init(_ came: @escaping (Notice) -> Void) {
+    /// - Parameter came: Says whether the notch shows it.
+    init(_ came: @escaping (Notice) -> Bool) {
         self.came = came
         attach()
         // It can be started anew by macOS.
@@ -186,6 +197,7 @@ final class Notices {
         }
     }
     deinit {
+        back()
         if let started { NSWorkspace.shared.notificationCenter.removeObserver(started) }
         if let observer { CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes) }
     }
@@ -200,35 +212,83 @@ final class Notices {
         AXUIElementSetMessagingTimeout(c, 0.4)
         for n in [kAXWindowCreatedNotification, kAXCreatedNotification, "AXLayoutChanged"] { AXObserverAddNotification(o, c, n as CFString, me) }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(o), .commonModes)
-        (observer, center) = (o, c)
+        (observer, center) = (o, c); look(news: false)
     }
 
     private static func get(_ e: AXUIElement, _ what: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, what as CFString, &v) == .success ? v : nil }
     private static func inside(_ e: AXUIElement) -> [AXUIElement] { get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
 
-    private func look() {
+    /// - Parameter news: Without it, what's there already just counts as seen.
+    private func look(news: Bool = true) {
         guard let center else { return }
-        // The newest one is on top. With the whole list open there are many, and none of them is news.
-        var found: [AXUIElement] = [], left = 150
+        // With the whole list open there are many, and none of them is news.
+        var found: [(AXUIElement, AXUIElement, Bool)] = [], left = 150
+        func walk(_ e: AXUIElement, _ deep: Int, _ w: AXUIElement) {
+            left -= 1
+            if left < 0 || deep > 9 { return }
+            if let s = Self.get(e, kAXSubroleAttribute) as? String, s.hasPrefix("AXNotificationCenter"), s.contains("Banner") || s.contains("Alert") { found.append((e, w, s.contains("Alert"))); return }
+            for c in Self.inside(e) { walk(c, deep + 1, w) }
+        }
+        for w in Self.get(center, kAXWindowsAttribute) as? [AXUIElement] ?? [] { walk(w, 0, w) }
+        guard let window = found.first?.1, found.count < 4 else { if found.isEmpty { there = [] }; back(); return }
+        func notice(_ one: AXUIElement) -> Notice? {
+            var words: [String] = []
+            func read(_ e: AXUIElement, _ deep: Int) {
+                if deep > 5 || words.count > 5 { return }
+                if Self.get(e, kAXRoleAttribute) as? String == kAXStaticTextRole { if let t = Self.get(e, kAXValueAttribute) as? String { words.append(t) } }
+                for c in Self.inside(e) { read(c, deep + 1) }
+            }
+            read(one, 0)
+            return Notice.read(Self.get(one, kAXDescriptionAttribute) as? String ?? "", words)
+        }
+        let all = found.compactMap { f in notice(f.0).map { ($0, f.0) } }, asks = found.contains(where: \.2)
+        // One that stays until it's answered can sit above the new one.
+        let new = all.first { n in !there.contains(n.0) && !(last.map { $0.0 == n.0 && Date().timeIntervalSince($0.1) < 12 } ?? false) }
+        there = all.map(\.0)
+        guard news else { return }
+        if let new { last = (new.0, Date()); newest = new.1; taken = came(new.0) }
+        if taken, !asks, !all.isEmpty { move(window) } else { back() }
+    }
+
+    func press() -> Bool { newest.map { AXUIElementPerformAction($0, kAXPressAction as CFString) == .success } ?? false }
+
+    private static func put(_ w: AXUIElement, _ p: CGPoint) -> Bool {
+        var p = p
+        guard let v = AXValueCreate(.cgPoint, &p) else { return false }
+        return AXUIElementSetAttributeValue(w, kAXPositionAttribute as CFString, v) == .success
+    }
+    private static func place(_ w: AXUIElement) -> CGPoint? {
+        guard let v = get(w, kAXPositionAttribute), CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
+        var p = CGPoint.zero
+        return AXValueGetValue(v as! AXValue, .cgPoint, &p) ? p : nil
+    }
+    private func move(_ w: AXUIElement) {
+        let right = NSScreen.screens.map(\.frame.maxX).max() ?? 0
+        guard hides, let p = Self.place(w), p.x < right else { return }
+        if away == nil { away = (w, p) }
+        guard Self.put(w, CGPoint(x: right + 40, y: p.y)) else { away = nil; return }
+        minder?.invalidate()
+        // Back as soon as it's over, or when somebody opens the whole list.
+        minder = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in self?.mind() }
+    }
+    private func mind() {
+        guard let a = away else { minder?.invalidate(); minder = nil; return }
+        var banners = 0, list = false, left = 150
         func walk(_ e: AXUIElement, _ deep: Int) {
             left -= 1
             if left < 0 || deep > 9 { return }
-            if let s = Self.get(e, kAXSubroleAttribute) as? String, s.hasPrefix("AXNotificationCenter"), s.contains("Banner") || s.contains("Alert") { found.append(e); return }
+            // The place for the widgets is always there, and empty while the list is closed.
+            if let id = Self.get(e, kAXIdentifierAttribute) as? String, id.hasPrefix("widget"), id != "widgets-overlay-view" || !Self.inside(e).isEmpty { list = true; return }
+            if let s = Self.get(e, kAXSubroleAttribute) as? String, s.hasPrefix("AXNotificationCenter"), s.contains("Banner") || s.contains("Alert") { banners += 1; if s.contains("Stack") { list = true }; return }
             for c in Self.inside(e) { walk(c, deep + 1) }
         }
-        for w in Self.get(center, kAXWindowsAttribute) as? [AXUIElement] ?? [] { walk(w, 0) }
-        guard let one = found.first, found.count < 4 else { return }
-        var words: [String] = []
-        func read(_ e: AXUIElement, _ deep: Int) {
-            if deep > 5 || words.count > 5 { return }
-            if Self.get(e, kAXRoleAttribute) as? String == kAXStaticTextRole { if let t = Self.get(e, kAXValueAttribute) as? String { words.append(t) } }
-            for c in Self.inside(e) { read(c, deep + 1) }
-        }
-        read(one, 0)
-        guard let n = Notice.read(Self.get(one, kAXDescriptionAttribute) as? String ?? "", words) else { return }
-        if let l = last, l.0 == n, Date().timeIntervalSince(l.1) < 12 { return }
-        last = (n, Date())
-        came(n)
+        walk(a.window, 0)
+        if banners == 0 || banners > 3 || list { back() }
+    }
+    func back() {
+        minder?.invalidate(); minder = nil
+        if let a = away { _ = Self.put(a.window, a.from) }
+        away = nil
     }
 }
 

@@ -101,6 +101,8 @@ struct Pop: Equatable {
     var picture: NSImage?
     /// Where pointing at it leads, and the part of that page.
     var page: Page?, part: Int?
+    /// The app a notification came from. A click leads there.
+    var app: String?
     /// Has to be seen, even during a focus timer.
     var pressing = false
 }
@@ -329,7 +331,7 @@ final class NotchState: ObservableObject {
         if let g = going.first { return g }
         if closedStyle != 0 { return nil }
         if style.gadgetSign, monitor.gadgets.contains(where: \.worn) { return .device }
-        return style.closedWeather && Weather.shared.now != nil && ![style.left, style.middle, style.right].contains(4) ? .weather : nil
+        return style.closedWeather && Weather.shared.now != nil && ![slots.0, slots.1, slots.2].contains(4) ? .weather : nil
     }
     /// And one more in a small bubble next to it.
     var second: Sign? {
@@ -357,12 +359,22 @@ final class NotchState: ObservableObject {
         return bubbleHeight + 14 + min(120, Letters.wide(t.name, 12, .semibold)) + 6 + Letters.wide(t.words, 12, .semibold)
     }
 
-    /// What there is to say at one of the three places: 1 the time, 2 the date, 3 the battery, 4 the weather, 5 Claude's limit, 7 the next meeting. While music plays only the time may stay.
+    /// What stands at the left, in the middle and at the right.
+    var slots: (Int, Int, Int) {
+        var (l, m, r) = (style.left, style.middle, style.right)
+        // The camera is where the line would be, so each half goes to its own side.
+        if m == 8, place.real { m = 1; if l == 0 { l = 2 } }
+        // A battery that's nearly empty shows up by itself.
+        if r == 0, l != 3, m != 3, let p = battery.power, p.percent <= 20, !p.plugged, !p.charging { r = 3 }
+        return (l, m, r)
+    }
+
+    /// What there is to say at one of the three places: 1 the time, 2 the date, 3 the battery, 4 the weather, 5 Claude's limit, 7 the next meeting, 8 the date and the time. While music plays only the time may stay.
     func shows(_ slot: Int) -> Bool {
         if sign == .song { return slot == 1 && style.keepTime }
         if closedStyle != 0 { return false }
         switch slot {
-        case 1, 2: return true
+        case 1, 2, 8: return true
         case 3: return battery.power != nil
         case 4: return Weather.shared.now != nil
         case 5: return Edition.ai && limit != nil
@@ -381,8 +393,9 @@ final class NotchState: ObservableObject {
         func words(_ s: String) -> CGFloat { Letters.wide(s, 12.5, .semibold) }
         switch slot {
         case 1: return Letters.wide(Words.time(now, style, seconds: style.seconds == 2), 12.5, style.bold == 2 ? .heavy : .semibold, style.clockLetters)
-        case 2: return Letters.wide(Words.date(now, style.dateAs), 12.5, .semibold, style.dateLetters)
+        case 2: return Letters.wide(Words.date(now, style.dateAs), 12.5, style.bold == 2 ? .heavy : .semibold, style.dateLetters)
         case 3: return 28
+        case 8: return wide(2, now) + 9 + wide(1, now)
         case 4: return 23 + words(Weather.shared.degrees(Weather.shared.now?.degrees ?? 0))
         case 5: return 20 + words("\(limit ?? 0)%")
         case 7: return 20 + min(100, words(next.map { $0.when(now) } ?? ""))
@@ -404,9 +417,12 @@ final class NotchState: ObservableObject {
         }
         let s: CGFloat = sign == nil ? 0 : sign == .weather ? 23 + Letters.wide(Weather.shared.degrees(Weather.shared.now?.degrees ?? 0), 12.5, .semibold) : 18
         // A number that runs takes the place of the time.
-        let middle = count > 0 ? count : wide(style.middle, now)
-        return (add([dot, s, wide(style.left, now)]), add([middle, wide(style.right, now)]))
+        let middle = count > 0 ? count : wide(slots.1, now)
+        return (add([dot, s, wide(slots.0, now)]), add([middle, wide(slots.2, now)]))
     }
+
+    /// One thing in the middle and nothing beside it.
+    private var narrow: Bool { sign == nil && closedStyle == 0 && !shows(slots.0) && !shows(slots.2) && !(style.sensors && (watch.mic || watch.camera)) }
 
     /// How much is shown at each side of a real notch while it's closed. Both sides are equal, or it would sit crooked.
     var wing: CGFloat {
@@ -480,7 +496,7 @@ final class NotchState: ObservableObject {
         if closedStyle == 2, !taping { return CGSize(width: 90, height: hover ? 8 : 4) }
         let s = sides
         if s.0 + s.1 == 0 { return CGSize(width: 90, height: hover ? 8 : 4) }
-        return CGSize(width: max(closedStyle == 0 ? 220 : 130, max(s.0, s.1) * 2 + 60), height: h + under + (hover ? 2 : 0))
+        return CGSize(width: narrow ? max(112, s.1 + 60) : max(closedStyle == 0 && (sign == nil || sign == .song) ? 220 : 130, max(s.0, s.1) * 2 + 60), height: h + under + (hover ? 2 : 0))
     }
 
     func go(_ p: Page) { withAnimation(.open) { page = p } }
@@ -615,14 +631,20 @@ final class NotchController {
         if shown { return }
         shown = true
         panel.contentView = HostView(rootView: NotchView(state: state, music: state.music, battery: state.battery, timer: state.timer, recorder: state.recorder, monitor: state.monitor))
+        Launch.mark("view")
         // Without a notch, all there is to see is the face on the lock screen.
         if !Edition.notch { state.hidden = true }
         put()
+        Launch.mark("placed")
         state.page = state.landing
         if Edition.notch {
             // It comes down from the edge.
             state.up = true; panel.orderFrontRegardless()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in withAnimation(.open) { self?.state.up = false } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+                withAnimation(.open) { self?.state.up = false }
+                Launch.mark("coming down")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { Launch.mark("in sight") }
+            }
         }
     }
     func start() {
@@ -637,7 +659,7 @@ final class NotchController {
             guard let self else { return e }
             if e.type != .leftMouseDown { self.moved(e); return e }
             // Closed, it only gets a click when it's set to open by one.
-            if e.window === self.panel, !self.state.isOpen { self.open(); return nil }
+            if e.window === self.panel, !self.state.isOpen { if !self.follow() { self.open() }; return nil }
             return e
         }) { monitors.append(m) }
         state.battery.onPlug = { [weak self] p in if self?.state.style.powerPop == true { self?.state.show(Pop(symbol: "bolt.fill", left: "Charging", right: "\(p.percent)%", tint: .green)) } }
@@ -712,15 +734,14 @@ final class NotchController {
             s.show(Pop(symbol: "arrow.down", left: u.lastPathComponent, right: s.style.shelf ? "Downloaded, in the tray" : "Downloaded", kind: .card, picture: NSWorkspace.shared.icon(forFile: u.path), page: s.style.shelf ? .shelf : nil), for: 6)
         }
         w.onNotice = { [weak self] n in
-            guard let s = self?.state, s.style.alerts, !n.app.hasPrefix("FaceNotch"), !s.style.onlyClaude || n.fromClaude else { return }
-            let icon = NSWorkspace.shared.runningApplications.first { $0.localizedName == n.app }?.icon
+            guard let s = self?.state, s.style.alerts, !n.app.hasPrefix("FaceNotch"), !s.style.onlyClaude || n.fromClaude else { return false }
+            let from = NSWorkspace.shared.runningApplications.first { $0.localizedName == n.app }?.bundleURL?.path ?? (n.app.isEmpty ? nil : NSWorkspace.shared.fullPath(forApplication: n.app))
+            let icon = from.map { NSWorkspace.shared.icon(forFile: $0) }
             let told = s.style.alertText
-            s.show(Pop(symbol: "bell.fill", left: told ? n.title : n.app.isEmpty ? "Notification" : n.app, right: told ? n.text : "New notification", kind: .card, picture: icon), for: 6)
+            s.show(Pop(symbol: "bell.fill", left: told ? n.title : n.app.isEmpty ? "Notification" : n.app, right: told ? n.text : "New notification", kind: .card, picture: icon, app: from ?? ""), for: 6)
+            return s.pop?.app != nil
         }
-        Agenda.shared.soon = { [weak self] m, now in
-            guard let s = self?.state, s.style.meetingPop, s.style.calendar else { return }
-            s.show(Pop(symbol: "calendar", left: m.title, right: (now ? "Starts now" : "Starts \(m.when(Date()))") + (m.link == nil ? "" : ". Point here to join"), kind: .card, page: .calendar, pressing: now), for: now ? 12 : 8)
-        }
+        Agenda.shared.ticked = { [weak self] in self?.tellAhead() }
         state.reminders.hidden = { [weak self] in self?.state.locked == true || Typist.isLocked }
         state.reminders.due = { [weak self] r in
             Chime.ring()
@@ -737,9 +758,28 @@ final class NotchController {
     /// What depends on a setting.
     func readers() {
         cover()
-        state.watch.readNotices(state.style.alerts)
+        state.watch.readNotices(state.style.alerts); state.watch.hideBanners(state.style.onlyHere)
         Beat.shared.follow(state.style.realBars && state.style.closed != 2 && state.music.track?.playing == true)
         Lyrics.shared.follow(state.music.track)
+    }
+    private var told: Set<String> = []
+    /// What's about to happen. Something in the way only delays it.
+    private func tellAhead() {
+        let s = state, now = Date(), look = s.style
+        let sun = Weather.shared.spot.map { Sun.soon($0, now) }?.filter { switch $0.turn { case .dawn: return look.dawnPop; case .sunrise: return look.sunrisePop; case .sunset: return look.sunsetPop; case .dusk: return look.duskPop } } ?? []
+        let busy = look.focus && s.timer.active
+        guard let (a, ids) = Ahead.due(look.meetingPop && look.calendar ? Agenda.shared.list : [], busy ? [] : sun, now, told: told).first else { return }
+        guard !s.isOpen, !s.locked, !s.hidden, s.pop?.kind != .card, !Typist.isLocked, !(Prefs.hideFull && NSApp.currentSystemPresentationOptions.contains(.fullScreen)) else { return }
+        if told.count > 300 { told = [] }
+        told.formUnion(ids)
+        switch a.kind {
+        case .meeting(let m):
+            let on = m.start.timeIntervalSince(now) <= 5
+            s.show(Pop(symbol: "calendar", left: m.title, right: (on ? "Starts now" : "Starts \(m.when(now))") + (m.link == nil ? "" : ". Point here to join"), kind: .card, page: .calendar, pressing: true), for: on ? 12 : 8)
+        case .sun(let t):
+            let there = Weather.shared.spot?.name.components(separatedBy: ",").first ?? ""
+            s.show(Pop(symbol: t.symbol, left: "\(t.name) \(Ahead.left(a.at, now))", right: "At \(Words.time(a.at, look))" + (there.isEmpty ? "" : " in \(there)"), tint: .orange, kind: .card, page: .weather), for: 7)
+        }
     }
     private var rained = Date.distantPast
     private func rain(_ f: Forecast?) {
@@ -1067,6 +1107,14 @@ final class NotchController {
         makeWay(); check()
     }
 
+    /// Where the notification in the closed notch leads.
+    private func follow() -> Bool {
+        guard let p = state.pop, let app = p.app else { return false }
+        if !state.watch.pressNotice(), !app.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: app)) }
+        withAnimation(.close) { state.pop = nil }
+        return true
+    }
+
     private func check() {
         let now = pointed
         if now != inside {
@@ -1074,7 +1122,7 @@ final class NotchController {
             if now, !state.isOpen { DispatchQueue.main.asyncAfter(deadline: .now() + Self.rest + 0.005) { [weak self] in if self?.poll != nil { self?.tick() } } }
             withAnimation(.small) { state.hover = now && !state.isOpen }
             if now { visited = true }
-            if Prefs.byClick, !state.isOpen { panel.ignoresMouseEvents = !now }
+            if Prefs.byClick || state.pop?.app != nil, !state.isOpen { panel.ignoresMouseEvents = !now }
             if poll == nil {
                 let t = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tick() }
                 RunLoop.main.add(t, forMode: .common); poll = t
@@ -1089,10 +1137,12 @@ final class NotchController {
         check()
         if inside {
             if state.page == .update, Updates.shared.part != nil { offered = Date().addingTimeInterval(12) }
+            // A notification waits for a click, like a banner.
+            if !state.isOpen, state.pop?.app != nil { panel.ignoresMouseEvents = false; since = Date(); return }
             if !state.isOpen, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : Self.rest), NSEvent.pressedMouseButtons == 0 { open() }
         } else if state.isOpen {
             if Date().timeIntervalSince(since) > 0.3, Date().timeIntervalSince(openedAt) > 0.5, !holds, NSEvent.pressedMouseButtons == 0 { close() }
-        } else { poll?.invalidate(); poll = nil }
+        } else { poll?.invalidate(); poll = nil; panel.ignoresMouseEvents = true }
     }
 
     func open() {

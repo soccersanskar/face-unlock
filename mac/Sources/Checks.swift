@@ -497,6 +497,22 @@ enum SelfTest {
         let cal = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTART;TZID=Europe/Berlin:20261217T140000\r\nDTEND;TZID=Europe/Berlin:20261217T143000\r\nRRULE:FREQ=WEEKLY\r\nSUMMARY:Team\\, weekly\r\nDESCRIPTION:Join https://meet.google.com/abc-defg-h\r\n ij\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:2\r\nDTSTART;VALUE=DATE:20261225\r\nSUMMARY:Birthday\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
         let m = Ical.read(cal, day)
         check(m?.count == 1 && m?.first?.title == "Team, weekly" && m?.first?.start == ISO8601DateFormatter().date(from: "2026-12-24T13:00:00Z") && m?.first?.link?.absoluteString == "https://meet.google.com/abc-defg-hij", "reads a calendar: \(m ?? [])")
+        do {
+            let z = TimeZone(identifier: "America/New_York")!, at = { (h: Int, m: Int) in var c = Calendar(identifier: .gregorian); c.timeZone = z; return c.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: h, minute: m))! }
+            let sun = Sun.times(40.71, -74.01, at(9, 0), zone: z)
+            check(sun.map(\.turn) == [.dawn, .sunrise, .sunset, .dusk] && abs(sun[1].at.timeIntervalSince(at(7, 18))) < 90 && abs(sun[2].at.timeIntervalSince(at(16, 34))) < 90, "knows when the sun rises and sets")
+            check(Sun.times(69.65, 18.96, at(9, 0), zone: TimeZone(identifier: "Europe/Oslo")!).map(\.turn) == [.dawn, .dusk], "and where it doesn't")
+            let start = at(12, 0), m = Meeting(title: "A", start: start, end: at(13, 0), link: nil, alarms: [7200, 600]), set = [(turn: Sun.Turn.sunset, at: start)]
+            func ids(_ before: Double, _ told: Set<String> = []) -> [String] { Ahead.due([m], [], start.addingTimeInterval(-before), told: told).flatMap(\.ids) }
+            check(ids(7210).isEmpty && ids(7190).count == 1 && ids(6500).isEmpty && ids(1805).isEmpty && ids(1790).count == 1 && ids(1250).count == 1 && ids(1190).isEmpty && ids(590).count == 1 && ids(0).count == 1 && ids(-119).count == 1 && ids(-130).isEmpty && ids(1700, Set(ids(1790))).isEmpty, "an event says so 30 minutes before, at its own reminders and at the start, once each")
+            check(Ahead.due([], set, start.addingTimeInterval(-1700), told: []).count == 1 && Ahead.due([], set, start.addingTimeInterval(-1100), told: []).isEmpty && Ahead.left(start, start.addingTimeInterval(-1700)) == "in 29 min" && Ahead.left(start, start.addingTimeInterval(-7800)) == "in 2 h 10 min", "the sun too, with the real minutes")
+            let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+            func alarm(_ t: String, _ how: String = "DISPLAY") -> String { "BEGIN:VALARM\nACTION:\(how)\n\(t)\nEND:VALARM\n" }
+            let one = Ical.read("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:1\nDTSTART:\(f.string(from: start))\nDTEND:\(f.string(from: at(13, 0)))\nSUMMARY:A\n" + alarm("TRIGGER:-PT45M") + alarm("TRIGGER:-P1D", "EMAIL") + alarm("TRIGGER;RELATED=END:-PT2H") + alarm("TRIGGER:PT5M") + "END:VEVENT\nEND:VCALENDAR\n", at(9, 0))
+            check(one?.first?.alarms == [2700, 3600] && one?.first?.title == "A", "reads the reminders of a calendar")
+            let g = Google.read(Data(#"{"defaultReminders":[{"method":"popup","minutes":10},{"method":"email","minutes":60}],"items":[{"summary":"A","start":{"dateTime":"2026-12-26T12:00:00-05:00"},"end":{"dateTime":"2026-12-26T13:00:00-05:00"},"reminders":{"useDefault":true}},{"summary":"B","start":{"dateTime":"2026-12-26T12:00:00-05:00"},"end":{"dateTime":"2026-12-26T13:00:00-05:00"},"reminders":{"useDefault":false,"overrides":[{"method":"popup","minutes":120}]}}]}"#.utf8), at(9, 0))
+            check(g?.map(\.alarms) == [[600], [7200]], "and Google's")
+        }
         check(Ical.read("<html>", day) == nil && Ical.address("webcal://a.com/x.ics")?.scheme == "https" && Ical.address("http://a.com/x.ics") == nil && Meeting.room(["https://evil.com/?https://zoom.us.evil.com/j/1"]) == nil, "and nothing else")
 
         google()

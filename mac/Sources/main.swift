@@ -4,13 +4,15 @@ import SwiftUI
 
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     static private(set) var shared: App!
-    let notch = NotchController(), unlocker = Unlocker()
+    let notch = NotchController()
+    private lazy var unlocker = Unlocker()
     private var item: NSStatusItem?, window: NSWindow?, setup: Setup?
 
     /// The question whether to move to Applications, while it's open.
     private var moving: NSAlert?
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        Launch.mark("app")
         App.shared = self
         if moveToApplications() { return }
         leaveOldPlace()
@@ -23,17 +25,23 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             // that question could be hidden, and then no other copy started until the Mac was restarted.
             Self.end(mine)
         }
-        makeMenu()
+        Launch.mark("checks")
         notch.state.openSettings = { [weak self] in self?.notch.close(); self?.open() }
         notch.state.changed = { [weak self] in self?.changed() }
         notch.appear()
+        Launch.mark("notch made")
         // The notch is there first. What the keychain and the Secure Enclave have to do for the rest comes after.
-        DispatchQueue.main.async { [self] in follow(updated) }
+        // It has the main thread to itself until it has come down.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (Edition.notch && !Typist.isLocked ? 0.45 : 0)) { [self] in follow(updated) }
     }
     private func follow(_ updated: Bool) {
+        makeMenu()
+        Launch.mark("menu")
         Vault.shared.load(explain: Self.explain)
+        Launch.mark("keychain")
         if !Edition.face, Leftovers.remove() { Log.add("Took away what face unlock had kept"); DispatchQueue.global(qos: .utility).async { Leftovers.returnPermissions() } }
         notch.start()
+        Launch.mark("rest of notch")
         notch.state.faceReady = Edition.face && Unlocker.missing == nil
         unlocker.onLook = { [weak self] l in self?.notch.show(l) }
         // Also when face unlock is off, the notch has to know that the screen is locked.
@@ -61,11 +69,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
         if Edition.notch { notch.tools.shortcuts(); notch.state.mixer.start(); DeskKeeper.shared.start(notch.state.music); Wallpaper.shared.start() }
         Visitors.shared.tidy()
+        Launch.mark("everything")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Launch.done() }
         if !Prefs.setUp || CommandLine.arguments.contains("--again") { open() } else if Edition.notch, !Prefs.toured { showAround() }
     }
 
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { if moving != nil { askToMove() } else { open() }; return true }
-    func applicationWillTerminate(_ n: Notification) { notch.state.note.save(); notch.state.music.stop(); Log.finish() }
+    func applicationWillTerminate(_ n: Notification) { notch.state.watch.leaveBanners(); notch.state.note.save(); notch.state.music.stop(); Log.finish() }
     /// A recording isn't lost by quitting.
     func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
         let r = notch.state.recorder
@@ -335,6 +345,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     }
 }
 
+Launch.mark("main")
 // Started by Claude Code, for a moment and without anything to see.
 if CommandLine.arguments.dropFirst().first == Claude.flag { Claude.hook(); exit(0) }
 if CommandLine.arguments.dropFirst().first == Claude.statusFlag { Claude.status(); exit(0) }
@@ -346,6 +357,7 @@ if CommandLine.arguments.contains("--cover") { MainActor.assumeIsolated { Icon.c
 if CommandLine.arguments.contains("--speed") { Speed.start() }
 if CommandLine.arguments.contains("--shots") { Shots.start() } else {
     let delegate = App()
+    Launch.mark("parts")
     app.delegate = delegate
     app.setActivationPolicy(.accessory)
     withExtendedLifetime(delegate) { app.run() }

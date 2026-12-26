@@ -6,13 +6,17 @@ struct Style: Codable, Equatable {
     /// 0 shows the date, time and battery, 1 only what's going on, such as music, and 2 nothing.
     var closed = 0
     /// What stands at the left, in the middle and at the right. The middle one goes to the right of a real notch.
-    var left = 2, middle = 1, right = 3
+    /// 8 is the date and the time in one line, which a real notch has between them.
+    var left = 0, middle = 1, right = 0
+    /// Until 3.2 the date, the time and the battery stood there. Whoever never changed that gets the calmer one, once.
+    private var calmer = true
     /// Music comes first: while it plays, the time leaves too, unless someone wants to keep it.
     var songTitle = true, songLine = true, keepTime = false, realBars = false, strip = false
     var split = true, sensors = true, gadgetSign = true, progress = true
     var copies = true, shelf = true, timer = true, songPop = true, powerPop = true
     var claude = true, calendar = true, note = true, search = true
-    var volumePop = true, gadgetPop = true, alerts = false, onlyClaude = false, alertText = true, meetingPop = true, downloadPop = true, rainPop = true, capsPop = true
+    var volumePop = true, gadgetPop = true, alerts = false, onlyClaude = false, onlyHere = false, alertText = true, meetingPop = true, downloadPop = true, rainPop = true, capsPop = true
+    var sunrisePop = true, sunsetPop = true, dawnPop = false, duskPop = false
     var focus = false, dropTools = true
     /// 0 is the home page, 1 the last page, and after that Copies, Shelf, Timer, Calendar, Note and Search.
     var opensOn = 0
@@ -32,6 +36,13 @@ struct Style: Codable, Equatable {
     /// Never, on the home page, or always.
     var seconds = 0
     var clockColour = false
+
+    /// What stands there while nothing goes on: only the time, the date with it, or the battery too. -1 is a layout of one's own.
+    var idle: Int {
+        get { Self.idles.firstIndex { $0 == (left, middle, right) } ?? -1 }
+        set { if Self.idles.indices.contains(newValue) { (left, middle, right) = Self.idles[newValue] } }
+    }
+    private static let idles = [(0, 1, 0), (0, 8, 0), (2, 1, 3)]
 
     /// Everything else stays.
     var plainLook: Style {
@@ -56,9 +67,15 @@ extension Style {
         // It was only on or off before.
         if let n = try? c.decodeIfPresent(Int.self, forKey: .seconds) { seconds = n } else if (try? c.decodeIfPresent(Bool.self, forKey: .seconds)) == true { seconds = 1 }
         try get(.clockColour, &clockColour)
-        try get(.left, &left); try get(.middle, &middle); try get(.right, &right); try get(.songTitle, &songTitle); try get(.songLine, &songLine); try get(.keepTime, &keepTime); try get(.strip, &strip); try get(.realBars, &realBars)
+        if c.contains(.left) {
+            left = 2; right = 3
+            try get(.left, &left); try get(.middle, &middle); try get(.right, &right)
+            if !c.contains(.calmer), (left, middle, right) == (2, 1, 3) { (left, right) = (0, 0) }
+        }
+        try get(.songTitle, &songTitle); try get(.songLine, &songLine); try get(.keepTime, &keepTime); try get(.strip, &strip); try get(.realBars, &realBars)
         try get(.split, &split); try get(.sensors, &sensors); try get(.gadgetSign, &gadgetSign); try get(.progress, &progress); try get(.calendar, &calendar); try get(.note, &note); try get(.search, &search)
-        try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.alerts, &alerts); try get(.onlyClaude, &onlyClaude); try get(.alertText, &alertText); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
+        try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.alerts, &alerts); try get(.onlyClaude, &onlyClaude); try get(.onlyHere, &onlyHere); try get(.alertText, &alertText); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
+        try get(.sunrisePop, &sunrisePop); try get(.sunsetPop, &sunsetPop); try get(.dawnPop, &dawnPop); try get(.duskPop, &duskPop)
         try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
         try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
     }

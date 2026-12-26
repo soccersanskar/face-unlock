@@ -115,6 +115,7 @@ struct SettingsPage: View {
     @ViewBuilder private var closed: some View {
         choice("It shows", ["Everything", "What goes on", "Nothing"], style(\.closed))
         if modes.style.closed == 0 {
+            choice("When nothing goes on", ["Time", "Date and time", "All three"], style(\.idle))
             Group { place("Left", \.left); place("Middle", \.middle); place("Right", \.right) }.transition(.blurReplace)
         }
         toggle("Bluetooth device while connected", style(\.gadgetSign))
@@ -130,7 +131,7 @@ struct SettingsPage: View {
         toggle("Slim strip over maximized windows", style(\.strip))
         toggle("Line that follows the song", style(\.songLine))
     }
-    private static let places: [(Int, String)] = [(0, "Nothing"), (1, "Clock"), (2, "Date"), (3, "Battery"), (4, "Weather")] + (Edition.ai ? [(5, "Claude limit")] : []) + [(7, "Next meeting")]
+    private static let places: [(Int, String)] = [(0, "Nothing"), (1, "Clock"), (2, "Date"), (3, "Battery"), (4, "Weather"), (8, "Date and time")] + (Edition.ai ? [(5, "Claude limit")] : []) + [(7, "Next meeting")]
     private func place(_ t: String, _ k: WritableKeyPath<Style, Int>) -> some View {
         let v = style(k)
         return steps(t, Self.places.map(\.1), Binding(get: { Self.places.firstIndex { $0.0 == v.wrappedValue } ?? 0 }, set: { v.wrappedValue = Self.places[$0].0 }))
@@ -212,12 +213,16 @@ struct SettingsPage: View {
         toggle("Volume", style(\.volumePop))
         toggle("Bluetooth devices", style(\.gadgetPop))
         toggle("Charging and low battery", style(\.powerPop))
-        toggle("Notifications of other apps", Typist.allowed ? nil : "needs Accessibility", style(\.alerts)) { if $0, !Typist.allowed { Typist.ask(); Typist.openSettings() } }
+        toggle("Notifications of other apps", Typist.allowed ? nil : "needs Accessibility", style(\.alerts)) { on in if on { reading() } else { modes.style.onlyHere = false } }
+        toggle("Only in the notch", "no banner at the side", style(\.onlyHere)) { on in if on { modes.style.alerts = true; reading() } }
         if Edition.ai { toggle("Only those from Claude", style(\.onlyClaude)) }
         toggle("Show what notifications say", style(\.alertText))
-        toggle("Meetings, 10 minutes before", style(\.meetingPop))
+        toggle("Calendar, 30 minutes before", style(\.meetingPop))
         toggle("Finished downloads", style(\.downloadPop))
         toggle("Rain on its way", style(\.rainPop))
+        let town = weather.spot == nil ? "needs your town, under Pages" : nil
+        toggle("Sunrise, 30 minutes before", town, style(\.sunrisePop)); toggle("Sunset, 30 minutes before", town, style(\.sunsetPop))
+        toggle("Dawn, 30 minutes before", town, style(\.dawnPop)); toggle("Dusk, 30 minutes before", town, style(\.duskPop))
         toggle("Name of a new song", style(\.songPop))
         toggle("Caps Lock", style(\.capsPop))
     }
@@ -265,6 +270,8 @@ struct SettingsPage: View {
             control()
         }.lineLimit(1).frame(height: 36)
     }
+    /// macOS lets an app read the banners of others only with this.
+    private func reading() { if !Typist.allowed { Typist.ask(); Typist.openSettings() } }
     private func toggle(_ t: String, _ v: Binding<Bool>, _ change: @escaping (Bool) -> Void = { _ in }) -> some View { toggle(t, nil, v, change) }
     private func toggle(_ t: String, _ more: String?, _ v: Binding<Bool>, _ change: @escaping (Bool) -> Void = { _ in }) -> some View {
         row(t, more) { Toggle("", isOn: Binding(get: { v.wrappedValue }, set: { v.wrappedValue = $0; change($0) })).labelsHidden().toggleStyle(Switch()).accessibilityLabel(t) }
