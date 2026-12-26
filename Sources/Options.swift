@@ -350,6 +350,7 @@ extension SettingsView {
         }, SettingGroup("") {
             toggle("Unlock with my face", kept({ Prefs.face }, { Prefs.face = $0 }), words: "face unlock on off")
             toggle("Stricter photo check", "Harder to fool with a picture, but slower in poor light", kept({ Prefs.careful }, { Prefs.careful = $0 }), words: "careful photo video fool")
+            if Camera.all().count > 1 { Setting("Camera", "For face unlock and the mirror", words: "webcam iphone external choose other") { CameraChips() } }
         }, SettingGroup("Faces that open this Mac", bare: true) {
             Setting("Faces", words: "add remove rename person learn camera") { FaceList(s: u) }
         }, SettingGroup("") {

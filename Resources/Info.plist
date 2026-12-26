@@ -16,6 +16,7 @@
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSCameraUsageDescription</key><string>FaceNotch looks at your face to unlock this Mac, and shows you in the mirror. Pictures never leave it.</string>
+	<key>NSCameraUseContinuityCameraDeviceType</key><true/>
 	<key>NSAudioCaptureUsageDescription</key><string>FaceNotch needs this to change the volume of one app and to move the bars with your music. The sound is never kept.</string>
 	<key>NSScreenCaptureUsageDescription</key><string>FaceNotch records your screen and copies words from it, only when you ask for it. Its dock shows small pictures of open windows.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key><string>FaceNotch uses Bluetooth to connect and disconnect your headphones, only when you click.</string>

@@ -203,6 +203,8 @@ enum Prefs {
     static var ai: Bool { get { d.bool(forKey: "ai") } set { d.set(newValue, forKey: "ai") } }
     static func startsWithAI(_ chosen: Bool?, connected: Bool, away: Bool) -> Bool { connected && !away || chosen == true }
     static var face: Bool { get { d.bool(forKey: "face") } set { d.set(newValue, forKey: "face") } }
+    /// The camera chosen for face unlock and the mirror, by macOS' own id.
+    static var camera: String? { get { d.string(forKey: "camera") } set { d.set(newValue, forKey: "camera") } }
     static var careful: Bool { get { d.bool(forKey: "careful") } set { d.set(newValue, forKey: "careful") } }
     static var setUp: Bool { get { d.bool(forKey: "setUp") } set { d.set(newValue, forKey: "setUp") } }
     /// The first time, the app also opens at sign-in from then on. The switch for that is in its window.

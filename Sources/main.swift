@@ -9,7 +9,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private lazy var unlocker = Unlocker()
     private var item: NSStatusItem?, window: NSWindow?, setup: Setup?
     /// Waits until what's new was read.
-    private var reader: AnyCancellable?
 
     /// The question whether to move to Applications, while it's open.
     private var moving: NSAlert?
@@ -83,7 +82,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Launch.done() }
         Permits.shared.changed = { [weak self] in self?.changed() }
         if let back = Permits.shared.comeBack() { permits(back) }
-        else if !Prefs.setUp || CommandLine.arguments.contains("--again") { openWindow() } else if Prefs.toured || !Edition.notch { offerPermits(after: before != nil && !notch.state.news.isEmpty) } else if Edition.notch, !Prefs.toured { showAround() }
+        else if !Prefs.setUp || CommandLine.arguments.contains("--again") { openWindow() } else if Edition.notch, !Prefs.toured { showAround() }
     }
 
     private var dock: AnyCancellable?
@@ -340,22 +339,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private func permits(_ p: Permits.Place) {
         if p == .settings, let show = Permits.shared.showSettings { return show() }
         openWindow(); setup?.permits(p)
-    }
-    /// Once after an update that can do more with something nobody was asked about yet. Not on top of what's new, but after it.
-    private func offerPermits(after news: Bool) {
-        guard Prefs.permits < Permit.edition else { return }
-        if Permits.shared.unanswered.isEmpty { Prefs.permits = Permit.edition; return }
-        guard news else { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.showPermits() }; return }
-        let s = notch.state
-        let closed = s.$isOpen.combineLatest(s.$page, s.$guide).drop(while: { (open: Bool, page: Page, _: Guide?) in !(open && page == .news) }).map { (open: Bool, _: Page, guide: Guide?) -> Bool in !open && guide == nil }
-        reader = closed.removeDuplicates().debounce(for: .seconds(1.5), scheduler: DispatchQueue.main).first(where: { $0 }).sink { [weak self] _ in self?.showPermits() }
-    }
-    private func showPermits() {
-        reader = nil
-        let s = notch.state
-        if Typist.isLocked || s.isOpen || s.guide != nil || s.taping || window != nil || NSApp.currentSystemPresentationOptions.contains(.fullScreen) { DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.showPermits() }; return }
-        Prefs.permits = Permit.edition
-        permits(.once)
     }
     /// Some setting is different now.
     private func changed() {

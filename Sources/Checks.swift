@@ -1260,7 +1260,7 @@ enum Shots {
         if few { step("few-main", .main); w.orderOut(nil); shot("few-settings") { SettingsWindow.shared.state = s; s.settings(.pops) }; n.state.music.stop(); exit(0) }
         step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }
         m.resize = { w.setContentSize($0); w.center() }
-        step("21-permits", .permits)
+        m.needs = .camera; step("21-allow-camera", .allow); m.needs = .accessibility; step("21b-allow-accessibility", .allow)
         /// Somebody who doesn't exist, drawn by a computer, for the pictures on the website.
         func person(_ n: String) -> CGImage? { NSImage(contentsOfFile: "tools/person/\(n).png")?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
         let me = person("front")
@@ -1279,7 +1279,7 @@ enum Shots {
         // The first setup as somebody sees it who wants to use their face, for the guide on the website.
         do {
             let was = (Prefs.face, Prefs.setUp); Prefs.face = true; Prefs.setUp = false; m.problem = nil
-            step("site-welcome", .welcome); shot("site-permits") { m.permits(.setup) }; step("site-password", .password)
+            step("site-welcome", .welcome); m.needs = .camera; step("site-camera", .allow); m.needs = .accessibility; step("site-accessibility", .allow); step("site-password", .password)
             (Prefs.face, Prefs.setUp) = was
         }
         var f = Templates(); f.name = "Face 1"
@@ -1381,28 +1381,37 @@ enum Icon {
             }.frame(width: 824, height: 824).shadow(color: .black.opacity(0.35), radius: 14, y: 12).frame(width: 1024, height: 1024)
         }
     }
-    /// What's behind the app in the disk image. macOS doesn't know who made the app, so the way past that is on it.
+    /// What's behind the app in the disk image. macOS doesn't know who made the app, so the way past that is on it,
+    /// in the order it happens.
     struct Cover: View {
-        private func step(_ n: Int, _ t: Text) -> some View {
-            HStack(spacing: 9) {
-                Text("\(n)").font(.system(size: 11.5, weight: .bold)).foregroundStyle(.white).frame(width: 20, height: 20).background(Circle().fill(Color(white: 0.16)))
-                t.font(.system(size: 13)).foregroundStyle(Color(white: 0.2)); Spacer(minLength: 0)
-            }
+        private func step(_ n: Int, _ symbol: String, _ title: String, _ words: Text) -> some View {
+            VStack(spacing: 0) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: symbol).font(.system(size: 26, weight: .medium)).foregroundStyle(Color(white: 0.12)).frame(width: 60, height: 34)
+                    Text("\(n)").font(.system(size: 11, weight: .bold)).foregroundStyle(.white).frame(width: 19, height: 19).background(Circle().fill(Color(white: 0.12))).offset(x: 8, y: -5)
+                }
+                Text(title).font(.system(size: 14.5, weight: .bold)).foregroundStyle(Color(white: 0.08)).frame(height: 18).padding(.top, 8)
+                words.font(.system(size: 12)).lineSpacing(2).multilineTextAlignment(.center).foregroundStyle(Color(white: 0.28)).fixedSize(horizontal: false, vertical: true).padding(.top, 5)
+                Spacer(minLength: 0)
+            }.padding(.horizontal, 10).padding(.top, 16).frame(width: 192, height: 156)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white)).shadow(color: .black.opacity(0.07), radius: 8, y: 2)
         }
         var body: some View {
             VStack(spacing: 0) {
-                Text("First, drag FaceNotch into Applications").font(.system(size: 22, weight: .bold)).tracking(-0.4).foregroundStyle(Color(white: 0.08)).frame(height: 26).padding(.top, 19)
-                Text("Don't open it in this window. It works from Applications.").font(.system(size: 13)).foregroundStyle(Color(white: 0.36)).frame(height: 17).padding(.top, 4)
+                HStack(spacing: 9) {
+                    Text("1").font(.system(size: 13, weight: .bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(Circle().fill(Color(white: 0.12)))
+                    Text("Drag FaceNotch into Applications").font(.system(size: 22, weight: .bold)).tracking(-0.4).foregroundStyle(Color(white: 0.08))
+                }.frame(height: 28).padding(.top, 22)
                 // The way the app has to go, between the two icons
                 HStack(spacing: 7) {
                     ForEach(0..<4) { i in Image(systemName: "chevron.right").font(.system(size: 30, weight: .bold)).foregroundStyle(Color(white: 0.1).opacity([0.14, 0.32, 0.6, 1][i])) }
-                }.frame(height: 175).offset(y: -8)
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("Then open it from your Applications folder").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(white: 0.1))
-                    step(1, Text("Open FaceNotch there. macOS says it can't check it. Click **Done**."))
-                    step(2, Text("Open **System Settings > Privacy & Security** and scroll down."))
-                    step(3, Text("Click **Open Anyway** next to FaceNotch. Only needed once."))
-                }.padding(16).frame(width: 520, alignment: .leading).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white)).shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+                }.frame(height: 175).offset(y: -10)
+                Text("Then, the first time only").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(white: 0.36)).frame(height: 17)
+                HStack(spacing: 10) {
+                    step(2, "folder", "Open it", Text("Double-click **Applications**, then **FaceNotch**."))
+                    step(3, "exclamationmark.shield", "Click Done", Text("macOS says it can't check the app. Don't move it to the Trash."))
+                    step(4, "gearshape", "Open Anyway", Text("In **System Settings > Privacy & Security**, scroll down and click **Open Anyway**."))
+                }.padding(.top, 10)
                 Spacer(minLength: 0)
             }.frame(width: 640, height: 440).background(LinearGradient(colors: [Color(white: 0.98), Color(white: 0.91)], startPoint: .top, endPoint: .bottom)).environment(\.colorScheme, .light)
         }

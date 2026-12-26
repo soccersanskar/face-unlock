@@ -1,7 +1,8 @@
 import ServiceManagement
 import SwiftUI
+import AVFoundation
 
-enum Step: Equatable { case welcome, permits, face, test, password, done, main, visitors, tour
+enum Step: Equatable { case welcome, permits, allow, face, test, password, done, main, visitors, tour
     /// The setup has its landscape. The window's own pages are plain, so that nothing distracts from them.
     var isPlain: Bool { self == .main || self == .visitors }
 }
@@ -24,8 +25,10 @@ final class Setup: ObservableObject {
     var changed: () -> Void = {}
     /// The page of permissions is wider than the others.
     var resize: (CGSize) -> Void = { _ in }, close: () -> Void = {}
-    /// What comes after the page of permissions, and what's said on it when something is still missing.
-    private(set) var place = Permits.Place.setup, why: String?
+    /// Where the page of permissions was opened from.
+    private(set) var place = Permits.Place.main
+    /// The one permission the setup is at.
+    @Published var needs = Permit.camera
     var say: (String, Bool) -> Void = { _, _ in }
 
     let scene = Landscape()
@@ -62,6 +65,7 @@ final class Setup: ObservableObject {
         switch step {
         case .welcome: if Edition.face { scene.show(.demo, sun: 0) } else { scene.show(.plain, sun: 1, bright: true) }
         case .permits: scene.show(.plain, sun: Edition.face ? 0 : 1, bright: true)
+        case .allow: if needs == .camera { scene.forget(); scene.show(.waiting, sun: 0) } else { scene.eyes = .zero; scene.show(.key, sun: 0) }
         case .face, .test: scene.forget(); scene.show(.waiting, sun: 0)
         case .password: scene.eyes = CGVector(dx: 0, dy: 0.9); scene.show(.key, sun: 0)
         case .done: scene.show(.small, sun: 1, bright: true); scene.jump()
@@ -71,23 +75,23 @@ final class Setup: ObservableObject {
         }
     }
 
-    /// The first thing that face unlock still needs, or nil when it can begin.
+    /// The first thing that face unlock still needs, or nil when it can begin. One thing at a time, in this order.
     private var ahead: Step? {
-        if !Camera.allowed { return .permits }
+        if !Camera.allowed { return .allow }
         if Vault.shared.faces.isEmpty { return .face }
         if !Vault.shared.hasPassword { return .password }
-        return Typist.allowed ? nil : .permits
+        return Typist.allowed ? nil : .allow
     }
     private var wants: Bool { Edition.face && Prefs.face }
 
-    /// After the welcome, everything is asked for on one page.
-    func begin() { Permits.shared.look(); if Permits.shared.allGiven { next() } else { permits(.setup) } }
+    /// After the welcome it goes straight on. Everything that isn't needed for face unlock is asked for when it's first used.
+    func begin() { next() }
     /// Then only what's still missing.
     func next() {
         if single { single = false; go(.main); changed(); return }
         guard wants else { Prefs.finish(); go(.main); changed(); return }
         switch ahead {
-        case .permits?: permits(.setup)
+        case .allow?: allow(Camera.allowed ? .accessibility : .camera)
         case .face?: go(.face); learn()
         case .password?: go(.password)
         default: Prefs.finish(); go(.done); changed()
@@ -96,36 +100,41 @@ final class Setup: ObservableObject {
 
     // MARK: Permissions
 
+    /// A screen with one permission on it. The camera's question comes right away, after the click that led here.
+    func allow(_ p: Permit) {
+        needs = p; go(.allow)
+        if p == .camera, !Camera.allowed, !Camera.refused { Permits.shared.ask(.camera, from: .setup) }
+    }
+    /// It's been given.
+    func granted() {
+        guard step == .allow else { return }
+        if single, needs == .camera { go(.face); learn() } else { next() }
+    }
+    /// "Not now": what's there is kept, and the rest can be done later in the settings.
+    func notNow() {
+        single = false
+        if needs == .accessibility, !Vault.shared.faces.isEmpty { Prefs.finish(); go(.main); changed() } else { go(Prefs.setUp || inside ? .main : .welcome) }
+    }
+
+    /// The page with all of them, which is in the settings.
     func permits(_ p: Permits.Place) {
+        if p == .setup || p == .once { return next() }
         if inside {
             // They have a page of their own there.
             single = false; if step != .main { go(.main) }
             say("Allow what's missing first", true); return SettingsWindow.shared.model.go(.general, to: "Permissions")
         }
-        (place, why) = (p, nil)
-        // The first time everything is new, and there's nothing to point at.
-        if p == .setup, wants, Prefs.setUp || !Vault.shared.faces.isEmpty {
-            if !Camera.allowed { why = "FaceNotch needs the camera to see you. Pictures never leave this Mac." }
-            else if !Typist.allowed { why = "One thing is missing: Accessibility. FaceNotch types your password at the lock screen with it, and nowhere else." }
-        }
+        place = p
         go(.permits)
     }
-    /// Skipped or done, it goes on with what's possible.
     func leavePermits() {
         Prefs.permits = Permit.edition; Prefs.permitPlace = nil
-        switch place {
-        case .once where Edition.notch: close()
-        case .once, .main, .settings: go(.main); changed()
-        case .setup:
-            if single { if Camera.allowed { go(.face); learn() } else { single = false; go(.main) } }
-            else if wants, ahead == .permits { Prefs.finish(); go(.main); changed() }
-            else { next() }
-        }
+        go(.main); changed()
     }
 
     // MARK: Learning a face
 
-    func addFace() { single = true; if Camera.allowed { go(.face); learn() } else { permits(.setup) } }
+    func addFace() { single = true; if Camera.allowed { go(.face); learn() } else { allow(.camera) } }
 
     /// Shows the camera in the mirror, and how the face sits in it.
     private func begin(_ me: Int, _ frame: @escaping (Observation) -> Void) {
@@ -171,7 +180,7 @@ final class Setup: ObservableObject {
     func test(home: Bool) {
         let faces = Vault.shared.faces
         if faces.isEmpty { return next() }
-        if !Camera.allowed { return permits(.setup) }
+        if !Camera.allowed { return allow(.camera) }
         trying = home; turnNumber += 1
         let me = turnNumber, careful = Prefs.careful
         (captured, wrong, stuck, title, hint) = (false, false, false, "Now let's try it", "Just look at the camera.")
@@ -339,7 +348,7 @@ struct MainWindow: View {
                 case .main: MainPage(s: s)
                 case .visitors: VisitorsPage(s: s)
                 case .tour: Tour(s: s)
-                case .permits: PermitsView(place: s.place, why: s.why, high: PermitsView.high(rows: PermitsView.rows, room: PermitsView.room), leave: s.leavePermits).padding(.horizontal, 34)
+                case .permits: PermitsView(place: s.place, high: PermitsView.high(rows: PermitsView.rows, room: PermitsView.room), leave: s.leavePermits).padding(.horizontal, 34)
                 default: words
                 }
             }
@@ -363,6 +372,8 @@ struct MainWindow: View {
     private var said: (String, String) {
         switch s.step {
         case .welcome where !Edition.face: return ("Meet your notch", "Music, controls, copies, files and a timer, at the top of your screen. Point at the notch to open it.")
+        case .allow where s.needs == .camera: return ("Allow the camera", "So FaceNotch can see you. Pictures never leave this Mac.")
+        case .allow: return ("One last switch", "Switch FaceNotch on under Accessibility. It types your password at the lock screen with that.")
         case .welcome: return ("Your face opens this Mac", "It takes about a minute to set up. What your camera learns stays on this Mac.")
         case .password: return ("Your password, just once", s.checking ? "Checking with macOS" : "FaceNotch types it at the lock screen for you. It's stored encrypted, with a key that only this Mac has.")
         case .done: return ("You're all set", "Lock your Mac and look at the camera. It's a convenience: a good photo or video of you could still fool it.")
@@ -398,6 +409,8 @@ struct MainWindow: View {
                 if s.step == .test, s.stuck, !s.trying { Button("Learn my face again") { s.again() }.buttonStyle(Quiet()) }
                 Button(s.step == .face ? "Cancel" : s.trying ? "Back" : "Skip") { if s.step == .face || s.trying { s.leaveCamera() } else { s.skipTest() } }.buttonStyle(Quiet())
             }.opacity(s.captured ? 0 : 1).disabled(s.captured).arrives(1)
+            if s.step == .face { CameraChips { s.learn() }.opacity(s.captured ? 0 : 1).disabled(s.captured) }
+        case .allow: AllowStep(s: s)
         case .password:
             SecureField("", text: $password, prompt: Text("Mac password").foregroundColor(.white.opacity(0.4))).textFieldStyle(.plain).font(.system(size: 15.5)).padding(.horizontal, 16).frame(width: 388, height: 52).modifier(Sheet(lift: 0.13))
                 .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white, lineWidth: 1.5).opacity(typing ? 1 : 0)).focused($typing).onAppear { typing = true }.onSubmit(send)
@@ -412,6 +425,34 @@ struct MainWindow: View {
         }
     }
     private func send() { guard !password.isEmpty, !s.checking else { return }; let p = password; password = ""; s.save(p) }
+}
+
+/// Which camera face unlock looks through. There's only something to choose with more than one.
+struct CameraChips: View {
+    var changed: () -> Void = {}
+    @State private var list = Camera.all()
+    @State private var on = Camera.choose()?.uniqueID
+    var body: some View {
+        Group {
+            if list.count > 1 {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { chips }
+                    VStack(alignment: .leading, spacing: 6) { chips }
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasConnectedNotification).receive(on: DispatchQueue.main)) { _ in look() }
+        .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification).receive(on: DispatchQueue.main)) { _ in look() }
+    }
+    private var chips: some View {
+        ForEach(list, id: \.uniqueID) { c in
+            Chip(c.localizedName, "web.camera", on: c.uniqueID == on) {
+                if c.uniqueID == on { return }
+                Prefs.camera = c.uniqueID; on = c.uniqueID; changed()
+            }
+        }
+    }
+    private func look() { list = Camera.all(); on = Camera.choose()?.uniqueID }
 }
 
 struct MainPage: View, Rows {

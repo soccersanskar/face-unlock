@@ -563,6 +563,22 @@ private struct Ring: View {
     }
 }
 
+/// The button of the setup's screen with one permission. It goes on by itself once that is given.
+struct AllowStep: View {
+    @ObservedObject var s: Setup
+    @ObservedObject private var permits = Permits.shared
+    var body: some View {
+        let state = permits.state(s.needs)
+        VStack(alignment: .leading, spacing: 10) {
+            Button(state == .refused || s.needs.isSwitch ? "Open System Settings" : "Allow camera") { permits.ask(s.needs, from: .setup) }
+                .buttonStyle(Big()).keyboardShortcut(.defaultAction).disabled(permits.asking != nil)
+            Button("Not now") { s.notNow() }.buttonStyle(Quiet())
+        }
+        .watched(permits).onAppear { permits.look(); if permits.state(s.needs) == .given { s.granted() } }
+        .onChange(of: state) { _, now in if now == .given { s.granted() } }
+    }
+}
+
 /// One line in the place of something that waits for its permission. It's gone once that is given, and `then` goes on with it.
 struct PermitHint: View {
     let permit: Permit, words: String?, then: () -> Void

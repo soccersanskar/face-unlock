@@ -23,7 +23,7 @@ final class Mirror: ObservableObject {
     }
     private func begin() {
         queue.async {
-            guard let d = Self.choose(), let i = try? AVCaptureDeviceInput(device: d) else { DispatchQueue.main.async { self.state = .none }; return }
+            guard let d = Camera.choose(), let i = try? AVCaptureDeviceInput(device: d) else { DispatchQueue.main.async { self.state = .none }; return }
             self.session.beginConfiguration()
             self.session.sessionPreset = self.session.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high
             self.session.inputs.forEach { self.session.removeInput($0) }
@@ -35,10 +35,6 @@ final class Mirror: ObservableObject {
                 if self.wanted { withAnimation(.open) { self.state = ok ? .on : .none } } else { self.queue.async { self.session.stopRunning() } }
             }
         }
-    }
-    /// The Mac's own camera first, and not a phone that happens to be near.
-    private static func choose() -> AVCaptureDevice? {
-        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified) ?? AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .video, position: .unspecified).devices.first
     }
     func pretend(_ s: State) { still = true; state = s }
 
