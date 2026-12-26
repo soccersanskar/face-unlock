@@ -29,7 +29,7 @@ struct Scenery: Decodable, Equatable {
     func map() -> CGImage? { Bundle.main.url(forResource: id + ".move", withExtension: "webp", subdirectory: "walls").flatMap { Self.small($0) } }
     private struct List: Decodable { var from: String, videoFrom: String?, sections: [String], pictures: [Scenery] }
     private static let list: List = {
-        guard let u = Bundle.main.url(forResource: "walls", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u), let l = try? JSONDecoder().decode(List.self, from: d) else { return List(from: "", sections: [], pictures: []) }
+        guard let u = Bundle.main.url(forResource: "walls", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u), let l = try? JSONDecoder().decode(List.self, from: d) else { return List(from: "", videoFrom: nil, sections: [], pictures: []) }
         return l
     }()
     static var all: [Scenery] { list.pictures }
