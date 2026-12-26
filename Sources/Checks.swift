@@ -1236,11 +1236,18 @@ enum Shots {
         step("22-face", .face) { mirror(); m.scene.photo = person("left"); m.scene.centre = 1; m.title = "Slowly turn your head"; m.scene.left = 0.6; m.scene.right = 0.15; m.scene.turn = -0.5 }
         shot("22b-other") { m.scene.photo = person("right"); m.title = "Now the other way"; m.hint = "Got that side"; m.scene.left = 1; m.scene.right = 0.55; m.scene.turn = 0.6 }
         shot("23-captured") { m.scene.photo = me; m.captured = true; m.title = "Got it"; m.hint = ""; m.scene.left = 1; m.scene.right = 1; m.scene.show(.done, sun: 0) }
+        shot("site-captured") {}
         step("23b-test", .test) { m.captured = false; mirror(); m.scene.checking = true; m.title = "Look at the camera" }
         shot("23c-no") { m.title = "Face not recognised"; m.hint = "Let's try that again."; m.wrong = true; m.scene.checking = false; m.scene.shake() }
         shot("23d-you") { m.captured = true; m.wrong = false; m.title = "That's you"; m.hint = ""; m.scene.show(.done, sun: 1) }
         step("24-password", .password); shot("24b-wrong") { m.problem = "That isn't the password of this Mac" }
-        step("27-done", .done)
+        step("27-done", .done); shot("site-done") {}
+        // The first setup as somebody sees it who wants to use their face, for the guide on the website.
+        do {
+            let was = (Prefs.face, Prefs.setUp); Prefs.face = true; Prefs.setUp = false; m.problem = nil
+            step("site-welcome", .welcome); shot("site-permits") { m.permits(.setup) }; step("site-password", .password)
+            (Prefs.face, Prefs.setUp) = was
+        }
         var f = Templates(); f.name = "Face 1"
         Prefs.toured = true; step("28-main", .main) { m.faces = [f] }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), vault = Vault(service: "FaceNotch shots", folder: folder)
@@ -1267,7 +1274,7 @@ enum Shots {
         let icon = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }
         icon.lockFocus(); App.mark(144).draw(in: NSRect(x: 0, y: 0, width: 144, height: 144)); icon.unlockFocus()
         if let t = icon.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/menu-icon.png")) }
-        for (i, l) in Lesson.all(s.tabs).enumerated() where l.since == "4.0" || i % 8 == 0 { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let d = l.deskPart { s.deskPart = d } } }
+        for (i, l) in Lesson.all(s.tabs).enumerated() where l.since == "4.0" || i % 8 == 0 || i == 1 { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let d = l.deskPart { s.deskPart = d } } }
         s.guide = nil; s.page = .home
         // Every place, beside a camera and without one.
         for (k, place) in [real, Place(width: 60, height: 24, real: false)].enumerated() {

@@ -143,9 +143,18 @@ struct GuideBar: View {
 
 struct Dots: View {
     var count: Int, at: Int
+    /// More dots than this would reach the buttons beside them. Then it's a bar that fills up.
+    static let most = 14
     var body: some View {
+        Group {
+            if count > Self.most {
+                let wide = 132.0
+                Capsule().fill(.white.opacity(0.2)).frame(width: wide, height: 4).overlay(alignment: .leading) { Capsule().fill(.white.opacity(0.95)).frame(width: max(8, wide * Double(at + 1) / Double(count)), height: 4) }
+            } else { dots }
+        }.animation(.small, value: at).accessibilityElement().accessibilityLabel("\(at + 1) of \(count)")
+    }
+    private var dots: some View {
         HStack(spacing: 5) { ForEach(0..<count, id: \.self) { i in Capsule().fill(.white.opacity(i == at ? 0.95 : 0.25)).frame(width: i == at ? 14 : 5, height: 5) } }
-            .animation(.small, value: at).accessibilityElement().accessibilityLabel("\(at + 1) of \(count)")
     }
 }
 

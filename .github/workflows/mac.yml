@@ -99,6 +99,8 @@ jobs:
         run: |
           "build/FaceNotch.app/Contents/MacOS/FaceNotch" --shots out build/models/photo2.png &
           p=$!; ( sleep 700; kill $p 2>/dev/null ) & wait $p
+          mkdir -p out/only; "build/only/FaceNotch.app/Contents/MacOS/FaceNotch" --shots out/only build/models/photo2.png --few &
+          p=$!; ( sleep 60; kill $p 2>/dev/null ) & wait $p || true
       - name: Two screens
         if: success()
         continue-on-error: true
