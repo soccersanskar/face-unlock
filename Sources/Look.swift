@@ -69,7 +69,7 @@ extension Style {
     static let colours: [Color] = [.white, rgb(255, 69, 58), rgb(255, 149, 40), rgb(255, 214, 60), rgb(60, 214, 110), rgb(70, 150, 255), rgb(170, 120, 255), rgb(255, 110, 175)]
     /// All dark enough for white words.
     static let backs: [Color] = [.black, rgb(26, 26, 28), rgb(16, 22, 42), rgb(42, 12, 18), rgb(12, 32, 24), rgb(32, 18, 48)]
-    static let dates = ["Thu 24", "Thursday", "Dec 24", "Thu Dec 24", "12/24"]
+    static var dates: [String] { (0..<5).map { Words.date(Date(), $0) } }
     private static func rgb(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
     static func rainbow(_ hue: Double) -> Color { Color(hue: max(0, min(1, hue)), saturation: 0.66, brightness: 1) }
 

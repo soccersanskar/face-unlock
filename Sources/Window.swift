@@ -515,12 +515,12 @@ struct FaceRow: View {
     }
 }
 
-/// White when it's on, like the rest of the app.
+/// Green when it's on, like in the settings of macOS.
 struct Switch: ToggleStyle {
     func makeBody(configuration c: Configuration) -> some View {
         Button { withAnimation(.small) { c.isOn.toggle() } } label: {
-            Capsule().fill(c.isOn ? Color.white : .white.opacity(0.16)).frame(width: 42, height: 25)
-                .overlay(alignment: c.isOn ? .trailing : .leading) { Circle().fill(c.isOn ? .black : Color(white: 0.85)).padding(3) }
+            Capsule().fill(c.isOn ? Surface.rgb(0x34C759) : .white.opacity(0.18)).frame(width: 42, height: 25)
+                .overlay(alignment: c.isOn ? .trailing : .leading) { Circle().fill(.white).shadow(color: .black.opacity(0.3), radius: 1.5, y: 1).padding(2) }
         }.buttonStyle(Press())
     }
 }

@@ -216,6 +216,9 @@ extension SettingsView {
             Setting("Weather for", words: "town city place location") { townRow }
             choice("Temperature", ["°C", "°F"], Binding(get: { weather.fahrenheit ? 1 : 0 }, set: { weather.fahrenheit = $0 == 1 }), words: "celsius fahrenheit weather")
             toggle("Calendars of this Mac", Binding(get: { Prefs.macCalendar }, set: { on in agenda.useMac(on) { wrong in model.touch(); if let wrong { model.say(wrong, bad: true) } } }), words: "events meetings")
+            if agenda.link == .on || agenda.hasAddress {
+                Setting("Google Calendar", "Connected", words: "events meetings sign out disconnect") { pill("Disconnect") { if agenda.link == .on { agenda.signOut() } else { agenda.removeAddress() }; model.say("Calendar disconnected") } }
+            }
         }, SettingGroup("Tray and timer") {
             toggle("Remember what I copy", kept({ Prefs.copies }, { Prefs.copies = $0 }), words: "clipboard")
             toggle("Clicking a copy pastes it", Typist.allowed ? nil : "Needs Accessibility", kept({ Prefs.pasteOnClick }, { Prefs.pasteOnClick = $0; if $0, !Typist.allowed { Permits.shared.ask(.accessibility) } }), words: "clipboard")

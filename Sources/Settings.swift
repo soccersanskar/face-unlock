@@ -245,7 +245,7 @@ struct SettingsView: View {
     private var rows: some View {
         ScrollViewReader { r in
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) { ForEach(groups(model.part)) { group($0) } }.padding(.horizontal, 34).padding(.top, 12).padding(.bottom, 34)
+                VStack(alignment: .leading, spacing: 20) { ForEach(groups(model.part)) { group($0) } }.padding(.horizontal, 34).padding(.top, 12).padding(.bottom, 34).background(Overlaid())
             }.id(model.part).transition(.opacity)
             .mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10); Color.black } }
             .onChange(of: model.lit) { _, t in if let t { withAnimation(.open) { r.scrollTo(t, anchor: .center) } } }
@@ -336,6 +336,15 @@ struct Steps: View {
         }.frame(width: 400, alignment: .trailing).padding(.vertical, 3)
     }
 }
+/// The scroll bar lies on the page and fades, also with a mouse. Otherwise it would take room from the rows.
+private struct Overlaid: NSViewRepresentable {
+    final class Finder: NSView {
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); DispatchQueue.main.async { [weak self] in self?.enclosingScrollView?.scrollerStyle = .overlay } }
+        override func hitTest(_ p: NSPoint) -> NSView? { nil }
+    }
+    func makeNSView(context: Context) -> Finder { Finder() }
+    func updateNSView(_ v: Finder, context: Context) { if v.enclosingScrollView?.scrollerStyle == .legacy { v.enclosingScrollView?.scrollerStyle = .overlay } }
+}
 /// Lines that fill up and begin at the right.
 struct Lines: Layout {
     var gap: CGFloat
@@ -412,13 +421,15 @@ private func caption(_ t: String, _ on: Bool) -> some View { Text(t).font(.syste
 struct Surfaces: View {
     var style: Style, image: CGImage?, song: (Color, Color)?
     var choose: (Surface) -> Void
+    /// Always the same bright picture, so the difference can be seen on every desktop.
+    private static let bright = Scenery.all.first { $0.id == "anime-above-the-clouds" }?.small()
     private static let names = ["Black", "Graphite", "Frosted", "Liquid glass", "Gradient", "From music"]
     var body: some View {
         HStack(spacing: 24) {
             ForEach(Surface.allCases) { s in
                 let on = style.surface == s
                 Button { choose(s) } label: {
-                    VStack(spacing: 9) { Mini(style: with(s), image: image, song: song).modifier(Chosen(on: on)); caption(Self.names[s.rawValue], on) }
+                    VStack(spacing: 9) { Mini(style: with(s), image: Self.bright ?? image, song: song).modifier(Chosen(on: on)); caption(Self.names[s.rawValue], on) }
                 }.buttonStyle(Press()).help(s.name).accessibilityLabel(s.name).accessibilityAddTraits(on ? .isSelected : [])
             }
         }.padding(.top, 2)
@@ -444,6 +455,17 @@ struct Gradients: View {
 
 /// The ready-made looks, the saved ones, and the button that saves one.
 struct LookPictures: View {
+    /// The clock of a look as a picture, drawn once and made small smoothly.
+    @MainActor private enum SmallClock {
+        private static var kept: [String: CGImage] = [:]
+        static func of(_ d: Desk, _ hours: Int) -> CGImage? {
+            let key = "\(d.kind) \(d.tint) \(d.own) \(hours)"
+            if let i = kept[key] { return i }
+            var plain = d; plain.size = 100
+            let r = ImageRenderer(content: DeskClock(desk: plain, now: DeskKeeper.shared.now, hours: hours, extra: nil).fixedSize())
+            r.scale = 1; let i = r.cgImage; kept[key] = i; return i
+        }
+    }
     @ObservedObject var looks: Looks
     var style: Style, behind: CGImage?
     /// How many beside each other, and how high they are.
@@ -481,10 +503,12 @@ struct LookPictures: View {
     @ViewBuilder private func clock(_ o: Looks.One) -> some View {
         if o.desk.on {
             GeometryReader { g in
-                DeskClock(desk: { var d = o.desk; d.size = 100; return d }(), now: DeskKeeper.shared.now, hours: style.hours, extra: nil)
-                    .scaleEffect(0.085 * CGFloat(o.desk.size) / 100).frame(width: 1, height: 1)
-                    // Below the small notch, which is much larger than a real one would be here.
-                    .position(x: max(26, min(g.size.width - 26, g.size.width * o.desk.x)), y: g.size.height * 0.75)
+                if let p = SmallClock.of(o.desk, style.hours) {
+                    let k = min(0.13 * CGFloat(o.desk.size) / 100, 0.64 * g.size.width / CGFloat(p.width), 0.4 * g.size.height / CGFloat(p.height))
+                    Image(decorative: p, scale: 1).resizable().interpolation(.high).frame(width: CGFloat(p.width) * k, height: CGFloat(p.height) * k)
+                        // Below the small notch, which is much larger than a real one would be here.
+                        .position(x: max(26, min(g.size.width - 26, g.size.width * o.desk.x)), y: g.size.height * 0.76)
+                }
             }.allowsHitTesting(false)
         }
     }

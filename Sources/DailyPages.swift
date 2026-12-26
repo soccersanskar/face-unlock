@@ -119,7 +119,8 @@ struct CalendarPage: View {
                         ScrollView { VStack(spacing: 6) { ForEach(agenda.list) { row($0, t.date).transition(.blurReplace) } } }.scrollIndicators(.never)
                     }.transition(.blurReplace)
                 }
-                if agenda.connected { google }
+                // Once it works, there's nothing to press here. It's removed in the settings.
+                if agenda.connected, agenda.link == .again || agenda.trouble != nil { google }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .animation(.open, value: agenda.connected).animation(.open, value: agenda.list.map(\.id)).animation(.open, value: state.errand).animation(.open, value: agenda.hasAddress).animation(.open, value: agenda.link)
         }
@@ -172,14 +173,19 @@ struct CalendarPage: View {
     private func row(_ m: Meeting, _ now: Date) -> some View {
         let on = m.start <= now
         return HStack(spacing: 10) {
-            Capsule().fill(on ? AnyShapeStyle(style.fill) : AnyShapeStyle(.white.opacity(0.3))).frame(width: 4, height: 28)
-            VStack(alignment: .leading, spacing: 1) {
+            Capsule().fill(Surface.rgb(m.tint ?? 0x4D94FF)).frame(width: 4, height: 32)
+            VStack(alignment: .leading, spacing: m.link == nil ? 1 : 0) {
                 Text(m.title).font(Letters.face(12.5, .semibold))
-                Text(on ? "Until " + Words.time(m.end, style) : m.when(now)).font(Letters.face(11)).foregroundStyle(Color.dim)
-            }.lineLimit(1)
-            Spacer(minLength: 4)
-            if m.link != nil { Chip("Join", on: m.start.timeIntervalSince(now) < 600) { Self.meet(m) } }
-        }.padding(.horizontal, 12).frame(height: 54).modifier(Plate(corner: 18))
+                HStack(spacing: 6) {
+                    Text(on ? "Until " + Words.time(m.end, style) : m.when(now)).font(Letters.face(11)).foregroundStyle(Color.dim)
+                    Spacer(minLength: 0)
+                    if m.link != nil {
+                        let soon = m.start.timeIntervalSince(now) < 900
+                        Button { Self.meet(m) } label: { Text("Join").font(Letters.face(11, .semibold)).foregroundStyle(.white).padding(.horizontal, 11).frame(height: 21).background(Capsule().fill(soon ? AnyShapeStyle(Fill.blue) : AnyShapeStyle(.white.opacity(0.14)))) }.buttonStyle(Press())
+                    }
+                }
+            }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.leading, 12).padding(.trailing, 9).frame(height: 54).modifier(Plate(corner: 18))
     }
 
     private var grid: some View {
@@ -390,7 +396,7 @@ struct Glimpse: Identifiable {
         if let p = s.battery.power { l.append(Glimpse(symbol: p.plugged ? "bolt.fill" : "battery.75percent", title: "\(p.percent)%", detail: p.minutes.map { "\($0 / 60) h \($0 % 60) min \(p.plugged ? "to full" : "left")" } ?? (p.plugged ? "Plugged in" : "On battery"), page: .controls)) }
         if let g = s.monitor.gadgets.first(where: \.worn) { l.append(Glimpse(symbol: g.symbol, title: g.name, detail: g.battery.map { "\($0)%" } ?? "Connected", page: .controls)) }
         if look.shelf, !s.shelf.files.isEmpty { l.append(Glimpse(symbol: "tray", title: s.shelf.files.count == 1 ? "1 file" : "\(s.shelf.files.count) files", detail: "In the tray", page: .shelf)) }
-        if Edition.face { l.append(Glimpse(symbol: "face.smiling", title: "Face unlock", detail: s.faceReady ? "On" : "Not ready", page: .home)) }
+        if Edition.face { l.append(Glimpse(symbol: "face.smiling", title: "Face unlock", detail: s.faceReady ? "On" : "Set up", page: .home)) }
         if look.timer, !s.timer.active { l.append(Glimpse(symbol: "timer", title: "Timer", detail: "Start one", page: .timer, part: 0)) }
         if look.copies { l.append(Glimpse(symbol: "doc.on.clipboard", title: "Copied", detail: s.copies.list.isEmpty ? "Nothing yet" : s.copies.list.count == 1 ? "1 thing" : "\(s.copies.list.count) things", page: .copies)) }
         if look.calendar, !l.contains(where: { $0.page == .calendar }) { l.append(Glimpse(symbol: "calendar", title: "Week \(Calendar(identifier: .iso8601).component(.weekOfYear, from: now))", detail: Words.month(now), page: .calendar)) }

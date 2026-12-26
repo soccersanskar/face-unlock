@@ -8,6 +8,8 @@ struct Meeting: Identifiable, Equatable {
     var title: String, start: Date, end: Date, link: URL?
     /// The reminders it has in the calendar itself, in seconds before it starts. Those by mail aren't meant.
     var alarms: [Double] = []
+    /// The color of its calendar, where that's known.
+    var tint: Int?
 
     /// Only the meeting services themselves, so a click never opens just any link that someone put in an invitation.
     static func room(_ texts: [String?]) -> URL? {
@@ -335,7 +337,8 @@ final class Agenda: ObservableObject {
             let p = events.predicateForEvents(withStart: now, end: now.addingTimeInterval(7 * 86400), calendars: nil)
             for e in events.events(matching: p) where !e.isAllDay && e.status != .canceled && e.endDate > now {
                 let m = Meeting(title: (e.title ?? "").isEmpty ? "Busy" : e.title, start: e.startDate, end: e.endDate, link: Meeting.room([e.url?.absoluteString, e.location, e.notes]),
-                                alarms: (e.alarms ?? []).filter { $0.type != .email }.map { a in a.absoluteDate.map { e.startDate.timeIntervalSince($0) } ?? -a.relativeOffset }.filter { $0 > 0 })
+                                alarms: (e.alarms ?? []).filter { $0.type != .email }.map { a in a.absoluteDate.map { e.startDate.timeIntervalSince($0) } ?? -a.relativeOffset }.filter { $0 > 0 },
+                                tint: (e.calendar?.color.usingColorSpace(.sRGB)).map { c in Int((c.redComponent * 255).rounded()) << 16 | Int((c.greenComponent * 255).rounded()) << 8 | Int((c.blueComponent * 255).rounded()) })
                 if !all.contains(where: { $0.id == m.id }) { all.append(m) }
             }
         }

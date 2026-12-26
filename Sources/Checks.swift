@@ -1000,7 +1000,7 @@ enum Shots {
         s.controls.volume = 0.6; s.controls.brightness = 0.7; s.controls.micMuted = false
         let start = Calendar.current.startOfDay(for: Date()), codes = [3, 61, 61, 2, 0, 0, 1, 45, 71]
         var hours: [Forecast.Hour] = [], days: [Forecast.Day] = []
-        for i in 1...9 { hours.append(Forecast.Hour(at: Date().addingTimeInterval(Double(i) * 3600), degrees: Double(12 - i), sky: Sky(code: codes[i - 1], day: i < 4), rain: 20)) }
+        for i in 1...9 { hours.append(Forecast.Hour(at: Date().addingTimeInterval(Double(i) * 3600), degrees: Double(12 - i), sky: Sky(code: codes[i - 1], day: (7..<18).contains(Calendar.current.component(.hour, from: Date().addingTimeInterval(Double(i) * 3600)))), rain: 20)) }
         for i in 0..<5 { days.append(Forecast.Day(at: start.addingTimeInterval(Double(i) * 86_400 + 3600), low: Double(3 - i), high: Double(13 - i), sky: Sky(code: codes[i]))) }
         let sample = Forecast(degrees: 12, sky: Sky(code: 2), feels: 10, humidity: 70, wind: 14, hours: hours, days: days)
         let berlin = Spot(lat: 52.5, lon: 13.4, name: "Berlin", zone: nil), weather = Weather.shared

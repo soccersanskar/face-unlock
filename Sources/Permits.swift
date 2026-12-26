@@ -31,12 +31,12 @@ enum Permit: String, CaseIterable, Identifiable {
     /// What it's for, for somebody who uses face unlock, the notch, or both.
     func line(face: Bool, notch: Bool) -> String {
         switch self {
-        case .camera: return !face ? "For the mirror" : notch ? "To unlock with your face, and for the mirror" : "To unlock with your face"
-        case .accessibility: return !face ? "To keep notifications in the notch, and to paste for you" : notch ? "To unlock the Mac and keep notifications in the notch" : "To type your password at the lock screen"
-        case .screen: return "To record the screen, copy words and preview windows"
-        case .sound: return "For the volume of each app, and bars that follow your music"
+        case .camera: return !face ? "For the mirror" : notch ? "For face unlock and the mirror" : "To unlock with your face"
+        case .accessibility: return !face ? "To show notifications in the notch and to paste" : notch ? "To unlock, and for notifications in the notch" : "To type your password at the lock screen"
+        case .screen: return "To record the screen and copy text from it"
+        case .sound: return "For each app's volume and the music bars"
         case .calendar: return "To show your next event"
-        case .bluetooth: return "To connect and disconnect your headphones"
+        case .bluetooth: return "To connect your headphones"
         }
     }
     var symbol: String {
