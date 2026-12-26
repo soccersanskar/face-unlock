@@ -1,6 +1,7 @@
 #!/bin/bash
 # How long the app takes to be there, the version before against this one, on the same Mac. Needs speed-old/Sources and apps/ai.zip.
 set -euo pipefail
+x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$x" ] || export DEVELOPER_DIR=$x
 o="-swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock"
 for v in old new; do mkdir -p t/$v; ditto -x -k apps/ai.zip t/$v; done
 xcrun swiftc -O -wmo $o speed-old/Sources/*.swift -o t/old/FaceNotch.app/Contents/MacOS/FaceNotch & a=$!
