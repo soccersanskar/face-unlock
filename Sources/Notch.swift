@@ -459,19 +459,30 @@ final class NotchState: ObservableObject {
     var pieces: [[Piece]] {
         if bare { return inUse ? (place.real ? [[], [.dot]] : [[.dot]]) : [] }
         if sign == .song {
-            return [[.sign] + (style.songTitle && closedStyle == 0 ? [.title] : []), (style.keepTime ? [.slot(1)] : []) + (lowGadget ? [.gadget] : []) + (inUse ? [.dot] : []) + [.bars]]
+            var left: [Piece] = [.sign], right: [Piece] = []
+            if style.songTitle, closedStyle == 0 { left.append(.title) }
+            if style.keepTime { right.append(.slot(1)) }
+            if lowGadget { right.append(.gadget) }
+            if inUse { right.append(.dot) }
+            right.append(.bars)
+            return [left, right]
         }
         let s = slots
         // A number that runs takes the place of the time.
-        var l = [(sign == nil ? [] : [.sign]) + (shows(s.0) ? [.slot(s.0)] : []), count > 0 ? [.count] : shows(s.1) ? [.slot(s.1)] : [], shows(s.2) ? [.slot(s.2)] : []].filter { !$0.isEmpty }
+        var first: [Piece] = sign == nil ? [] : [.sign], second: [Piece] = [], third: [Piece] = []
+        if shows(s.0) { first.append(.slot(s.0)) }
+        if count > 0 { second = [.count] } else if shows(s.1) { second = [.slot(s.1)] }
+        if shows(s.2) { third = [.slot(s.2)] }
+        var l: [[Piece]] = [first, second, third].filter { !$0.isEmpty }
+        let dot: [Piece] = inUse ? [.dot] : []
         guard place.real else {
             // The dot belongs to the first thing. By itself it's in the middle.
             if inUse { if l.isEmpty { l = [[.dot]] } else { l[0].insert(.dot, at: 0) } }
             return l
         }
         switch l.count {
-        case 0: return inUse ? [[], [.dot]] : []
-        case 1: return l[0].contains(.sign) ? [l[0], inUse ? [.dot] : []] : [inUse ? [.dot] : [], l[0]]
+        case 0: return inUse ? [[], dot] : []
+        case 1: return l[0].contains(.sign) ? [l[0], dot] : [dot, l[0]]
         default: if inUse { l[0].insert(.dot, at: 0) }; return [l[0], l[1] + (l.count > 2 ? l[2] : [])]
         }
     }
@@ -479,7 +490,7 @@ final class NotchState: ObservableObject {
     private var longest: CGFloat { place.real ? 118 : 180 }
     static let edge: CGFloat = 14, between: CGFloat = 7, apart: CGFloat = 20
     private func wide(_ l: [Piece], _ now: Date) -> CGFloat {
-        l.reduce(0) { sum, p in
+        l.reduce(CGFloat(0)) { (sum: CGFloat, p: Piece) -> CGFloat in
             switch p {
             case .dot: return sum + 6
             case .sign: return sum + (sign == .song ? 20 : sign == .weather ? 23 + Letters.wide(Weather.shared.degrees(Weather.shared.now?.degrees ?? 0), 12.5, .semibold) : 18)
