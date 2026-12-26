@@ -185,7 +185,7 @@ final class Notices {
     /// macOS has no switch for showing banners somewhere else, but their window can be moved. So it goes beside the screens
     /// for as long as the banner lasts, and macOS still puts it into its list afterwards. One with buttons to answer stays where it is.
     var hides = false { didSet { if !hides { back() } } }
-    private var away: (window: AXUIElement, from: CGPoint)?, minder: Timer?, newest: AXUIElement?, taken = false
+    private var away: (window: AXUIElement, from: CGPoint)?, minder: Timer?, newest: AXUIElement?, taken = false, there: [Notice] = []
 
     /// - Parameter came: Says whether the notch shows it.
     init(_ came: @escaping (Notice) -> Bool) {
@@ -212,15 +212,16 @@ final class Notices {
         AXUIElementSetMessagingTimeout(c, 0.4)
         for n in [kAXWindowCreatedNotification, kAXCreatedNotification, "AXLayoutChanged"] { AXObserverAddNotification(o, c, n as CFString, me) }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(o), .commonModes)
-        (observer, center) = (o, c)
+        (observer, center) = (o, c); look(news: false)
     }
 
     private static func get(_ e: AXUIElement, _ what: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, what as CFString, &v) == .success ? v : nil }
     private static func inside(_ e: AXUIElement) -> [AXUIElement] { get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
 
-    private func look() {
+    /// - Parameter news: Without it, what's there already just counts as seen.
+    private func look(news: Bool = true) {
         guard let center else { return }
-        // The newest one is on top. With the whole list open there are many, and none of them is news.
+        // With the whole list open there are many, and none of them is news.
         var found: [(AXUIElement, AXUIElement, Bool)] = [], left = 150
         func walk(_ e: AXUIElement, _ deep: Int, _ w: AXUIElement) {
             left -= 1
@@ -229,19 +230,24 @@ final class Notices {
             for c in Self.inside(e) { walk(c, deep + 1, w) }
         }
         for w in Self.get(center, kAXWindowsAttribute) as? [AXUIElement] ?? [] { walk(w, 0, w) }
-        guard let (one, window, asks) = found.first, found.count < 4 else { back(); return }
-        var words: [String] = []
-        func read(_ e: AXUIElement, _ deep: Int) {
-            if deep > 5 || words.count > 5 { return }
-            if Self.get(e, kAXRoleAttribute) as? String == kAXStaticTextRole { if let t = Self.get(e, kAXValueAttribute) as? String { words.append(t) } }
-            for c in Self.inside(e) { read(c, deep + 1) }
+        guard let window = found.first?.1, found.count < 4 else { if found.isEmpty { there = [] }; back(); return }
+        func notice(_ one: AXUIElement) -> Notice? {
+            var words: [String] = []
+            func read(_ e: AXUIElement, _ deep: Int) {
+                if deep > 5 || words.count > 5 { return }
+                if Self.get(e, kAXRoleAttribute) as? String == kAXStaticTextRole { if let t = Self.get(e, kAXValueAttribute) as? String { words.append(t) } }
+                for c in Self.inside(e) { read(c, deep + 1) }
+            }
+            read(one, 0)
+            return Notice.read(Self.get(one, kAXDescriptionAttribute) as? String ?? "", words)
         }
-        read(one, 0)
-        guard let n = Notice.read(Self.get(one, kAXDescriptionAttribute) as? String ?? "", words) else { return }
-        if let l = last, l.0 == n, Date().timeIntervalSince(l.1) < 12 { if taken, !asks { move(window) }; return }
-        last = (n, Date()); newest = one
-        taken = came(n)
-        if taken, !asks, !found.contains(where: \.2) { move(window) } else { back() }
+        let all = found.compactMap { f in notice(f.0).map { ($0, f.0) } }, asks = found.contains(where: \.2)
+        // One that stays until it's answered can sit above the new one.
+        let new = all.first { n in !there.contains(n.0) && !(last.map { $0.0 == n.0 && Date().timeIntervalSince($0.1) < 12 } ?? false) }
+        there = all.map(\.0)
+        guard news else { return }
+        if let new { last = (new.0, Date()); newest = new.1; taken = came(new.0) }
+        if taken, !asks, !all.isEmpty { move(window) } else { back() }
     }
 
     func press() -> Bool { newest.map { AXUIElementPerformAction($0, kAXPressAction as CFString) == .success } ?? false }

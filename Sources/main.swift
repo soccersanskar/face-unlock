@@ -4,7 +4,8 @@ import SwiftUI
 
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     static private(set) var shared: App!
-    let notch = NotchController(), unlocker = Unlocker()
+    let notch = NotchController()
+    private lazy var unlocker = Unlocker()
     private var item: NSStatusItem?, window: NSWindow?, setup: Setup?
 
     /// The question whether to move to Applications, while it's open.
@@ -25,8 +26,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             Self.end(mine)
         }
         Launch.mark("checks")
-        makeMenu()
-        Launch.mark("menu")
         notch.state.openSettings = { [weak self] in self?.notch.close(); self?.open() }
         notch.state.changed = { [weak self] in self?.changed() }
         notch.appear()
@@ -36,6 +35,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         DispatchQueue.main.asyncAfter(deadline: .now() + (Edition.notch && !Typist.isLocked ? 0.45 : 0)) { [self] in follow(updated) }
     }
     private func follow(_ updated: Bool) {
+        makeMenu()
+        Launch.mark("menu")
         Vault.shared.load(explain: Self.explain)
         Launch.mark("keychain")
         if !Edition.face, Leftovers.remove() { Log.add("Took away what face unlock had kept"); DispatchQueue.global(qos: .utility).async { Leftovers.returnPermissions() } }

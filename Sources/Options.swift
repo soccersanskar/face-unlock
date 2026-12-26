@@ -217,9 +217,12 @@ struct SettingsPage: View {
         if Edition.ai { toggle("Only those from Claude", style(\.onlyClaude)) }
         if modes.style.alerts { toggle("Only in the notch", "no banner at the side", style(\.onlyHere)).transition(.blurReplace) }
         toggle("Show what notifications say", style(\.alertText))
-        toggle("Meetings, 10 minutes before", style(\.meetingPop))
+        toggle("Calendar, 30 minutes before", style(\.meetingPop))
         toggle("Finished downloads", style(\.downloadPop))
         toggle("Rain on its way", style(\.rainPop))
+        let town = weather.spot == nil ? "needs your town, under Pages" : nil
+        toggle("Sunrise, 30 minutes before", town, style(\.sunrisePop)); toggle("Sunset, 30 minutes before", town, style(\.sunsetPop))
+        toggle("Dawn, 30 minutes before", town, style(\.dawnPop)); toggle("Dusk, 30 minutes before", town, style(\.duskPop))
         toggle("Name of a new song", style(\.songPop))
         toggle("Caps Lock", style(\.capsPop))
     }

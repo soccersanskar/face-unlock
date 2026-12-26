@@ -141,7 +141,7 @@ final class Google {
             if pass == nil || pass!.1 < Date() || again { _ = try await token(["grant_type": "refresh_token", "refresh_token": key]) }
             let time = ISO8601DateFormatter()
             var r = URLRequest(url: URL(string: Self.events + "?" + Self.form(["singleEvents": "true", "orderBy": "startTime", "maxResults": "60", "timeMin": time.string(from: now), "timeMax": time.string(from: now.addingTimeInterval(7 * 86400)),
-                "fields": "items(status,eventType,summary,description,location,hangoutLink,start,end,conferenceData/entryPoints/uri,attendees(self,responseStatus))"]))!)
+                "fields": "defaultReminders,items(reminders,status,eventType,summary,description,location,hangoutLink,start,end,conferenceData/entryPoints/uri,attendees(self,responseStatus))"]))!)
             r.timeoutInterval = 25; r.setValue("Bearer " + pass!.0, forHTTPHeaderField: "Authorization")
             let (d, a) = try await web.data(for: r)
             switch (a as? HTTPURLResponse)?.statusCode ?? 0 {
@@ -158,11 +158,14 @@ final class Google {
         guard let a = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
         let time = ISO8601DateFormatter(), fine = ISO8601DateFormatter(); fine.formatOptions.insert(.withFractionalSeconds)
         func date(_ v: Any?) -> Date? { ((v as? [String: Any])?["dateTime"] as? String).flatMap { time.date(from: $0) ?? fine.date(from: $0) } }
+        func popups(_ v: Any?) -> [Double] { (v as? [[String: Any]] ?? []).filter { $0["method"] as? String == "popup" }.compactMap { ($0["minutes"] as? Double).map { $0 * 60 } }.filter { $0 > 0 } }
+        let usual = popups(a["defaultReminders"])
         return (a["items"] as? [[String: Any]] ?? []).compactMap { e in
             guard e["status"] as? String != "cancelled", e["eventType"] as? String != "workingLocation", let from = date(e["start"]), let to = date(e["end"]), to > now else { return nil }
             if (e["attendees"] as? [[String: Any]] ?? []).contains(where: { $0["self"] as? Bool == true && $0["responseStatus"] as? String == "declined" }) { return nil }
             let title = e["summary"] as? String ?? "", ways = ((e["conferenceData"] as? [String: Any])?["entryPoints"] as? [[String: Any]] ?? []).map { $0["uri"] as? String }
-            return Meeting(title: title.isEmpty ? "Busy" : title, start: from, end: to, link: Meeting.room([e["hangoutLink"] as? String] + ways + [e["location"] as? String, e["description"] as? String]))
+            let own = e["reminders"] as? [String: Any]
+            return Meeting(title: title.isEmpty ? "Busy" : title, start: from, end: to, link: Meeting.room([e["hangoutLink"] as? String] + ways + [e["location"] as? String, e["description"] as? String]), alarms: own?["useDefault"] as? Bool == true ? usual : popups(own?["overrides"]))
         }
     }
 

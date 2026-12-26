@@ -41,10 +41,10 @@ struct Forecast: Equatable {
     var hours: [Hour] = [], days: [Day] = []
 
     /// When it will start to rain or snow, if that's within two hours and it's dry now.
-    func rain(_ now: Date = Date()) -> Date? {
+    func rain(_ now: Date = Date(), within: Double = 7200) -> Date? {
         func wet(_ s: Sky) -> Bool { s.code >= 51 }
         if wet(sky) { return nil }
-        return hours.first { $0.at > now && $0.at.timeIntervalSince(now) <= 7200 && wet($0.sky) && ($0.rain ?? 100) >= 50 }?.at
+        return hours.first { $0.at > now && $0.at.timeIntervalSince(now) <= within && wet($0.sky) && ($0.rain ?? 100) >= 50 }?.at
     }
 
     /// Reads the answer of open-meteo.com.

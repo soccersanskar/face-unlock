@@ -138,6 +138,8 @@ final class NotchState: ObservableObject {
     @Published var controlPart = 0
     /// Which part of the desktop page: the clock or the wallpaper.
     @Published var deskPart = 0
+    /// Which kind of wallpapers is open.
+    @Published var gallery: String?
     @Published var hover = false
     @Published var pop: Pop?
     @Published var look = Unlocker.Look.off
@@ -740,10 +742,7 @@ final class NotchController {
             s.show(Pop(symbol: "bell.fill", left: told ? n.title : n.app.isEmpty ? "Notification" : n.app, right: told ? n.text : "New notification", kind: .card, picture: icon, app: from?.bundleURL?.path ?? ""), for: 6)
             return s.pop?.app != nil
         }
-        Agenda.shared.soon = { [weak self] m, now in
-            guard let s = self?.state, s.style.meetingPop, s.style.calendar else { return }
-            s.show(Pop(symbol: "calendar", left: m.title, right: (now ? "Starts now" : "Starts \(m.when(Date()))") + (m.link == nil ? "" : ". Point here to join"), kind: .card, page: .calendar, pressing: now), for: now ? 12 : 8)
-        }
+        Agenda.shared.ticked = { [weak self] in self?.tellAhead() }
         state.reminders.hidden = { [weak self] in self?.state.locked == true || Typist.isLocked }
         state.reminders.due = { [weak self] r in
             Chime.ring()
@@ -763,6 +762,25 @@ final class NotchController {
         state.watch.readNotices(state.style.alerts); state.watch.hideBanners(state.style.onlyHere)
         Beat.shared.follow(state.style.realBars && state.style.closed != 2 && state.music.track?.playing == true)
         Lyrics.shared.follow(state.music.track)
+    }
+    private var told: Set<String> = []
+    /// What's about to happen. Something in the way only delays it.
+    private func tellAhead() {
+        let s = state, now = Date(), look = s.style
+        let sun = Weather.shared.spot.map { Sun.soon($0, now) }?.filter { switch $0.turn { case .dawn: return look.dawnPop; case .sunrise: return look.sunrisePop; case .sunset: return look.sunsetPop; case .dusk: return look.duskPop } } ?? []
+        let busy = look.focus && s.timer.active
+        guard let (a, ids) = Ahead.due(look.meetingPop && look.calendar ? Agenda.shared.list : [], busy ? [] : sun, now, told: told).first else { return }
+        guard !s.isOpen, !s.locked, !s.hidden, s.pop?.kind != .card, !Typist.isLocked, !(Prefs.hideFull && NSApp.currentSystemPresentationOptions.contains(.fullScreen)) else { return }
+        if told.count > 300 { told = [] }
+        told.formUnion(ids)
+        switch a.kind {
+        case .meeting(let m):
+            let on = m.start.timeIntervalSince(now) <= 5
+            s.show(Pop(symbol: "calendar", left: m.title, right: (on ? "Starts now" : "Starts \(m.when(now))") + (m.link == nil ? "" : ". Point here to join"), kind: .card, page: .calendar, pressing: true), for: on ? 12 : 8)
+        case .sun(let t):
+            let there = Weather.shared.spot?.name.components(separatedBy: ",").first ?? ""
+            s.show(Pop(symbol: t.symbol, left: "\(t.name) \(Ahead.left(a.at, now))", right: "At \(Words.time(a.at, look))" + (there.isEmpty ? "" : " in \(there)"), tint: .orange, kind: .card, page: .weather), for: 7)
+        }
     }
     private var rained = Date.distantPast
     private func rain(_ f: Forecast?) {

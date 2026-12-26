@@ -16,6 +16,7 @@ struct Style: Codable, Equatable {
     var copies = true, shelf = true, timer = true, songPop = true, powerPop = true
     var claude = true, calendar = true, note = true, search = true
     var volumePop = true, gadgetPop = true, alerts = false, onlyClaude = false, onlyHere = false, alertText = true, meetingPop = true, downloadPop = true, rainPop = true, capsPop = true
+    var sunrisePop = true, sunsetPop = true, dawnPop = false, duskPop = false
     var focus = false, dropTools = true
     /// 0 is the home page, 1 the last page, and after that Copies, Shelf, Timer, Calendar, Note and Search.
     var opensOn = 0
@@ -74,6 +75,7 @@ extension Style {
         try get(.songTitle, &songTitle); try get(.songLine, &songLine); try get(.keepTime, &keepTime); try get(.strip, &strip); try get(.realBars, &realBars)
         try get(.split, &split); try get(.sensors, &sensors); try get(.gadgetSign, &gadgetSign); try get(.progress, &progress); try get(.calendar, &calendar); try get(.note, &note); try get(.search, &search)
         try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.alerts, &alerts); try get(.onlyClaude, &onlyClaude); try get(.onlyHere, &onlyHere); try get(.alertText, &alertText); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
+        try get(.sunrisePop, &sunrisePop); try get(.sunsetPop, &sunsetPop); try get(.dawnPop, &dawnPop); try get(.duskPop, &duskPop)
         try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
         try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
     }

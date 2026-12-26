@@ -372,6 +372,13 @@ struct Glimpse: Identifiable {
             if s.lapse.active { l.append(Glimpse(symbol: "stopwatch", title: Lapse.text(s.lapse.time(now)), detail: s.lapse.running ? "Stopwatch" : "Stopwatch, paused", page: .timer, part: 1)) }
             if let r = s.reminders.list.first, r.at.timeIntervalSince(now) < 43_200 { l.append(Glimpse(symbol: "bell", title: r.text, detail: r.when(now), page: .timer, part: 2)) }
         }
+        // The sky: rain on its way, or when the sun rises or sets next.
+        if look.weather, let spot = Weather.shared.spot {
+            if let at = Weather.shared.now?.rain(now, within: 10_800) { l.append(Glimpse(symbol: "cloud.rain", title: "Rain", detail: "In about " + Ahead.left(at, now).dropFirst(3), page: .weather)) }
+            else if let s = Sun.soon(spot, now).first(where: { $0.turn == .sunrise || $0.turn == .sunset }) {
+                l.append(Glimpse(symbol: s.turn == .sunrise ? "sunrise" : "sunset", title: "\(s.turn.name) \(Words.time(s.at, look))", detail: "I" + Ahead.left(s.at, now).dropFirst(), page: .weather))
+            }
+        }
         if look.calendar, let m = Agenda.shared.list.first, m.start.timeIntervalSince(now) < 43_200 { l.append(Glimpse(symbol: "calendar", title: m.title, detail: m.when(now) == "now" ? "Now" : m.when(now).prefix(1).uppercased() + m.when(now).dropFirst(), page: .calendar)) }
         if let d = s.watch.loading { l.append(Glimpse(symbol: "arrow.down.circle", title: "Download", detail: d < 0 ? "Coming in" : "\(Int(d * 100))%", page: .shelf)) }
         if let p = s.battery.power { l.append(Glimpse(symbol: p.plugged ? "bolt.fill" : "battery.75percent", title: "\(p.percent)%", detail: p.minutes.map { "\($0 / 60) h \($0 % 60) min \(p.plugged ? "to full" : "left")" } ?? (p.plugged ? "Plugged in" : "On battery"), page: .controls)) }

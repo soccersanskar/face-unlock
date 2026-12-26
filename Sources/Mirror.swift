@@ -5,14 +5,14 @@ import SwiftUI
 final class Mirror: ObservableObject {
     enum State: Equatable { case off, asking, refused, none, on }
     @Published private(set) var state = State.off
-    let session = AVCaptureSession()
+    private(set) lazy var session = AVCaptureSession()
     private let queue = DispatchQueue(label: "mirror", qos: .userInitiated)
     private var wanted = false, still = false
 
     func follow(_ on: Bool) {
         if still { return }
         wanted = on
-        if !on { state = .off; queue.async { self.session.stopRunning(); self.session.inputs.forEach { self.session.removeInput($0) } }; return }
+        if !on { if state == .off { return }; state = .off; queue.async { self.session.stopRunning(); self.session.inputs.forEach { self.session.removeInput($0) } }; return }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: begin()
         case .notDetermined:

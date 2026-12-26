@@ -6,6 +6,8 @@ import SwiftUI
 struct Meeting: Identifiable, Equatable {
     var id: String { "\(title) \(start.timeIntervalSince1970)" }
     var title: String, start: Date, end: Date, link: URL?
+    /// The reminders it has in the calendar itself, in seconds before it starts. Those by mail aren't meant.
+    var alarms: [Double] = []
 
     /// Only the meeting services themselves, so a click never opens just any link that someone put in an invitation.
     static func room(_ texts: [String?]) -> URL? {
@@ -35,11 +37,14 @@ enum Ical {
     /// What is going on or starts within a week. Whole days, such as birthdays, are left out. Nil if it isn't a calendar.
     static func read(_ text: String, _ now: Date) -> [Meeting]? {
         guard text.contains("BEGIN:VCALENDAR") else { return nil }
-        var events: [[Line]] = [], one: [Line]?, inner = 0
+        var events: [[Line]] = [], one: [Line]?, inner = 0, alarm: [Line]?
         for l in lines(text) {
-            if l.name == "BEGIN" { if l.value == "VEVENT" { one = [] } else if one != nil { inner += 1 }; continue }
-            if l.name == "END" { if l.value == "VEVENT" { if let o = one { events.append(o) }; one = nil; inner = 0 } else if one != nil { inner -= 1 }; continue }
-            if inner == 0 { one?.append(l) }
+            if l.name == "BEGIN" { if l.value == "VEVENT" { one = [] } else if one != nil { inner += 1; if l.value == "VALARM" { alarm = [] } }; continue }
+            if l.name == "END" { if l.value == "VEVENT" { if let o = one { events.append(o) }; one = nil; inner = 0 } else if one != nil {
+                    inner -= 1
+                    if l.value == "VALARM" { if let a = alarm, value(a, "ACTION")?.uppercased() != "EMAIL", let t = a.first(where: { $0.name == "TRIGGER" }) { one?.append(Line(name: "ALARM", with: t.with, value: t.value)) }; alarm = nil }
+                }; continue }
+            if inner == 0 { one?.append(l) } else { alarm?.append(l) }
         }
         // One meeting of a series that was moved or called off has its own entry.
         var moved: Set<String> = []
@@ -56,7 +61,13 @@ enum Ical {
                 starts = Rule(rule, start.zone).starts(start.at, from: now.addingTimeInterval(-86400), to: now.addingTimeInterval(7 * 86400)).filter { !not.contains($0) && !moved.contains("\(id) \($0.timeIntervalSince1970)") }
             }
             let title = clean(value(e, "SUMMARY") ?? ""), link = Meeting.room([value(e, "X-GOOGLE-CONFERENCE"), value(e, "LOCATION").map(clean), value(e, "URL"), value(e, "DESCRIPTION").map(clean)])
-            for s in starts where s.addingTimeInterval(length) > now && s < now.addingTimeInterval(7 * 86400) { found.append(Meeting(title: title.isEmpty ? "Busy" : title, start: s, end: s.addingTimeInterval(length), link: link)) }
+            // Before the start, or before the end, or at a certain time.
+            let alarms: [Double] = e.filter { $0.name == "ALARM" }.compactMap { l in
+                if l.with["VALUE"]?.uppercased() == "DATE-TIME" { return date(l).map { start.at.timeIntervalSince($0.at) } }
+                let n = seconds(l.value) * (l.value.hasPrefix("-") ? 1 : -1)
+                return l.with["RELATED"]?.uppercased() == "END" ? n - length : n
+            }.filter { $0 > 0 }
+            for s in starts where s.addingTimeInterval(length) > now && s < now.addingTimeInterval(7 * 86400) { found.append(Meeting(title: title.isEmpty ? "Busy" : title, start: s, end: s.addingTimeInterval(length), link: link, alarms: alarms)) }
         }
         return Array(found.sorted { $0.start < $1.start }.prefix(20))
     }
@@ -193,10 +204,10 @@ final class Agenda: ObservableObject {
     @Published private(set) var busy = false
     @Published private(set) var hasAddress = false
     @Published private(set) var mac = false
-    /// Shortly before one starts, and when it does.
-    var soon: ((Meeting, Bool) -> Void)?
-    private let events = EKEventStore()
-    private var online: [Meeting] = [], timer: Timer?, told: Set<String> = [], readAt = Date.distantPast, still = false
+    /// Every 20 seconds, after it was looked at anew.
+    var ticked: (() -> Void)?
+    private lazy var events = EKEventStore()
+    private var online: [Meeting] = [], timer: Timer?, readAt = Date.distantPast, still = false
     static var file: URL { Store.folder.appendingPathComponent("calendar.dat") }
 
     /// Signed in with Google, on the way there, or signed out by it.
@@ -295,14 +306,7 @@ final class Agenda: ObservableObject {
     private func tick() {
         gather()
         if Date().timeIntervalSince(readAt) > 300 { refresh() }
-        let now = Date()
-        for m in list {
-            let left = m.start.timeIntervalSince(now)
-            // After the Mac slept, one that began long ago isn't news.
-            if left > 60, left <= 600, told.insert("a" + m.id).inserted { soon?(m, false) }
-            if left <= 5, left > -120, told.insert("b" + m.id).inserted { soon?(m, true) }
-        }
-        if told.count > 300 { told = [] }
+        ticked?()
     }
 
     func refresh() {
@@ -330,7 +334,8 @@ final class Agenda: ObservableObject {
         if mac {
             let p = events.predicateForEvents(withStart: now, end: now.addingTimeInterval(7 * 86400), calendars: nil)
             for e in events.events(matching: p) where !e.isAllDay && e.status != .canceled && e.endDate > now {
-                let m = Meeting(title: (e.title ?? "").isEmpty ? "Busy" : e.title, start: e.startDate, end: e.endDate, link: Meeting.room([e.url?.absoluteString, e.location, e.notes]))
+                let m = Meeting(title: (e.title ?? "").isEmpty ? "Busy" : e.title, start: e.startDate, end: e.endDate, link: Meeting.room([e.url?.absoluteString, e.location, e.notes]),
+                                alarms: (e.alarms ?? []).filter { $0.type != .email }.map { a in a.absoluteDate.map { e.startDate.timeIntervalSince($0) } ?? -a.relativeOffset }.filter { $0 > 0 })
                 if !all.contains(where: { $0.id == m.id }) { all.append(m) }
             }
         }

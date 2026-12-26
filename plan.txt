@@ -1,3 +1,3 @@
-jobs=check start
+jobs=check build start
 run=51869748905
 apps=apps-15

@@ -7,12 +7,14 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     /// Switching the camera on takes a while and holds up its queue, so that has one of its own.
     private let control = DispatchQueue(label: "camera control", qos: .userInteractive)
     private var anew = false, warmed = 0.0, starting = false, got = false
-    private let session = AVCaptureSession(), output = AVCaptureVideoDataOutput()
-    private var lastPreview = 0.0
+    // Made when they're first needed. Loading what they bring along would hold up the start of the app.
+    private lazy var session = AVCaptureSession()
+    private lazy var output = AVCaptureVideoDataOutput()
+    private var used = false, lastPreview = 0.0
     private var onFrame: ((Observation) -> Void)?, onPicture: ((CGImage) -> Void)?
     private(set) var lastFrameAt = 0.0
     private var showing: CVPixelBuffer?
-    private let context = CIContext(options: [.useSoftwareRenderer: false])
+    private lazy var context = CIContext(options: [.useSoftwareRenderer: false])
     private static var engine: FaceEngine?
     private static let engineLock = NSLock()
 
@@ -38,7 +40,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     ///   - frame: Called on the camera's queue.
     ///   - failed: Called on the main queue when there is no camera to use.
     func start(picture: ((CGImage) -> Void)? = nil, failed: ((String) -> Void)? = nil, frame: @escaping (Observation) -> Void) {
-        lastFrameAt = Self.now; starting = true; got = false
+        used = true; lastFrameAt = Self.now; starting = true; got = false
         queue.async { [self] in
             onFrame = frame; onPicture = picture; lastPreview = 0
             // While the camera wakes up. After hours the models may have been moved out of memory, and the first look would wait for them.
@@ -81,6 +83,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     }
 
     func stop() {
+        if !used { return }
         queue.async { [self] in onFrame = nil; onPicture = nil; warmed = Self.now }
         control.async { [self] in
             if session.isRunning { session.stopRunning() }
