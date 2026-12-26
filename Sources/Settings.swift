@@ -329,8 +329,8 @@ struct Steps: View {
                 let font = written.map { i - $0 } ?? -1, on = i == at
                 Button { withAnimation(.small) { value = i } } label: {
                     Text(list[i]).font(font >= 0 ? Letters.face(12.5, .semibold, font) : .system(size: 12.5, weight: .semibold)).letters(max(0, font)).lineLimit(1).fixedSize()
-                        .foregroundStyle(on ? .black : .white.opacity(0.85)).padding(.horizontal, 12).frame(height: 28)
-                        .background(Capsule().fill(on ? .white : .white.opacity(0.09))).contentShape(Capsule())
+                        .foregroundStyle(on ? .white : .white.opacity(0.62)).padding(.horizontal, 12).frame(height: 28)
+                        .background(Capsule().fill(.white.opacity(on ? 0.2 : 0.06))).contentShape(Capsule())
                 }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
             }
         }.frame(width: 400, alignment: .trailing).padding(.vertical, 10)
@@ -396,8 +396,10 @@ struct Swatches: View {
 struct Mini: View {
     var style: Style, image: CGImage?, song: (Color, Color)?
     var height: CGFloat = 64
+    /// How large the notch is in it.
+    var part: CGFloat = 1
     var body: some View {
-        let shape = NotchShape(top: height * 0.05, bottom: height * 0.19)
+        let shape = NotchShape(top: height * 0.05 * part, bottom: height * 0.19 * part)
         Vista(image: image).frame(maxWidth: .infinity).frame(height: height)
             // The two glasses are painted from the picture itself, so they look right on every Mac and never alike:
             // frosted is even and milky, liquid is clear and a little larger, like a lens.
@@ -406,13 +408,13 @@ struct Mini: View {
                     let liquid = style.surface == .liquid
                     Vista(image: image).scaleEffect(liquid ? 1.3 : 1, anchor: .top).blur(radius: liquid ? height * 0.008 : height * 0.11, opaque: true)
                         .overlay { liquid ? Color.black.opacity(0.1) : Color(red: 0.5, green: 0.51, blue: 0.56).opacity(0.42) }
-                        .mask(alignment: .top) { shape.frame(width: height * 1.05, height: height * 0.53) }
+                        .mask(alignment: .top) { shape.frame(width: height * 1.05 * part, height: height * 0.53 * part) }
                 }
             }
             .overlay(alignment: .top) {
                 Group { if style.surface.isGlass { Color.clear } else { Ground(surface: style.surface, corner: shape.bottom, hangs: true, ear: shape.top, song: song) } }.clipShape(shape)
                     .overlay { shape.stroke(LinearGradient(colors: [.clear, .white.opacity(style.surface == .liquid ? 0.75 : style.surface.rim)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
-                    .frame(width: height * 1.05, height: height * 0.53)
+                    .frame(width: height * 1.05 * part, height: height * 0.53 * part)
             }
             .environment(\.style, style).environment(\.near, true)
     }
@@ -504,7 +506,7 @@ struct LookPictures: View {
     private func tile<C: View>(_ o: Looks.One, @ViewBuilder _ name: () -> C) -> some View {
         VStack(spacing: 9) {
             Button { looks.wear(o) { if let w = $0 { say(w) } } } label: {
-                Mini(style: o.on(style), image: looks.picture(o) ?? behind, song: nil, height: high).overlay { clock(o) }.modifier(Chosen(on: looks.worn(o)))
+                Mini(style: o.on(style), image: looks.picture(o) ?? behind, song: nil, height: high, part: 0.7).overlay { clock(o) }.modifier(Chosen(on: looks.worn(o)))
             }.buttonStyle(Press()).accessibilityLabel(o.name)
             name()
         }
@@ -517,7 +519,7 @@ struct LookPictures: View {
                     let k = min(0.13 * CGFloat(o.desk.size) / 100, 0.64 * g.size.width / CGFloat(p.width), 0.4 * g.size.height / CGFloat(p.height))
                     Image(decorative: p, scale: 1).resizable().interpolation(.high).frame(width: CGFloat(p.width) * k, height: CGFloat(p.height) * k)
                         // Below the small notch, which is much larger than a real one would be here.
-                        .position(x: max(26, min(g.size.width - 26, g.size.width * o.desk.x)), y: g.size.height * 0.76)
+                        .position(x: max(26, min(g.size.width - 26, g.size.width * o.desk.x)), y: g.size.height * 0.7)
                 }
             }.allowsHitTesting(false)
         }

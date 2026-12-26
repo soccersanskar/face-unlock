@@ -51,7 +51,7 @@ final class Setup: ObservableObject {
     }
 
     func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint(); resize(Self.size(step)); if s == .main, Edition.notch, !Prefs.toured { walk() } }
-    static func size(_ s: Step) -> CGSize { s == .permits ? PermitsView.size(rows: PermitsView.rows, room: PermitsView.room) : Landscape.size }
+    static func size(_ s: Step) -> CGSize { s == .permits ? PermitsView.size(rows: PermitsView.rows, room: PermitsView.room) : s == .main ? CGSize(width: Landscape.size.width, height: min(Landscape.size.height, PermitsView.room)) : Landscape.size }
 
     /// What the landscape shows on each step. It's day while face unlock is on.
     func paint() {
@@ -297,10 +297,7 @@ struct Slab: ViewModifier {
     var corner = 18.0
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-        content.background {
-            shape.fill(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.07), .black], startPoint: .top, endPoint: .bottom))
-                .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.1)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-        }
+        content.background(Surface.rgb(0x1E1E23), in: shape)
     }
 }
 /// What the settings lie on.

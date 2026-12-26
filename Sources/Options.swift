@@ -359,9 +359,21 @@ extension SettingsView {
     // MARK: About
 
     private var about: [SettingGroup] {
-        [SettingGroup("") {
+        [SettingGroup("", bare: true) {
+            Setting("FaceNotch", words: "about app") {
+                VStack(spacing: 0) {
+                    Badge(size: 84)
+                    Text("FaceNotch").font(.system(size: 22, weight: .semibold)).tracking(-0.4).padding(.top, 12)
+                    Text(Edition.face ? "A notch and face unlock for your Mac" : "A notch for your Mac").font(.system(size: 13)).foregroundStyle(Color.dim).padding(.top, 4)
+                }.padding(.vertical, 14)
+            }
+        }, SettingGroup("") {
             Setting("Version", Updates.named, words: "update beta") { pill(updates.found.map { "Update to \($0.version)" } ?? "Look for updates") { SettingsWindow.shared.update() }.disabled(updates.part != nil) }
+            if !Lesson.fresh(state.tabs, after: "3.4").isEmpty { Setting("New in this version", words: "changes news") { pill("Show") { SettingsWindow.shared.walk(state.news.isEmpty ? Lesson.fresh(state.tabs, after: "3.4") : state.news) } } }
             if !Edition.face { Setting("The app's window") { pill("Open") { state.openSettings() } } }
+        }, SettingGroup("More") {
+            Setting("Website", words: "page download help") { pill("Open") { if let u = URL(string: "https://soccersanskar.github.io/face-unlock/") { NSWorkspace.shared.open(u) } } }
+            Setting("Open-source licenses", words: "credits license") { pill("Show") { if let u = Bundle.main.url(forResource: "Credits", withExtension: "txt") { NSWorkspace.shared.open(u) } } }
         }]
     }
 
