@@ -186,10 +186,9 @@ struct NotchView: View {
     @ViewBuilder private var content: some View {
         let real = state.place.real
         if state.showsFace {
-            HStack(spacing: 10) {
+            VStack(spacing: 0) {
                 FaceMark(look: state.look)
-                if case .no(let s) = state.look { Text(s).font(Letters.face(12, .medium)).foregroundStyle(Color.dim).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.16))) }
-                if case .paused(let s) = state.look { Text(s).font(Letters.face(12, .medium)).foregroundStyle(Color.dim).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.16))) }
+                if let w = state.faceWords { Text(w).font(Letters.face(12.5, .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).frame(height: 18).id(w).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.1))) }
             }
             // In the middle of all the black that can be seen: below a camera, or of the whole notch without one.
             .frame(width: state.size.width, height: state.size.height - (real ? state.place.height : 0)).padding(.top, real ? state.place.height : 0).transition(appear)

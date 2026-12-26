@@ -72,6 +72,14 @@ struct Ground: View {
         let g = CGContext(data: &b, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 128, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         return g?.makeImage().map { Image(decorative: $0, scale: 2) } ?? Image(systemName: "square")
     }()
+    /// Whether macOS has its liquid glass. That bends what's behind it, so it gets no more shade than the words on it need.
+    /// The frosted one is even and milky.
+    private static let real: Bool = {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) { return true }
+        #endif
+        return false
+    }()
     private func fall(_ a: Color, _ b: Color) -> LinearGradient { LinearGradient(colors: [a, b], startPoint: .top, endPoint: .bottom) }
 
     var body: some View {
@@ -79,8 +87,8 @@ struct Ground: View {
             switch surface.drawn {
             case .black: style.back.opacity(1 - Double(style.through) / 100)
             case .graphite: fall(Surface.rgb(0x17181B), Surface.rgb(0x232529))
-            case .frosted: glass(false).overlay { fall(Color(red: 0.07, green: 0.07, blue: 0.094).opacity(depth(0.62)), Color(red: 0.086, green: 0.086, blue: 0.118).opacity(depth(0.5))) }
-            case .liquid: glass(true).overlay { fall(Color(red: 0.04, green: 0.04, blue: 0.063).opacity(depth(0.52)), Color(red: 0.047, green: 0.047, blue: 0.07).opacity(depth(0.3))) }
+            case .frosted: glass(false).overlay { fall(Color(red: 0.19, green: 0.2, blue: 0.235).opacity(depth(0.72)), Color(red: 0.23, green: 0.24, blue: 0.28).opacity(depth(0.66))) }
+            case .liquid: glass(true).overlay { let c = Color(red: 0.04, green: 0.04, blue: 0.063); fall(c.opacity(depth(Self.real ? 0.3 : 0.5)), c.opacity(depth(Self.real ? 0.12 : 0.28))) }
             case .gradient: lit(style.lights, [0.8, 0.73, 0.67])
             case .music: let c = song ?? backdrop.pair; lit([c.0, c.1], [0.8, 0.73])
             }
@@ -115,7 +123,7 @@ private struct Pane: NSViewRepresentable {
                 liquid = l; inner?.removeFromSuperview()
                 let v: NSView
                 #if compiler(>=6.2)
-                if #available(macOS 26, *), l { let g = NSGlassEffectView(); g.style = .regular; v = g } else { v = Self.blur(l) }
+                if #available(macOS 26, *), l { let g = NSGlassEffectView(); g.style = .clear; v = g } else { v = Self.blur(l) }
                 #else
                 v = Self.blur(l)
                 #endif

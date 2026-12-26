@@ -330,6 +330,8 @@ final class NotchState: ObservableObject {
     var light: AgentSession.Doing? { Edition.ai && closedStyle != 2 && !thin ? agents.light : nil }
 
     /// The part of the lock screen animation that needs room under the notch.
+    /// What face unlock says when it didn't work.
+    var faceWords: String? { switch look { case .no(let s), .paused(let s): return s; default: return nil } }
     var showsFace: Bool { locked && look != .off && look != .resting }
 
     var playing: Bool { music.track?.playing == true || lingers && music.track != nil }
@@ -474,10 +476,9 @@ final class NotchState: ObservableObject {
     var size: CGSize {
         let h = place.height
         if showsFace {
-            var words = false
-            if case .no = look { words = true } else if case .paused = look { words = true }
-            // Low enough to see, but above the date and clock of the lock screen.
-            return CGSize(width: max(words ? 300 : 150, place.real ? place.width + 28 : 0), height: place.real ? h + 44 : 50)
+            // Low enough to see, but above the date and clock of the lock screen. The words go below the lock.
+            let words = faceWords, wide = words.map { Glide.width($0, 12.5, .medium) + 48 } ?? 0, high: CGFloat = words == nil ? 88 : 112
+            return CGSize(width: max(176, wide, place.real ? place.width + 28 : 0), height: place.real ? h + high : high + 14)
         }
         if locked { return CGSize(width: place.width, height: place.real && !place.pill ? h : 0) }
         if isOpen {

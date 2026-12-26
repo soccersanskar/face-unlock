@@ -1303,9 +1303,28 @@ enum Shots {
         s.pop = nil
         s.style = plainStyle
         if Edition.notch { WidgetChecks.pictures(out, s); MovingChecks.pictures(out) }
-        MainActor.assumeIsolated { PermitsChecks.draw(out); if Edition.notch { DockChecks.shots(out) } }
+        MainActor.assumeIsolated { PermitsChecks.draw(out); if Edition.notch { DockChecks.shots(out) }; sign(out) }
         n.state.music.stop()
         exit(0)
+    }
+    /// The lock in every state, on its way from one to the next: on a notch at the left, in a disc at the right.
+    @MainActor private static func sign(_ out: String) {
+        let order: [FaceSign.State] = [.looking, .checking, .yes, .no, .resting], times = [0.05, 0.15, 0.25, 0.35, 0.5, 0.8], side = 160
+        let cg = CGContext(data: nil, width: times.count * 2 * side, height: order.count * side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        for (half, tight) in [1, 0.68].enumerated() {
+            let l = FaceSign(tight: tight)
+            for (row, state) in order.enumerated() {
+                l.state = state
+                var at = 0.0
+                for (n, t) in times.enumerated() {
+                    while at < t { l.step(1 / 120, still: false); at += 1 / 120 }
+                    let r = ImageRenderer(content: Canvas { g, z in l.draw(g, CGPoint(x: z.width / 2, y: z.height / 2), 1.6) }.frame(width: 160, height: 160)
+                        .background { if half == 0 { Color.black } else { Color(white: 0.3).overlay(Circle().fill(.black).frame(width: 121.6, height: 121.6)) } })
+                    if let i = r.cgImage { cg?.draw(i, in: CGRect(x: (half * times.count + n) * side, y: (order.count - 1 - row) * side, width: side, height: side)) }
+                }
+            }
+        }
+        if let i = cg?.makeImage() { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/sign.png")) }
     }
 }
 

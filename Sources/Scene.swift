@@ -153,9 +153,6 @@ final class Landscape: ObservableObject {
         to(middle, live && !checking ? centre : 0)
         to(points, live ? min(1, max(-1, turn)) : 0)
         to(wrong, isRed ? 1 : 0)
-        // It looks around only while it's meant to look for someone. Otherwise it follows the pointer and rests with it.
-        let calm = mode == .demo || mode == .waiting
-        sign.look = calm ? CGVector(dx: still ? 0 : 0.7 * FaceSign.glance(mode == .demo ? max(0, demo - Self.seesAt) : now - changedAt), dy: 0) : eyes
         if isRed { sign.state = .no }
         else if mode == .demo { sign.state = demo < Self.seesAt || demo > Self.shutAt ? .asleep : demo < Self.checksAt ? .looking : demo < Self.yesAt ? .checking : .yes }
         else { sign.state = mode == .waiting ? .checking : awake ? .looking : .asleep }
