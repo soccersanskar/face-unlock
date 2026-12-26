@@ -138,6 +138,8 @@ final class NotchState: ObservableObject {
     @Published var controlPart = 0
     /// Which part of the desktop page: the clock or the wallpaper.
     @Published var deskPart = 0
+    /// Which kind of wallpapers is open.
+    @Published var gallery: String?
     @Published var hover = false
     @Published var pop: Pop?
     @Published var look = Unlocker.Look.off

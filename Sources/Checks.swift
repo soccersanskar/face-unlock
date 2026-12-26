@@ -232,7 +232,8 @@ enum SelfTest {
     private static func desktop() throws {
         func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
         check(Strokes.all.count == 26 && Strokes.wide("WEDNESDAY") != nil && Strokes.wide("DÍA") == nil, "all our letters are there")
-        check(Scenery.all.count == 11 && Scenery.all.allSatisfy { $0.small() != nil }, "all our wallpapers are there")
+        check(Scenery.sections.count == 4 && Set(Scenery.all.map(\.id)).count == 36 && Scenery.all.allSatisfy { $0.small() != nil && $0.web != nil && $0.sha256.count == 64 }, "a small one of all our wallpapers is there")
+        check(Scenery.all.first?.right(Data("no".utf8)) == false, "takes no other file for a wallpaper")
         let d = try JSONDecoder().decode(Desk.self, from: Data(#"{"on":true,"kind":2}"#.utf8))
         check(d.on && d.kind == 2 && d.size == 100 && d.screen == 0, "an older clock opens, and stays on every screen")
         func shown(_ s: Int, _ n: Int) -> [Int] { var d = Desk(); d.screen = s; return Array(d.shown(n)) }
@@ -1096,12 +1097,14 @@ enum Shots {
         shot("06j-screens-four") { DeskKeeper.shared.pretend(screens: 4) { $0.screen = 3 } }
         shot("06j-screens-one") { DeskKeeper.shared.pretend(screens: 1) { $0.screen = 3 } }
         shot("06k-wallpapers") { s.deskPart = 1 }
-        if let f = Scenery.all[4].file { shot("06k-wallpapers-own") { print("own picture: \(Wallpaper.shared.take(f))"); wait(2) }; Wallpaper.shared.putBack(); wait(2) }
+        for k in Scenery.sections { shot("06k-wallpapers-\(k.lowercased())") { s.gallery = k } }
+        s.gallery = nil
+        if let f = Bundle.main.url(forResource: Scenery.all[4].id, withExtension: "webp", subdirectory: "walls") { shot("06k-wallpapers-own") { print("own picture: \(Wallpaper.shared.take(f))"); wait(2) }; Wallpaper.shared.putBack(); wait(2) }
         DeskKeeper.shared.pretend { $0 = Desk() }; s.deskPart = 0
         // Really on this desktop, and back again.
         let old = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
         var took: Bool?
-        shot("06m-real-desktop") { DeskKeeper.shared.change { $0.on = true; $0.size = 70; $0.y = 0.6 }; Wallpaper.shared.choose(Scenery.all[1]) { took = $0 }; wait(4) }
+        shot("06m-real-desktop") { DeskKeeper.shared.change { $0.on = true; $0.size = 70; $0.y = 0.6 }; Wallpaper.shared.choose(Scenery.all[1]) { took = $0 == nil; print("chosen: \($0 ?? "ok")") }; wait(4) }
         let now = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
         print("wallpaper took: \(took ?? false), is: \(now?.lastPathComponent ?? "-"), was: \(old?.path ?? "-")")
         shot("06n-real-moving") { DeskKeeper.shared.move(true) }
@@ -1110,7 +1113,7 @@ enum Shots {
         DeskKeeper.shared.weather = "72° Clear"; DeskKeeper.shared.song = "Paper Boats"
         for (i, k) in Desk.kinds.enumerated() {
             var d = Desk(); d.kind = i; d.extra = i != 1
-            let v = ZStack { if let c = Scenery.all[[0, 1, 9, 7][i]].small(1440) { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
+            let v = ZStack { if let c = Scenery.all[i * 9].small() { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
             if let c = MainActor.assumeIsolated({ ImageRenderer(content: v).cgImage }) { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/06l-clock-\(k.lowercased()).png")) }
         }
         Glide.always = true

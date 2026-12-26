@@ -26,7 +26,7 @@ struct Lesson: Equatable {
             Lesson(title: "Send to your phone", words: "Drop files on the notch, choose Phone and scan the code.", symbol: "iphone", page: .shelf, since: "3.0"),
             Lesson(title: "A clock on your desktop", words: "Four styles. Choose its place, size and color.", symbol: "clock", page: .desktop, since: "3.0"),
             Lesson(title: "Clock on the screens you choose", words: "With two or more: the main one, another one, or all of them.", symbol: "display.2", page: .desktop, deskPart: 0, since: "3.1"),
-            Lesson(title: "Wallpapers", words: "Take one of our photos, or the plus for your own picture.", symbol: "photo", page: .desktop, deskPart: 1, since: "3.0"),
+            Lesson(title: "New wallpapers", words: "Calm, Anime, Space and Cars, or the plus for your own picture.", symbol: "photo", page: .desktop, deskPart: 1, since: "3.4"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, since: Google.own == nil ? "2.0" : "2.3"),
             Lesson(title: "Reminded in time", words: "30 minutes before an event, and when your calendar says so.", symbol: "bell", page: .calendar, since: "3.3"),
