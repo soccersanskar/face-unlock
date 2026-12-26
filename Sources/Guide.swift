@@ -14,7 +14,7 @@ struct Lesson: Equatable {
             Lesson(title: "This is your notch", words: "Point at the top of the screen and it opens. Move away and it closes.", symbol: "cursorarrow.rays"),
             Lesson(title: "Everything has a tab", words: "Point at a picture above to see its name. Click it to go there.", symbol: "hand.point.up.left"),
             Lesson(title: "Controls", words: "Main has the sound and switches, Tools has screenshots and recording.", symbol: "slider.horizontal.3", page: .controls, since: "3.0"),
-            Lesson(title: "Discord calls", words: "In a call, Mute and Deafen are right here when you open it.", symbol: "headphones", page: .home, since: "3.2"),
+            Lesson(title: "Your Discord call, right here", words: "In a call it's beside the notch, and here with mute and deafen.", symbol: "headphones", page: .home, since: "3.2"),
             Lesson(title: "Discord", words: "While Discord runs, mute, deafen and your voice call are here.", symbol: "headphones", page: .controls, since: "3.0"),
             Lesson(title: "Search", words: "Type an app, a file or a sum.", symbol: "magnifyingglass", page: .search),
         ]

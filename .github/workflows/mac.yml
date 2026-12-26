@@ -46,7 +46,7 @@ jobs:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'build')
     # On two machines, because the waiting line for one of them can be long.
-    strategy: { fail-fast: false, matrix: { os: [xcode-27] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 50
     steps:
@@ -85,7 +85,7 @@ jobs:
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/bare/FaceNotch.app apps/bare.zip
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/face/FaceNotch.app apps/face.zip
       - uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.os == 'macos-26' && 'apps' || 'apps-15' }}", path: apps, retention-days: 7 }
+        with: { name: "${{ matrix.os == 'macos-26' && 'apps' || matrix.os == 'macos-15' && 'apps-15' || 'apps-27' }}", path: apps, retention-days: 7 }
       - name: Tests
         run: mkdir -p out && TEST_OUT="$PWD/out" "build/FaceNotch.app/Contents/MacOS/FaceNotch" --test build/models
       - name: Pictures of every screen
@@ -100,7 +100,7 @@ jobs:
         run: bash tools/screens.sh
       - uses: actions/upload-artifact@v4
         if: success() || failure()
-        with: { name: "${{ matrix.os == 'macos-26' && 'out' || 'out-15' }}", path: out, retention-days: 7 }
+        with: { name: "${{ matrix.os == 'macos-26' && 'out' || matrix.os == 'macos-15' && 'out-15' || 'out-27' }}", path: out, retention-days: 7 }
       - name: The clock on two screens
         if: success()
         continue-on-error: true
@@ -108,7 +108,7 @@ jobs:
         run: bash tools/clocks.sh
       - uses: actions/upload-artifact@v4
         if: success() || failure()
-        with: { name: "${{ matrix.os == 'macos-26' && 'clocks' || 'clocks-15' }}", path: out/clocks, retention-days: 7 }
+        with: { name: "${{ matrix.os == 'macos-26' && 'clocks' || matrix.os == 'macos-15' && 'clocks-15' || 'clocks-27' }}", path: out/clocks, retention-days: 7 }
       - name: Lock this machine and unlock it again
         if: success()
         continue-on-error: true
@@ -116,7 +116,7 @@ jobs:
         run: bash tools/lock-test.sh
       - uses: actions/upload-artifact@v4
         if: success() || failure()
-        with: { name: "${{ matrix.os == 'macos-26' && 'lock' || 'lock-15' }}", path: out/lock*, retention-days: 7 }
+        with: { name: "${{ matrix.os == 'macos-26' && 'lock' || matrix.os == 'macos-15' && 'lock-15' || 'lock-27' }}", path: out/lock*, retention-days: 7 }
   new:
     needs: [plan, build]
     if: contains(needs.plan.outputs.jobs, 'new')

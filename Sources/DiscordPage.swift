@@ -26,7 +26,7 @@ struct DiscordRow: View {
 struct CallRow: View {
     @ObservedObject var state: NotchState
     @ObservedObject private var call = DiscordCall.shared
-    private var name: String { (call.linked ? call.now?.room?.name : nil).flatMap { $0.isEmpty ? nil : $0 } ?? "Discord" }
+    private var name: String { (call.linked ? call.now?.room?.name : nil).flatMap { $0.isEmpty ? nil : $0 } ?? "In a Discord call" }
     var body: some View {
         if call.inCall {
             HStack(spacing: 8) {
@@ -42,7 +42,12 @@ struct CallRow: View {
 /// The bubble beside the closed notch.
 struct CallMark: View {
     @ObservedObject var call = DiscordCall.shared
-    var body: some View { Image(systemName: call.now?.deaf == true ? "speaker.slash.fill" : call.now?.muted == true ? "mic.slash.fill" : "headphones").contentTransition(.symbolEffect(.replace)).help("Your call in Discord") }
+    var body: some View {
+        let n = call.linked ? call.now : nil, off = n?.deaf == true || n?.muted == true, talking = call.people.contains(where: \.talking)
+        Image(systemName: n?.deaf == true ? "speaker.slash.fill" : n?.muted == true ? "mic.slash.fill" : "headphones").font(.system(size: 9.5, weight: .semibold))
+            .foregroundStyle(off ? Color.red : .white).contentTransition(.symbolEffect(.replace)).frame(width: 19, height: 19)
+            .overlay(Circle().strokeBorder(talking ? Color.green : .white.opacity(0.28), lineWidth: 1.5)).animation(.small, value: talking).animation(.small, value: off).help("Your call in Discord")
+    }
 }
 
 /// Mute, deafen, and leave for who connected it. Without that nobody can tell whether the microphone is on.
