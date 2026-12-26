@@ -21,7 +21,9 @@ struct Ahead: Equatable {
                 continue
             }
             // Several that wait at the same time are one, because they'd all say the same.
-            let ids = Set(m.alarms + [before]).filter { $0 >= 60 && left <= $0 && left > $0 - late }.map { "\(Int($0)) " + m.id }.filter { !told.contains($0) }
+            let waiting: [Double] = Array(Set(m.alarms + [before])).filter { (a: Double) -> Bool in a >= 60 && left <= a && left > a - late }
+            let names: [String] = waiting.map { (a: Double) -> String in "\(Int(a)) \(m.id)" }
+            let ids: [String] = names.filter { !told.contains($0) }
             if let first = ids.first { l.append((Ahead(id: first, at: m.start, kind: .meeting(m)), ids)) }
         }
         for s in sun {
