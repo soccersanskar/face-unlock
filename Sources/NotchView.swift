@@ -280,10 +280,10 @@ struct ClosedView: View {
         if p.kind == .card { card(p) } else {
             switch p.kind {
             case .plain, .card:
-                around(HStack(spacing: 6) { Glyph(name: p.symbol, size: 12.5).foregroundStyle(p.tint).modifier(Hop()); Fit(text: p.left) }.padding(.horizontal, 8).modifier(beside).modifier(Wash(tint: state.light(p))),
+                around(HStack(spacing: 6) { Glyph(name: p.symbol, size: 12.5).foregroundStyle(p.tint).modifier(Leap()); Fit(text: p.left) }.padding(.horizontal, 8).modifier(beside).modifier(Wash(tint: state.light(p))),
                        Fit(text: p.right).monospacedDigit().foregroundStyle(p.tint).padding(.horizontal, 8).modifier(beside))
             case .level(let v):
-                around(HStack(spacing: 6) { Image(systemName: p.symbol).contentTransition(.symbolEffect(.replace)).modifier(Hop()); Text(p.left) }.modifier(beside).modifier(Wash(tint: state.style.tint)),
+                around(HStack(spacing: 6) { Image(systemName: p.symbol).contentTransition(.symbolEffect(.replace)).modifier(Leap()); Text(p.left) }.modifier(beside).modifier(Wash(tint: state.style.tint)),
                        ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.2)); Capsule().fill(state.style.tint).frame(width: 62 * max(0, min(1, v))) }.frame(width: 62, height: 5).modifier(beside))
             case .done, .wrong:
                 around(SignMark(bad: p.kind == .wrong, swatch: p.swatch).modifier(beside), Fit(text: p.right).padding(.horizontal, 10).modifier(beside))

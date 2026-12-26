@@ -178,7 +178,7 @@ struct Wash: ViewModifier {
 }
 
 /// The picture of something short jumps in.
-struct Hop: ViewModifier {
+struct Leap: ViewModifier {
     @State private var part = 0.0
     func body(content: Content) -> some View {
         let still = Alive.flat || Animation.motion == 0 || !Animation.flows
