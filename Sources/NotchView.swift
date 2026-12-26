@@ -208,13 +208,13 @@ struct ClosedView: View {
                 let left = HStack(spacing: 7) {
                     if !song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted == true) }
                     if let s = state.sign { mark(s).transition(.blurReplace) }
-                    if song { if state.style.songTitle, state.closedStyle == 0, let m = music.track { Glide(text: m.title, size: 12.5) } } else { slot(state.style.left, t.date) }
+                    if song { if state.style.songTitle, state.closedStyle == 0, let m = music.track { Glide(text: m.title, size: 12.5) } } else { slot(state.slots.0, t.date) }
                 }
                 let right = HStack(spacing: 7) {
                     if song { if state.style.keepTime { slot(1, t.date) }; if state.lowGadget { SignOf(sign: .device, state: state).font(.system(size: 11.5)) }; Bars(tint: music.tint, real: state.style.realBars, still: music.track?.playing != true) }
                     else {
                         if real { middle(t.date) }
-                        slot(state.style.right, t.date)
+                        slot(state.slots.2, t.date)
                     }
                     if song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted == true) }
                 }
@@ -243,18 +243,26 @@ struct ClosedView: View {
         case .watch: Text(Lapse.text(state.lapse.time(now))).monospacedDigit()
         case .tape: Text(Recorder.text(recorder.since, now)).monospacedDigit()
         case .load: if let l = state.watch.loading, l >= 0 { Text("\(Int(l * 100))%").monospacedDigit() }
-        default: slot(state.style.middle, now)
+        default: slot(state.slots.1, now)
         }
+    }
+    private func time(_ now: Date) -> some View {
+        Text(Words.time(now, state.style, seconds: state.style.seconds == 2)).font(Letters.face(12.5, state.style.clockWeight, state.style.clockLetters)).letters(state.style.clockLetters).monospacedDigit().foregroundStyle(state.style.clockTint).contentTransition(.numericText())
+    }
+    /// As bright and as strong as the time, so the two belong together.
+    private func date(_ now: Date) -> some View {
+        Text(Words.date(now, state.style.dateAs)).font(Letters.face(12.5, state.style.clockWeight, state.style.dateLetters)).letters(state.style.dateLetters).foregroundStyle(.white)
     }
     @ViewBuilder private func slot(_ s: Int, _ now: Date) -> some View {
         if state.shows(s) {
             switch s {
-            case 1: Text(Words.time(now, state.style, seconds: state.style.seconds == 2)).font(Letters.face(12.5, state.style.clockWeight, state.style.clockLetters)).letters(state.style.clockLetters).monospacedDigit().foregroundStyle(state.style.clockTint).contentTransition(.numericText())
-            case 2: Text(Words.date(now, state.style.dateAs)).font(Letters.face(12.5, .semibold, state.style.dateLetters)).letters(state.style.dateLetters).foregroundStyle(.white.opacity(0.75))
+            case 1: time(now)
+            case 2: date(now)
+            case 8: HStack(spacing: 9) { date(now); time(now) }
             case 3: if let p = battery.power { BatteryMark(power: p) }
             case 4: if let w = weather.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5); Text(weather.degrees(w.degrees)) } }
-            case 5: if let l = state.limit { HStack(spacing: 4) { Glyph(name: "sparkle", size: 10.5); Text("\(l)%").monospacedDigit() }.foregroundStyle(l >= 90 ? .orange : .white.opacity(0.75)) }
-            case 7: if let m = state.next { HStack(spacing: 4) { Image(systemName: "calendar").font(.system(size: 10.5, weight: .semibold)); Text(m.when(now)) }.foregroundStyle(m.start.timeIntervalSince(now) < 600 ? .white : .white.opacity(0.75)) }
+            case 5: if let l = state.limit { HStack(spacing: 4) { Glyph(name: "sparkle", size: 10.5); Text("\(l)%").monospacedDigit() }.foregroundStyle(l >= 90 ? .orange : .white) }
+            case 7: if let m = state.next { HStack(spacing: 4) { Image(systemName: "calendar").font(.system(size: 10.5, weight: .semibold)); Text(m.when(now)) }}
             default: EmptyView()
             }
         }

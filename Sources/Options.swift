@@ -115,6 +115,7 @@ struct SettingsPage: View {
     @ViewBuilder private var closed: some View {
         choice("It shows", ["Everything", "What goes on", "Nothing"], style(\.closed))
         if modes.style.closed == 0 {
+            choice("When nothing goes on", ["Time", "Date and time", "All three"], style(\.idle))
             Group { place("Left", \.left); place("Middle", \.middle); place("Right", \.right) }.transition(.blurReplace)
         }
         toggle("Bluetooth device while connected", style(\.gadgetSign))
@@ -130,7 +131,7 @@ struct SettingsPage: View {
         toggle("Slim strip over maximized windows", style(\.strip))
         toggle("Line that follows the song", style(\.songLine))
     }
-    private static let places: [(Int, String)] = [(0, "Nothing"), (1, "Clock"), (2, "Date"), (3, "Battery"), (4, "Weather")] + (Edition.ai ? [(5, "Claude limit")] : []) + [(7, "Next meeting")]
+    private static let places: [(Int, String)] = [(0, "Nothing"), (1, "Clock"), (2, "Date"), (3, "Battery"), (4, "Weather"), (8, "Date and time")] + (Edition.ai ? [(5, "Claude limit")] : []) + [(7, "Next meeting")]
     private func place(_ t: String, _ k: WritableKeyPath<Style, Int>) -> some View {
         let v = style(k)
         return steps(t, Self.places.map(\.1), Binding(get: { Self.places.firstIndex { $0.0 == v.wrappedValue } ?? 0 }, set: { v.wrappedValue = Self.places[$0].0 }))
@@ -214,6 +215,7 @@ struct SettingsPage: View {
         toggle("Charging and low battery", style(\.powerPop))
         toggle("Notifications of other apps", Typist.allowed ? nil : "needs Accessibility", style(\.alerts)) { if $0, !Typist.allowed { Typist.ask(); Typist.openSettings() } }
         if Edition.ai { toggle("Only those from Claude", style(\.onlyClaude)) }
+        if modes.style.alerts { toggle("Only in the notch", "no banner at the side", style(\.onlyHere)).transition(.blurReplace) }
         toggle("Show what notifications say", style(\.alertText))
         toggle("Meetings, 10 minutes before", style(\.meetingPop))
         toggle("Finished downloads", style(\.downloadPop))
