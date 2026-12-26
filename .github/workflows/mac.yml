@@ -148,6 +148,20 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "glass-${{ matrix.os }}", path: out, retention-days: 3 }
+  memory:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'memory')
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "${{ needs.plan.outputs.apps || 'apps' }}", path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
+      - run: bash tools/memory.sh "${{ needs.plan.outputs.tag }}" calm-sakura
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "memory-${{ matrix.os }}", path: out, retention-days: 3 }
   look:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'look')

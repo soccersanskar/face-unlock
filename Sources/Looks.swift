@@ -144,6 +144,7 @@ final class Looks: ObservableObject {
     }
     /// Small ones of the copies, each read once.
     private var small: [String: CGImage] = [:]
+    func forget() { small = [:] }
     func picture(_ o: One) -> CGImage? {
         guard let w = o.wall, !w.isEmpty else { return nil }
         if let i = Wallpaper.shared.small[w] ?? small[w] { return i }

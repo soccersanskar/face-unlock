@@ -1,2 +1,4 @@
-jobs=check build
-run=0
+jobs=memory
+run=51921354596
+apps=apps-15
+tag=mac-v3.4

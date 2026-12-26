@@ -78,6 +78,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         if Edition.notch { offers() }
         Visitors.shared.tidy()
         Launch.mark("everything")
+        if CommandLine.arguments.contains("--memory") { Memory.walk(notch) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Launch.done() }
         Permits.shared.changed = { [weak self] in self?.changed() }
         if let back = Permits.shared.comeBack() { permits(back) }

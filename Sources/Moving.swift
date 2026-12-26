@@ -608,6 +608,7 @@ final class Moving: ObservableObject {
     func turn(_ on: Bool, done: @escaping (String?) -> Void = { _ in }) {
         if !on { off(); done(nil) } else if let film { choose(film, done: done) } else { choose(scene ?? MovingScene.all[0], done: done) }
     }
+    func forget() { if !stills.isEmpty { stills = [:] } }
     func remove(_ f: Film) { if film == f { off() }; change { $0.films.removeAll { $0.id == f.id }; if $0.choice.film == f.id { $0.choice.film = nil } }; stills[f.id] = nil; f.remove() }
     /// When the person has everything deleted.
     func forget() { off(); kept.films.forEach { $0.remove() }; change { $0 = Kept() }; stills = [:] }

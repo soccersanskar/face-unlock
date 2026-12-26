@@ -1285,6 +1285,7 @@ final class NotchController {
         panel.ignoresMouseEvents = true; byKey = false; offered = .distantPast; closedAt = Date()
         withAnimation(.close) { state.isOpen = false; state.guide = nil; state.named = nil; state.agents.reading = nil; state.dropping = false; state.mark = nil }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if let s = self?.state, !s.isOpen { s.page = s.landing } }
+        Memory.rest { [weak self] in self?.state.isOpen == true }
     }
 
     /// What the unlocker sees becomes what the face at the lock screen does.
