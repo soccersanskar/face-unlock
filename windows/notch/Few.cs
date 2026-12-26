@@ -13,7 +13,10 @@ public sealed partial class NotchView
     /// <summary>Something at the left matters more than what is usually there, such as the date.</summary>
     bool LeftTaken => Few && (MainLight || Sensed);
     /// <summary>The time and a meeting that is about to begin always stay.</summary>
-    static bool CanWait(Slot s) => s is not (Slot.Clock or Slot.Meeting);
+    static bool CanWait(Slot s) => s is not (Slot.Clock or Slot.Both or Slot.Meeting);
+
+    /// <summary>A place at the right that is kept empty shows the battery once it's nearly empty, because that can't wait.</summary>
+    Slot AtRight => Settings.Right == Slot.Nothing && !Has(Slot.Battery) && Power is { Percent: <= 20, PluggedIn: false } ? Slot.Battery : Settings.Right;
 
     /// <summary>With a device beside it the battery is only its picture, unless it's nearly empty.</summary>
     bool Bare => Few && Beside != null && Power is not { Percent: <= 20, PluggedIn: false };

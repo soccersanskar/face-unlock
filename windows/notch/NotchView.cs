@@ -159,21 +159,25 @@ public sealed partial class NotchView
             bool aside = RestMusic && Shown(Settings.Left) == Slot.Clock && Shown(Settings.Middle) == Slot.Nothing;
             double middle = aside ? Wide(Slot.Clock) : Wide(Shown(Settings.Middle));
             double left = 14 + (SenseAtRight ? 0 : SenseWidth) + (RestMusic ? 16 + SongWide : Wide(ShownLeft)) + (MainLight ? LightRoom : 0);
-            double right = 14 + (SenseAtRight ? SenseWidth : 0) + (Aside == Ticks.Tape ? Snug(Minutes(TapeSeconds), 13) + 16 : Aside == Ticks.Timer ? Snug(Minutes(Math.Ceiling(Timer.Length.TotalSeconds)), 13) + 2 : Aside == Ticks.Watch ? Snug(Minutes(Math.Floor(Watch.Time(Clock.ToUniversalTime()).TotalSeconds)), 13) + 2 : Wide(Shown(Settings.Right)) is var wide && RestMusic ? wide > 0 ? wide + BarsRoom : 19 : wide) + BesideWide;
+            double right = 14 + (SenseAtRight ? SenseWidth : 0) + (Aside == Ticks.Tape ? Snug(Minutes(TapeSeconds), 13) + 16 : Aside == Ticks.Timer ? Snug(Minutes(Math.Ceiling(Timer.Length.TotalSeconds)), 13) + 2 : Aside == Ticks.Watch ? Snug(Minutes(Math.Floor(Watch.Time(Clock.ToUniversalTime()).TotalSeconds)), 13) + 2 : Wide(Shown(AtRight)) is var wide && RestMusic ? wide > 0 ? wide + BarsRoom : 19 : wide) + BesideWide;
             // Without anything in the middle, what plays only needs the room it takes.
             double need = middle > 0 ? middle + 2 * (gap + Math.Max(left, right)) : (Timeless ? left + right : 2 * Math.Max(left, right)) + gap;
             // In steps, so that it doesn't twitch with every minute.
-            return (Math.Min(OpenWidth, Math.Max(Settings.Width == 0 || Timeless ? 176 : 200, Math.Ceiling(need / 4) * 4) + extra), Nudged(left, right, middle));
+            return (Math.Min(OpenWidth, Math.Max(Alone ? Settings.Width == 0 ? 96 : 112 : Settings.Width == 0 || Timeless ? 176 : 200, Math.Ceiling(need / 4) * 4) + extra), Nudged(left, right, middle));
         }
     }
+
+    /// <summary>Nothing but the middle is there, so it only needs to be as wide as that.</summary>
+    bool Alone => !MusicOn && !Timeless && ShownLeft == Slot.Nothing && Shown(AtRight) == Slot.Nothing && Shown(Settings.Middle) != Slot.Nothing;
 
     /// <summary>How much room a place in the closed notch takes.</summary>
     double Wide(Slot s) => s switch
     {
-        Slot.Clock => ClockWide(TimeText, 13), Slot.Date => Snug(DayText, 12.5f, DateFont), Slot.Battery => Bare ? 24.5 : Snug(Power.Percent + "%", 12) + 28,
+        Slot.Clock => ClockWide(TimeText, 13), Slot.Both => Snug(DayText, 13, DateFont) + BothGap + ClockWide(TimeText, 13), Slot.Date => Snug(DayText, 13, DateFont), Slot.Battery => Bare ? 24.5 : Snug(Power.Percent + "%", 12) + 28,
         Slot.Weather => Snug($"{Weather!.Degrees:0}°", 12.5f) + 21, Slot.Meeting => Math.Min(Snug(Agenda.When(Soon!, Clock), 12), 66) + 19,
         Slot.Limit => Snug(LimitText, 12) + 20, _ => 0
     };
+    const float BothGap = 9;
     /// <summary>The same for every number with as many digits.</summary>
     static double Snug(string text, float size, int family = -1) => Text.Width(string.Concat(text.Select(c => char.IsAsciiDigit(c) ? '0' : c)), size, Semi, family);
     double ClockWide(string text, float size) => Text.Width(string.Concat(text.Select(c => char.IsAsciiDigit(c) ? '0' : c)), size, ClockWeight(size), ClockFont);
@@ -455,7 +459,7 @@ public sealed partial class NotchView
     double Solid => 1 - _through * Lerp(1, 0.5, Math.Max(_open, _note));
 
     /// <summary>What a place in the closed notch shows. Without a battery, that place has the date, or else the weather.</summary>
-    Slot Shown(Slot s) => Placed(s) is var at && Clean && at is Slot.Battery or Slot.Weather || Timeless && at == Slot.Clock ? Slot.Nothing : at;
+    Slot Shown(Slot s) => Placed(s) is var at && Clean && at is Slot.Battery or Slot.Weather || Timeless && at is Slot.Clock or Slot.Both ? Slot.Nothing : at;
     Slot ShownLeft => LeftTaken && CanWait(Placed(Settings.Left)) ? Slot.Nothing : Shown(Settings.Left);
     /// <summary>Beside what plays there is no need for the weather and the battery. They wait a moment before they come back, for between two songs.</summary>
     bool Clean => Settings.Clean && (RestMusic || _time < _cleanUntil);
@@ -502,7 +506,7 @@ public sealed partial class NotchView
         float X(int place, float wide) => place switch { 0 => left + 14, 1 => -wide / 2, _ => right - 14 - BarsRoom * (float)(barsShown * (1 - o)) - wide };
 
         float header = right - 58 - (float)GearRoom; // where the open notch's right side begins, left of the settings button
-        if (Power.Percent is { } p)
+        if (Power.Percent is { } p && !_forStarter)
         {
             int place = At(Slot.Battery);
             var text = p + "%";
@@ -530,7 +534,13 @@ public sealed partial class NotchView
             if (places[i] == Slot.Date)
             {
                 var day = DayText;
-                Text.Draw(g, day, X(i, Text.Width(day, 12.5f, Semi, DateFont)), 20.5f, 12.5f, White, seen * 0.7, Semi, family: DateFont);
+                Text.Draw(g, day, X(i, Text.Width(day, 13, Semi, DateFont)), 20.6f, 13, White, seen, Semi, family: DateFont);
+            }
+            else if (places[i] == Slot.Both)
+            {
+                // The day right before the time, as one line.
+                var day = DayText;
+                Text.Draw(g, day, X(i, Text.Width(day, 13, Semi, DateFont) + BothGap + Text.Width(TimeText, 13, ClockWeight(13), ClockFont)), 20.6f, 13, White, seen * Ramp(1 - _timeless, 0.45, 1), Semi, family: DateFont);
             }
             else if (places[i] == Slot.Weather && Weather is { } now)
             {
@@ -557,17 +567,19 @@ public sealed partial class NotchView
 
         // The clock: in its place, then small beside the battery or large on the home page.
         {
-            int place = At(Slot.Clock);
+            int both = At(Slot.Both), place = At(Slot.Clock) is var c && c >= 0 ? c : both;
             float large = ClockSize, size = Lerp(13, Lerp(13, large, _big), o);
             var weight = ClockWeight(size);
             float tw = Text.Width(TimeText, size, weight, ClockFont);
             // Rather than hide behind a cover it moves to the middle, if nothing is there.
-            bool aside = place == 0 && Shown(Settings.Middle) == Slot.Nothing;
-            float from = place < 0 ? -tw / 2 : Lerp(X(place, tw), X(1, tw), aside ? m : 0);
+            bool withDay = both >= 0 && both == place, aside = place == 0 && !withDay && Shown(Settings.Middle) == Slot.Nothing;
+            float before = withDay ? Text.Width(DayText, 13, Semi, DateFont) + BothGap : 0;
+            float from = place < 0 ? -tw / 2 : withDay ? X(place, before + tw) + before : Lerp(X(place, tw), X(1, tw), aside ? m : 0);
             float x = Lerp(from, Lerp(header - tw, left + 27, _big), o);
             // A smaller one, with seconds, keeps to the middle of the two lines beside it.
             float baseline = Lerp(20.6, Lerp(25.6, 98.5 - (54 - large) * 0.36, _big), o);
-            double shown = a * Lerp(place < 0 ? 0 : (aside ? 1 : free[place]) * Ramp(1 - _timeless, 0.45, 1), 1, o) * Lerp(1, Lerp(Clear(header - tw), 1, _big), o);
+            if (_forStarter) { _clockAt = place == 0 || withDay ? (0, x) : place == 2 ? (2, x + tw) : (1, x + tw / 2); }
+            double shown = _forStarter ? 0 : a * Lerp(place < 0 ? 0 : (aside ? 1 : free[place]) * Ramp(1 - _timeless, 0.45, 1), 1, o) * Lerp(1, Lerp(Clear(header - tw), 1, _big), o);
             // One that has seconds changes all the time, so that one just ticks.
             if (Settings.Seconds == 2) Text.Draw(g, TimeText, x, baseline, size, ClockColour, shown, weight, family: ClockFont);
             else Roll(g, "clock", TimeText, x, baseline, size, ClockColour, shown, weight, ClockFont);

@@ -7,7 +7,7 @@ namespace FaceUnlock.Notch;
 
 /// <summary>
 /// The notifications of other apps, once the person has allowed that in Windows. It only reads them: Windows has no
-/// way to replace its own pop-ups, but with "Do not disturb" on it keeps those back and these still arrive.
+/// way to replace its own pop-ups, but it can keep them back while these still arrive, see Hush.
 /// </summary>
 sealed class Alerts(Action<Alert> came)
 {

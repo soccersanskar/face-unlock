@@ -116,7 +116,7 @@ public sealed partial class NotchView
     /// <summary>What was in a place leaves before something else takes it.</summary>
     void StepSlots(double dt)
     {
-        Slot[] wanted = [Placed(Settings.Left), Placed(Settings.Middle), Placed(Settings.Right)];
+        Slot[] wanted = [Placed(Settings.Left), Placed(Settings.Middle), Placed(AtRight)];
         for (int i = 0; i < 3; i++)
         {
             if (_slots[i] == wanted[i]) { _slotIn[i] = Fade(_slotIn[i], 1, dt, 12); continue; }

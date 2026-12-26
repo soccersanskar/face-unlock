@@ -56,10 +56,10 @@ AutoCloseWindow true
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "3.2.0.0"
+VIProductVersion "3.3.0.0"
 VIAddVersionKey "ProductName" "${TITLE}"
 VIAddVersionKey "FileDescription" "${TITLE} setup"
-VIAddVersionKey "FileVersion" "3.2"
+VIAddVersionKey "FileVersion" "3.3"
 VIAddVersionKey "LegalCopyright" ""
 
 Function .onInit
@@ -159,6 +159,7 @@ Section
   ; Close a running copy and clear the old version's program files. The data folder stays.
   nsExec::Exec 'taskkill /F /IM FaceUnlock.exe'
   ; It is asked first, so that it can finish a recording and put Windows' own sounds back.
+  nsExec::Exec 'taskkill /F /IM FaceNotchStart.exe'
   nsExec::Exec 'taskkill /IM FaceUnlockNotch.exe'
   Sleep 1500
   nsExec::Exec 'taskkill /F /IM FaceUnlockNotch.exe'
@@ -251,7 +252,7 @@ Section
   ; Makes Windows show the current icon instead of the one it remembers from an older version.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   WriteRegStr HKLM "${UNINST}" "DisplayName" "${TITLE}"
-  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "3.2"
+  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "3.3"
   WriteRegStr HKLM "${UNINST}" "DisplayIcon" "${MAIN}"
   WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
@@ -260,6 +261,7 @@ Section "Uninstall"
   SetRegView 64
   nsExec::Exec 'taskkill /F /IM FaceUnlock.exe'
   ; It is asked first, so that it can finish a recording and put Windows' own sounds back.
+  nsExec::Exec 'taskkill /F /IM FaceNotchStart.exe'
   nsExec::Exec 'taskkill /IM FaceUnlockNotch.exe'
   Sleep 1500
   nsExec::Exec 'taskkill /F /IM FaceUnlockNotch.exe'
@@ -273,6 +275,9 @@ Section "Uninstall"
   ; The notch's settings and pinned copies.
   Delete "$APPDATA\FaceUnlock\notch.json"
   Delete "$APPDATA\FaceUnlock\pinned.dat"
+  Delete "$APPDATA\FaceUnlock\first.bin"
+  Delete "$APPDATA\FaceUnlock\first.txt"
+  Delete "$APPDATA\FaceUnlock\starts.txt"
   Delete "$APPDATA\FaceUnlock\note.txt"
   RMDir /r "$APPDATA\FaceUnlock\Wallpaper" ; Windows keeps its own copy of the picture that is on
   RMDir "$APPDATA\FaceUnlock"

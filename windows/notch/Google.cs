@@ -157,7 +157,7 @@ public sealed class Google(string client, string secret = "")
                 _passTill = utc.AddSeconds(all.RootElement.TryGetProperty("expires_in", out var s) && s.TryGetInt32(out int n) ? n - 90 : 600);
             }
             using var ask = new HttpRequestMessage(HttpMethod.Get, Events + "?" + Form(("timeMin", $"{utc:yyyy-MM-dd'T'HH:mm:ss'Z'}"), ("timeMax", $"{utc.AddDays(7):yyyy-MM-dd'T'HH:mm:ss'Z'}"),
-                ("singleEvents", "true"), ("orderBy", "startTime"), ("maxResults", "100"), ("fields", "items(status,summary,location,description,hangoutLink,start,end,conferenceData/entryPoints,attendees(self,responseStatus))")));
+                ("singleEvents", "true"), ("orderBy", "startTime"), ("maxResults", "100"), ("fields", "defaultReminders,items(reminders,status,summary,location,description,hangoutLink,start,end,conferenceData/entryPoints,attendees(self,responseStatus))")));
             ask.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _pass);
             using var answer = await Web.SendAsync(ask);
             if (answer.StatusCode == HttpStatusCode.Unauthorized && again == 0) { _passOf = ""; continue; }
@@ -172,6 +172,9 @@ public sealed class Google(string client, string secret = "")
         using var all = JsonDocument.Parse(json);
         var found = new List<Meeting>();
         if (!all.RootElement.TryGetProperty("items", out var items)) return found;
+        // The person's usual reminders are told once for all events. Mails are Google's to send.
+        static IEnumerable<double> Before(JsonElement of, string which) => of.ValueKind == JsonValueKind.Object && of.TryGetProperty(which, out var all) && all.ValueKind == JsonValueKind.Array
+            ? all.EnumerateArray().Where(r => Word(r, "method") == "popup" && r.TryGetProperty("minutes", out var m) && m.ValueKind == JsonValueKind.Number).Select(r => r.GetProperty("minutes").GetDouble()) : [];
         foreach (var e in items.EnumerateArray())
         {
             if (Word(e, "status") == "cancelled" || Time(e, "start") is not { } start) continue;
@@ -181,7 +184,10 @@ public sealed class Google(string client, string secret = "")
             var rooms = new List<string> { Word(e, "hangoutLink") };
             if (e.TryGetProperty("conferenceData", out var call) && call.TryGetProperty("entryPoints", out var ways)) rooms.AddRange(ways.EnumerateArray().Where(w => Word(w, "entryPointType") == "video").Select(w => Word(w, "uri")));
             var title = Word(e, "summary").Trim();
-            found.Add(new(title == "" ? "Busy" : title, start, end, Agenda.RoomIn([.. rooms, Word(e, "location"), Word(e, "description")])));
+            found.Add(new(title == "" ? "Busy" : title, start, end, Agenda.RoomIn([.. rooms, Word(e, "location"), Word(e, "description")]))
+            {
+                Ahead = Meeting.Minutes(!e.TryGetProperty("reminders", out var own) ? [] : own.TryGetProperty("useDefault", out var usual) && usual.ValueKind == JsonValueKind.True ? Before(all.RootElement, "defaultReminders") : Before(own, "overrides"))
+            });
         }
         return [.. found.OrderBy(m => m.Start).Take(20)];
     }

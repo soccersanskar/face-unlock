@@ -181,7 +181,7 @@ void Busy()
     foreach (bool few in new[] { true, false })
     {
         string n = few ? "v" : "w";
-        view = new NotchView { Clock = start.AddHours(-4.5), Power = new(99, true, 0), Weather = new(54, 3, true, "Springfield, Illinois") }; var s = view.Settings; s.Few = few; s.Fahrenheit = true;
+        view = new NotchView { Clock = start.AddHours(-4.5), Power = new(99, true, 0), Weather = new(54, 3, true, "Springfield, Illinois") }; var s = view.Settings; s.Rest = 2; s.Few = few; s.Fahrenheit = true;
         var utc = view.Clock.ToUniversalTime();
         Run(2); Shot(n + "0-nothing"); double alone = view.Goal.Width;
         view.Gadgets = [new("Buds", "headphones", 95)]; Run(2); Shot(n + "1-device");
@@ -214,6 +214,74 @@ void Busy()
 Covers();
 if (args.Contains("covers")) return failed;
 if (args.Contains("closed")) { Busy(); return failed; }
+
+// The sun, the heads-ups and the card on the home page: dotnet run -- output-folder ahead
+void Heads()
+{
+    // Checked against open-meteo's times for these days, in minutes.
+    foreach (var (name, lat, lon, day, rise, set, off) in new[] { ("New York", 40.71, -74.01, new DateOnly(2026, 6, 21), "05:25", "20:31", -4), ("Oslo", 59.91, 10.75, new DateOnly(2026, 12, 21), "09:18", "15:12", 1), ("Auckland", -36.85, 174.76, new DateOnly(2026, 12, 21), "05:58", "20:39", 13) })
+    {
+        var t = Sun.Times(lat, lon, day).ToDictionary(x => x.Turn, x => x.At.AddHours(off));
+        Check($"the sun in {name}: {t[SunTurn.Dawn]:HH:mm} {t[SunTurn.Sunrise]:HH:mm} {t[SunTurn.Sunset]:HH:mm} {t[SunTurn.Dusk]:HH:mm}", Near(t[SunTurn.Sunrise], rise) && Near(t[SunTurn.Sunset], set) && t[SunTurn.Dawn] < t[SunTurn.Sunrise] && t[SunTurn.Dusk] > t[SunTurn.Sunset] && DateOnly.FromDateTime(t[SunTurn.Sunrise]) == day && DateOnly.FromDateTime(t[SunTurn.Sunset]) == day);
+        static bool Near(DateTime at, string said) => Math.Abs((at.TimeOfDay - TimeSpan.Parse(said)).TotalMinutes) <= 2;
+    }
+    Check("no sunrise where there is none", !Sun.Times(69.65, 18.96, new(2026, 12, 21)).Any(t => t.Turn is SunTurn.Sunrise or SunTurn.Sunset) && !Sun.Times(69.65, 18.96, new(2026, 6, 21)).Any());
+
+    var due = new Ahead(); var begin = new DateTime(2026, 12, 24, 17, 0, 0, DateTimeKind.Utc); var said = new List<double>();
+    void Follow(Ahead a, DateTime from, DateTime to, int[] before, Func<DateTime, bool>? can = null) { for (var t = from; t < to; t = t.AddSeconds(0.5)) if ((can == null || can(t)) && a.Due("x", begin, t, before)) { a.Told("x", begin, t, before); said.Add(Math.Round((begin - t).TotalMinutes, 1)); } }
+    Follow(due, begin.AddHours(-3), begin.AddHours(1), [30, 0]); Check("each heads-up comes once: " + string.Join(" ", said), said is [30.1, 0.1] or [30, 0] or [30.1, 0]);
+    said.Clear(); Follow(new(), begin.AddMinutes(-3), begin.AddHours(1), [30, 0]); Check("after sleep nothing old comes: " + string.Join(" ", said), said.Count == 1 && said[0] < 0.2);
+    said.Clear(); Follow(new(), begin.AddMinutes(9), begin.AddHours(1), [30, 0]); Check("and nothing that is over", said.Count == 0);
+    said.Clear(); Follow(new(), begin.AddHours(-3), begin.AddMinutes(-1), [60, 30, 10, 0]); Check("their calendar's own times too: " + string.Join(" ", said), said.Count == 3);
+    said.Clear(); Follow(new(), begin.AddHours(-1), begin.AddMinutes(-1), [30], t => t > begin.AddMinutes(-24)); Check("it waits for a film to end, but not for long: " + string.Join(" ", said), said is [24]);
+
+    var g = Google.Parse("""{"defaultReminders":[{"method":"popup","minutes":10},{"method":"email","minutes":60}],"items":[{"summary":"A","start":{"dateTime":"2026-12-24T18:00:00Z"},"end":{"dateTime":"2026-12-24T19:00:00Z"},"reminders":{"useDefault":true}},{"summary":"B","start":{"dateTime":"2026-12-24T20:00:00Z"},"end":{"dateTime":"2026-12-24T21:00:00Z"},"reminders":{"useDefault":false,"overrides":[{"method":"popup","minutes":1440},{"method":"popup","minutes":30}]}},{"summary":"C","start":{"dateTime":"2026-12-24T22:00:00Z"},"end":{"dateTime":"2026-12-24T23:00:00Z"}}]}""", begin);
+    Check("Google's reminders: " + string.Join(", ", g.Select(m => string.Join(" ", m.Before))), g.Count == 3 && g[0].Before.SequenceEqual([10, 30, 0]) && g[1].Before.SequenceEqual([30, 1440, 0]) && g[2].Before.SequenceEqual([30, 0]));
+    var ics = Agenda.Parse("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nBEGIN:VEVENT\r\nUID:1\r\nDTSTAMP:20261224T000000Z\r\nDTSTART:20261224T180000Z\r\nDTEND:20261224T190000Z\r\nSUMMARY:A\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-P0DT0H15M0S\r\nDESCRIPTION:x\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", begin);
+    Check("and those of a calendar address: " + string.Join(" ", ics[0].Before), ics[0].Before.SequenceEqual([15, 30, 0]));
+
+    view = new NotchView { Clock = start, Power = new(82, false, 9000), Weather = new(57, 2, true, "New York") { Offset = TimeSpan.FromHours(-4) } }; view.Settings.Town = view.Settings.TownName = "New York"; (view.Settings.TownLat, view.Settings.TownLon) = (40.71, -74.01); view.Settings.ClaudeCode = Edition.Ai;
+    view.Open = true; view.Go(Page.Home); Run(1.5); Shot("ahead-home"); Check("the home page tells about the sun", Fits());
+    view.Weather = view.Weather with { Rain = view.Clock.ToUniversalTime().AddMinutes(41) }; Run(1.5); Shot("ahead-home-rain"); view.FollowCard(0); Check("and leads to the weather", view.Page == Page.Weather);
+    view.Go(Page.Settings); view.GoGroup(Array.IndexOf(Settings.Groups, "Pop-ups")); view.Wheel(-99); Run(1.5); Shot("ahead-settings"); view.Open = false; Run(1.5);
+    foreach (var (text, icon) in new[] { ("Sunset in 30 min", "sunset"), ("Sunrise in 30 min", "sunrise") }) { view.Note(text, false, 5, icon); Run(1); Shot("ahead-" + icon); Check(text, Fits()); Run(6); }
+}
+if (args.Contains("ahead")) { Heads(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
+
+// What the closed notch shows while nothing goes on: dotnet run -- output-folder idle
+void Quiet()
+{
+    using var s = SKSurface.Create(new SKImageInfo(2000, 1180));
+    using var wall = SKBitmap.Decode(Path.Combine(Wallpapers.Folder, "Dunes.webp")); using var photo = SKImage.FromBitmap(wall);
+    s.Canvas.Clear(new SKColor(20, 20, 22));
+    string[] names = ["1  Only the time", "2  Date and time together", "3  All three, same white", "While music plays (all of them)"];
+    double wide = 0;
+    for (int i = 0; i < 4; i++)
+    {
+        view = new NotchView { Clock = start, Power = new(82, false, 9000), Weather = new(57, 2, true, "Springfield") }; view.Settings.Rest = Math.Min(i, 2) % 3;
+        if (i == 3) { view.Settings.Rest = 0; view.Track = new("Paper Boats", "The Made-Up Band", Art(), true, TimeSpan.FromSeconds(91), TimeSpan.FromSeconds(243), view.Clock.ToUniversalTime(), true, true, true); }
+        Run(2); Check($"idle look {i + 1} is still ({view.Goal.Width})", i == 3 || !view.Moving && Fits()); if (i < 3) { Check("and wider than the one before", view.Goal.Width > wide); wide = view.Goal.Width; }
+        var at = SKRect.Create(20 + i % 2 * 990, 20 + i / 2 * 580, 970, 560);
+        s.Canvas.Save(); s.Canvas.ClipRoundRect(new SKRoundRect(at, 28), antialias: true);
+        float zoom = 970f / photo.Width * 1.0f; s.Canvas.DrawImage(photo, SKRect.Create(at.Left, at.Top, 970, photo.Height * zoom), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        s.Canvas.Translate(at.MidX, at.Top); s.Canvas.Scale(3); view.Draw(s.Canvas); s.Canvas.Restore();
+        float tw = Text.Width(names[i], 34, SKFontStyleWeight.SemiBold);
+        using var plate = new SKPaint { Color = new SKColor(0, 0, 0, 150), IsAntialias = true }; s.Canvas.DrawRoundRect(SKRect.Create(at.MidX - tw / 2 - 26, at.Bottom - 92, tw + 52, 62), 31, 31, plate);
+        Text.Draw(s.Canvas, names[i], at.MidX - tw / 2, at.Bottom - 49, 34, SKColors.White, 1, SKFontStyleWeight.SemiBold);
+    }
+    using var img = s.Snapshot(); using var data = img.Encode(SKEncodedImageFormat.Png, 90); File.WriteAllBytes(Path.Combine(output, "idle.png"), data.ToArray());
+
+    view = new NotchView { Clock = start, Power = new(82, false, 9000) }; Run(2); double calm = view.Goal.Width; Check("only the time from the start", view.Settings.Rest == 0);
+    view.Power = new(18, false, 900); Run(2); Shot("idle-low"); Check("a nearly empty battery still shows", view.Goal.Width > calm && Fits());
+    view.Power = new(18, true, 900); Run(2); Check("and goes once it's plugged in", view.Goal.Width == calm);
+    view.InUse = ("Zoom", null); Run(2); Shot("idle-dot"); Check("so does the orange dot", view.Goal.Width > calm && Fits()); view.InUse = (null, null);
+    view.Settings.Rest = 1; Run(2); view.Open = true; view.Go(Page.Home); Run(0.12); Shot("idle-opening"); Run(1.5); Shot("idle-home"); view.Open = false; Run(1.5);
+    view.Track = new("Paper Boats", "The Made-Up Band", Art(), true, TimeSpan.FromSeconds(91), TimeSpan.FromSeconds(243), view.Clock.ToUniversalTime(), true, true, true); Run(2); Shot("idle-both-song"); Check("music has the notch to itself there too", Fits());
+    view = new NotchView { Clock = start, Power = new(82, false, 9000) }; view.Settings.Left = Slot.Weather; view.Open = true; view.Go(Page.Settings); view.GoGroup(2); Run(2); Shot("idle-settings"); view.Settings.Rest = 1; Run(2); Shot("idle-settings-2");
+    var kept = new Settings { Made = 4, Left = Slot.Weather, Middle = Slot.Clock, Right = Slot.Battery }; kept.Renew(); var usual = new Settings { Made = 4, Left = Slot.Date, Middle = Slot.Clock, Right = Slot.Battery }; usual.Renew();
+    Check("the old layout becomes the calm one, any other stays", usual.Rest == 0 && kept is { Rest: -1, Left: Slot.Weather, Right: Slot.Battery });
+}
+if (args.Contains("idle")) { Quiet(); Console.WriteLine(failed == 0 ? "all ok" : failed + " failed"); return failed; }
 
 // The pop-up for a new version, the line on the home page, and even steps.
 void Fresh()
@@ -636,7 +704,7 @@ void Jumps()
     if (Edition.Ai) { Set("key awaited", "AI", v => v.Awaited = Do.Key); Set("key", "AI", v => v.CanAsk = true, v => v.Awaited = Do.Key); }
     foreach (int i in Enumerable.Range(0, NotchView.LastStep)) { On(Page.Welcome, "step " + (i + 1), v => v.WelcomeStep = i + 1, v => v.WelcomeStep = i); }
     On(Page.Welcome, "trouble", v => v.SetupTrouble = "Can't find that town", v => v.WelcomeStep = 5); On(Page.Welcome, "chip", v => v.Settings.Lyrics = !v.Settings.Lyrics, v => v.WelcomeStep = 3); On(Page.Welcome, "weather", v => v.Weather = Sky_(9, 61), v => { v.Weather = null; v.WelcomeStep = 5; }); On(Page.Welcome, "done", v => v.Go(Page.Home), v => v.WelcomeStep = NotchView.LastStep);
-    On(Page.Home, "tour starts", v => v.Walk(v.Route())); On(Page.Home, "tour goes on", v => v.TourTo(1), v => v.Walk(v.Route())); On(Page.Home, "tour to another page", v => v.TourTo(3), v => { v.Walk(v.Route()); v.TourTo(2); }); On(Page.Home, "tour ends", v => v.EndTour(), v => v.Walk(v.Route()));
+    On(Page.Home, "tour starts", v => v.Walk(v.Route())); On(Page.Home, "tour goes on", v => v.TourTo(1), v => v.Walk(v.Route())); On(Page.Home, "tour goes to another page", v => v.TourTo(3), v => { v.Walk(v.Route()); v.TourTo(2); }); On(Page.Home, "tour ends", v => v.EndTour(), v => v.Walk(v.Route()));
     foreach (var j in jumpy) Console.WriteLine("jumps  " + j);
     Check($"nothing jumps in {tried} changes ({jumpy.Count} do)", jumpy.Count == 0 && (only != null || asked > 300));
 }
@@ -1130,7 +1198,7 @@ view.Settings.Here = true; view.Settings.HereName = "Springfield"; view.GoGroup(
 Check("reads what AirPods say", AppleBattery.Read([7, 25, 1, 14, 32, 43, 0x96, 0x8F, 0, 0]) == 60 && AppleBattery.Read([7, 25, 1, 14, 32, 43, 0xF8, 0x8F]) == 80 && AppleBattery.Read([7, 25, 1, 14, 32, 43, 0xFF, 0x8F]) == null && AppleBattery.Read([16, 5, 1, 24]) == null);
 // ---- 1.9: cleaner while something plays, the weather at home, fonts, and looks that show right away ----
 {
-    view = new NotchView { Clock = start, Power = new(82, false, 9000), Weather = new(57, 2, true, "Springfield, Illinois") }; var s = view.Settings; s.Left = Slot.Weather; s.Fahrenheit = true;
+    view = new NotchView { Clock = start, Power = new(82, false, 9000), Weather = new(57, 2, true, "Springfield, Illinois") }; view.Settings.Rest = 2; var s = view.Settings; s.Left = Slot.Weather; s.Fahrenheit = true;
     Run(1.5); Shot("p0-closed"); double calm = view.Goal.Width; s.SongTitle = false; s.SongClock = true;
     Track Song(bool playing) => new("Midnight City", "M83", Art(), playing, TimeSpan.FromSeconds(84), TimeSpan.FromSeconds(244), view.Clock.ToUniversalTime(), true, true, true);
     view.Track = Song(true); Run(0.15); Shot("p1-song-comes"); Run(1.5); Shot("p2-song-clean"); double clean = view.Goal.Width; s.Clean = false; Run(1); Shot("p3-song-not-clean"); double full = view.Goal.Width; s.Clean = true; s.SongTitle = true; Run(1);
@@ -1171,10 +1239,10 @@ Check("reads what AirPods say", AppleBattery.Read([7, 25, 1, 14, 32, 43, 0x96, 0
 // ---- 1.4: names of the tabs, the glance on the home page, titles, and how it went ----
 {
     view = new NotchView { Clock = start, Power = new(82, false, 9000) }; Run(2); Shot("f0-default");
-    Check("date left, time in the middle, battery right", (view.Settings.Left, view.Settings.Middle, view.Settings.Right) == (Slot.Date, Slot.Clock, Slot.Battery));
+    Check("only the time from the start", view.Settings.Rest == 0); view.Settings.Rest = 2; Run(1);
     var old = new Settings { Left = Slot.Clock, Middle = Slot.Date, Right = Slot.Battery, GlowBusy = 0, GlowDone = 0, GlowAsk = 1 }; old.Renew();
     var own = new Settings { Left = Slot.Weather, GlowBusy = 6 }; own.Renew(); var twice = new Settings { Made = 2, Left = Slot.Clock, Middle = Slot.Date }; twice.Renew();
-    Check("old defaults make way, choices stay", old is { Left: Slot.Date, Middle: Slot.Clock, GlowBusy: 5, GlowDone: 4, Renewed: true } && own is { Left: Slot.Weather, GlowBusy: 6 } && twice is { Left: Slot.Clock, Renewed: false });
+    Check("old defaults make way, choices stay", old is { Rest: 0, GlowBusy: 5, GlowDone: 4, Renewed: true } && own is { Left: Slot.Weather, GlowBusy: 6 } && twice is { Left: Slot.Clock, Renewed: false });
     double Clocked()
     {
         const int k = 4; using var b = new SKBitmap(new SKImageInfo(540 * k, 40 * k)); using var g = new SKCanvas(b);
@@ -1200,9 +1268,9 @@ Check("reads what AirPods say", AppleBattery.Read([7, 25, 1, 14, 32, 43, 0x96, 0
     view.Gadgets = [new("AirPods Pro", "headphones", 82)]; Run(1.5); Shot("f3-song-device"); view.Timer.Start(view.Clock.ToUniversalTime()); Run(1); Shot("f3-song-timer"); view.Timer.Reset();
     view.Settings.Middle = Slot.Nothing; view.Settings.Left = Slot.Clock; Run(1); Shot("f3-song-no-middle"); view.Settings.Middle = Slot.Clock; view.Settings.Left = Slot.Date;
     view.Open = true; Go(Page.Home, "f4-home-song"); view.Track = null; view.Gadgets = []; Go(Page.Home, "f5-home");
-    view.Weather = new(12, 2, true, "Springfield"); view.Settings.ClaudeCode = true; Go(Page.Home, "f6-home-limits-off"); Check("asks for the limits from the home page", view.HitTest(-150, 140) == new Hot(Do.Glance, 0) && view.FollowCard(0) && view.Page == Page.Home);
+    view.Weather = new(12, 2, true, "Springfield"); view.Settings.ClaudeCode = true; Go(Page.Home, "f6-home-limits-off"); Check("no Claude limit on the home page", view.HitTest(-150, 140) == new Hot(Do.Glance, 0)); view.FollowCard(0); Check("its first card is about something else", view.Page != Page.Claude);
     view.Limits = [new("Claude", 42, view.Clock.ToUniversalTime().AddHours(2), 63, null)]; view.Settings.HomeWeather = false; Go(Page.Home, "f7-home-no-weather"); view.Settings.HomeWeather = true;
-    Check("a card leads to its page", !view.FollowCard(1) && view.Page == Page.Quick); view.Go(Page.Home); Run(1);
+    view.FollowCard(0); Check("a card leads to its page", view.Page == Page.Quick); view.Go(Page.Home); Run(1);
     CultureInfo.CurrentCulture = new CultureInfo("de-DE"); view.Clock = new(2026, 9, 30, 22, 48, 0); Run(1); Shot("f8-home-german"); CultureInfo.CurrentCulture = new CultureInfo("en-US"); view.Clock = start; Run(1);
     Check("controls come right after home", view.HitTest(-164, 21) == new Hot(Do.Page, (int)Page.Quick));
     view.Pointer = (-164, 21); Paint(); Run(0.1); Shot("g0-name-not-yet"); Run(0.25); Shot("g1-name-coming"); Run(0.6, () => fits &= Fits()); Shot("g2-name"); Check("and rests once it's there", !view.Moving);

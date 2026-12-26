@@ -8,7 +8,7 @@ static class Program
 
     /// <summary>
     /// No arguments: starts, unless it was switched off. This is what Windows runs at sign-in.
-    /// --show: from the Start menu, switches it on again. --restart: waits for the running one to stop first. --claude and --claude-status: a message from Claude Code. --install and --uninstall: for the installer, as administrator.
+    /// --startup: from Windows' list of startup apps, where it ends at once if it runs already. --show: from the Start menu, switches it on again. --restart: waits for the running one to stop first. --claude and --claude-status: a message from Claude Code. --install and --uninstall: for the installer, as administrator.
     /// </summary>
     [STAThread]
     static int Main(string[] args)
@@ -16,11 +16,13 @@ static class Program
         if (args is ["--claude"]) return Edition.Ai ? Claude.Hook() : 0;
         if (args is [Claude.StatusFlag]) return Claude.Status();
         if (args.Contains("--install")) return Install() ? 0 : 1;
-        if (args.Contains("--uninstall")) { Claude.Connect(false, ""); Claude.StatusLine(false, ""); Chime.GiveBack(); return Schtasks("/delete", "/tn", TaskName, "/f"); }
+        if (args.Contains("--uninstall")) { Claude.Connect(false, ""); Claude.StatusLine(false, ""); Leave(); Startup.List(false); return Schtasks("/delete", "/tn", TaskName, "/f"); }
         bool show = args.Contains("--show");
         var settings = Settings.Load();
-        if (show && !settings.StartWithWindows) { settings.StartWithWindows = true; settings.Save(); }
-        if (!settings.StartWithWindows) { Chime.GiveBack(); return 0; }
+        if (show && (!settings.StartWithWindows || Startup.Refused)) { settings.StartWithWindows = true; settings.Save(); Startup.List(true, true); }
+        // Windows' own list of startup apps has the same switch.
+        else if (settings.StartWithWindows && Startup.Refused) { settings.StartWithWindows = false; settings.Save(); }
+        if (!settings.StartWithWindows) { Leave(); return 0; }
         using var only = new Mutex(true, @"Local\FaceUnlockNotch", out bool first);
         if (!first && args.Contains("--restart"))
             try { first = only.WaitOne(8000); } catch (AbandonedMutexException) { first = true; }
@@ -29,18 +31,23 @@ static class Program
             if (show) Native.PostMessageW(Native.FindWindowW(Shell.ClassName, null), Shell.ShowMessage, 0, 0);
             return 0;
         }
-        AppDomain.CurrentDomain.UnhandledException += (_, _) => Chime.GiveBack();
+        Startup.Mark("ready");
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => Leave();
         new Shell(settings).Run(show);
         return 0;
     }
 
+    /// <summary>Windows' own sounds and pop-ups are back once the notch is gone.</summary>
+    static void Leave() { Chime.GiveBack(); Hush.GiveBack(true); }
+
     /// <summary>
-    /// A task that runs at sign-in, because Windows holds back ordinary startup apps until the desktop has settled.
+    /// A task that runs at sign-in, because Windows holds back ordinary startup apps until the desktop has settled. It runs the
+    /// starter, which has the closed notch on screen while .NET is still loading.
     /// It runs as whoever signs in, without administrator rights.
     /// </summary>
     static bool Install()
     {
-        var exe = System.Security.SecurityElement.Escape(Path.Combine(AppContext.BaseDirectory, "FaceUnlockNotch.exe"));
+        var exe = System.Security.SecurityElement.Escape(Path.Combine(AppContext.BaseDirectory, Startup.Starter));
         var xml = $"""
             <?xml version="1.0" encoding="UTF-16"?>
             <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">

@@ -7,7 +7,15 @@ namespace FaceUnlock.Notch;
 
 /// <summary>Something in the calendar, with times in UTC.</summary>
 /// <param name="Link">Where to join it, or empty.</param>
-public sealed record Meeting(string Title, DateTime Start, DateTime End, string Link);
+public sealed record Meeting(string Title, DateTime Start, DateTime End, string Link)
+{
+    /// <summary>How many minutes before it the person wants to be reminded, as they chose in their calendar.</summary>
+    public string Ahead { get; init; } = "";
+    /// <summary>Half an hour before, whenever their calendar says, and when it starts.</summary>
+    public IEnumerable<int> Before => Ahead.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).Append(Notch.Ahead.Usual).Append(0).Distinct();
+    /// <summary>At most a week, and a few of them.</summary>
+    public static string Minutes(IEnumerable<double> all) => string.Join(' ', all.Where(m => m is > 0 and <= 10080).Select(m => (int)Math.Round(m)).Distinct().Order().Take(5));
+}
 
 /// <summary>
 /// What's coming up, from the private address that Google Calendar (and most others) has for every calendar. That
@@ -38,7 +46,7 @@ public static partial class Agenda
         {
             if (o.Source is not CalendarEvent e || !o.Period.StartTime.HasTime || string.Equals(e.Status, "CANCELLED", StringComparison.OrdinalIgnoreCase)) continue;
             DateTime start = o.Period.StartTime.AsUtc, end = o.Period.EffectiveEndTime?.AsUtc ?? start.AddMinutes(30);
-            if (end > utc) found.Add(new(string.IsNullOrWhiteSpace(e.Summary) ? "Busy" : e.Summary.Trim(), start, end, Link(e)));
+            if (end > utc) found.Add(new(string.IsNullOrWhiteSpace(e.Summary) ? "Busy" : e.Summary.Trim(), start, end, Link(e)) { Ahead = Meeting.Minutes(e.Alarms.Where(a => a.Action is not "EMAIL" && a.Trigger is { IsRelative: true, Duration: not null }).Select(a => -a.Trigger!.Duration!.Value.ToTimeSpanUnspecified().TotalMinutes)) });
         }
         return [.. found.OrderBy(m => m.Start).Take(20)];
     }

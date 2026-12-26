@@ -301,6 +301,8 @@ public sealed partial class NotchView
         ["snow"] = ("M7.5 14.5 A4 4 0 0 1 7.5 6.5 A5 5 0 0 1 17 7.5 A3.5 3.5 0 0 1 17 14.5 Z M8 18 L8 18.1 M12 20 L12 20.1 M16 18 L16 18.1", false),
         ["storm"] = ("M7.5 14.5 A4 4 0 0 1 7.5 6.5 A5 5 0 0 1 17 7.5 A3.5 3.5 0 0 1 17 14.5 Z M13 12.5 L10.5 17 L13.5 17 L11.5 21", false),
         ["fog"] = ("M5 8 L19 8 M7 12 L21 12 M4 16 L16 16", false),
+        ["sunrise"] = ("M7.6 17 A4.4 4.4 0 0 1 16.4 17 M3.5 17 L20.5 17 M7 20.5 L17 20.5 M12 9 L12 3.5 M9.4 6 L12 3.4 L14.6 6 M5.2 11.2 L6.4 12.3 M18.8 11.2 L17.6 12.3", false),
+        ["sunset"] = ("M7.6 17 A4.4 4.4 0 0 1 16.4 17 M3.5 17 L20.5 17 M7 20.5 L17 20.5 M12 3.5 L12 9 M9.4 6.5 L12 9.1 L14.6 6.5 M5.2 11.2 L6.4 12.3 M18.8 11.2 L17.6 12.3", false),
         ["caps"] = ("M12 4.5 L19 12 L15.5 12 L15.5 16 L8.5 16 L8.5 12 L5 12 Z M8.5 19.5 L15.5 19.5", false),
         ["find"] = ("M10.8 4.6 A6.2 6.2 0 1 1 10.79 4.6 Z M15.4 15.4 L19.8 19.8", false),
         ["app"] = ("M5 5 L10.5 5 L10.5 10.5 L5 10.5 Z M13.5 5 L19 5 L19 10.5 L13.5 10.5 Z M5 13.5 L10.5 13.5 L10.5 19 L5 19 Z M13.5 13.5 L19 13.5 L19 19 L13.5 19 Z", false),
@@ -474,7 +476,7 @@ public sealed partial class NotchView
 
     /// <summary>A small card on the home page.</summary>
     /// <param name="Page">Where a click goes, with the group if that's the settings.</param>
-    sealed record Glimpse(string Icon, string Main, string More, Page Page, string Group = "", double? Ring = null, bool Bad = false, bool Limits = false, int Mode = 0);
+    sealed record Glimpse(string Icon, string Main, string More, Page Page, string Group = "", double? Ring = null, bool Bad = false, int Mode = 0);
 
     /// <summary>What there is to tell right now, the most useful first. There's only room for three.</summary>
     List<Glimpse> Glimpses
@@ -486,8 +488,7 @@ public sealed partial class NotchView
             if (Timer.Active) all.Add(new("timer", Minutes(Math.Ceiling(Timer.Left(Clock.ToUniversalTime()).TotalSeconds)), Timer.Paused ? "Timer, paused" : "Timer", Page.Timer));
             if (Watch.Active) all.Add(new("timer", Minutes(Math.Floor(Watch.Time(Clock.ToUniversalTime()).TotalSeconds)), Watch.Running ? "Stopwatch" : "Paused", Page.Timer, Mode: 1));
             if (Settings.Timer && Coming.FirstOrDefault() is { } todo && todo.At - Clock.ToUniversalTime() < TimeSpan.FromHours(12)) all.Add(new("bell", todo.Text, todo.When(Clock), Page.Timer, Bad: todo.At <= Clock.ToUniversalTime(), Mode: 2));
-            if (Limit is { Hours: { } used } l) all.Add(new("spark", $"{l.Agent} {used:0}%", l.HoursReset is { } reset ? "Resets " + reset.ToLocalTime().ToString(Times.Short, c) : "of 5 hours", Page.Claude, Ring: used / 100));
-            else if (Settings.ClaudeCode) all.Add(new("spark", "Claude limit", Settings.ClaudeLimits ? "After its next answer" : "Turn on", Page.Claude, Limits: !Settings.ClaudeLimits));
+            if (Outside is { } sky) all.Add(sky);
             foreach (var d in Gadgets.Take(1)) all.Add(new(d.Kind, d.Name, d.Battery is { } b ? b + "%" : "Connected", Page.Quick, Bad: d.Battery <= 15));
             if (Downloading > 0) all.Add(new("down", Downloading == 1 ? "1 download" : Downloading + " downloads", "Coming in", Page.Home));
             if (Files.Count > 0 && Settings.Shelf) all.Add(new("shelf", Files.Count == 1 ? "1 file" : Files.Count + " files", "On the shelf", Page.Shelf));
@@ -498,16 +499,29 @@ public sealed partial class NotchView
         }
     }
 
-    /// <summary>Goes where a card on the home page leads. Returns true if it asks for Claude's limits instead.</summary>
-    public bool FollowCard(int i)
+    /// <summary>Rain that is on its way, or else when the sun comes up or goes down next.</summary>
+    Glimpse? Outside
+    {
+        get
+        {
+            var utc = Clock.ToUniversalTime();
+            if (Weather is { Rain: { } wet } w && (wet - utc).TotalMinutes is > 1 and < 180 and var min)
+                return new(w.Degrees <= (Settings.Fahrenheit ? 33 : 0.5) ? "snow" : "rain", w.Degrees <= (Settings.Fahrenheit ? 33 : 0.5) ? "Snow" : "Rain", min < 60 ? $"In about {Math.Max(5, Math.Round(min / 5) * 5):0} min" : "Around " + Times.Digits(wet.ToLocalTime()), Page.Weather);
+            if (Weather == null || Settings.Spot is not { } at || Sun.Next(at.Lat, at.Lon, utc, t => t is SunTurn.Sunrise or SunTurn.Sunset) is not { } next) return null;
+            // In the time of that town, like the weather page.
+            return new(next.Turn == SunTurn.Sunrise ? "sunrise" : "sunset", $"{next.Turn} {Times.Digits(next.At + Weather.Offset)}", In(next.At - utc), Page.Weather);
+            static string In(TimeSpan left) => left.TotalHours >= 1 ? $"In {Math.Floor(left.TotalHours):0} h {left.Minutes} min" : $"In {Math.Ceiling(left.TotalMinutes):0} min";
+        }
+    }
+
+    /// <summary>Goes where a card on the home page leads.</summary>
+    public void FollowCard(int i)
     {
         var all = Glimpses;
-        if (i < 0 || i >= all.Count) return false;
-        if (all[i].Limits) return true;
+        if (i < 0 || i >= all.Count) return;
         if (all[i].Group != "") GoGroup(Array.IndexOf(Settings.Groups, all[i].Group));
         if (all[i].Page == Page.Timer) TimerMode = all[i].Mode;
         Go(all[i].Page);
-        return false;
     }
 
     void Glancing(SKCanvas g, double a)
@@ -1296,8 +1310,11 @@ public sealed partial class NotchView
             using (var rail = Ink(White, seen * 0.12)) g.DrawRoundRect(new SKRect(x, cy - 12.5f, R - 2, cy + 12.5f), 12.5f, 12.5f, rail);
             double place = _switch[i] = Math.Min(Fade(_switch.GetValueOrDefault(i, now), now, _dt, 16), choices.Length - 1);
             int a = (int)Math.Floor(place), b = Math.Min(a + 1, choices.Length - 1);
+            // A mix of their own is none of these.
+            double chosen = Math.Clamp(1 + place, 0, 1);
+            (a, b) = (Math.Max(a, 0), Math.Max(b, 0));
             var sits = new SKRect(Lerp(at[a].Left, at[b].Left, place - a), at[a].Top, Lerp(at[a].Right, at[b].Right, place - a), at[a].Bottom);
-            using (var back = Ink(White, seen)) g.DrawRoundRect(sits, 12.5f, 12.5f, back);
+            using (var back = Ink(White, seen * chosen)) g.DrawRoundRect(sits, 12.5f, 12.5f, back);
             for (int c = 0; c < choices.Length; c++)
             {
                 byte shade = (byte)(255 * Math.Clamp(Math.Abs(place - c), 0, 1));

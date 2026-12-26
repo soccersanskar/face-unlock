@@ -26,7 +26,7 @@ public sealed partial class NotchView
     static readonly (string Row, string Name)[] Told =
     [
         ("Volume", "Volume"), ("Name of a new song", "New song"), ("Bluetooth devices", "Bluetooth"), ("Mic and camera in use", "Mic and camera"), ("Notifications of other apps", "Notifications"),
-        ("Meetings, 10 minutes before", "Meetings"), ("Finished downloads", "Downloads"), ("Rain on its way", "Rain"), ("Caps Lock and Num Lock", "Caps Lock"),
+        ("Calendar, 30 minutes before", "Meetings"), ("Finished downloads", "Downloads"), ("Rain on its way", "Rain"), ("Caps Lock and Num Lock", "Caps Lock"),
         .. Edition.Face ? [("Face unlock animation", "Face unlock")] : Array.Empty<(string, string)>()
     ];
 
@@ -51,7 +51,7 @@ public sealed partial class NotchView
                 1 => ("Make it yours", "This is how it will look. There is more in its settings."),
                 2 => ("When it's closed", "What you see at a glance, from left to right."),
                 3 => ("What's inside", "Tap what you'd like to have."),
-                4 => ("What it tells you", Settings.Alerts ? "To hide Windows' own pop-ups, turn on Do not disturb." : "Small pop-ups that leave by themselves."),
+                4 => ("What it tells you", Settings.Alerts ? "Windows can keep its own pop-ups to itself then." : "Small pop-ups that leave by themselves."),
                 5 => ("Weather and meetings", "Optional, and online. Find me can use your internet address."),
                 _ when !Edition.OffersAi => ("Always there, up to date", "It looks for new versions, and asks before it installs one."),
                 _ => ("Ask Claude, stay up to date", "Asking is optional. It's paid per question, apart from a Claude plan.")
@@ -67,7 +67,7 @@ public sealed partial class NotchView
             else if (step == 4)
             {
                 Chips(Told);
-                if (Settings.Alerts) Little("Open Windows settings", 66 - 21, Do.Help, 1);
+                if (Settings.Alerts) Little(Settings.OnlyHere ? "Also from Windows" : "Only in the notch", 66 - 21, Do.Setting, Settings.Find("Only in the notch") * 10);
             }
             else if (step == 5)
             {

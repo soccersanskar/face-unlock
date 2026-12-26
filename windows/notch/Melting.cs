@@ -53,7 +53,7 @@ public sealed partial class NotchView
                 return h.ToHashCode();
             }
             if (InTray.Contains(Page)) Of(TrayParts.Length);
-            Of(Settings.DeskTab);
+            Of(Settings.DeskTab, Power.Percent == null);
             switch (Page)
             {
                 case Page.Home:

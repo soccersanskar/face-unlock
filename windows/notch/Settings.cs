@@ -10,7 +10,7 @@ public sealed class Settings
     public int Made { get; set; }
     /// <summary>They have just been brought up to today's defaults.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool Renewed { get; private set; }
-    const int Today = 4;
+    const int Today = 5;
 
     /// <summary>Takes over better defaults, but only where someone still had the old ones.</summary>
     public void Renew()
@@ -21,12 +21,14 @@ public sealed class Settings
         static int Rounded(int v) => v switch { 0 => 100, 1 => 68, 2 => 36, _ => v };
         if (Made < 3) (Size, Corners) = (Grown(Size), Rounded(Corners));
         if (Made < 2 && (Left, Middle, Right) is (Slot.Gone or Slot.Clock, Slot.Clock or Slot.Date or Slot.Nothing, Slot.Battery)) (Left, Middle, Right) = (Slot.Date, Slot.Clock, Slot.Battery);
+        // Closed, it is calmer with only the time. Whoever arranged it in any other way keeps that.
+        if (Rest == 2) Rest = 0;
         // What used to live there is gone. The weather takes its place, unless it's there already or has no town yet.
         bool none = !Here && string.IsNullOrEmpty(Town);
         Slot Now(Slot s) => s != Slot.Gone ? s : none || Left == Slot.Weather || Middle == Slot.Weather || Right == Slot.Weather ? Slot.Nothing : Slot.Weather;
         Left = Now(Left); Middle = Now(Middle); Right = Now(Right);
         // The time belongs in the closed notch. Whoever takes it out after this has it their way.
-        if (Slot.Clock is var time && Left != time && Middle != time && Right != time)
+        if (Slot.Clock is var time && Middle != Slot.Both && Left != time && Middle != time && Right != time)
         {
             if (Left == Slot.Nothing) Left = Middle; else if (Right == Slot.Nothing) Right = Middle;
             Middle = time;
@@ -72,9 +74,22 @@ public sealed class Settings
     public int GlowDone { get; set; } = 4;
     public int GlowAsk { get; set; } = 3;
     public int GlowFail { get; set; } = 1;
-    public Slot Left { get; set; } = Slot.Date;
+    public Slot Left { get; set; } = Slot.Nothing;
     public Slot Middle { get; set; } = Slot.Clock;
-    public Slot Right { get; set; } = Slot.Battery;
+    public Slot Right { get; set; } = Slot.Nothing;
+    /// <summary>What the closed notch shows while nothing goes on: the time, the date with it, or the battery as well. -1 for a mix of their own.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int Rest
+    {
+        // Written out, because a list of them would be made together with the rows below, while a file is still being read.
+        get => (Left, Middle, Right) switch { (Slot.Nothing, Slot.Clock, Slot.Nothing) => 0, (Slot.Nothing, Slot.Both, Slot.Nothing) => 1, (Slot.Date, Slot.Clock, Slot.Battery) => 2, _ => -1 };
+        set
+        {
+            if (value == 0) (Left, Middle, Right) = (Slot.Nothing, Slot.Clock, Slot.Nothing);
+            else if (value == 1) (Left, Middle, Right) = (Slot.Nothing, Slot.Both, Slot.Nothing);
+            else if (value == 2) (Left, Middle, Right) = (Slot.Date, Slot.Clock, Slot.Battery);
+        }
+    }
     public bool SongLine { get; set; } = true;
     public bool SongTitle { get; set; } = true;
     public bool SongClock { get; set; }
@@ -136,9 +151,19 @@ public sealed class Settings
     public string Agenda { get; set; } = "";
     public bool MeetingPopup { get; set; } = true;
     public bool Alerts { get; set; }
+    /// <summary>Windows' own pop-ups stay away while the notch shows them.</summary>
+    public bool OnlyHere { get; set; }
     public bool AlertText { get; set; } = true;
     public bool DownloadPopup { get; set; } = true;
     public bool RainPopup { get; set; } = true;
+    public bool SunrisePopup { get; set; } = true;
+    public bool SunsetPopup { get; set; } = true;
+    // About half an hour from the other two, so all four would be a lot for one day.
+    public bool DawnPopup { get; set; }
+    public bool DuskPopup { get; set; }
+    public bool Tells(SunTurn t) => t switch { SunTurn.Dawn => DawnPopup, SunTurn.Sunrise => SunrisePopup, SunTurn.Sunset => SunsetPopup, _ => DuskPopup };
+    /// <summary>Where the weather is for, once that is known.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public (double Lat, double Lon)? Spot => Here ? (Lat, Lon) : Town.Trim() != "" && TownName != "" ? (TownLat, TownLon) : null;
     public bool Focus { get; set; }
     public bool MicKeys { get; set; }
     public bool WordKeys { get; set; } = true;
@@ -273,7 +298,7 @@ public sealed class Settings
     static Row Slider(string label, int from, int to, Func<Settings, int> get, Action<Settings, int> set) => new("Look", label, null, get, set) { Slide = (from, to) };
     static readonly (Slot Slot, string Name)[] Spots = [.. new[]
     {
-        (Slot.Nothing, "Nothing"), (Slot.Clock, "Clock"), (Slot.Date, "Date"), (Slot.Battery, "Battery"), (Slot.Weather, "Weather"), (Slot.Limit, "Claude limit"), (Slot.Meeting, "Next meeting")
+        (Slot.Nothing, "Nothing"), (Slot.Clock, "Clock"), (Slot.Date, "Date"), (Slot.Both, "Date and time"), (Slot.Battery, "Battery"), (Slot.Weather, "Weather"), (Slot.Limit, "Claude limit"), (Slot.Meeting, "Next meeting")
     }.Where(s => Edition.Ai || s.Item1 != Slot.Limit)];
     static readonly int[] Screens = [0, 2, 3, 1];
     static Row Shows(string label, Func<Settings, Slot> get, Action<Settings, Slot> set) => new("Closed", label, [.. Spots.Select(x => x.Name)], s => Math.Max(0, Array.FindIndex(Spots, x => x.Slot == get(s))), (s, v) => set(s, Spots[v].Slot));
@@ -327,6 +352,7 @@ public sealed class Settings
         Switch("Fonts", "Clock in your color", s => s.ClockColour, (s, v) => s.ClockColour = v),
         new("Fonts", "Date when closed", NotchView.DateWays, s => s.DateAs, (s, v) => s.DateAs = v),
 
+        new("Closed", "When nothing goes on", ["Time", "Date and time", "All three"], s => s.Rest, (s, v) => s.Rest = v),
         Shows("Left", s => s.Left, (s, v) => s.Left = v),
         Shows("Middle", s => s.Middle, (s, v) => s.Middle = v),
         Shows("Right", s => s.Right, (s, v) => s.Right = v),
@@ -373,11 +399,16 @@ public sealed class Settings
         Switch("Pop-ups", "Volume", s => s.VolumePopup, (s, v) => s.VolumePopup = v),
         Switch("Pop-ups", "Bluetooth devices", s => s.GadgetPopup, (s, v) => s.GadgetPopup = v),
         Switch("Pop-ups", "Notifications of other apps", s => s.Alerts, (s, v) => s.Alerts = v),
-        .. Edition.Ai ? [Switch("Pop-ups", "Only those from Claude", s => s.OnlyClaude, (s, v) => s.OnlyClaude = v)] : Array.Empty<Row>(),
+        Switch("Pop-ups", "Only in the notch", s => s.OnlyHere, (s, v) => (s.OnlyHere, s.OnlyClaude) = (v, s.OnlyClaude && !v)),
+        .. Edition.Ai ? [Switch("Pop-ups", "Only those from Claude", s => s.OnlyClaude, (s, v) => (s.OnlyClaude, s.OnlyHere) = (v, s.OnlyHere && !v))] : Array.Empty<Row>(),
         Switch("Pop-ups", "Show what notifications say", s => s.AlertText, (s, v) => s.AlertText = v),
-        Switch("Pop-ups", "Meetings, 10 minutes before", s => s.MeetingPopup, (s, v) => s.MeetingPopup = v),
+        Switch("Pop-ups", "Calendar, 30 minutes before", s => s.MeetingPopup, (s, v) => s.MeetingPopup = v),
         Switch("Pop-ups", "Finished downloads", s => s.DownloadPopup, (s, v) => s.DownloadPopup = v),
         Switch("Pop-ups", "Rain on its way", s => s.RainPopup, (s, v) => s.RainPopup = v),
+        Switch("Pop-ups", "Sunrise, 30 minutes before", s => s.SunrisePopup, (s, v) => s.SunrisePopup = v),
+        Switch("Pop-ups", "Sunset, 30 minutes before", s => s.SunsetPopup, (s, v) => s.SunsetPopup = v),
+        Switch("Pop-ups", "Dawn, 30 minutes before", s => s.DawnPopup, (s, v) => s.DawnPopup = v),
+        Switch("Pop-ups", "Dusk, 30 minutes before", s => s.DuskPopup, (s, v) => s.DuskPopup = v),
         Switch("Pop-ups", "Name of a new song", s => s.SongNames, (s, v) => s.SongNames = v),
         Switch("Pop-ups", "Caps Lock and Num Lock", s => s.LockKeys, (s, v) => s.LockKeys = v),
 
@@ -421,8 +452,12 @@ public sealed class Settings
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { var s = new Settings { Made = Today }; return s; }
     }
 
+    /// <summary>How often they were saved since it started.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public int Saves { get; private set; }
+
     public void Save()
     {
+        Saves++;
         try
         {
             Directory.CreateDirectory(Folder);

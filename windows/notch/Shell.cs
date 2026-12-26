@@ -68,8 +68,10 @@ sealed partial class Shell(Settings settings)
         ReadPower();
         _view.Clock = DateTime.Now;
         if (settings.FaceAnimation && FaceUsed(60)) _view.PlayFace(0.6, true);
-        // Something is on screen before the slower parts start.
+        // Something is on screen before the slower parts start. The starter's picture is already, so it takes over as it is.
+        if (FindWindowW(Startup.First, null) != 0) _view.Settle();
         Frame(1 / 60.0);
+        Startup.Mark("on screen");
 
         WTSRegisterSessionNotification(_hwnd, 0);
         _copies.LoadPins();
@@ -109,7 +111,9 @@ sealed partial class Shell(Settings settings)
         Tray.DarkMenus();
         Keys();
         if (settings.SetUp < NotchView.SetupVersion) Open(Page.Welcome); else if (show) Open(Page.Home, 3);
-        try { Loop(); Chime.GiveBack(); Rise(); } finally { EndPhone(); FinishRecording(); Chime.GiveBack(); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
+        Startup.Mark("everything");
+        _startAt = Now + 15;
+        try { Loop(); Chime.GiveBack(); Hush.GiveBack(true); Rise(); } finally { EndPhone(); FinishRecording(); Chime.GiveBack(); Hush.GiveBack(true); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
     }
 
     void Loop()
@@ -265,6 +269,7 @@ sealed partial class Shell(Settings settings)
         if (_view.PhoneCode != null && _view.Open) _dirty = true; // the minutes that are left
         Locks();
         Live();
+        ForNextStart();
         LookForUpdates();
         TellNews();
         TellUpdate();
@@ -299,6 +304,32 @@ sealed partial class Shell(Settings settings)
         bool title = (GetWindowLongW(w, -16) & 0xC00000) == 0xC00000;
         bool exact = r.Left == on.Left && r.Top == on.Top && r.Right == on.Right && r.Bottom == on.Bottom;
         return (r.Bottom >= on.Bottom && (!title || exact), IsZoomed(w));
+    }
+
+    double _startAt = -1;
+    (int, DateTime, Rc, double) _startFor;
+    /// <summary>Once it's quiet, it keeps what the next start shows first.</summary>
+    void ForNextStart()
+    {
+        if (_startAt > 0 && Now > _startAt) { _startAt = 0; Startup.Note(); }
+        if (_startAt == 0) Listed();
+        if (_startAt != 0 || !settings.StartWithWindows || _view.Open || _view.Flowing || _scale != _scaleTo) return;
+        var now = (settings.Saves, DateTime.Today, _screen, _scale);
+        if (now.Equals(_startFor)) return;
+        _startFor = now;
+        var picture = NotchView.ForStarter(settings, _view.Power, DateTime.Now, (_screen.Left, _screen.Top, _screen.Right, _screen.Bottom), Middle, _scale);
+        _ = Task.Run(() => Startup.Keep(picture));
+    }
+
+    bool? _listed;
+    /// <summary>Windows' list of startup apps follows the switch in the settings.</summary>
+    void Listed()
+    {
+        if (_listed == settings.StartWithWindows) return;
+        bool turned = _listed != null;
+        _listed = settings.StartWithWindows;
+        Startup.List(settings.StartWithWindows, turned);
+        _startFor = default;
     }
 
     void TimeUp()
@@ -457,9 +488,11 @@ sealed partial class Shell(Settings settings)
     volatile bool _touched = true;
     readonly Downloads _downloads = new();
     FileSystemWatcher? _folder;
-    readonly HashSet<(string, DateTime, bool)> _reminded = [];
+    double _sunAt = 8;
 #if WINDOWS
     Alerts? _alerts;
+    bool? _hushed;
+    double _hushAt;
     double _alertsAt;
 #endif
 
@@ -480,6 +513,7 @@ sealed partial class Shell(Settings settings)
         }
         if (Now >= _agendaAt) { _agendaAt = Now + 300; ReadAgenda(); }
         if (settings.MeetingPopup) Remind();
+        if (Now >= _sunAt) { _sunAt = Now + 20; SunAhead(); }
         if (settings.Progress || settings.DownloadPopup) LookAtDownloads(); else _view.Downloading = 0;
 #if WINDOWS
         if (settings.Alerts && Now >= _alertsAt)
@@ -487,6 +521,13 @@ sealed partial class Shell(Settings settings)
             _alertsAt = Now + 1.4;
             _alerts ??= new(a => Later(() => { if (!settings.OnlyClaude || a.From.Contains("Claude", StringComparison.OrdinalIgnoreCase)) { if (Show(a, 6)) Chime.Came(settings.Tone); } }));
             _ = Task.Run(_alerts.Look);
+        }
+        // Only while the notch really shows them all, so that nothing stays unseen.
+        bool hush = settings is { Alerts: true, OnlyHere: true, OnlyClaude: false };
+        if (hush != _hushed || hush && Now >= _hushAt)
+        {
+            (_hushed, _hushAt) = (hush, Now + 20);
+            _ = Task.Run(() => { if (hush && Alerts.IsAllowed) Hush.Take(); else Hush.GiveBack(); });
         }
 #endif
     }
@@ -573,20 +614,34 @@ sealed partial class Shell(Settings settings)
         });
     }
 
+    readonly Ahead _ahead = new();
+    bool Busy => _view.Open || _view.Hidden || _locked;
+
     void Remind()
     {
         var utc = DateTime.UtcNow;
         foreach (var m in _view.Meetings)
         {
+            if (Busy || !_ahead.Due(m.Title, m.Start, utc, m.Before)) continue;
+            _ahead.Told(m.Title, m.Start, utc, m.Before);
             var left = m.Start - utc;
-            if (left > TimeSpan.FromMinutes(10) || left < TimeSpan.FromMinutes(-2)) continue;
-            bool now = left <= TimeSpan.FromSeconds(5);
-            if (!_reminded.Add((m.Title, m.Start, now)) || _view.Open || _view.Hidden || _locked) continue;
+            bool now = left <= TimeSpan.FromSeconds(6);
             // A meeting doesn't wait for a focus timer.
-            _view.ShowAlert(new("", m.Title, now ? "Starts now" : $"Starts in {Math.Ceiling(left.TotalMinutes):0} min", m.Link, null, "calendar", Button: m.Link == "" ? "" : "Join"), now ? 12 : 8);
+            _view.ShowAlert(new("", m.Title, now ? "Starts now" : left > TimeSpan.FromHours(1) ? "Starts " + Agenda.When(m, DateTime.Now) : $"Starts in {Math.Ceiling(left.TotalMinutes):0} min", m.Link, null, "calendar", Button: m.Link == "" ? "" : "Join"), now ? 12 : 8);
             _dirty = true;
+            return; // the next one half a second later, once this one has been seen
         }
-        if (_reminded.Count > 200) _reminded.Clear();
+    }
+
+    /// <summary>Half an hour before the sun comes or goes, where the weather is for.</summary>
+    void SunAhead()
+    {
+        if (settings.Spot is not { } at || Busy || _view.Alert != null) return;
+        var utc = DateTime.UtcNow;
+        if (Sun.Next(at.Lat, at.Lon, utc, settings.Tells) is not { } next || !_ahead.Due(next.Turn.ToString(), next.At, utc, Ahead.Usual) || Waits()) return;
+        _ahead.Told(next.Turn.ToString(), next.At, utc, Ahead.Usual);
+        _view.Note($"{next.Turn} in {Math.Ceiling((next.At - utc).TotalMinutes):0} min", false, 5, next.Turn is SunTurn.Dawn or SunTurn.Sunrise ? "sunrise" : "sunset");
+        _dirty = true;
     }
 
     void RainAhead(WeatherNow w)
@@ -1027,7 +1082,7 @@ sealed partial class Shell(Settings settings)
             case Do.MuteMic: MuteMic(); break;
             case Do.Join: if (_view.Next is { Link: not "" } m) { Close(); Start(m.Link); } break;
             case Do.Agenda: if (n == 0) SetAgenda(""); else if (n == 1 && _google != null) SignIn(); else Await(Do.Agenda); break;
-            case Do.Help: Close(); Start(n == 1 ? "ms-settings:notifications" : "ms-settings:privacy-webcam"); break;
+            case Do.Help: Close(); Start("ms-settings:privacy-webcam"); break;
             case Do.Key: if (n == 1) Await(Do.Key); else SetKey(""); break;
             case Do.Locate:
                 if (n == 0) { StopTyping(); Locate(); }
@@ -1046,7 +1101,7 @@ sealed partial class Shell(Settings settings)
             case Do.CopyNote: if (_copies.Put(_view.NoteText.Text, _hwnd)) { Close(); _view.Say("Copied"); } break;
             case Do.ClearNote: _view.NoteText.Text = ""; SaveNote(); break;
             case Do.Awake: _view.Awake = !_view.Awake; SetThreadExecutionState(_view.Awake ? 0x80000003u : 0x80000000u); Did(_view.Awake ? "Staying awake" : "May sleep again"); break;
-            case Do.Glance: StopTyping(); if (_view.FollowCard(n) && ClaudeLimits(true) is { } why) Trouble(why); _loadAt = 0; _pollAt = 0; break;
+            case Do.Glance: StopTyping(); _view.FollowCard(n); _loadAt = 0; _pollAt = 0; break;
             case Do.Page: StopTyping(); _view.Go((Page)n); _loadAt = 0; _pollAt = 0; if (_view.Page == Page.Find) GetReady(); else if (_view.Page == Page.Desktop) ReadDesktop(); break;
             case Do.Clip:
                 if (!_copies.Use(n, _hwnd)) break;
@@ -1134,7 +1189,7 @@ sealed partial class Shell(Settings settings)
     void Change(int row, int value)
     {
         _view.SetupTrouble = "";
-        bool fine = true, alerts = settings.Alerts, claude = settings.ClaudeCode, limits = settings.ClaudeLimits, degrees = settings.Fahrenheit;
+        bool fine = true, here = settings.OnlyHere, alerts = settings.Alerts, claude = settings.ClaudeCode, limits = settings.ClaudeLimits, degrees = settings.Fahrenheit;
         int tone = settings.Tone, place = settings.Place;
         if (Settings.Rows[row] is { Group: "Fonts", Swatches: null } or { Label: "Temperature" } && Settings.Rows[row].Get(settings) != value) _view.Melt();
         Settings.Rows[row].Set(settings, value);
@@ -1146,6 +1201,8 @@ sealed partial class Shell(Settings settings)
         if (settings.Tone != tone) { Tones(); Chime.Try(settings.Tone); }
         // It flows away from under the pointer, and stays open so that another place can be tried.
         if (settings.Place != place) _holdUntil = Now + 2.5;
+        // It needs the notifications in the notch, and those need it no more once they're off.
+        if (settings.OnlyHere && !here) settings.Alerts = true; else if (!settings.Alerts) settings.OnlyHere = false;
         if (settings.Alerts != alerts) AskForAlerts();
         if (settings.Tray) _tray.Show(); else _tray.Hide();
         if (settings.Lyrics && _view.Sung == null) ReadLyrics();

@@ -25,7 +25,7 @@ public sealed record WeatherDay(DateOnly Date, int Code, double Low, double High
 
 /// <summary>What the closed notch can show at its left, middle and right.</summary>
 /// <remarks>The numbers are in people's files. The sixth is gone, and becomes the weather when a file still has it.</remarks>
-public enum Slot { Nothing, Clock, Date, Battery, Weather, Limit, Gone, Meeting }
+public enum Slot { Nothing, Clock, Date, Battery, Weather, Limit, Gone, Meeting, Both }
 
 /// <param name="Code">The weather code of the World Meteorological Organization.</param>
 public sealed record WeatherNow(double Degrees, int Code, bool Day, string Place)

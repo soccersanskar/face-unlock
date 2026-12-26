@@ -14,6 +14,7 @@ if [ "$1" = notch ] || [ "$1" = notch-noai ]; then
   rm -rf $out && mkdir -p $out/app
   dotnet publish notch/Notch.csproj -f net10.0-windows10.0.19041.0 -c Release -r win-x64 --self-contained -p:NotchOnly=true $ai -o $out/app/Notch -v q --nologo
   rm -f $out/app/Notch/*.pdb
+  ./starter/build.sh $out/app/Notch
   if [ "$ai" ]; then
     python3 installer/plain-readme.py README.md > $out/plain.md
     python3 installer/notch-readme.py $out/plain.md noai > $out/app/README.md
@@ -30,6 +31,7 @@ if [ "$1" != face ]; then
 # In a folder of its own: both programs bring files with the same names that aren't the same.
 dotnet publish notch/Notch.csproj -f net10.0-windows10.0.19041.0 -c Release -r win-x64 --self-contained $ai -o $out/app/Notch -v q --nologo
 rm -f $out/app/Notch/*.pdb
+./starter/build.sh $out/app/Notch
 fi
 rm -f $out/app/opencv_videoio_ffmpeg*.dll $out/app/*.pdb
 cp provider/FaceUnlockProvider.dll $out/app/
