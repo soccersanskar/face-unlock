@@ -391,6 +391,8 @@ extension SettingsView {
     /// Every picture that moves, under the kind it belongs to.
     private var animated: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Text("Video").font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            gallery(Scenery.of("Animated"), live: true)
             ForEach(Scenery.stillSections, id: \.self) { k in
                 let moving = Scenery.stills(k).filter { p in MovingScene.all.contains { $0.id == p.id } }
                 if !moving.isEmpty {

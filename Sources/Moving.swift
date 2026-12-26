@@ -40,7 +40,9 @@ struct MovingScene: Identifiable, Equatable {
     static let all: [MovingScene] = Scenery.all.compactMap(made)
     /// Nil for a still one.
     static func made(_ p: Scenery) -> MovingScene? {
-        guard let l = p.moves?.list, !l.isEmpty else { return nil }
+        let l = p.moves?.list ?? []
+        // One with a video has nothing that moves over it.
+        guard !l.isEmpty || p.video != nil else { return nil }
         return MovingScene(id: p.id, moves: l)
     }
 }
@@ -571,6 +573,8 @@ final class Moving: ObservableObject {
         // One that isn't listed any more stays on the desktop as a still picture.
         if on, film == nil, scene == nil { change { $0.choice.on = false } }
         put()
+        // A video that's gone from the disk is fetched again.
+        if on, film == nil, let p = scene?.picture, p.video != nil, VideoWalls.file(p) == nil { VideoWalls.shared.fetch(p) { [weak self] _ in self?.put() } }
     }
     /// Takes it off the desktop, for example before the app ends. What was chosen stays chosen.
     func stop() {
@@ -597,6 +601,7 @@ final class Moving: ObservableObject {
     }
     private func moves(_ still: URL) -> MovingWindow.What? {
         if let film { return film.url.map { MovingWindow.What(film: $0, still: still) } }
+        if let p = scene?.picture, p.video != nil { return VideoWalls.file(p).map { MovingWindow.What(film: $0, still: still) } }
         return scene.map { MovingWindow.What(scene: $0, still: still) }
     }
     private func shown(_ n: Int) -> Range<Int> { var d = Desk(); d.screen = kept.screen; return d.shown(n) }
@@ -606,14 +611,24 @@ final class Moving: ObservableObject {
     /// - Parameter done: Says what went wrong, or nil. It isn't called when something else was chosen meanwhile.
     func choose(_ s: MovingScene, done: @escaping (String?) -> Void = { _ in }) {
         guard let p = s.picture else { return done("Couldn't load it") }
-        guard busy != s.id || Wallpaper.shared.busy != p.kept else { return }
+        guard busy != s.id || Wallpaper.shared.busy != p.kept && VideoWalls.shared.loading != s.id else { return }
         round += 1; let mine = round
         withAnimation(.small) { busy = s.id }
-        Wallpaper.shared.choose(p) { [weak self] wrong in
+        func picture() {
+            Wallpaper.shared.choose(p) { [weak self] wrong in
+                guard let self, self.round == mine else { return }
+                withAnimation(.small) { self.busy = nil }
+                if wrong == nil { self.use(Choice(on: true, scene: s.id)) }
+                done(wrong)
+            }
+        }
+        guard p.video != nil, VideoWalls.file(p) == nil else { return picture() }
+        let was = Wallpaper.shared.shown
+        VideoWalls.shared.fetch(p) { [weak self] wrong in
             guard let self, self.round == mine else { return }
-            withAnimation(.small) { self.busy = nil }
-            if wrong == nil { self.use(Choice(on: true, scene: s.id)) }
-            done(wrong)
+            // Another picture was put up while it was on its way.
+            guard wrong == nil, Wallpaper.shared.shown == was else { withAnimation(.small) { self.busy = nil }; if let wrong { done(wrong) }; return }
+            picture()
         }
     }
     func choose(_ f: Film, done: @escaping (String?) -> Void = { _ in }) {
@@ -658,7 +673,7 @@ final class Moving: ObservableObject {
     func letGo() { if !stills.isEmpty { stills = [:] } }
     func remove(_ f: Film) { if film == f { off() }; change { $0.films.removeAll { $0.id == f.id }; if $0.choice.film == f.id { $0.choice.film = nil } }; stills[f.id] = nil; f.remove() }
     /// When the person has everything deleted.
-    func forget() { off(); kept.films.forEach { $0.remove() }; change { $0 = Kept() }; stills = [:] }
+    func forget() { off(); VideoWalls.shared.forget(); kept.films.forEach { $0.remove() }; change { $0 = Kept() }; stills = [:] }
     var saves: Bool { get { kept.saves } set { change { $0.saves = newValue } } }
     var screen: Int { get { kept.screen } set { change { $0.screen = newValue } } }
 
@@ -793,8 +808,22 @@ final class MovingWindow: NSPanel {
 /// A scene that moves in a small frame, for as long as the pointer is on it.
 struct MovingPreview: NSViewRepresentable {
     var scene: MovingScene, picture: CGImage?
-    func makeNSView(context: Context) -> StageView { let v = StageView(); v.show(MovingStage(scene, size: CGSize(width: 480, height: 300), picture: picture, scale: 2)); return v }
+    final class Loop { var player: AVQueuePlayer?, looper: AVPlayerLooper? }
+    func makeCoordinator() -> Loop { Loop() }
+    func makeNSView(context: Context) -> StageView {
+        let v = StageView(); v.show(MovingStage(scene, size: CGSize(width: 480, height: 300), picture: picture, scale: 2))
+        if let u = scene.picture?.loop {
+            let p = AVQueuePlayer()
+            p.isMuted = true; p.preventsDisplaySleepDuringVideoPlayback = false; p.allowsExternalPlayback = false
+            context.coordinator.looper = AVPlayerLooper(player: p, templateItem: AVPlayerItem(url: u)); context.coordinator.player = p
+            v.show(p); p.play()
+        }
+        return v
+    }
     func updateNSView(_ v: StageView, context: Context) {}
+    static func dismantleNSView(_ v: StageView, coordinator: Loop) {
+        coordinator.player?.pause(); coordinator.looper?.disableLooping(); v.show(nil as AVPlayer?); coordinator.looper = nil; coordinator.player = nil
+    }
 }
 
 /// The person's own videos, and how it all moves. It's at the head of the section Animated, above our moving pictures. 428 points wide.

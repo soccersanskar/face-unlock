@@ -1,12 +1,14 @@
 {
  "from": "https://raw.githubusercontent.com/soccersanskar/face-unlock/a2f705e09e2bd257ef3633717403bd348855801c/",
+ "videoFrom": "https://raw.githubusercontent.com/soccersanskar/face-unlock/VIDEO_WALLS_COMMIT/",
  "sections": [
   "Live",
   "Anime",
   "Calm",
   "Space",
   "Cars",
-  "Gradients"
+  "Gradients",
+  "Animated"
  ],
  "pictures": [
   {
@@ -4935,6 +4937,146 @@
     "#3E434B",
     "#07090B"
    ]
+  },
+  {
+    "id": "animated-black-hole",
+    "section": "Animated",
+    "name": "Black hole",
+    "file": "animated-black-hole.webp",
+    "bytes": 239622,
+    "sha256": "d5aea7a66abd2fa84677e668083928ad71637e8e298701810175c0a0e8cde3c4",
+    "credit": "FaceNotch",
+    "video": {
+      "file": "animated-black-hole.mp4",
+      "bytes": 6514619,
+      "sha256": "90bd41968d664986e478e3d7962537523b587ededb0abc45ede430d67aeb0c9a"
+    }
+  },
+  {
+    "id": "animated-night-drive",
+    "section": "Animated",
+    "name": "Night drive",
+    "file": "animated-night-drive.webp",
+    "bytes": 131114,
+    "sha256": "3bf6f3fc56dd543f20810ba8fb8869fe53e77ab59cf430b2db0c157c5ca55500",
+    "credit": "FaceNotch",
+    "video": {
+      "file": "animated-night-drive.mp4",
+      "bytes": 3731082,
+      "sha256": "f7f50609ac82f9bc30bea3d047e5f1e8f7db27b6c1d2d014b973157109cc3a2b"
+    }
+  },
+  {
+    "id": "animated-golden-tree",
+    "section": "Animated",
+    "name": "Golden tree",
+    "file": "animated-golden-tree.webp",
+    "bytes": 327144,
+    "sha256": "871526c1369cea9b4366c2e45ec5e300593221d3ac0c69b46ddaadf29a6a4454",
+    "credit": "FaceNotch",
+    "video": {
+      "file": "animated-golden-tree.mp4",
+      "bytes": 5982048,
+      "sha256": "54c60bd2e658924e0b0d1e550113751177c58ab0b8199d87e2f65d8e8941fc87"
+    }
+  },
+  {
+    "id": "animated-neon-rain",
+    "section": "Animated",
+    "name": "Neon rain",
+    "file": "animated-neon-rain.webp",
+    "bytes": 460810,
+    "sha256": "5eb8b256a028e2616f60f14aff1b9d4a6aa7a037bd0ec4949d6663b6c5e11fde",
+    "credit": "FaceNotch",
+    "video": {
+      "file": "animated-neon-rain.mp4",
+      "bytes": 11170024,
+      "sha256": "95657e45de2587d296aff800af6278dcc61b83cc8a10b4d7194086b84289dd91"
+    }
+  },
+  {
+    "id": "animated-wormhole",
+    "section": "Animated",
+    "name": "Wormhole",
+    "file": "animated-wormhole.webp",
+    "bytes": 147022,
+    "sha256": "d6b2a49c65d738902844e402b4d4148a557c3bc7040b47c403d50cc10103fbf8",
+    "credit": "FaceNotch",
+    "video": {
+      "file": "animated-wormhole.mp4",
+      "bytes": 9378788,
+      "sha256": "dce949b07f05d5edc0bbce84095b4588ae5b91e75d5126c450160d26ea1812b9"
+    }
+  },
+  {
+    "id": "animated-space-bedroom",
+    "section": "Animated",
+    "name": "Space bedroom",
+    "file": "animated-space-bedroom.webp",
+    "bytes": 288752,
+    "sha256": "0ab8e5b31209eca3806bd85eb1b77d5143e918171aaf9a082257ed2c31a77847",
+    "credit": "FaceNotch",
+    "video": {
+      "file": "animated-space-bedroom.mp4",
+      "bytes": 3781946,
+      "sha256": "1889a68207c3784b8f0f339b64a9da9d3b6c90be57c5f36d12854924a19c6957"
+    }
+  },
+  {
+    "id": "animated-campfire",
+    "section": "Animated",
+    "name": "Campfire",
+    "file": "animated-campfire.webp",
+    "bytes": 266040,
+    "sha256": "28e04ade8e7d8dec4b1d7cc815d407ccd7ef8a9f79fe5c0f35c9b1cc811d4941",
+    "credit": "FaceNotch",
+    "video": {
+      "file": "animated-campfire.mp4",
+      "bytes": 3585392,
+      "sha256": "3a8d94e2353d06de2d266c57638719757ce7a3980d260ef28ec31d32b9a17bb3"
+    }
+  },
+  {
+    "id": "animated-sunset-train",
+    "section": "Animated",
+    "name": "Sunset train",
+    "file": "animated-sunset-train.webp",
+    "bytes": 174312,
+    "sha256": "688183f1a90e5ab2423e2e4c2177d96f54e748df42c6ca2c32f3d197bf369ffb",
+    "credit": "FaceNotch",
+    "video": {
+      "file": "animated-sunset-train.mp4",
+      "bytes": 3288082,
+      "sha256": "1bd02aa0cc333dc32bc1576806354e356cf4783c35b3f76d8d890c814f7a20fa"
+    }
+  },
+  {
+    "id": "animated-sky-island",
+    "section": "Animated",
+    "name": "Sky island",
+    "file": "animated-sky-island.webp",
+    "bytes": 135136,
+    "sha256": "760b5d94e6584a8bf7022b25ba675ce07ce41d39fa83e53b4c898b6cbc47ed91",
+    "credit": "FaceNotch",
+    "video": {
+      "file": "animated-sky-island.mp4",
+      "bytes": 3215307,
+      "sha256": "9035d55a51abc4ea97835c5b74a92819805da13178001bae4a8cd3a06627b875"
+    }
+  },
+  {
+    "id": "animated-liquid",
+    "section": "Animated",
+    "name": "Liquid color",
+    "file": "animated-liquid.webp",
+    "bytes": 71934,
+    "sha256": "a362aebff40fab29367ecba97b2753c823822de4b238309310ff3803def61b98",
+    "credit": "FaceNotch",
+    "video": {
+      "file": "animated-liquid.mp4",
+      "bytes": 4899781,
+      "sha256": "c307108c9427c2de1cd86a61e1de94aa749e0376d815f8842c879b11ecd70772"
+    }
   }
  ]
 }

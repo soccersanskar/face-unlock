@@ -1,6 +1,6 @@
 # The wallpapers
 
-54 pictures in six sections. The list is walls.json, the small pictures lie beside it, and a .move.webp says where a picture has water and which way things flow.
+64 pictures in seven sections, ten of them videos. The list is walls.json, the small pictures lie beside it, and a .move.webp says where a picture has water and which way things flow.
 
 ## Photos
 
@@ -65,3 +65,10 @@ The other pictures were made for FaceNotch and are free to use under CC0 1.0 as 
 - Twin planets (space-twin-planets): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
 - Night drive (cars-night-drive): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
 - Full moon (cars-full-moon): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+
+## Animated (video)
+
+Ten seamless 12 s loops without sound, made for FaceNotch and free to use under CC0 1.0. No one's files or characters were used or traced. The app has a small still and a short loop of each; the large still and the 1920x1200 video are downloaded when one is chosen.
+
+- Black hole, Night drive, Liquid color: drawn entirely by our own programs.
+- Golden tree, Neon rain, Wormhole, Space bedroom, Campfire, Sunset train, Sky island: a still made with FLUX.2 [klein] 4B (Apache 2.0), enlarged with Real-ESRGAN (BSD 3-Clause), moved by our own program. Wormhole's tunnel is our program's, its astronaut is from our Astronaut picture.

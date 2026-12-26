@@ -8,6 +8,9 @@ struct Scenery: Decodable, Equatable {
     var id: String, section: String, name: String, file: String, bytes: Int, sha256: String
     /// What moves over it, and its two main colors. Nothing that moves, and it's a still one.
     var moves: Moves?, colors: Colors?
+    /// A video that loops, instead of things that move over the picture. The picture is its first frame.
+    var video: Video?
+    struct Video: Decodable, Equatable { var file: String, bytes: Int, sha256: String }
     /// Read loosely: one odd entry mustn't cost the whole list.
     struct Moves: Decodable, Equatable {
         var list: [Movement]
@@ -24,15 +27,15 @@ struct Scenery: Decodable, Equatable {
     static func tint(_ s: String) -> Int? { Int(s.drop { $0 == "#" }, radix: 16) }
     /// Says where its water is and which way things flow.
     func map() -> CGImage? { Bundle.main.url(forResource: id + ".move", withExtension: "webp", subdirectory: "walls").flatMap { Self.small($0) } }
-    private struct List: Decodable { var from: String, sections: [String], pictures: [Scenery] }
+    private struct List: Decodable { var from: String, videoFrom: String?, sections: [String], pictures: [Scenery] }
     private static let list: List = {
         guard let u = Bundle.main.url(forResource: "walls", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u), let l = try? JSONDecoder().decode(List.self, from: d) else { return List(from: "", sections: [], pictures: []) }
         return l
     }()
     static var all: [Scenery] { list.pictures }
     static var sections: [String] { list.sections }
-    /// The sections of still pictures. "Live" has none of its own, its pictures are under Animated.
-    static var stillSections: [String] { sections.filter { $0 != "Live" } }
+    /// The sections of still pictures. "Live" and "Animated" are both under the tab Animated.
+    static var stillSections: [String] { sections.filter { $0 != "Live" && $0 != "Animated" } }
     /// Each can be put up still. Those of "Live" are with the kind that their id begins with.
     static func stills(_ s: String) -> [Scenery] { of(s) + of("Live").filter { $0.id.hasPrefix(s.lowercased() + "-") } }
     /// The first one of a section is its cover.
@@ -40,11 +43,15 @@ struct Scenery: Decodable, Equatable {
 
     /// Its name in our folder. The pictures up to 3.2 had only their name there.
     var kept: String { "w-" + id }
-    /// Nothing but one fixed state of our own pictures.
-    var web: URL? {
-        guard Self.list.from.range(of: "^https://raw\\.githubusercontent\\.com/soccersanskar/face-unlock/[0-9a-f]{40}/$", options: .regularExpression) != nil, file.range(of: "^[A-Za-z0-9_-]+\\.webp$", options: .regularExpression) != nil else { return nil }
-        return URL(string: Self.list.from + file)
+    /// Nothing but one fixed state of our own pictures. Those with a video, and their videos, are in a later one than the rest.
+    var web: URL? { Self.fixed(video == nil ? Self.list.from : Self.list.videoFrom, file, "webp") }
+    var videoWeb: URL? { video.flatMap { Self.fixed(Self.list.videoFrom, $0.file, "mp4") } }
+    private static func fixed(_ from: String?, _ file: String, _ kind: String) -> URL? {
+        guard let from, from.range(of: "^https://raw\\.githubusercontent\\.com/soccersanskar/face-unlock/[0-9a-f]{40}/$", options: .regularExpression) != nil, file.range(of: "^[A-Za-z0-9_-]+\\.\(kind)$", options: .regularExpression) != nil else { return nil }
+        return URL(string: from + file)
     }
+    /// The short small loop that comes with the app, for the pointer.
+    var loop: URL? { video == nil ? nil : Bundle.main.url(forResource: id, withExtension: "mp4", subdirectory: "walls") }
     func right(_ d: Data) -> Bool { d.count == bytes && SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() == sha256.lowercased() }
     func small() -> CGImage? { Bundle.main.url(forResource: id, withExtension: "webp", subdirectory: "walls").flatMap { Self.small($0) } }
     /// Read without opening the whole picture.
@@ -264,10 +271,11 @@ struct WallTile: View {
     /// Where there's a large preview, the pointer shows it there and not in the tile.
     var hover: ((Scenery?) -> Void)? = nil
     @ObservedObject var moving = Moving.shared
+    @ObservedObject var videos = VideoWalls.shared
     @State private var over = false
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
-        let busy = paper.busy == s.kept, scene = live ? MovingScene.all.first { $0.id == s.id } : nil
+        let fetching = videos.loading == s.id, busy = paper.busy == s.kept || fetching, scene = live ? MovingScene.all.first { $0.id == s.id } : nil
         let moves = moving.on && moving.film == nil && moving.scene?.id == s.id
         let on = paper.name == s.kept && moves == (scene != nil)
         let rest = on && moves ? moving.resting : nil
@@ -282,7 +290,7 @@ struct WallTile: View {
                 .overlay(alignment: .topTrailing) { if scene != nil { Image(systemName: rest == nil ? "play.fill" : "pause.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.white).frame(width: 18, height: 18).background(Circle().fill(.black.opacity(0.55))).padding(6).help(rest?.words ?? "This one moves") } }
                 .overlay {
                     if busy {
-                        ZStack { Circle().fill(.black.opacity(0.45)); Circle().stroke(.white.opacity(0.25), lineWidth: 2.5).padding(5); Circle().trim(from: 0, to: max(0.04, paper.part)).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)).padding(5) }
+                        ZStack { Circle().fill(.black.opacity(0.45)); Circle().stroke(.white.opacity(0.25), lineWidth: 2.5).padding(5); Circle().trim(from: 0, to: max(0.04, fetching ? videos.part : paper.part)).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)).padding(5) }
                             .frame(width: 30, height: 30).transition(.scale(scale: 0.7).combined(with: .opacity))
                     }
                 }
