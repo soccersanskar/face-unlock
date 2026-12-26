@@ -1,2 +1,2 @@
-jobs=check
+jobs=check glass
 run=0
