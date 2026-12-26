@@ -2,9 +2,9 @@ import ServiceManagement
 import SwiftUI
 import AVFoundation
 
-enum Step: Equatable { case welcome, permits, allow, face, test, password, done, main, visitors, tour
+enum Step: Equatable { case choose, welcome, permits, allow, face, test, password, done, main, visitors, tour
     /// The setup has its landscape. The window's own pages are plain, so that nothing distracts from them.
-    var isPlain: Bool { self == .main || self == .visitors }
+    var isPlain: Bool { self == .main || self == .visitors || self == .choose }
 }
 
 /// What the window shows and does. The views only draw it.
@@ -27,6 +27,7 @@ final class Setup: ObservableObject {
     var resize: (CGSize) -> Void = { _ in }, close: () -> Void = {}
     /// Where the page of permissions was opened from.
     private(set) var place = Permits.Place.main
+    let chooser = Chooser()
     /// The one permission the setup is at.
     @Published var needs = Permit.camera
     var say: (String, Bool) -> Void = { _, _ in }
@@ -39,7 +40,7 @@ final class Setup: ObservableObject {
 
     /// In the settings it's a part of their page, and only the first setup has a window of its own.
     private let inside: Bool
-    init(inside: Bool = false) { self.inside = inside; step = inside ? .main : !Prefs.setUp ? .welcome : Self.toured ? .main : .tour; paint() }
+    init(inside: Bool = false) { self.inside = inside; step = inside ? .main : Variant.asks ? .choose : !Prefs.setUp ? .welcome : Self.toured ? .main : .tour; paint() }
     /// With a notch, that shows everything itself.
     private static var toured: Bool { Prefs.toured || Edition.notch }
     var walk: () -> Void = {}
@@ -56,13 +57,14 @@ final class Setup: ObservableObject {
     }
 
     func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint(); resize(Self.size(step)); if s == .main, Edition.notch, !inside { if !Prefs.toured { walk() } else if Prefs.setUp { close() } } }
-    static func size(_ s: Step) -> CGSize { s == .permits ? PermitsView.size(rows: PermitsView.rows, room: PermitsView.room) : s == .main ? CGSize(width: Landscape.size.width, height: min(Landscape.size.height, PermitsView.room)) : Landscape.size }
+    static func size(_ s: Step) -> CGSize { s == .choose ? CGSize(width: 520, height: 600) : s == .permits ? PermitsView.size(rows: PermitsView.rows, room: PermitsView.room) : s == .main ? CGSize(width: Landscape.size.width, height: min(Landscape.size.height, PermitsView.room)) : Landscape.size }
 
     /// What the landscape shows on each step. It's day while face unlock is on.
     func paint() {
         let on = !Edition.face || Unlocker.missing == nil, day = on ? 1.0 : 0
         (scene.awake, scene.eyes, scene.follows) = (true, .zero, step == .main)
         switch step {
+        case .choose: scene.show(.plain, sun: 0)
         case .welcome: if Edition.face { scene.show(.demo, sun: 0) } else { scene.show(.plain, sun: 1, bright: true) }
         case .permits: scene.show(.plain, sun: Edition.face ? 0 : 1, bright: true)
         case .allow: if needs == .camera { scene.forget(); scene.show(.waiting, sun: 0) } else { scene.eyes = .zero; scene.show(.key, sun: 0) }
@@ -345,6 +347,7 @@ struct MainWindow: View {
             Surface.rgb(0x141418).opacity(s.step == .permits ? 0.76 : 0).allowsHitTesting(false)
             Group {
                 switch s.step {
+                case .choose: ChoosePage(c: s.chooser) { s.go(.welcome) }
                 case .main: MainPage(s: s)
                 case .visitors: VisitorsPage(s: s)
                 case .tour: Tour(s: s)
@@ -421,7 +424,7 @@ struct MainWindow: View {
         case .done:
             Button("Lock now and try it") { s.go(.main); Unlocker.lockNow() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
             Button("Done") { s.go(.main) }.buttonStyle(Quiet()).arrives(2)
-        case .main, .visitors, .tour, .permits: EmptyView()
+        case .choose, .main, .visitors, .tour, .permits: EmptyView()
         }
     }
     private func send() { guard !password.isEmpty, !s.checking else { return }; let p = password; password = ""; s.save(p) }

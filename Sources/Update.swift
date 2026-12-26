@@ -13,14 +13,14 @@ struct Release: Equatable {
     static func newer(_ a: String, than b: String) -> Bool { a.compare(b, options: .numeric) == .orderedDescending }
 
     /// The newest one for the Mac that has a file for this edition. Windows has its versions on the same page.
-    static func newest(_ d: Data, file: String, than now: String) -> Release? {
+    static func newest(_ d: Data, file: String, than now: String, orSame: Bool = false) -> Release? {
         struct File: Decodable { var name: String, browser_download_url: String, size: Int, digest: String? }
         struct One: Decodable { var tag_name: String, draft: Bool, prerelease: Bool, body: String?, assets: [File] }
         guard let all = try? JSONDecoder().decode([One].self, from: d) else { return nil }
         return all.compactMap { r -> Release? in
             guard !r.draft, !r.prerelease, r.tag_name.hasPrefix("mac-v"), let f = r.assets.first(where: { $0.name == file }), f.browser_download_url.hasPrefix(page + "/download/"), let u = URL(string: f.browser_download_url) else { return nil }
             let v = String(r.tag_name.dropFirst(5))
-            guard newer(v, than: now) else { return nil }
+            guard newer(v, than: now) || orSame && v == now else { return nil }
             let lines = (r.body ?? "").split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.hasPrefix("- ") || $0.hasPrefix("* ") }
             let notes = lines.prefix(3).map { $0.dropFirst(2).replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "") }
             return Release(version: v, notes: Array(notes), file: u, size: f.size, sum: f.digest.flatMap { $0.hasPrefix("sha256:") ? String($0.dropFirst(7)) : nil })
@@ -157,7 +157,7 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
 
     enum Wrong: Error { case download, strange }
 
-    private static func sum(_ f: URL) throws -> String { SHA256.hash(data: try Data(contentsOf: f, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined() }
+    static func sum(_ f: URL) throws -> String { SHA256.hash(data: try Data(contentsOf: f, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined() }
 
     private static func run(_ tool: String, _ a: [String]) throws {
         let p = Process(); p.executableURL = URL(fileURLWithPath: tool); p.arguments = a
@@ -167,7 +167,7 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
     }
 
     /// Takes the app out of the disk image, makes sure that it's ours, and swaps the two. The old one comes back if that fails.
-    static func install(_ image: URL, over app: URL, newerThan now: String?) throws {
+    static func install(_ image: URL, over app: URL, newerThan now: String?, as wanted: String = edition) throws {
         let files = FileManager.default, disk = files.temporaryDirectory.appendingPathComponent("FaceNotch " + UUID().uuidString)
         // On the same disk as the app, so the swap is only a change of names.
         let work = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true)
@@ -176,7 +176,7 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
         try run("/usr/bin/hdiutil", ["attach", image.path, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk.path])
         do { defer { try? run("/usr/bin/hdiutil", ["detach", disk.path, "-force"]) }; try files.copyItem(at: disk.appendingPathComponent("FaceNotch.app"), to: new) }
         guard ours(new), let i = NSDictionary(contentsOf: new.appendingPathComponent("Contents/Info.plist")), i["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
-              i["FaceNotchEdition"] as? String == edition, let v = i["CFBundleShortVersionString"] as? String, now.map({ Release.newer(v, than: $0) }) ?? true else { throw Wrong.strange }
+              i["FaceNotchEdition"] as? String == wanted, let v = i["CFBundleShortVersionString"] as? String, now.map({ Release.newer(v, than: $0) }) ?? true else { throw Wrong.strange }
         try files.moveItem(at: app, to: old)
         do { try files.moveItem(at: new, to: app) } catch { try? files.moveItem(at: old, to: app); throw error }
     }

@@ -1258,7 +1258,7 @@ enum Shots {
             m.tell(note: "Password saved", false); wait(0.8); capture("\(out)/few-note.png"); exit(0)
         }
         if few { step("few-main", .main); w.orderOut(nil); shot("few-settings") { SettingsWindow.shared.state = s; s.settings(.pops) }; n.state.music.stop(); exit(0) }
-        step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }
+        step("19-choose", .choose); step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }
         m.resize = { w.setContentSize($0); w.center() }
         m.needs = .camera; step("21-allow-camera", .allow); m.needs = .accessibility; step("21b-allow-accessibility", .allow)
         /// Somebody who doesn't exist, drawn by a computer, for the pictures on the website.

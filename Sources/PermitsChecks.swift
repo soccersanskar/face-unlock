@@ -20,6 +20,10 @@ enum PermitsChecks {
         check(p.given == 1 && p.next == .screen && !p.allGiven, "the next one is the first that nobody was asked about")
         check(Permits(pretend: [.camera], [.camera: .given]).allGiven, "and it knows when all are given")
 
+        check(Variant.allCases.map(\.file) == ["FaceNotch-Mac.dmg", "FaceNotch-Mac-NoAI.dmg", "FaceNotch-Mac-NotchOnly.dmg", "FaceNotch-Mac-NotchOnly-NoAI.dmg", "FaceNotch-Mac-FaceOnly.dmg"] && Variant(rawValue: Updates.edition)?.file == Updates.file, "the choice at the start asks for the files the updates know")
+        let one = Data("[{\"tag_name\":\"mac-v4.0\",\"draft\":false,\"prerelease\":false,\"assets\":[{\"name\":\"FaceNotch-Mac-NoAI.dmg\",\"browser_download_url\":\"\(Release.page)/download/mac-v4.0/FaceNotch-Mac-NoAI.dmg\",\"size\":1}]}]".utf8)
+        check(Release.newest(one, file: Variant.noai.file, than: "4.0") == nil && Release.newest(one, file: Variant.noai.file, than: "4.0", orSame: true)?.version == "4.0" && Release.newest(one, file: Variant.noai.file, than: "4.1", orSame: true) == nil, "another kind is fetched in this version or a newer one, never an older one")
+
         let screen = CGRect(x: 0, y: 0, width: 1512, height: 944), small = CGSize(width: 292, height: 190)
         func at(_ r: CGRect?) -> CGRect { CGRect(origin: Coach.spot(small, beside: r, in: screen), size: small) }
         let left = CGRect(x: 100, y: 200, width: 715, height: 620), right = CGRect(x: 780, y: 200, width: 715, height: 620), wide = CGRect(x: 10, y: 260, width: 1490, height: 660), full = CGRect(x: 0, y: 0, width: 1512, height: 944)

@@ -205,6 +205,8 @@ enum Prefs {
     static var face: Bool { get { d.bool(forKey: "face") } set { d.set(newValue, forKey: "face") } }
     /// The camera chosen for face unlock and the mirror, by macOS' own id.
     static var camera: String? { get { d.string(forKey: "camera") } set { d.set(newValue, forKey: "camera") } }
+    /// Which kind of FaceNotch was chosen at the very start.
+    static var picked: Bool { get { d.bool(forKey: "picked") } set { d.set(newValue, forKey: "picked") } }
     static var careful: Bool { get { d.bool(forKey: "careful") } set { d.set(newValue, forKey: "careful") } }
     static var setUp: Bool { get { d.bool(forKey: "setUp") } set { d.set(newValue, forKey: "setUp") } }
     /// The first time, the app also opens at sign-in from then on. The switch for that is in its window.
