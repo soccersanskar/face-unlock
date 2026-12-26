@@ -1,3 +1,2 @@
-jobs=look
-run=51869748905
-apps=apps-15
+jobs=check build
+run=0
