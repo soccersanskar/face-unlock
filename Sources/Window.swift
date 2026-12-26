@@ -34,7 +34,9 @@ final class Setup: ObservableObject {
     /// Trying it from the settings, not during the setup.
     private(set) var trying = false
 
-    init() { step = !Prefs.setUp ? .welcome : Self.toured ? .main : .tour; paint() }
+    /// In the settings it's a part of their page, and only the first setup has a window of its own.
+    private let inside: Bool
+    init(inside: Bool = false) { self.inside = inside; step = inside ? .main : !Prefs.setUp ? .welcome : Self.toured ? .main : .tour; paint() }
     /// With a notch, that shows everything itself.
     private static var toured: Bool { Prefs.toured || Edition.notch }
     var walk: () -> Void = {}
@@ -50,7 +52,7 @@ final class Setup: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in if self?.note == m { withAnimation(.close) { self?.note = nil } } }
     }
 
-    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint(); resize(Self.size(step)); if s == .main, Edition.notch, !Prefs.toured { walk() } }
+    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint(); resize(Self.size(step)); if s == .main, Edition.notch, !inside { if !Prefs.toured { walk() } else if Prefs.setUp { close() } } }
     static func size(_ s: Step) -> CGSize { s == .permits ? PermitsView.size(rows: PermitsView.rows, room: PermitsView.room) : s == .main ? CGSize(width: Landscape.size.width, height: min(Landscape.size.height, PermitsView.room)) : Landscape.size }
 
     /// What the landscape shows on each step. It's day while face unlock is on.
@@ -95,6 +97,11 @@ final class Setup: ObservableObject {
     // MARK: Permissions
 
     func permits(_ p: Permits.Place) {
+        if inside {
+            // They have a page of their own there.
+            single = false; if step != .main { go(.main) }
+            say("Allow what's missing first", true); return SettingsWindow.shared.model.go(.general, to: "Permissions")
+        }
         (place, why) = (p, nil)
         // The first time everything is new, and there's nothing to point at.
         if p == .setup, wants, Prefs.setUp || !Vault.shared.faces.isEmpty {
@@ -230,7 +237,8 @@ final class Setup: ObservableObject {
         turnNumber += 1; camera.stop(); try? Vault.shared.setFaces([]); faces = []; go(.face); learn()
     }
     func skipTest() { turnNumber += 1; camera.stop(); next() }
-    func leaveCamera() { turnNumber += 1; camera.stop(); single = false; go(Prefs.setUp ? .main : .welcome) }
+    var leaves: Bool { Prefs.setUp || inside }
+    func leaveCamera() { turnNumber += 1; camera.stop(); single = false; go(Prefs.setUp || inside ? .main : .welcome) }
     func closed() { turnNumber += 1; camera.stop(); scene.photo = nil }
 
     // MARK: Password
@@ -259,7 +267,7 @@ final class Setup: ObservableObject {
         // The calendar is kept with the same key, so it has to go too.
         Agenda.shared.forget(); DiscordCall.shared.forget()
         if !Edition.face { Vault.shared.deleteAll(); AskState.shared.removeKey(); say("API key deleted", false); objectWillChange.send(); return }
-        Vault.shared.deleteAll(); Visitors.shared.deleteAll(); AskState.shared.removeKey(); faces = []; Prefs.setUp = false; Prefs.fails = 0; scene.photo = nil; go(.welcome); changed()
+        Vault.shared.deleteAll(); Visitors.shared.deleteAll(); AskState.shared.removeKey(); faces = []; Prefs.setUp = false; Prefs.fails = 0; scene.photo = nil; go(inside ? .main : .welcome); changed()
     }
 }
 
@@ -396,7 +404,7 @@ struct MainWindow: View {
                 // It closes its eyes while the password is typed.
                 .onChange(of: password) { _, p in s.scene.awake = p.isEmpty }.arrives(1)
             Button("Continue", action: send).buttonStyle(Big()).disabled(password.isEmpty || s.checking).arrives(2)
-            Button(Prefs.setUp ? "Cancel" : "Not now") { password = ""; s.leaveCamera() }.buttonStyle(Quiet()).arrives(3)
+            Button(s.leaves ? "Cancel" : "Not now") { password = ""; s.leaveCamera() }.buttonStyle(Quiet()).arrives(3)
         case .done:
             Button("Lock now and try it") { s.go(.main); Unlocker.lockNow() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
             Button("Done") { s.go(.main) }.buttonStyle(Quiet()).arrives(2)

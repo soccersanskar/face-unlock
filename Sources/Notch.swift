@@ -41,7 +41,7 @@ struct Place: Equatable {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, discord, mirror, desktop, health, more, ask, update, news
+    case home, music, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, discord, mirror, health, more, ask, update, news
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -56,7 +56,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .note: return "square.and.pencil"
         case .mixer: return "speaker.wave.2"
         case .discord: return "headphones"
-        case .desktop: return "macwindow"
+        case .music: return "music.note"
         case .mirror: return "person.crop.square"
         case .claude, .ask: return "sparkle"
         case .update, .news: return "arrow.down.circle.fill"
@@ -78,7 +78,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .note: return "Note"
         case .mixer: return "App volume"
         case .discord: return "Discord"
-        case .desktop: return "Desktop"
+        case .music: return "Music"
         case .mirror: return "Mirror"
         case .claude: return "Claude"
         case .ask: return "Ask Claude"
@@ -89,9 +89,9 @@ enum Page: String, CaseIterable, Identifiable {
         }
     }
     /// The tab it belongs to. Some pages open from another one.
-    var tab: Page { [.mixer, .discord, .mirror, .health].contains(self) || self == .desktop && !Modes.shared.style.desktop ? .controls : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self }
+    var tab: Page { [.mixer, .discord, .mirror, .health].contains(self) ? .controls : self == .music && !Modes.shared.style.musicPage ? .home : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self }
     /// The pages the notch can open on, after Home and the last one.
-    static let landings: [Page] = [.copies, .shelf, .timer, .calendar, .note, .search, .weather]
+    static let landings: [Page] = [.copies, .shelf, .timer, .calendar, .note, .search, .weather, .music]
 }
 
 /// Something short in the closed notch, on both sides of the real one.
@@ -143,10 +143,6 @@ final class NotchState: ObservableObject {
     func has(_ p: Page) -> Bool { p.tab == .tray && p != .tray ? tray.contains(p) : p == .more ? rest.count > 1 : tabs.contains(p.tab) }
     /// The buttons under Controls are being chosen.
     @Published var editing = false
-    /// Which part of the desktop page: the clock or the wallpaper.
-    @Published var deskPart = 0
-    /// Which kind of wallpapers is open.
-    @Published var gallery: String?
     @Published var hover = false
     @Published var pop: Pop? { didSet { if let p = pop, p.kind == .card, p != oldValue { cards += 1 }; if pop == nil, !pile.isEmpty { pile = [] } } }
     /// The notifications behind the one in front, the newest first. Empty unless several came at once.
@@ -218,7 +214,7 @@ final class NotchState: ObservableObject {
         watch = twin?.watch ?? Watch()
         Letters.current = style.font; Animation.motion = style.motion
         // What these know changes the size of the notch.
-        let parts: [ObservableObjectPublisher] = [lapse.objectWillChange, reminders.objectWillChange, search.objectWillChange, watch.objectWillChange, Agenda.shared.objectWillChange, Lyrics.shared.objectWillChange, Sender.shared.objectWillChange, DiscordCall.shared.resized, DeskKeeper.shared.resized]
+        let parts: [ObservableObjectPublisher] = [lapse.objectWillChange, reminders.objectWillChange, search.objectWillChange, watch.objectWillChange, Agenda.shared.objectWillChange, Lyrics.shared.objectWillChange, Sender.shared.objectWillChange, DiscordCall.shared.resized, DeskKeeper.shared.resized, Played.shared.objectWillChange, ComingUp.shared.objectWillChange]
         for p in parts { p.sink { [weak self] in self?.objectWillChange.send() }.store(in: &ears) }
     }
     private var ears: Set<AnyCancellable> = []
@@ -271,13 +267,14 @@ final class NotchState: ObservableObject {
     enum Tool { case record, text, color, ask }
 
     var tabs: [Page] {
-        var l: [Page] = [.home, .controls]
+        var l: [Page] = [.home]
+        if style.musicPage { l.append(.music) }
+        l.append(.controls)
         if style.search { l.append(.search) }
         if !tray.isEmpty { l.append(.tray) }
         if style.timer { l.append(.timer) }
         if style.calendar { l.append(.calendar) }
         if style.weather { l.append(.weather) }
-        if style.desktop { l.append(.desktop) }
         if Edition.ai, style.claude { l.append(.claude) }
         return l
     }
@@ -559,7 +556,7 @@ final class NotchState: ObservableObject {
             case .weather: body = Weather.shared.now == nil ? 168 : 258
             case .mixer: body = 236
             case .discord: body = DiscordPage.height(DiscordCall.shared)
-            case .desktop: body = DesktopPage.height(deskPart, DeskKeeper.shared.screens)
+            case .music: body = MusicPage.height(self)
             case .tray, .copies: body = 230
             case .shelf: body = Sender.shared.on ? 246 : 230
             case .timer: body = timerPart == 2 ? 30 + 42 + 9 + 38 + 26 + 4 + RemindersPart.height(reminders.list.count) : 192
@@ -800,7 +797,7 @@ final class NotchController {
         watchMore()
         _ = MenuWatch.shared; state.lead = { [weak self] p in self?.lead(p) }
         state.music.start(); state.battery.start(); state.copies.start(); state.controls.refresh()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.warm([.home, .controls, .weather, .calendar, .copies, .desktop, .more]) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.warm([.home, .controls, .weather, .calendar, .copies, .music, .more]) }
     }
     /// The first time a page is drawn takes several times as long as every time after. So each is drawn once where nobody sees it, one after the other.
     private func warm(_ l: [Page]) {

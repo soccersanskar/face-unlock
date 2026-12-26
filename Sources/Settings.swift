@@ -13,10 +13,10 @@ final class SettingsWindow {
     /// Fills them. Also for the tests, which have no app.
     static func offer(_ s: NotchState) {
         extra = [.general: { AnyView(PermitsView(inSettings: true)) }, .dock: { AnyView(DockOptions()) },
-                 .widgets: { AnyView(WidgetPicks(state: s)) },
-                 .wallpaper: { AnyView(MovingPicks { s.did($0, bad: $1); shared.model.say($0, bad: $1) }) }]
+                 .widgets: { AnyView(WidgetGallery(state: s)) },
+                 .wallpaper: { AnyView(MovingPicks(wide: true) { s.did($0, bad: $1); shared.model.say($0, bad: $1) }) }]
         words = [.general: Permit.allCases.map(\.name) + ["permissions privacy allow"], .dock: DockLook.all.map(\.name) + ["design style taskbar icons apps folders left right hide preview badge"],
-                 .widgets: WidgetKind.allCases.map(\.name) + ["desktop"], .wallpaper: ["moving live video animated battery"]]
+                 .widgets: WidgetKind.allCases.flatMap { [$0.name, $0.about] } + ["desktop"], .wallpaper: ["moving live video animated battery"]]
         Looks.widgets = Looks.Hook(get: { WidgetKeeper.shared.data }, set: { WidgetKeeper.shared.data = $0 })
         Looks.dock = Looks.Hook(get: { DockKeeper.shared.data }, set: { DockKeeper.shared.data = $0 })
     }
@@ -73,16 +73,34 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var lit: String?
     /// The small notch on the page Look: closed, open or with a notification.
     @Published var kind = 0
+    /// Whether it asks if the app should go.
+    @Published var leaving = false
+    /// The second click on Delete does it.
+    @Published var sure = false
+    func ask() { withAnimation(.small) { sure = true }; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in withAnimation(.small) { self?.sure = false } } }
     @Published var town = ""
     /// What just happened, at the lower edge.
     @Published private(set) var mark: Mark?
     @Published private(set) var errand: NotchState.Errand?
     var sampler: NSColorSampler?
+    /// Faces, the password and the test, as soon as somebody looks at them.
+    private(set) var setup: Setup?
+    private var hears: AnyCancellable?
+    func faces(_ s: NotchState) -> Setup {
+        if let setup { return setup }
+        let n = Setup(inside: true)
+        n.changed = { [weak self, weak s] in s?.changed(); self?.touch() }; n.say = { [weak self] t, bad in self?.say(t, bad: bad) }
+        hears = n.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in self?.touch() }
+        setup = n; return n
+    }
+    /// The camera is off as soon as nobody looks at the page.
+    private func leaveFaces() { guard let s = setup else { return }; hears = nil; setup = nil; s.closed() }
     private var turn = 0, ear: AnyCancellable?
 
     func go(_ p: Part, to row: String? = nil) {
         turn += 1
         let mine = turn
+        if p != .face { leaveFaces() }
         withAnimation(.small) { if part != p { part = p }; lit = nil }
         guard let row else { return }
         // The page has to be there first.
@@ -97,7 +115,7 @@ final class SettingsModel: ObservableObject {
     /// Something changed that doesn't tell by itself.
     func touch() { withAnimation(.small) { objectWillChange.send() } }
     func listen(_ s: NotchState) { ear = s.$errand.removeDuplicates().sink { [weak self] e in withAnimation(.small) { self?.errand = e } } }
-    func rest() { turn += 1; typed = ""; town = ""; lit = nil; mark = nil; ear = nil; kind = 0 }
+    func rest() { turn += 1; leaveFaces(); leaving = false; typed = ""; town = ""; lit = nil; mark = nil; ear = nil; kind = 0 }
 }
 
 /// One row: its words, and what's at its right. The search knows the words.
@@ -154,6 +172,7 @@ struct SettingsView: View {
             side.frame(width: 228)
             GeometryReader { g in page(g.size) }.background(Surface.rgb(0x141418))
         }
+        .overlay { if model.leaving { UninstallCard { withAnimation(.open) { model.leaving = false } }.transition(.opacity) } }
         .foregroundStyle(.white).environment(\.colorScheme, .dark).environment(\.style, modes.style).ignoresSafeArea()
         .onReceive(paper.$name) { _ in behind.look() }
         // The window has the keyboard, but nothing should be typed into until somebody wants to.
@@ -168,6 +187,10 @@ struct SettingsView: View {
             ScrollView {
                 VStack(spacing: 0) { if model.typed.isEmpty { ForEach(Part.shown) { item($0) } } else { results } }.pill(model.part, corner: 11, upright: true)
             }.scrollIndicators(.never)
+            VStack(spacing: 0) {
+                quiet(Part.ideas.name, Part.ideas.symbol, on: model.part == .ideas) { model.go(.ideas) }
+                quiet("Uninstall FaceNotch", "trash", on: false) { withAnimation(.open) { model.leaving = true } }
+            }
         }
         .padding(.horizontal, 12).padding(.top, 44).padding(.bottom, 12).frame(maxHeight: .infinity, alignment: .top)
         .background { Ground(surface: modes.style.surface, corner: 0).animation(.open, value: modes.style.surface) }
@@ -181,6 +204,14 @@ struct SettingsView: View {
         }.padding(.horizontal, 11).frame(height: 34).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(0.09)))
             .contentShape(Rectangle()).onTapGesture { searching = true }
             .background { Button("") { searching = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
+    }
+    /// What's rarely needed stands below the list, smaller.
+    private func quiet(_ t: String, _ s: String, on: Bool, _ go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            HStack(spacing: 12) { Image(systemName: s).font(.system(size: 13, weight: .medium)).frame(width: 20); Text(t).font(.system(size: 12.5, weight: .medium)); Spacer(minLength: 0) }
+                .foregroundStyle(.white.opacity(on ? 1 : 0.7)).padding(.horizontal, 11).frame(height: 32)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(on ? 0.14 : 0))).contentShape(Rectangle()).animation(.small, value: on)
+        }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func item(_ p: Part) -> some View {
         let on = model.part == p
@@ -197,7 +228,7 @@ struct SettingsView: View {
     /// The rows that have what was typed. Those with it in their name come first.
     var found: [Hit] {
         var l: [Hit] = []
-        for p in Part.shown { for g in groups(p) { for r in g.rows {
+        for p in Part.shown + [.ideas] { for g in groups(p) { for r in g.rows {
             let n = Setting.score(model.typed, r.title, [r.detail ?? "", r.words, g.name, p.name].joined(separator: " "))
             if n > 0 { l.append(Hit(part: p, title: r.title, best: n)) }
         } } }
@@ -226,8 +257,7 @@ struct SettingsView: View {
                 Spacer()
                 BetaTag(); Text(Updates.mine).font(.system(size: 12.5)).foregroundStyle(Color.dim)
             }.frame(height: 32).padding(.horizontal, 34).padding(.top, 24).padding(.bottom, 14)
-            pinned(z)
-            rows
+            if model.part == .face, let s = model.setup, s.step != .main { FacePage(s: s, room: z).padding(.bottom, 20).transition(.opacity) } else { pinned(z); rows }
         }
         .overlay(alignment: .bottom) { if let m = model.mark { said(m).padding(.bottom, 18).transition(.blurReplace) } }
     }
@@ -454,9 +484,10 @@ struct Surfaces: View {
 struct Gradients: View {
     var style: Style, choose: (Int) -> Void
     var body: some View {
-        HStack(spacing: 18) {
-            ForEach(0...Surface.gradients.count, id: \.self) { i in
-                let on = min(style.gradient, Surface.gradients.count) == i, name = i < Surface.gradients.count ? Surface.gradients[i].name : "Your own"
+        HStack(spacing: 14) {
+            ForEach([Surface.paper] + Array(0...Surface.gradients.count), id: \.self) { i in
+                let now = style.gradient == Surface.paper ? Surface.paper : min(style.gradient, Surface.gradients.count), on = now == i
+                let name = i == Surface.paper ? "Wallpaper" : i < Surface.gradients.count ? Surface.gradients[i].name : "Your own"
                 Button { choose(i) } label: {
                     VStack(spacing: 9) { Ground(surface: .gradient, corner: 0).environment(\.style, with(i)).frame(maxWidth: .infinity).frame(height: 46).modifier(Chosen(on: on, corner: 14)); caption(name, on) }
                 }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
@@ -476,7 +507,7 @@ struct LookPictures: View {
             let key = "\(d.kind) \(d.tint) \(d.own) \(hours)"
             if let i = kept[key] { return i }
             var plain = d; plain.size = 100
-            let r = ImageRenderer(content: DeskClock(desk: plain, now: DeskKeeper.shared.now, hours: hours, extra: nil).fixedSize())
+            let r = ImageRenderer(content: DeskClock(desk: plain, now: DeskKeeper.shared.now, hours: hours).fixedSize())
             r.scale = 1; let i = r.cgImage; kept[key] = i; return i
         }
     }
@@ -556,7 +587,6 @@ extension Knob {
         case .mirror: return ("person.crop.square", "Mirror")
         case .mixer: return ("slider.vertical.3", "App volume")
         case .health: return ("cpu", "This Mac")
-        case .desktop: return ("macwindow", "Desktop")
         }
     }
 }

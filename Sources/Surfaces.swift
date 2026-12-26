@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// What the notch, the widgets, the dock and the side of the settings are made of. Windows has the same six, with the same numbers.
@@ -20,11 +21,22 @@ enum Surface: Int, Codable, CaseIterable, Identifiable {
     static func recipe(_ gradient: Int) -> (lights: [Double], ground: (Color, Color)) {
         gradients.indices.contains(gradient) && gradients[gradient].name == "Oatmeal" ? ([0.42, 0.31, 0.12], (rgb(0x161513), rgb(0x3A3732))) : ([0.8, 0.73, 0.67], (rgb(0x050509), rgb(0x0C0B16)))
     }
+    /// The gradient that takes its lights from the wallpaper.
+    static let paper = 100
     static func rgb(_ n: Int) -> Color { Color(red: Double(n >> 16 & 255) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255) }
 }
 extension Style {
     /// The last one is made of two colors of one's own.
-    var lights: [Color] { Surface.gradients.indices.contains(gradient) ? Surface.gradients[gradient].colours : [Surface.rgb(gradientOne), Surface.rgb(gradientTwo), Surface.rgb(gradientOne)] }
+    var lights: [Color] { gradient == Surface.paper ? Backdrop.shared.trio : Surface.gradients.indices.contains(gradient) ? Surface.gradients[gradient].colours : [Surface.rgb(gradientOne), Surface.rgb(gradientTwo), Surface.rgb(gradientOne)] }
+    var fromPaper: Bool { surface == .gradient && gradient == Surface.paper }
+    /// Off, it looks as it did before.
+    mutating func takePaper(_ on: Bool, _ store: UserDefaults = .standard) {
+        guard on != fromPaper else { return }
+        if on { store.set([surface.rawValue, gradient], forKey: "beforePaper"); (surface, gradient) = (.gradient, Surface.paper) } else {
+            let was = store.array(forKey: "beforePaper") as? [Int] ?? []
+            (surface, gradient) = was.count == 2 && was[1] != Surface.paper ? (Surface(rawValue: was[0]) ?? .black, was[1]) : (.black, 0)
+        }
+    }
 }
 
 /// How bright it is behind the glass, taken from the wallpaper. Then it's as dark as white words need it, and nobody has to allow a look at the screen.
@@ -33,7 +45,46 @@ final class Backdrop: ObservableObject {
     /// 0 to 1, of the lightest part. The two strongest colors are for "Colors of your music" while nothing plays.
     @Published private(set) var bright = 0.6
     @Published private(set) var pair: (Color, Color) = (Surface.rgb(0x5B3DF5), Surface.rgb(0xFF5FA2))
-    private var seen: URL?, at = Date.distantPast
+    /// Its three strongest colors, for the left, the right and the middle of a gradient.
+    @Published private(set) var trio: [Color] = [Surface.rgb(0x5B3DF5), Surface.rgb(0xFF5FA2), Surface.rgb(0x27C7FF)]
+    private var seen: URL?, at = Date.distantPast, ears: Set<AnyCancellable> = []
+    /// Looks again as soon as there's another wallpaper, also one that came with another desktop.
+    func start() {
+        let paper = Wallpaper.shared.objectWillChange.map { _ in () }.eraseToAnyPublisher(), space = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification).map { _ in () }.eraseToAnyPublisher()
+        paper.merge(with: space).debounce(for: .seconds(0.6), scheduler: DispatchQueue.main).sink { [weak self] in self?.at = .distantPast; self?.look() }.store(in: &ears)
+        look()
+    }
+    /// Colors are put together by their hue, in twelve parts, and count more the stronger they are. A gray picture gives three grays.
+    /// None is so bright that white words couldn't be read on it.
+    static func three(_ b: [UInt8], _ w: Int, _ h: Int) -> [NSColor] {
+        struct Part { var r = 0.0, g = 0.0, b = 0.0, x = 0.0, all = 0.0 }
+        var parts = [Part](repeating: Part(), count: 12), light: [Double] = [], strong = 0.0
+        for n in 0..<w * h where n * 4 + 2 < b.count {
+            let r = Double(b[n * 4]) / 255, g = Double(b[n * 4 + 1]) / 255, l = Double(b[n * 4 + 2]) / 255, top = max(r, g, l), low = min(r, g, l)
+            light.append(0.3 * r + 0.59 * g + 0.11 * l)
+            let much = top - low
+            guard much > 0.06 else { continue }
+            let turn = top == r ? (g - l) / much : top == g ? 2 + (l - r) / much : 4 + (r - g) / much
+            let i = (Int((turn * 2).rounded()) + 12) % 12, v = much * much
+            parts[i].r += r * v; parts[i].g += g * v; parts[i].b += l * v; parts[i].x += Double(n % w) * v; parts[i].all += v; strong += much
+        }
+        func tamed(_ r: Double, _ g: Double, _ b: Double) -> NSColor { let k = min(1, 0.55 / max(0.01, 0.3 * r + 0.59 * g + 0.11 * b)); return NSColor(srgbRed: r * k, green: g * k, blue: b * k, alpha: 1) }
+        guard !light.isEmpty, strong / Double(light.count) > 0.03 else {
+            light.sort()
+            let at: (Double) -> Double = { light.isEmpty ? 0.3 : light[min(light.count - 1, Int(Double(light.count) * $0))] }
+            return [at(0.5), at(0.9), at(0.7)].map { v in tamed(max(0.2, v), max(0.2, v), max(0.2, v)) }
+        }
+        // Neighbours are too much alike.
+        var best: [Int] = []
+        for i in parts.indices.sorted(by: { parts[$0].all > parts[$1].all }) where parts[i].all > 0 && best.count < 3 {
+            if best.allSatisfy({ let d = abs($0 - i); return min(d, 12 - d) >= 2 }), best.isEmpty || parts[i].all > parts[best[0]].all * 0.04 { best.append(i) }
+        }
+        var l = best.map { i in (at: parts[i].x / parts[i].all, c: tamed(parts[i].r / parts[i].all, parts[i].g / parts[i].all, parts[i].b / parts[i].all)) }
+        if l.count > 1, l[0].at > l[1].at { l.swapAt(0, 1) }
+        // With only one or two hues, a darker shade of the first fills up.
+        while l.count < 3 { let c = l[0].c; l.append((at: 0, c: NSColor(srgbRed: c.redComponent * 0.6, green: c.greenComponent * 0.6, blue: c.blueComponent * 0.6, alpha: 1))) }
+        return l.map(\.c)
+    }
     /// Cheap to call: it only looks again when there's another picture.
     func look() {
         guard Date().timeIntervalSince(at) > 5, let s = Place.screen, let u = NSWorkspace.shared.desktopImageURL(for: s), u != seen else { return }
@@ -54,11 +105,12 @@ final class Backdrop: ObservableObject {
                 let side = n % i.width < i.width / 2 ? 0 : 1, strong = c.saturationComponent * c.brightnessComponent
                 if strong > sides[side].0 { sides[side] = (strong, c) }
             }
+            let three = Self.three(b, i.width, i.height).map { Color(nsColor: $0) }
             light.sort()
             // Some of macOS' own moving wallpapers only have a black picture in their file. That says nothing.
             guard (light.last ?? 0) > 0.02 else { return }
             let top = light.suffix(max(1, light.count / 10)), v = top.reduce(0, +) / Double(top.count)
-            DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.3)) { self.bright = v; self.pair = (Color(nsColor: sides[0].1), Color(nsColor: sides[1].1)) } }
+            DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.3)) { self.bright = v; self.pair = (Color(nsColor: sides[0].1), Color(nsColor: sides[1].1)); self.trio = three } }
         }
     }
     /// How much black has to lie on it, so that the quietest words still have a contrast of 4.5 to 1.
@@ -100,7 +152,7 @@ struct Ground: View {
             case .gradient: let r = Surface.recipe(style.gradient); lit(style.lights, r.lights, r.ground)
             case .music: let c = song ?? backdrop.pair; let r = Surface.recipe(0); lit([c.0, c.1], r.lights, r.ground)
             }
-        }.onAppear { if surface.isGlass || surface == .music { backdrop.look() } }
+        }.onAppear { if surface.isGlass || surface == .music || style.fromPaper { backdrop.look() } }
     }
     private func depth(_ least: Double) -> Double { min(0.94, backdrop.tint(least) + Double(style.shade) / 100 * 0.3) }
     /// Reaches above the edge of the screen when it hangs there, so that only the lower corners are round.

@@ -4,10 +4,10 @@ import SwiftUI
 /// The settings by subject, in the order they have at the left of their window.
 enum Part: String, CaseIterable, Identifiable {
     case general = "General", look = "Look", fonts = "Clock and fonts", closed = "Closed notch", pages = "Pages", controls = "Controls", pops = "Notifications"
-    case dock = "Dock", widgets = "Widgets", wallpaper = "Wallpaper", face = "Face unlock", ai = "AI and apps", about = "About"
+    case dock = "Dock", widgets = "Widgets", wallpaper = "Wallpaper", face = "Face unlock", ai = "AI and apps", about = "About", ideas = "Suggestions and bugs"
     var id: String { rawValue }
     /// The dock and the widgets have a page as soon as there's something for it.
-    static var shown: [Part] { allCases.filter { ($0 != .dock && $0 != .widgets || SettingsWindow.extra[$0] != nil) && ($0 != .face || Edition.face) } }
+    static var shown: [Part] { allCases.filter { $0 != .ideas && ($0 != .dock && $0 != .widgets || SettingsWindow.extra[$0] != nil) && ($0 != .face || Edition.face) } }
     var name: String { self == .ai && !Edition.ai && !Edition.chooses ? "Apps" : rawValue }
     var symbol: String {
         switch self {
@@ -24,6 +24,7 @@ enum Part: String, CaseIterable, Identifiable {
         case .face: return "faceid"
         case .ai: return "sparkles"
         case .about: return "info.circle"
+        case .ideas: return "bubble.left"
         }
     }
 }
@@ -40,7 +41,9 @@ extension SettingsView {
         case .pages: l = pages
         case .controls: l = controls
         case .pops: l = pops
-        case .dock, .widgets: l = [slot(p, p.name)]
+        case .dock: l = [slot(p, p.name)]
+        case .widgets: l = widgets
+        case .ideas: l = [SettingGroup("", bare: true) { Setting(p.name, words: "feedback help problem report idea contact form github") { FeedbackView { model.say($0, bad: $1) } } }]
         case .wallpaper: l = wallpaper
         case .face: l = face
         case .ai: l = assistants
@@ -94,9 +97,9 @@ extension SettingsView {
         return [SettingGroup("Surface", bare: true) {
             Setting("Surface", words: "black graphite frosted liquid glass gradient music background material") { Surfaces(style: s, image: behind.image, song: state.playing ? state.music.tints : nil) { v in change(\.surface, v) } }
         }, SettingGroup("Gradient", bare: true) {
-            if s.surface == .gradient { Setting("Gradient", words: Surface.gradients.map(\.name).joined(separator: " ")) { Gradients(style: s) { v in change(\.gradient, v) } } }
+            if s.surface == .gradient { Setting("Gradient", words: "wallpaper match " + Surface.gradients.map(\.name).joined(separator: " ")) { Gradients(style: s) { v in change(\.gradient, v) } } }
         }, SettingGroup("") {
-            if s.surface == .gradient, s.gradient >= Surface.gradients.count { well("First color", \.gradientOne); well("Second color", \.gradientTwo) }
+            if s.surface == .gradient, s.gradient >= Surface.gradients.count, s.gradient != Surface.paper { well("First color", \.gradientOne); well("Second color", \.gradientTwo) }
             if !real { choice("Shape", ["Notch", "Island"], style(\.shape)) }
             if s.surface.isGlass { slider("Tint of the glass", 0...100, \.shade, more: "Darker is easier to read", words: "dark transparent") }
             if s.surface == .black {
@@ -155,9 +158,6 @@ extension SettingsView {
             choice("Seconds", ["Off", "Home page", "Always"], style(\.seconds))
             toggle("Closed notch in your color", style(\.clockColour), words: "battery weather text tint")
             steps("Date when closed", Style.dates, style(\.dateAs))
-        }, SettingGroup("On the desktop") {
-            toggle("Clock on the desktop", Binding(get: { keeper.desk.on }, set: { v in keeper.change { $0.on = v } }))
-            Setting("Its style, color, size and place", words: "clock desktop") { pill("Open") { SettingsWindow.shared.show(.desktop) } }
         }]
     }
 
@@ -200,10 +200,10 @@ extension SettingsView {
             }
         }, SettingGroup("") {
             steps("Opens on", ["Home", "Last page"] + Page.landings.map(\.name), style(\.opensOn), words: "first page start")
+            toggle("Music page", style(\.musicPage), words: "song shuffle repeat")
             toggle("Search for apps and files", style(\.search))
             toggle("Calendar", style(\.calendar))
             toggle("Weather page", style(\.weather))
-            toggle("Desktop page", style(\.desktop))
             toggle("Timer, stopwatch and reminders", style(\.timer))
             if Edition.ai { toggle("Claude page", style(\.claude)) }
             toggle("Tray: files", style(\.shelf), words: "shelf")
@@ -260,7 +260,7 @@ extension SettingsView {
     private var pops: [SettingGroup] {
         let town = weather.spot == nil ? "Needs your town, under Pages" : nil
         return [SettingGroup("Sound") {
-            steps("Sound of notifications", Chime.tones, kept({ Prefs.tone }, { Prefs.tone = $0; Chime.play(.good) }))
+            steps("Sound of notifications", Chime.order.map { Chime.tones[$0] }, kept({ Chime.order.firstIndex(of: Prefs.tone) ?? 0 }, { Prefs.tone = Chime.order[$0]; Chime.play(.good) }))
             if Prefs.tone != Chime.none {
                 Setting("Volume of notifications", "This app's own sounds", words: "loud quiet") {
                     Dimmer(value: Double(Prefs.loud) / 100, live: false) { x in Prefs.loud = Int((x * 20).rounded()) * 5; model.touch(); Chime.play(.good) }
@@ -292,15 +292,41 @@ extension SettingsView {
     /// macOS lets an app read the banners of others only with this.
     private func reading() { if !Typist.allowed { Permits.shared.ask(.accessibility) } }
 
+    // MARK: Widgets
+
+    private var widgets: [SettingGroup] {
+        [SettingGroup("On your desktop", bare: true) { Setting("On your desktop", words: "arrange move place size remove surface widgets") { DesktopMap() } },
+         slot(.widgets, "Add a widget"),
+         SettingGroup("The clock") {
+            toggle("Clock on the desktop", Binding(get: { keeper.desk.on }, set: { v in keeper.change { $0.on = v } }), words: "day time date")
+            choice("Its style", Desk.kinds, desk(\.kind), words: "clock")
+            Setting("Its color", words: "clock tint") {
+                Swatches(list: Desk.tints, value: desk(\.tint))
+                Chip("Any color", on: keeper.desk.tint >= Desk.tints.count) { Colours.shared.open(keeper.desk.own) { v in keeper.change { $0.own = v } }; keeper.change { $0.tint = Desk.tints.count } }
+            }
+            Setting("Its size", words: "clock large small") {
+                Dimmer(value: Double(keeper.desk.size - 50) / 150) { v in keeper.change { $0.size = 50 + Int((v * 30).rounded()) * 5 } }
+                percent(keeper.desk.size)
+            }
+            choice("Weather with the clock", Desk.sides, desk(\.weather)); choice("Music with the clock", Desk.sides, desk(\.song), words: "song")
+            if keeper.screens > 1 {
+                let n = keeper.screens
+                choice("Which screen shows the clock", Desk.places(n), Binding(get: { keeper.desk.screen == 0 ? n : keeper.desk.shown(n).lowerBound }, set: { v in keeper.change { $0.screen = v == n ? 0 : v + 1 } }), words: "monitor")
+            }
+         }, SettingGroup("For all widgets", bare: true) { Setting("For all widgets", words: "lock surface glass remove all") { WidgetOptions() } }]
+    }
+    private func desk(_ k: WritableKeyPath<Desk, Int>) -> Binding<Int> { Binding(get: { keeper.desk[keyPath: k] }, set: { v in keeper.change { $0[keyPath: k] = v } }) }
+
     // MARK: Wallpaper
 
     private var wallpaper: [SettingGroup] {
         var l = [SettingGroup("") {
             Setting("Your own picture", "Any picture on this Mac", words: "photo wallpaper") { pill("Choose") { paper.pick { model.say($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } }
             if paper.on { Setting("Your old wallpaper", "The one from before ours", words: "back undo") { pill("Put it back") { model.say(paper.putBack() ? "Your old wallpaper is back" : "macOS' own wallpaper is back") } } }
-            Setting("Desktop", "Clock and wallpaper, in the notch") { pill("Open") { SettingsWindow.shared.show(.desktop) } }
+            toggle("Notch in the colors of the wallpaper", "A gradient that changes with the picture", Binding(get: { modes.style.fromPaper }, set: { v in withAnimation(.open) { modes.style.takePaper(v) } }), words: "gradient match")
         }, slot(.wallpaper, "Moving wallpapers")]
-        for k in Scenery.sections {
+        // The live ones are among those that move already.
+        for k in Scenery.sections where k != "Live" {
             let names = Scenery.of(k).map(\.name).joined(separator: " ")
             l.append(SettingGroup(k, bare: true) { Setting(k, words: "wallpaper picture " + names) { gallery(k) } })
         }
@@ -315,7 +341,22 @@ extension SettingsView {
     // MARK: Face unlock, AI and apps
 
     private var face: [SettingGroup] {
-        [SettingGroup("") { Setting("Face unlock and password", "Faces, who tried to get in, the camera and a test", words: "camera visitors") { pill("Open") { state.openSettings() } } }]
+        let u = model.faces(state), on = Prefs.face, missing = on ? Unlocker.missing : nil, n = Visitors.shared.new
+        let words = !on ? "The notch works without it." : missing.map { $0 + "." } ?? (n == 0 ? "Just look at the camera when your Mac is locked." : n == 1 ? "Someone else tried to get in." : "Someone else tried to get in \(n) times.")
+        return [SettingGroup("", bare: true) {
+            Setting("Lock now and try it", words: "test status face id") {
+                FaceHead(on: on, title: !on ? "Face unlock is off" : missing == nil ? "Face unlock is on" : "Almost there", words: words, button: !on ? nil : missing == nil ? "Lock now and try it" : "Finish the setup") { if missing == nil { Unlocker.lockNow() } else { u.next() } }
+            }
+        }, SettingGroup("") {
+            toggle("Unlock with my face", kept({ Prefs.face }, { Prefs.face = $0 }), words: "face unlock on off")
+            toggle("Stricter photo check", "Harder to fool with a picture, but slower in poor light", kept({ Prefs.careful }, { Prefs.careful = $0 }), words: "careful photo video fool")
+        }, SettingGroup("Faces that open this Mac", bare: true) {
+            Setting("Faces", words: "add remove rename person learn camera") { FaceList(s: u) }
+        }, SettingGroup("") {
+            if !u.faces.isEmpty { Setting("Test without locking", "Shows whether it knows you", words: "try camera") { pill("Test") { u.test(home: true) } } }
+            Setting("Password of this Mac", Vault.shared.hasPassword ? "Saved, encrypted" : "Not saved yet", words: "change type") { pill(Vault.shared.hasPassword ? "Change" : "Add") { u.changePassword() } }
+            Setting("Who tried to get in", n == 0 ? "Pictures of strangers, only on this Mac" : n == 1 ? "1 new" : "\(n) new", words: "visitors pictures strangers intruder") { pill("Show") { u.go(.visitors) } }
+        }]
     }
     private var assistants: [SettingGroup] {
         [SettingGroup("") {
@@ -370,10 +411,14 @@ extension SettingsView {
         }, SettingGroup("") {
             Setting("Version", Updates.named, words: "update beta") { pill(updates.found.map { "Update to \($0.version)" } ?? "Look for updates") { SettingsWindow.shared.update() }.disabled(updates.part != nil) }
             if !Lesson.fresh(state.tabs, after: "3.4").isEmpty { Setting("New in this version", words: "changes news") { pill("Show") { SettingsWindow.shared.walk(state.news.isEmpty ? Lesson.fresh(state.tabs, after: "3.4") : state.news) } } }
-            if !Edition.face { Setting("The app's window") { pill("Open") { state.openSettings() } } }
         }, SettingGroup("More") {
             Setting("Website", words: "page download help") { pill("Open") { if let u = URL(string: "https://soccersanskar.github.io/face-unlock/") { NSWorkspace.shared.open(u) } } }
             Setting("Open-source licenses", words: "credits license") { pill("Show") { if let u = Bundle.main.url(forResource: "Credits", withExtension: "txt") { NSWorkspace.shared.open(u) } } }
+            Setting("Log", "What the app did, for a report", words: "copy bug") { pill("Copy") { let b = NSPasteboard.general; b.clearContents(); b.setString(Log.text, forType: .string); model.say("Log copied") } }
+            if Edition.face || AskState.kept { Setting(Edition.face ? "My data" : "My API key", Edition.face ? "Your face, the password and pictures" : nil, words: "delete remove privacy") {
+                pill(model.sure ? "Really delete?" : "Delete") { if model.sure { model.sure = false; model.faces(state).deleteAll(); model.say("Deleted") } else { model.ask() } }
+            } }
+            Setting("Quit FaceNotch", words: "close exit stop") { pill("Quit") { NSApp.terminate(nil) } }
         }]
     }
 

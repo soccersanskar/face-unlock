@@ -111,7 +111,7 @@ enum WidgetChecks {
     }
     private struct Notch: View {
         var state: NotchState
-        var body: some View { VStack(spacing: 24) { WidgetStrip(state: state); WidgetOptions() }.frame(width: 428).padding(20).background(Color.black).foregroundStyle(.white).environment(\.style, state.style).environment(\.colorScheme, .dark) }
+        var body: some View { VStack(spacing: 24) { DesktopMap(); WidgetGallery(state: state); WidgetOptions() }.frame(width: 704).padding(20).background(Color.black).foregroundStyle(.white).environment(\.style, state.style).environment(\.colorScheme, .dark) }
     }
     /// Every widget in every size, full and empty, on all surfaces, and what's in the notch. Changes the pretend data of `s`.
     static func pictures(_ out: String, _ s: NotchState) {

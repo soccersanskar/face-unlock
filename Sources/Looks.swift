@@ -13,7 +13,7 @@ final class Looks: ObservableObject {
     struct One: Codable, Equatable, Identifiable {
         var id = UUID().uuidString, name: String
         var surface = Surface.black, gradient = 0, gradientOne: Int?, gradientTwo: Int?, shade = 0, ground = 0, through = 0
-        /// Only in the ones somebody saved.
+        /// Those that come with the app have the color, so nobody's red stays on a black notch. The rest is only in saved ones.
         var accent: Int?, own: Double?, exact: Int?, corners: Int?
         var desk = Desk()
         /// One of our pictures by its name, "own:" and a file, or nothing at all for the picture that was there before ours. Nil leaves it.
@@ -34,16 +34,16 @@ final class Looks: ObservableObject {
             return s
         }
         /// Which screens it's on, and whether the weather is under it, isn't a matter of looks.
-        func on(_ was: Desk) -> Desk { var d = desk; d.screen = was.screen; d.extra = was.extra; return d }
+        func on(_ was: Desk) -> Desk { var d = desk; d.screen = was.screen; d.weather = was.weather; d.song = was.song; return d }
     }
 
     /// The ones that come with the app. The widgets and the dock have the surface of the style, so they change along.
     static let ready: [One] = [
-        One(id: "midnight", name: "Midnight", surface: .black, desk: clock(0, 100, 0.5, 0.34), wall: "w-space-milky-way"),
-        One(id: "sakura", name: "Sakura", surface: .liquid, desk: clock(1, 90, 0.5, 0.2), wall: "w-calm-sakura"),
-        One(id: "lanterns", name: "Lanterns", surface: .frosted, desk: clock(2, 90, 0.2, 0.5), wall: "w-anime-lantern-lake"),
-        One(id: "aurora", name: "Aurora", surface: .gradient, gradient: 0, desk: clock(0, 90, 0.5, 0.2), wall: "w-space-northern-lights"),
-        One(id: "nightdrive", name: "Night drive", surface: .graphite, desk: clock(3, 90, 0.8, 0.5), wall: "w-cars-rainy-night"),
+        One(id: "midnight", name: "Midnight", surface: .black, accent: 0, desk: clock(0, 100, 0.5, 0.34), wall: "w-space-milky-way"),
+        One(id: "sakura", name: "Sakura", surface: .liquid, accent: 7, desk: clock(1, 90, 0.5, 0.2), wall: "w-calm-sakura"),
+        One(id: "lanterns", name: "Lanterns", surface: .frosted, accent: 2, desk: clock(2, 90, 0.2, 0.5), wall: "w-anime-lantern-lake"),
+        One(id: "aurora", name: "Aurora", surface: .gradient, gradient: Surface.gradients.count, gradientOne: 0x1FA36B, gradientTwo: 0x6B4BD8, accent: 4, desk: clock(0, 90, 0.5, 0.2), wall: "w-space-northern-lights"),
+        One(id: "nightdrive", name: "Night drive", surface: .graphite, accent: 5, desk: clock(3, 90, 0.8, 0.5), wall: "w-cars-rainy-night"),
     ]
     private static func clock(_ kind: Int, _ size: Int, _ x: Double, _ y: Double) -> Desk { var d = Desk(); (d.on, d.kind, d.size, d.x, d.y) = (true, kind, size, x, y); return d }
 

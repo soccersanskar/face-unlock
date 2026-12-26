@@ -13,7 +13,7 @@ enum MovingChecks {
         check(rest(false, false, false, true, true) == .away && Moving.Rest.away.gone == false && Moving.Rest.battery.gone, "behind the lock screen it only stands still")
 
         let all = MovingScene.all
-        check(all.count == 18 && Set(all.map(\.id)).count == 18 && all.allSatisfy { $0.picture != nil && !$0.name.isEmpty && !$0.parts.isEmpty }, "every moving scene has its picture")
+        check(all.count >= 12 && Set(all.map(\.id)).count == all.count && Scenery.of("Live").allSatisfy { p in all.contains { $0.id == p.id } } && all.allSatisfy { $0.picture != nil && !$0.name.isEmpty && !$0.parts.isEmpty }, "every moving scene has its picture")
         check(all.allSatisfy { $0.grows >= 1 && $0.parts.allSatisfy { CGRect(x: 0, y: 0, width: 1, height: 1).insetBy(dx: -0.001, dy: -0.001).contains($0.area) } }, "and moves only on the screen")
         check(all.allSatisfy { s in s.parts.allSatisfy { $0.many > 0 || !$0.spots.isEmpty } } && Known.panes("library-snowed-in").count == 8 && Known.panes("anime-late-night").count == 2, "the lights of our pictures are known, and the window panes")
         var a = Dice(at: 3), b = Dice(at: 3); check((0..<9).allSatisfy { _ in a.next() == b.next() }, "a scene is the same on every screen")
@@ -109,7 +109,7 @@ enum MovingChecks {
         Wallpaper.shared.drawNow()
         func page(_ name: String, _ c: Moving.Choice, _ r: Moving.Rest? = nil, screens: Int = 1) {
             moving.pretend(c, rest: r); DeskKeeper.shared.pretend(screens: screens) { _ in }
-            let v = MovingPicks { _, _ in }.frame(width: 428, height: MovingPicks.height(screens)).padding(16).background(Color.black).foregroundStyle(.white).environment(\.colorScheme, .dark)
+            let v = MovingPicks { _, _ in }.frame(width: 428).padding(16).background(Color.black).foregroundStyle(.white).environment(\.colorScheme, .dark)
             save(MainActor.assumeIsolated { let r = ImageRenderer(content: v); r.scale = 2; return r.cgImage }, "moving-page-" + name)
         }
         page("off", .init()); page("on", .init(on: true, scene: "anime-lantern-lake")); page("battery", .init(on: true, scene: "calm-sakura"), .battery); page("screens", .init(on: true, scene: "anime-rain-street"), screens: 2)

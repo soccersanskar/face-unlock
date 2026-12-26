@@ -4,7 +4,7 @@ import SwiftUI
 struct Lesson: Equatable {
     var title: String, words: String, symbol: String
     /// The part is the subject of the settings it's about, which open from there.
-    var page = Page.home, part: Part?, deskPart: Int?
+    var page = Page.home, part: Part?
     /// What to point at on the page, by the name it has there, and the row of the settings.
     var aim: String?, row: String?
     /// The version it came in, for what's new after an update.
@@ -16,6 +16,7 @@ struct Lesson: Equatable {
         var l = [
             Lesson(title: "This is your notch", words: "Point at the top of the screen and it opens. Move away and it closes.", symbol: "cursorarrow.rays"),
             Lesson(title: "Everything has a tab", words: "Point at a picture above to see its name. Click it to go there.", symbol: "hand.point.up.left", aim: "tabs"),
+            Lesson(title: "Your music", words: "Shuffle, repeat, volume, lyrics, and the songs from before.", symbol: "music.note", page: .music, aim: "song", since: "4.0"),
             Lesson(title: "Controls", words: "Click a round button to switch it, its name to open it. Edit chooses the buttons.", symbol: "slider.horizontal.3", page: .controls, aim: "knobs", since: "3.0"),
             Lesson(title: "New controls", words: "Pull the tall sliders for volume and brightness. Hold the volume for each app.", symbol: "slider.vertical.3", page: .controls, aim: "sliders", since: "4.0"),
             Lesson(title: "Calmer while nothing goes on", words: "Only the time now. The date and the battery can come back, in the settings.", symbol: "clock", part: .closed, row: "Weather when nothing goes on", since: "3.3"),
@@ -28,12 +29,11 @@ struct Lesson: Equatable {
         l += [
             Lesson(title: "The tray", words: "What you copied, your files and a note, together in one tab.", symbol: "tray", page: .copies, aim: "parts", since: "3.0"),
             Lesson(title: "Send to your phone", words: "Drop files on the notch, choose Phone and scan the code.", symbol: "iphone", page: .shelf, aim: "files", since: "3.0"),
-            Lesson(title: "Widgets for your desktop", words: "Drag one onto the desktop: weather, calendar, music, batteries and more.", symbol: "square.grid.2x2", page: .desktop, deskPart: 0, since: "4.0"),
-            Lesson(title: "A clock on your desktop", words: "Four styles. Choose its place, size and color.", symbol: "clock", page: .desktop, deskPart: 1, since: "3.0"),
-            Lesson(title: "Clock on the screens you choose", words: "With two or more: the main one, another one, or all of them.", symbol: "display.2", page: .desktop, deskPart: 1, since: "3.1"),
-            Lesson(title: "New wallpapers", words: "Nine kinds with nine pictures each. Open a card and pick one.", symbol: "photo", page: .desktop, deskPart: 2, since: "3.4"),
-            Lesson(title: "Wallpapers that move", words: "Rain, snow, stars, or a video of your own. They rest on battery.", symbol: "sparkles", page: .desktop, deskPart: 3, since: "4.0"),
-            Lesson(title: "Looks", words: "One click changes the notch, the clock and the wallpaper. Save your own.", symbol: "wand.and.stars", page: .desktop, deskPart: 4, since: "4.0"),
+            Lesson(title: "Widgets for your desktop", words: "Eighteen kinds. Click one to add it, or drag it out of the window.", symbol: "square.grid.2x2", part: .widgets, row: "Add a widget", since: "4.0"),
+            Lesson(title: "A clock on your desktop", words: "Four styles, with the weather and your music above or below it.", symbol: "clock", part: .widgets, row: "Clock on the desktop", since: "4.0"),
+            Lesson(title: "New wallpapers", words: "Pick a kind and click a picture. The notch can take its colors.", symbol: "photo", part: .wallpaper, since: "3.4"),
+            Lesson(title: "Wallpapers that move", words: "They're the first thing on this page: rain, snow, stars, or your own video.", symbol: "sparkles", part: .wallpaper, row: "Moving wallpapers", since: "4.0"),
+            Lesson(title: "Looks", words: "One click changes the notch, the clock and the wallpaper. Save your own.", symbol: "wand.and.stars", part: .look, row: "Looks", since: "4.0"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer, aim: "box"),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, aim: "connect", since: Google.own == nil ? "2.0" : "2.3"),
             Lesson(title: "Reminded in time", words: "30 minutes before an event, and when your calendar says so.", symbol: "bell", page: .calendar, since: "3.3"),
@@ -55,7 +55,8 @@ struct Lesson: Equatable {
             Lesson(title: "Faster", words: "It opens right away, and needs far less power while music plays.", symbol: "bolt", since: "2.2"),
             Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", part: .general, row: "Look for new versions", since: "2.4"),
         ]
-        if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens.", symbol: "face.smiling")) }
+        l.append(Lesson(title: "Tell us what you think", words: "Write an idea or a bug right there. You don't need an account.", symbol: "bubble.left", part: .ideas, row: Part.ideas.name, since: "4.0"))
+        if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens. Faces, password and a test are on this page.", symbol: "face.smiling", part: .face, row: "Lock now and try it")) }
         l.append(Lesson(title: "See this again", words: "Walkthrough and What's new are in the settings, under General.", symbol: "arrow.counterclockwise", part: .general, row: "Walkthrough", since: "2.1"))
         return l.filter { $0.page == .home || tabs.contains($0.page.tab) }
     }
@@ -91,7 +92,7 @@ struct Guide: Equatable {
     var aims: [String] {
         let l = lesson
         if l.part != nil { return ["gear"] }
-        let own = l.aim ?? l.deskPart.map { "part \($0)" }
+        let own = l.aim
         if l.page == .home { return own.map { [$0] } ?? [] }
         return step == 0 ? ["tab " + l.page.tab.rawValue] : own.map { [$0] } ?? ["tab " + l.page.tab.rawValue]
     }
@@ -100,7 +101,7 @@ struct Guide: Equatable {
         let l = lesson
         if let p = l.part { return "Settings, " + p.name }
         guard l.page != .home else { return nil }
-        return l.page.tab.name + (l.deskPart.map { DesktopPage.parts.indices.contains($0) ? ", " + DesktopPage.parts[$0] : "" } ?? "")
+        return l.page.tab.name
     }
 }
 
@@ -152,7 +153,7 @@ extension NotchState {
 
     private func turn(_ g: Guide) {
         let l = g.lesson
-        withAnimation(.open) { named = nil; guide = g; if let d = l.deskPart { deskPart = d }; page = l.page }
+        withAnimation(.open) { named = nil; guide = g; page = l.page }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in if self?.guide == g { withAnimation(.open) { self?.guide?.step = 1 } } }
         // The names of the tabs slide out one after the other, as if somebody pointed at them.
         guard l.title == "Everything has a tab" else { return }
@@ -227,7 +228,7 @@ struct NewsPage: View {
             Badge()
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) { Text("Updated to FaceNotch \(Updates.mine)").font(.system(size: 17, weight: .semibold)); BetaTag() }
-                Text((lessons.filter { $0.page == .desktop } + lessons.filter { $0.page != .desktop }).prefix(3).map(\.title).joined(separator: ", ")).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1)
+                Text((lessons.filter { $0.part == .widgets } + lessons.filter { $0.part != .widgets }).prefix(3).map(\.title).joined(separator: ", ")).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1)
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     Spacer(minLength: 0)

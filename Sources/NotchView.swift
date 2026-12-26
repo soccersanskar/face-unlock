@@ -578,7 +578,7 @@ struct OpenView: View {
                     case .weather: WeatherPage { state.settings(.pages) }
                     case .mixer: MixerPage(mixer: state.mixer) { state.page = .controls }
                     case .discord: DiscordPage(call: .shared) { state.page = .controls }
-                    case .desktop: DesktopPage(state: state) { state.page = .controls }
+                    case .music: MusicPage(state: state, music: music, c: state.controls)
                     case .tray, .copies, .shelf, .note: TrayPart(state: state) { tray.transition(Paging()) }.animation(Move.page, value: page)
                     case .timer: TimerPage(state: state, timer: timer, lapse: state.lapse, reminders: state.reminders)
                     case .search: SearchPage(search: state.search) { state.open($0) }

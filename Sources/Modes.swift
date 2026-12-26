@@ -22,12 +22,12 @@ struct Style: Codable, Equatable {
     var volumePop = true, gadgetPop = true, alerts = true, onlyClaude = false, onlyHere = true, alertText = true, appColour = true, meetingPop = true, downloadPop = true, rainPop = true, capsPop = true
     var sunrisePop = true, sunsetPop = true, dawnPop = false, duskPop = false
     var focus = false, dropTools = true
-    /// 0 is the home page, 1 the last page, and after that Copies, Shelf, Timer, Calendar, Note and Search.
+    /// 0 is the home page, 1 the last page, and after that Copies, Shelf, Timer, Calendar, Note, Search, Weather and Music.
     var opensOn = 0
     // The light around the notch
     var glow = true, glowBusy = 5, glowDone = 4, glowAsk = 3, glowFail = 1
     // The weather
-    var desktop = true, weather = true, homeWeather = true, closedWeather = false
+    var musicPage = true, weather = true, homeWeather = true, closedWeather = false
     // The look
     var accent = 0, own = 0.55, ground = 0, through = 0, corners = 100, size = 100
     /// A color from the screen, as 0xRRGGBB. It goes before the one from the rainbow.
@@ -41,7 +41,7 @@ struct Style: Codable, Equatable {
     var seconds = 0
     var clockColour = false
     // The pages: which of them are in the row, the buttons under Controls, and whether the song on the home page is large
-    var row = ["home", "controls", "tray", "calendar", "desktop"], knobs = Knob.first, player = true
+    var row = ["home", "music", "controls", "tray", "calendar"], knobs = Knob.first, player = true
     /// What the notch is made of, see Surface. Its gradient, two colors of one's own, and how much darker than needed a glass is, in percent.
     var surface = Surface.black, gradient = 0, gradientOne = 0x5B3DF5, gradientTwo = 0xFF5FA2, shade = 0
 
@@ -80,7 +80,7 @@ extension Style {
         func get<T: Decodable>(_ k: CodingKeys, _ v: inout T) throws { v = try c.decodeIfPresent(T.self, forKey: k) ?? v }
         try get(.closed, &closed)
         try get(.copies, &copies); try get(.shelf, &shelf); try get(.timer, &timer); try get(.songPop, &songPop); try get(.powerPop, &powerPop); try get(.claude, &claude)
-        try get(.desktop, &desktop); try get(.weather, &weather); try get(.homeWeather, &homeWeather); try get(.closedWeather, &closedWeather)
+        try get(.musicPage, &musicPage); try get(.weather, &weather); try get(.homeWeather, &homeWeather); try get(.closedWeather, &closedWeather)
         try get(.accent, &accent); try get(.own, &own); try get(.ground, &ground); try get(.through, &through); try get(.corners, &corners); try get(.size, &size)
         try get(.font, &font); try get(.clockFont, &clockFont); try get(.dateFont, &dateFont); try get(.bold, &bold); try get(.hours, &hours); try get(.dateAs, &dateAs)
         // It was only on or off before.
@@ -96,7 +96,7 @@ extension Style {
         try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.onlyClaude, &onlyClaude); if c.contains(.noticed) { try get(.alerts, &alerts); try get(.onlyHere, &onlyHere) }; try get(.alertText, &alertText); try get(.appColour, &appColour); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
         try get(.sunrisePop, &sunrisePop); try get(.sunsetPop, &sunsetPop); try get(.dawnPop, &dawnPop); try get(.duskPop, &duskPop)
         try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
-        try get(.surface, &surface); try get(.gradient, &gradient); try get(.gradientOne, &gradientOne); try get(.gradientTwo, &gradientTwo); try get(.shade, &shade); try get(.row, &row); try get(.knobs, &knobs); if c.contains(.songFirst) { try get(.player, &player) }; try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
+        try get(.surface, &surface); try get(.gradient, &gradient); try get(.gradientOne, &gradientOne); try get(.gradientTwo, &gradientTwo); try get(.shade, &shade); try get(.row, &row); if !c.contains(.musicPage), !row.contains("music") { row.insert("music", at: min(1, row.count)) }; try get(.knobs, &knobs); if c.contains(.songFirst) { try get(.player, &player) }; try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
     }
 }
 

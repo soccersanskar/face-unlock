@@ -29,7 +29,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             Self.end(mine)
         }
         Launch.mark("checks")
-        notch.state.openSettings = { [weak self] in self?.notch.close(); self?.open() }
+        notch.state.openSettings = { [weak self] in self?.notch.close(); if let s = self { if Prefs.setUp, Edition.notch, s.window == nil { SettingsWindow.shared.open(Edition.face ? .face : .about) } else { s.openWindow() } } }
         notch.state.changed = { [weak self] in self?.changed() }
         let w = SettingsWindow.shared
         w.state = notch.state; w.closed = { [weak self] in self?.rest() }
@@ -74,7 +74,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             withAnimation(.open) { s.objectWillChange.send() }
             self.notch.tools.letters(); self.fillMenu()
         }
-        if Edition.notch { notch.tools.shortcuts(); notch.state.mixer.start(); DeskKeeper.shared.start(notch.state.music); Wallpaper.shared.start(); widgets(); Moving.shared.start() }
+        if Edition.notch { notch.tools.shortcuts(); notch.state.mixer.start(); DeskKeeper.shared.start(notch.state.music); Wallpaper.shared.start(); Backdrop.shared.start(); widgets(); Moving.shared.start() }
         DockKeeper.shared.start(notch.state)
         if Edition.notch { offers() }
         Visitors.shared.tidy()
@@ -83,7 +83,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Launch.done() }
         Permits.shared.changed = { [weak self] in self?.changed() }
         if let back = Permits.shared.comeBack() { permits(back) }
-        else if !Prefs.setUp || CommandLine.arguments.contains("--again") { open() } else if Prefs.toured || !Edition.notch { offerPermits(after: before != nil && !notch.state.news.isEmpty) } else if Edition.notch, !Prefs.toured { showAround() }
+        else if !Prefs.setUp || CommandLine.arguments.contains("--again") { openWindow() } else if Prefs.toured || !Edition.notch { offerPermits(after: before != nil && !notch.state.news.isEmpty) } else if Edition.notch, !Prefs.toured { showAround() }
     }
 
     private var dock: AnyCancellable?
@@ -203,7 +203,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             add(s.hidden ? "Bring the notch back" : "Tuck the notch away", #selector(hideNotch), Prefs.openKeys ? "h" : ""); m.addItem(.separator())
             add("Copy text from the screen", #selector(grab), Prefs.wordKeys ? "t" : ""); add("Pick a color", #selector(pick), Prefs.colorKeys ? "c" : "")
             add(s.taping ? "Stop recording" : "Record the screen", #selector(record), Prefs.tapeKeys ? "r" : "")
-            add("Desktop", #selector(desktop)); m.addItem(.separator())
+            add("Widgets", #selector(desktop)); m.addItem(.separator())
             add("Settings", #selector(settings))
         }
         if Edition.face { add("Face unlock\u{2026}", #selector(open)); add("Lock Mac", #selector(lock)) } else { add("Open FaceNotch\u{2026}", #selector(open)) }
@@ -216,7 +216,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         add(Updates.shared.found.map { "Update to \($0.version)" } ?? "Look for updates", #selector(update), off: Updates.shared.part != nil); m.addItem(.separator())
         add("Restart", #selector(again)); add("Quit", #selector(quit))
     }
-    @objc private func desktop() { notch.toggle(.desktop) }
+    @objc private func desktop() { SettingsWindow.shared.open(.widgets) }
     @objc private func screen(_ i: NSMenuItem) { Prefs.screen = i.tag; changed() }
     @objc private func place(_ i: NSMenuItem) { Modes.shared.style.spot = i.tag; changed() }
     @objc private func again() { App.restart(with: "--quiet") }
@@ -339,7 +339,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     /// The page of permissions, where it was before the app had to start again.
     private func permits(_ p: Permits.Place) {
         if p == .settings, let show = Permits.shared.showSettings { return show() }
-        open(); setup?.permits(p)
+        openWindow(); setup?.permits(p)
     }
     /// Once after an update that can do more with something nobody was asked about yet. Not on top of what's new, but after it.
     private func offerPermits(after news: Bool) {
@@ -368,7 +368,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     func showIcon() { item?.isVisible = Prefs.menuIcon || !Edition.notch }
     @objc func quit() { NSApp.terminate(nil) }
 
-    @objc func open() {
+    /// Once it's set up, everything is in the settings. The window of the setup is for the first time, and for the edition without a notch.
+    @objc func open() { if Prefs.setUp, Edition.notch, window == nil { SettingsWindow.shared.open() } else { openWindow() } }
+    private func openWindow() {
         if window == nil {
             let s = Setup()
             s.changed = { [weak self] in self?.changed() }

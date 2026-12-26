@@ -75,7 +75,12 @@ struct MovingScene: Identifiable, Equatable {
     static func == (a: MovingScene, b: MovingScene) -> Bool { a.id == b.id }
 
     /// Written one by one, so the compiler has little to think about.
+    /// Only those whose picture is still in the gallery, and first the ones that are made for it.
     static let all: [MovingScene] = {
+        let l = every.filter { $0.picture != nil }
+        return l.filter { $0.picture?.section == "Live" } + l.filter { $0.picture?.section != "Live" }
+    }()
+    static let every: [MovingScene] = {
         var l: [MovingScene] = []
         func add(_ id: String, _ parts: [Drift], grows: CGFloat = 1.05) { l.append(MovingScene(id: id, parts: parts, grows: grows)) }
         add("calm-sakura", [petals(26, [0xFFD3E2, 0xF9B4CE, 0xFFE8F0]), stars(22, 0.4)])
@@ -98,6 +103,13 @@ struct MovingScene: Identifiable, Equatable {
         add("library-reading-hall", [Known.lights("library-reading-hall")])
         add("library-snowed-in", [Drift(kind: .snow, many: 34, size: 3...9, time: 13...24, panes: Known.panes("library-snowed-in"))], grows: 1.03)
         add("library-rainy-window", [Known.lights("library-rainy-window")], grows: 1.03)
+        add("anime-full-moon", [stars(40, 0.5), Drift(kind: .sparks, many: 12, size: 4...9, time: 20...36, tints: [0xDCE8FF, 0xFFFFFF])], grows: 1.05)
+        add("anime-last-train", [Drift(kind: .sparks, many: 18, size: 4...10, time: 16...30, tints: [0xFFE0A8, 0xFFC879])], grows: 1.04)
+        add("calm-fuji", [petals(18, [0xFFD3E2, 0xF9B4CE, 0xFFE8F0])], grows: 1.04)
+        add("calm-water-gate", [petals(12, [0xFFD3E2, 0xFFE8F0])], grows: 1.04)
+        add("calm-evening-temple", [petals(14, [0xFFB57A, 0xE8763C, 0xFFD08A])], grows: 1.04)
+        for id in ["orion", "nebula", "andromeda", "eclipse", "black-hole"] { add("space-" + id, [stars(46, 1)], grows: 1.08) }
+        for g in ["aurora", "lagoon", "violet"] { add("gradients-" + g, [Drift(kind: .sparks, many: 16, size: 4...10, time: 20...36, tints: [0xFFFFFF, 0xDCE8FF])], grows: 1.12) }
         return l
     }()
     private static let snow = Drift(kind: .snow, many: 46, size: 5...15, time: 13...24)
@@ -757,14 +769,16 @@ struct MovingPicks: View {
     @ObservedObject var moving = Moving.shared
     @ObservedObject var paper = Wallpaper.shared
     @ObservedObject var keeper = DeskKeeper.shared
-    static func height(_ screens: Int) -> CGFloat { 278 + (screens > 1 ? 40 : 0) }
+    /// The settings have more room.
+    var wide = false
+    init(wide: Bool = false, say: @escaping (String, Bool) -> Void) { self.say = say; self.wide = wide }
 
     var body: some View {
         VStack(spacing: 8) {
             films.frame(height: 38)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
-                ForEach(MovingScene.all) { s in MovingTile(scene: s, moving: moving, paper: paper) { choose(s) }.frame(height: 60) }
-            }.frame(height: 196)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: wide ? 3 : 6), spacing: 8) {
+                ForEach(MovingScene.all) { s in MovingTile(scene: s, moving: moving, paper: paper) { choose(s) }.frame(height: wide ? 100 : 60) }
+            }
             if keeper.screens > 1 { places.frame(height: 32) }
             HStack(spacing: 22) {
                 flag("Moving", moving.on) { v in moving.turn(v) { if let w = $0 { say(w, true) } } }

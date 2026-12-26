@@ -8,6 +8,8 @@ import SwiftUI
 
 struct Track: Equatable {
     var title = "", artist = "", app = "", playing = false, length = 0.0, at = 0.0, stamp = Date(), rate = 1.0
+    /// As macOS counts: shuffle is off at 1, repeat is off at 1, one song at 2 and all at 3. Nil when the player doesn't say.
+    var shuffle: Int?, again: Int?
     /// How far it is right now, in seconds.
     func position(_ now: Date = Date()) -> Double {
         let p = playing ? at + now.timeIntervalSince(stamp) * rate : at
@@ -44,7 +46,12 @@ struct Sleeve {
 /// Reads and controls whatever plays, in any app. macOS only tells its own programs about this, so a small helper
 /// runs inside one of them (mediaremote-adapter by Jonas van den Berg, BSD 3-Clause).
 final class Music: ObservableObject {
-    @Published var track: Track?
+    @Published var track: Track? {
+        didSet {
+            guard process != nil, let o = oldValue, o.title != track?.title || o.artist != track?.artist, o.position() > 15 else { return }
+            Played.shared.add(o, cover)
+        }
+    }
     @Published var cover: NSImage?
     @Published var tint = Color.white
     /// Two colors of the cover, for the ground of its row.
@@ -150,6 +157,7 @@ final class Music: ObservableObject {
         t.length = p["duration"] as? Double ?? 0
         t.at = p["elapsedTime"] as? Double ?? 0
         if let r = p["playbackRate"] as? Double, r > 0 { t.rate = r }
+        t.shuffle = p["shuffleMode"] as? Int; t.again = p["repeatMode"] as? Int
         if let s = p["timestamp"] as? String {
             let f = ISO8601DateFormatter()
             if let d = f.date(from: s) { t.stamp = d } else { f.formatOptions.insert(.withFractionalSeconds); if let d = f.date(from: s) { t.stamp = d } }
@@ -186,6 +194,14 @@ final class Music: ObservableObject {
         if var t = track { t.at = s; t.stamp = Date(); track = t }
         send(["seek", String(Int(s * 1_000_000))])
     }
+    /// Some players change it without telling, so these two are also shown for the ones that are known to have it.
+    var shuffles: Bool { track.map { $0.shuffle != nil || Self.known.contains($0.app) } ?? false }
+    var repeats: Bool { track.map { $0.again != nil || Self.known.contains($0.app) } ?? false }
+    private static let known: Set<String> = ["com.apple.Music", "com.spotify.client"]
+    func mix() { let n = (track?.shuffle ?? 1) > 1 ? 1 : 3; track?.shuffle = n; send(["shuffle", String(n)]) }
+    /// Off, all of them, this one.
+    static func after(_ n: Int?) -> Int { n == 3 ? 2 : n == 2 ? 1 : 3 }
+    func again() { let n = Self.after(track?.again); track?.again = n; send(["repeat", String(n)]) }
     func openPlayer() {
         if let a = track?.app, let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: a) { NSWorkspace.shared.open(u) }
     }

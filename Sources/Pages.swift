@@ -83,7 +83,7 @@ struct MusicRow: View {
         .animation(.easeOut(duration: 0.3), value: music.tint)
     }
 }
-private extension View {
+extension View {
     /// A cover steps back while its song stands still.
     func dimmed(_ d: Bool) -> some View { scaleEffect(d ? 0.88 : 1).brightness(d ? -0.15 : 0).animation(.small, value: d) }
 }
@@ -93,6 +93,8 @@ struct Player: View {
     @ObservedObject var music: Music
     let track: Track
     var small: () -> Void
+    /// Opens the page with everything about it.
+    var more: (() -> Void)?
     @State private var lyrics = Prefs.lyrics
     static func clock(_ s: Double) -> String { let n = Int(max(0, s)); return n >= 3600 ? String(format: "%d:%02d:%02d", n / 3600, n / 60 % 60, n % 60) : String(format: "%d:%02d", n / 60, n % 60) }
     static func button(_ s: String, _ size: CGFloat, _ box: CGFloat, _ go: @escaping () -> Void) -> some View {
@@ -106,7 +108,7 @@ struct Player: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Glide(text: track.title, size: 18).frame(height: 23)
                         Glide(text: track.artist, size: 13.5, weight: .regular).foregroundStyle(music.tint == .white ? Color.dim : music.tint).frame(height: 18).padding(.top, 2)
-                    }.turns(track.title + track.artist)
+                    }.turns(track.title + track.artist).contentShape(Rectangle()).onTapGesture { more?() }.help(more == nil ? "" : "Shuffle, repeat, volume and more")
                     Spacer(minLength: 0)
                     HStack(spacing: 14) {
                         Self.button("backward.end.fill", 21, 38) { music.previous() }.padding(.leading, -8)
@@ -148,7 +150,7 @@ struct HomePage: View {
     var body: some View {
         VStack(spacing: 10) {
             if let t = music.track, state.style.player {
-                Player(music: music, track: t) { flip(false) }.frame(height: 156, alignment: .top).transition(.blurReplace)
+                Player(music: music, track: t, small: { flip(false) }, more: state.style.musicPage ? { state.go(.music) } : nil).frame(height: 156, alignment: .top).transition(.blurReplace)
             } else {
                 HStack(spacing: 10) { clock; if state.style.homeWeather { sky.aim("sky") } }.frame(height: 112).transition(.blurReplace)
                 if let t = music.track { MusicRow(music: music, track: t) { flip(true) }.transition(.blurReplace) } else { glimpses.transition(.blurReplace) }
@@ -243,7 +245,7 @@ struct Air: ViewModifier {
 
 /// A button under Controls. Which ones there are, and in which order, is up to the person.
 enum Knob: String, CaseIterable, Identifiable {
-    case mic, shot, record, awake, lock, dark, text, color, mirror, mixer, health, desktop
+    case mic, shot, record, awake, lock, dark, text, color, mirror, mixer, health
     var id: String { rawValue }
     static let first = ["mic", "dark", "shot", "record", "awake", "lock", "text", "color", "mirror", "health"]
     static func shown(_ s: NotchState) -> [Knob] { s.style.knobs.compactMap(Knob.init).filter { $0.able(s) } }
@@ -283,7 +285,7 @@ struct ControlsPage: View {
                     Pillar(value: c.muted ? 0 : Double(c.volume), symbol: c.muted || c.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tap: { c.toggleMute() }, hold: Mixer.able ? { Move.tile = CGRect(x: state.openWidth - 2 * NotchState.inset - 90, y: 0, width: 90, height: 156); state.go(.mixer) } : nil) { c.setVolume(Float($0)) }.frame(width: 90).help("Volume. Hold it for each app.")
                 }.fixedSize(horizontal: true, vertical: false).aim("sliders")
             }.frame(height: 156)
-            if let t = music.track { MusicRow(music: music, track: t) { Modes.shared.style.player = true; state.go(.home) }.transition(.blurReplace) }
+            if let t = music.track { MusicRow(music: music, track: t) { if state.style.musicPage { state.go(.music) } else { Modes.shared.style.player = true; state.go(.home) } }.transition(.blurReplace) }
             DiscordRow(state: state).aim("discord")
             knobs.aim("knobs")
             if state.editing { spare.transition(.opacity) }
@@ -448,7 +450,6 @@ struct ControlsPage: View {
         case .mirror: return ("person.crop.square", "Mirror", false)
         case .mixer: return ("slider.vertical.3", "App volume", false)
         case .health: return ("cpu", "This Mac", false)
-        case .desktop: return ("macwindow", "Desktop", false)
         }
     }
     private func help(_ k: Knob) -> String {
@@ -458,7 +459,6 @@ struct ControlsPage: View {
         case .text: return "Copy words from the screen, Control Option T"
         case .color: return "Copy a color from the screen, Control Option C"
         case .health: return "How busy the Mac is"
-        case .desktop: return "The clock and the wallpaper"
         default: return ""
         }
     }
@@ -475,7 +475,6 @@ struct ControlsPage: View {
         case .mirror: state.go(.mirror)
         case .mixer: state.go(.mixer)
         case .health: state.go(.health)
-        case .desktop: state.go(.desktop)
         }
     }
 }

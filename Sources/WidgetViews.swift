@@ -20,7 +20,7 @@ struct WidgetFace: View {
     var pull: () -> Void
     init(spot: WidgetSpot, keeper: WidgetKeeper, feed: WidgetFeed, pull: @escaping () -> Void) { self.spot = spot; self.keeper = keeper; self.feed = feed; self.pull = pull }
 
-    private var leads: Bool { spot.widget.kind.page != nil && keeper.open != nil && !(spot.widget.kind == .music && feed.music.track != nil) }
+    private var leads: Bool { spot.widget.kind.page != nil && keeper.open != nil && !([.music, .record].contains(spot.widget.kind) && feed.music.track != nil) }
     var body: some View {
         WidgetPlate(widget: spot.widget, surface: keeper.ground(spot.widget), feed: feed, live: spot.seen, pick: { keeper.pick(spot.widget.id) })
             .environment(\.style, modes.style).environment(\.colorScheme, .dark).id(modes.style.font)
@@ -41,6 +41,7 @@ struct WidgetFace: View {
         }.pickerStyle(.menu)
         Divider()
         Button(keeper.locked ? "Unlock widgets" : "Lock widgets") { keeper.lock(!keeper.locked) }
+        Button("Change it in the settings") { keeper.chosen = w.id; SettingsWindow.shared.open(.widgets) }
         Button("Remove") { keeper.remove(w.id) }
     }
 }
@@ -58,7 +59,7 @@ struct WidgetPlate: View {
         let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
         filled.foregroundStyle(.white).environment(\.pale, .white.opacity(strong ? 0.85 : surface.drawn.isGlass || surface == .gradient || surface == .music ? 0.77 : 0.62))
             .frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(shape).contentShape(shape)
-            .modifier(WidgetGround(surface: surface, music: feed.music)).modifier(FontFace())
+            .modifier(WidgetGround(surface: surface, music: feed.music, bare: widget.kind.bare)).modifier(FontFace())
     }
     @ViewBuilder private var filled: some View {
         if widget.kind == .photo { PhotoWidget(photo: widget.photo, pick: pick) }
@@ -79,6 +80,14 @@ struct WidgetPlate: View {
         case .note: NoteWidget(size: z, note: feed.note)
         case .reminders: TodoWidget(size: z, reminders: feed.reminders, minute: feed.minute)
         case .timer: TimerWidget(size: z, timer: feed.timer, live: live)
+        case .date: DateWidget(minute: feed.minute)
+        case .week: WeekWidget(minute: feed.minute)
+        case .sun: SunWidget(size: z, minute: feed.minute)
+        case .world: WorldWidget(size: z, zones: widget.zones ?? Towns.first, minute: feed.minute)
+        case .record: RecordWidget(size: z, music: feed.music, live: live)
+        case .lyrics: LyricsWidget(music: feed.music, live: live)
+        case .days: DaysWidget(size: z, title: widget.title, day: widget.day, minute: feed.minute)
+        case .graphs: GraphsWidget(size: z, source: feed.health)
         }
     }
 }
@@ -90,9 +99,9 @@ private struct FontFace: ViewModifier {
 }
 /// Only the ground with the colors of the music has to listen to it. The shadow is the window's own, so it takes no clicks.
 private struct WidgetGround: ViewModifier {
-    var surface: Surface, music: Music
+    var surface: Surface, music: Music, bare = false
     @ViewBuilder func body(content: Content) -> some View {
-        if surface == .music { content.modifier(Song(music: music)) } else { content.ground(surface, corner: WidgetPlate.corner, shadow: false) }
+        if bare { content } else if surface == .music { content.modifier(Song(music: music)) } else { content.ground(surface, corner: WidgetPlate.corner, shadow: false) }
     }
     private struct Song: ViewModifier {
         @ObservedObject var music: Music
@@ -100,6 +109,12 @@ private struct WidgetGround: ViewModifier {
     }
 }
 
+/// The large number of a widget. The clock, the weather and the date all have the letters that were chosen for the clock.
+private struct BigNumber: ViewModifier {
+    var size: CGFloat = 46
+    @Environment(\.style) private var style
+    func body(content: Content) -> some View { content.font(Letters.face(size, style.clockWeight, style.clockLetters)).letters(style.clockLetters).monospacedDigit().tracking(-0.03 * size) }
+}
 /// The first line of a widget.
 private struct Caption: View {
     var text: String, tint = Color.white
@@ -130,7 +145,7 @@ private struct ClockWidget: View {
         VStack(alignment: .leading, spacing: 0) {
             Caption(text: Words.weekday(now), tint: Hue.pink)
             Spacer(minLength: 0)
-            Text(t).font(Letters.face(size == .small ? 46 : 78, style.clockWeight, style.clockLetters)).letters(style.clockLetters).monospacedDigit().tracking(size == .small ? -1.4 : -2.4)
+            Text(t).modifier(BigNumber(size: size == .small ? 46 : 78))
                 .foregroundStyle(style.clockTint).lineLimit(1).minimumScaleFactor(0.5).rolls(t).frame(height: size == .small ? 54 : 84)
             Text(Words.day(now)).font(Letters.face(size == .small ? 12 : 13)).foregroundStyle(pale).lineLimit(1).frame(height: 17)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -152,7 +167,7 @@ private struct WeatherWidget: View {
     }
     private func town(_ s: Spot) -> String { s.name.components(separatedBy: ",").first ?? s.name }
     private func range(_ f: Forecast) -> String { f.days.first { Calendar.current.isDate($0.at, inSameDayAs: f.at) }.map { "H " + weather.degrees($0.high) + "  L " + weather.degrees($0.low) } ?? "" }
-    private func large(_ f: Forecast) -> some View { Text(weather.degrees(f.degrees)).font(Letters.face(42, .medium)).tracking(-1.3).lineLimit(1).rolls(f.degrees).frame(height: 46) }
+    private func large(_ f: Forecast) -> some View { Text(weather.degrees(f.degrees)).modifier(BigNumber()).lineLimit(1).rolls(f.degrees).frame(height: 50) }
 
     private func small(_ f: Forecast, _ s: Spot) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -240,7 +255,7 @@ private struct EventsWidget: View {
         HStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(Words.weekday(now)).font(Letters.face(12, .semibold)).foregroundStyle(Hue.pink).lineLimit(1).minimumScaleFactor(0.75).frame(height: 16)
-                Text("\(Calendar.current.component(.day, from: now))").font(Letters.face(42, .medium)).tracking(-1.3).monospacedDigit().rolls(Calendar.current.component(.day, from: now)).frame(height: 46)
+                Text("\(Calendar.current.component(.day, from: now))").modifier(BigNumber()).rolls(Calendar.current.component(.day, from: now)).frame(height: 50)
                 Spacer(minLength: 0)
             }.frame(width: 76, alignment: .leading)
             Group {
@@ -519,49 +534,10 @@ private struct TimerWidget: View {
     }
 }
 
-// MARK: In the notch
-
-/// The small ones on the Desktop page. One is dragged onto the desktop, or a click puts it at the next free place.
-struct WidgetStrip: View {
-    var state: NotchState
-    @ObservedObject private var keeper = WidgetKeeper.shared
-    @ObservedObject private var weather = Weather.shared
-    @State private var over: WidgetKind?
-    static let height: CGFloat = 186
-    private static let wide: CGFloat = 428, tall: CGFloat = 60
-    init(state: NotchState) { self.state = state }
-
-    var body: some View {
-        let all = WidgetKind.allCases, half = (all.count + 1) / 2
-        VStack(spacing: 8) {
-            row(Array(all.prefix(half))); row(Array(all.dropFirst(half)))
-            Text(keeper.list.count >= WidgetKeeper.most ? "That's as many as there can be" : "Drag one onto your desktop").font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(height: 14)
-        }.frame(width: Self.wide, height: Self.height).coordinateSpace(name: "strip")
-    }
-    private func row(_ l: [WidgetKind]) -> some View { HStack(spacing: 8) { ForEach(l) { item($0) } } }
-    private func item(_ k: WidgetKind) -> some View {
-        let here = keeper.list.contains { $0.kind == k }
-        return Button { put(k) } label: {
-            VStack(spacing: 3) {
-                WidgetHint(kind: k, style: state.style, weather: weather).frame(maxWidth: .infinity).frame(height: Self.tall).modifier(Plate(corner: 18))
-                    .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(here ? 0.82 : 0), lineWidth: 1.5) }.animation(.small, value: here)
-                Text(k.name).font(Letters.face(11, .medium)).foregroundStyle(.white.opacity(over == k ? 1 : 0.77)).lineLimit(1).frame(height: 14)
-            }.contentShape(Rectangle())
-        }.buttonStyle(Press()).onHover { h in if h { over = k } else if over == k { over = nil } }
-            .highPriorityGesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("strip")).onChanged { d in WidgetKeeper.shared.pull(k, from: home(d.location)) })
-            .help("Click to put it on your desktop, or drag it there").accessibilityHint("Puts it on your desktop")
-    }
-    private func put(_ k: WidgetKind) { if keeper.add(k) { state.did("\(k.name) is on your desktop") } else { state.did("There's no room for it", bad: true) } }
-    /// Where the page is on the screen, worked out from the pointer, which is known in both.
-    private func home(_ p: CGPoint) -> CGRect {
-        let m = NSEvent.mouseLocation, s = state.scale
-        let top = m.y + p.y * s + 100 * s, low = m.y - (Self.height - p.y) * s - 20 * s
-        return CGRect(x: m.x - p.x * s - 20 * s, y: low, width: (Self.wide + 40) * s, height: top - low)
-    }
-}
+// MARK: In the settings
 
 /// A widget in very small, only to tell which one it is.
-private struct WidgetHint: View {
+struct WidgetHint: View {
     var kind: WidgetKind, style: Style
     @ObservedObject var weather: Weather
     private func sign(_ s: String, _ c: Color) -> some View { Image(systemName: s).font(.system(size: 22, weight: .medium)).foregroundStyle(c) }
@@ -580,6 +556,14 @@ private struct WidgetHint: View {
         case .note: sign("note.text", Hue.amber)
         case .reminders: sign("checklist", Hue.amber)
         case .timer: sign("timer", Hue.orange)
+        case .date: Text(Words.weekday(Date()).prefix(3).uppercased()).font(Letters.soft(17, "SemiBold")).tracking(2)
+        case .week: Text("\(Calendar.current.component(.day, from: Date()))").font(Letters.face(22, .semibold)).monospacedDigit()
+        case .sun: sign("sunset", Hue.amber)
+        case .world: sign("globe", Hue.blue)
+        case .record: sign("opticaldisc", Hue.violet)
+        case .lyrics: sign("quote.bubble", Hue.pink)
+        case .days: sign("flag.checkered", Hue.pink)
+        case .graphs: sign("waveform.path.ecg", Hue.green)
         }
     }
 }
@@ -589,14 +573,8 @@ struct WidgetOptions: View {
     @ObservedObject private var keeper = WidgetKeeper.shared
     @Environment(\.style) private var style
     @State private var sure = false
-    static let height: CGFloat = 82
-    /// In the settings, as rows like all the others there.
-    var rows = false
-    init(rows: Bool = false) { self.rows = rows }
-
-    var body: some View {
-        if rows { listed } else { small }
-    }
+    init() {}
+    var body: some View { listed }
     private var listed: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
@@ -620,22 +598,6 @@ struct WidgetOptions: View {
                 }.frame(height: 48)
             }
         }.padding(.horizontal, 16).modifier(Plate(corner: 18)).animation(.small, value: keeper.list.isEmpty)
-    }
-    private var small: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Text("Lock widgets").font(Letters.face(13, .medium)).lineLimit(1)
-                Toggle("Lock widgets", isOn: Binding(get: { keeper.locked }, set: { keeper.lock($0) })).toggleStyle(Switch()).labelsHidden()
-                Spacer(minLength: 0)
-                UndoWord(.widgets)
-                if !keeper.list.isEmpty { Chip(sure ? "Remove all \(keeper.list.count)?" : "Remove all") { if sure { keeper.removeAll(); sure = false } else { ask() } }.transition(.blurReplace) }
-            }.frame(height: 30)
-            HStack(spacing: 5) {
-                Chip("Same as the notch", on: keeper.surface == nil) { keeper.lay(on: nil) }
-                Spacer(minLength: 0)
-                ForEach(Surface.allCases) { swatch($0) }
-            }.frame(height: 42)
-        }.animation(.small, value: keeper.list.isEmpty)
     }
     /// The second click does it. Without one it's calm again after a moment.
     private func ask() {
@@ -662,26 +624,272 @@ struct WidgetOptions: View {
     }
 }
 
-/// The page Widgets in the settings: all of them to click on, and what goes for all.
-struct WidgetPicks: View {
-    var state: NotchState
-    @ObservedObject private var keeper = WidgetKeeper.shared
-    @ObservedObject private var weather = Weather.shared
+
+// MARK: More of them
+
+/// The day in our own capitals, right on the wallpaper.
+private struct DateWidget: View {
+    @ObservedObject var minute: WidgetMinute
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: 5), spacing: 16) {
-                ForEach(WidgetKind.allCases) { k in
-                    let here = keeper.list.contains { $0.kind == k }
-                    Button { if !keeper.add(k) { SettingsWindow.shared.model.say("There's no room for it", bad: true) } } label: {
-                        VStack(spacing: 7) {
-                            WidgetHint(kind: k, style: state.style, weather: weather).frame(maxWidth: .infinity).frame(height: 78).modifier(Plate(corner: 18))
-                                .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(here ? 0.82 : 0), lineWidth: 1.5) }.animation(.small, value: here)
-                            Text(k.name).font(.system(size: 12, weight: here ? .semibold : .medium)).foregroundStyle(.white.opacity(here ? 1 : 0.7)).lineLimit(1)
-                        }.contentShape(Rectangle())
-                    }.buttonStyle(Press()).help("Click to put it on your desktop")
-                }
-            }
-            WidgetOptions(rows: true)
-        }.padding(.top, 2)
+        let w = DeskWords.weekday(minute.now), wide = Strokes.wide(w) ?? 700, k = min(0.42, 286 / wide)
+        VStack(spacing: 14) {
+            if Strokes.wide(w) != nil { Strokes.Word(word: w).frame(width: wide * k, height: 100 * k) } else { Text(w).font(Letters.soft(44, "SemiBold")).tracking(10).lineLimit(1).minimumScaleFactor(0.4) }
+            Text(DeskWords.full(minute.now)).font(Letters.soft(17, "SemiBold")).tracking(1.2).lineLimit(1).contentTransition(.numericText())
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).shadow(color: .black.opacity(0.35), radius: 7, y: 2)
+            .accessibilityElement(children: .ignore).accessibilityLabel(Words.weekday(minute.now) + ", " + Words.day(minute.now))
     }
 }
+
+private struct WeekWidget: View {
+    @ObservedObject var minute: WidgetMinute
+    @Environment(\.pale) private var pale
+    var body: some View {
+        let c = Calendar.current, now = minute.now, start = c.dateInterval(of: .weekOfYear, for: now)?.start ?? now, names = MonthDays.names(c)
+        VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: 12) {
+                Text("\(c.component(.day, from: now))").modifier(BigNumber()).rolls(c.component(.day, from: now)).frame(height: 46)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(Words.weekday(now)).font(Letters.face(13, .semibold)).foregroundStyle(Hue.pink).frame(height: 17)
+                    Text(MonthDays.month(now)).font(Letters.face(13)).foregroundStyle(pale).frame(height: 17)
+                }.lineLimit(1)
+                Spacer(minLength: 0)
+                Text("Week \(c.component(.weekOfYear, from: now))").font(Letters.face(13)).foregroundStyle(pale).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    let d = c.date(byAdding: .day, value: i, to: start) ?? start, on = c.isDate(d, inSameDayAs: now)
+                    VStack(spacing: 1) {
+                        Text(names.indices.contains(i) ? names[i] : "").font(Letters.face(10.5)).foregroundStyle(on ? .white : pale)
+                        Text("\(c.component(.day, from: d))").font(Letters.face(12.5, on ? .bold : .medium)).monospacedDigit()
+                    }.frame(width: 32, height: 36).background { if on { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Hue.rose) } }.frame(maxWidth: .infinity)
+                }
+            }.padding(.horizontal, -8)
+        }
+    }
+}
+
+/// The way of the sun over the day.
+private struct SunWidget: View {
+    var size: WidgetSize
+    @ObservedObject var minute: WidgetMinute
+    @ObservedObject private var weather = Weather.shared
+    @Environment(\.style) private var style
+    @Environment(\.pale) private var pale
+    init(size: WidgetSize, minute: WidgetMinute) { self.size = size; self.minute = minute }
+    var body: some View {
+        if let s = weather.spot {
+            let l = Sun.times(s.lat, s.lon, minute.now, zone: s.time), up = l.first { $0.turn == .sunrise }?.at, down = l.first { $0.turn == .sunset }?.at
+            if let up, let down { day(up, down, s) } else { Nothing(symbol: "sun.horizon", title: "No sunrise today", detail: "It stays \(s.lat > 0 == (4...9).contains(Calendar.current.component(.month, from: minute.now)) ? "light" : "dark") in \(s.name.components(separatedBy: ",").first ?? s.name)") }
+        } else { Nothing(symbol: "sun.horizon", title: "Sun", detail: "Choose your town in the notch") }
+    }
+    private func day(_ up: Date, _ down: Date, _ s: Spot) -> some View {
+        let now = minute.now, part = now.timeIntervalSince(up) / max(1, down.timeIntervalSince(up)), light = part >= 0 && part <= 1
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Caption(text: now < up ? "Sunrise" : light ? "Sunset" : "The sun is down", tint: Hue.amber)
+                Spacer(minLength: 0)
+                if size == .flat { Text(left(now < up ? up : down, now)).font(Letters.face(13)).foregroundStyle(pale).lineLimit(1).opacity(now > down ? 0 : 1) }
+            }
+            Arc(part: CGFloat(max(0, min(1, part))), light: light).padding(.vertical, 8)
+            HStack { time("sunrise", up); Spacer(minLength: 4); time("sunset", down) }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    private func left(_ d: Date, _ now: Date) -> String { let m = max(0, Int(d.timeIntervalSince(now) / 60)); return m >= 60 ? "in \(m / 60) h \(m % 60) min" : "in \(m) min" }
+    private func time(_ s: String, _ d: Date) -> some View { Text(Words.time(d, style)).font(Letters.face(13, .semibold)).monospacedDigit().lineLimit(1).fixedSize().accessibilityLabel(s + " " + Words.time(d, style)) }
+    private struct Arc: View {
+        var part: CGFloat, light: Bool
+        private struct Way: Shape {
+            func path(in r: CGRect) -> Path { var p = Path(); for i in 0...48 { let x = CGFloat(i) / 48, q = CGPoint(x: r.minX + r.width * x, y: r.maxY - r.height * sin(x * .pi)); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }; return p }
+        }
+        var body: some View {
+            GeometryReader { g in
+                Way().stroke(.white.opacity(0.2), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                Way().trim(from: 0, to: part).stroke(Hue.amber.opacity(light ? 1 : 0.4), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                Circle().fill(light ? Hue.amber : .white.opacity(0.5)).frame(width: 13, height: 13).shadow(color: light ? Hue.amber.opacity(0.7) : .clear, radius: 7).position(x: g.size.width * part, y: g.size.height * (1 - sin(part * .pi)))
+            }.padding(.horizontal, 6)
+        }
+    }
+}
+
+/// Towns for the world clock, from west to east.
+enum Towns {
+    static let first = ["America/New_York", "Europe/London", "Asia/Tokyo"]
+    static let all = ["Pacific/Honolulu", "America/Los_Angeles", "America/Denver", "America/Chicago", "America/New_York", "America/Toronto", "America/Sao_Paulo", "Europe/London", "Europe/Lisbon", "Europe/Paris", "Europe/Berlin", "Europe/Madrid", "Europe/Rome", "Africa/Cairo", "Africa/Johannesburg", "Europe/Istanbul", "Europe/Moscow", "Asia/Dubai", "Asia/Kolkata", "Asia/Bangkok", "Asia/Singapore", "Asia/Shanghai", "Asia/Seoul", "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland"]
+    static func name(_ id: String) -> String { (id.split(separator: "/").last.map(String.init) ?? id).replacingOccurrences(of: "_", with: " ") }
+    /// How far it is ahead or behind, and whether it's another day there.
+    static func off(_ z: TimeZone, _ now: Date, from here: TimeZone = .current) -> String {
+        let m = (z.secondsFromGMT(for: now) - here.secondsFromGMT(for: now)) / 60
+        if m == 0 { return "Same time" }
+        let h = abs(m) / 60, r = abs(m) % 60
+        return (m > 0 ? "+" : "\u{2212}") + "\(h)" + (r == 0 ? "" : ":" + String(format: "%02d", r)) + " h"
+    }
+}
+private struct WorldWidget: View {
+    var size: WidgetSize, zones: [String]
+    @ObservedObject var minute: WidgetMinute
+    @Environment(\.style) private var style
+    @Environment(\.pale) private var pale
+    private func time(_ z: TimeZone) -> String { Self.word(style.hours, z).string(from: minute.now) }
+    private static func word(_ hours: Int, _ z: TimeZone) -> DateFormatter { let f = DateFormatter(); if hours == 0 { f.setLocalizedDateFormatFromTemplate("jmm") } else { f.dateFormat = hours == 1 ? "h:mm a" : "HH:mm" }; f.timeZone = z; return f }
+    private func night(_ z: TimeZone) -> Bool { var c = Calendar(identifier: .gregorian); c.timeZone = z; return !(6..<19).contains(c.component(.hour, from: minute.now)) }
+    var body: some View {
+        let l = zones.compactMap(TimeZone.init(identifier:))
+        if size == .small {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(l.indices, id: \.self) { i in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(Towns.name(zones[i])).font(Letters.face(11.5)).foregroundStyle(pale).frame(height: 15)
+                        Text(time(l[i])).font(Letters.face(18, .semibold)).monospacedDigit().contentTransition(.numericText()).frame(height: 23)
+                    }.lineLimit(1)
+                    if i < l.count - 1 { Spacer(minLength: 0) }
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        } else {
+            HStack(spacing: 10) {
+                ForEach(l.indices, id: \.self) { i in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Image(systemName: night(l[i]) ? "moon.fill" : "sun.max.fill").font(.system(size: 13)).foregroundStyle(night(l[i]) ? Hue.violet : Hue.amber).frame(height: 18)
+                        Spacer(minLength: 0)
+                        Text(time(l[i])).font(Letters.face(20, .semibold)).monospacedDigit().tracking(-0.4).contentTransition(.numericText()).minimumScaleFactor(0.7).frame(height: 26)
+                        Text(Towns.name(zones[i])).font(Letters.face(13, .semibold)).minimumScaleFactor(0.8).frame(height: 17)
+                        Text(Towns.off(l[i], minute.now)).font(Letters.face(11.5)).foregroundStyle(pale).frame(height: 15)
+                    }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }.frame(maxHeight: .infinity)
+        }
+    }
+}
+
+/// The cover as the label of a record, which turns while the song plays.
+private struct RecordWidget: View {
+    var size: WidgetSize
+    @ObservedObject var music: Music
+    var live: Bool
+    @Environment(\.pale) private var pale
+    /// How far it had turned when it last stopped.
+    @State private var rest = 0.0
+    @State private var since = Date()
+    private func turned(_ now: Date) -> Double { rest + max(0, now.timeIntervalSince(since)) * 30 }
+    private var turns: Bool { live && music.track?.playing == true && Animation.flows && !Alive.flat }
+    private func disc(_ side: CGFloat) -> some View {
+        ZStack {
+            Circle().fill(RadialGradient(colors: [Surface.rgb(0x2B2B30), Surface.rgb(0x0C0C0E)], center: .center, startRadius: side * 0.2, endRadius: side * 0.5))
+            ForEach(0..<5, id: \.self) { i in Circle().strokeBorder(.white.opacity(0.07), lineWidth: 0.8).padding(side * (0.03 + 0.04 * CGFloat(i))) }
+            // The light on it stands still while it turns.
+            Circle().fill(AngularGradient(colors: [.white.opacity(0.16), .clear, .clear, .white.opacity(0.12), .clear, .clear, .white.opacity(0.16)], center: .center))
+            TimelineView(.animation(minimumInterval: 1 / 20, paused: !turns)) { t in
+                Cover(image: music.cover, size: side * 0.48, corner: side * 0.24).rotationEffect(.degrees(turns ? turned(t.date) : rest))
+            }
+            Circle().fill(.black.opacity(0.75)).frame(width: side * 0.06, height: side * 0.06)
+        }.frame(width: side, height: side)
+            .onAppear { since = Date() }.onChange(of: turns) { _, on in if on { since = Date() } else { rest = turned(Date()).truncatingRemainder(dividingBy: 360) } }
+    }
+    private func buttons(_ t: Track) -> some View {
+        HStack(spacing: 8) {
+            Player.button("backward.end.fill", 16, 30) { music.previous() }.accessibilityLabel("Previous song")
+            Player.button(t.playing ? "pause.fill" : "play.fill", 22, 32) { music.toggle() }.accessibilityLabel(t.playing ? "Pause" : "Play")
+            Player.button("forward.end.fill", 16, 30) { music.next() }.accessibilityLabel("Next song")
+        }.frame(height: 32)
+    }
+    var body: some View {
+        Group {
+            if let t = music.track {
+                if size == .small { VStack(spacing: 6) { disc(106); buttons(t).padding(.bottom, -6) }.frame(maxHeight: .infinity) }
+                else {
+                    HStack(spacing: 18) {
+                        disc(96)
+                        VStack(alignment: .leading, spacing: 0) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(t.title).font(Letters.face(13, .semibold)).frame(height: 17)
+                                Text(t.artist).font(Letters.face(11.5)).foregroundStyle(pale).frame(height: 15)
+                            }.lineLimit(1).turns(t.title + t.artist)
+                            Spacer(minLength: 0); buttons(t).padding(.leading, -7)
+                        }.padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            } else { Nothing(symbol: "opticaldisc", title: "Nothing playing", detail: "Start a song in any app") }
+        }.animation(.open, value: music.track == nil)
+    }
+}
+
+private struct LyricsWidget: View {
+    @ObservedObject var music: Music
+    var live: Bool
+    @ObservedObject private var lyrics = Lyrics.shared
+    @Environment(\.pale) private var pale
+    init(music: Music, live: Bool) { self.music = music; self.live = live }
+    var body: some View {
+        if let t = music.track {
+            if let l = lyrics.lines, !l.isEmpty {
+                TimelineView(.animation(minimumInterval: 0.25, paused: !live || !t.playing)) { now in
+                    let at = t.position(now.date), i = Lyrics.now(l, at), begun = at + 0.2 >= l[0].at
+                    VStack(alignment: .leading, spacing: 6) {
+                        line(begun ? l[i].words : t.title, 17, .white).id(begun ? i : -1).transition(.push(from: .bottom).combined(with: .opacity))
+                        line(begun ? (l.indices.contains(i + 1) ? l[i + 1].words : "") : l[0].words, 13, pale).id(begun ? i + 1 : 0).transition(.push(from: .bottom).combined(with: .opacity))
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).clipped().animation(.open, value: i)
+                }
+            } else { Nothing(symbol: "quote.bubble", title: t.title, detail: lyrics.lines == nil ? "Looking for the lyrics" : "No lyrics for this one") }
+        } else { Nothing(symbol: "quote.bubble", title: "Nothing playing", detail: "The lyrics of your song show here") }
+    }
+    private func line(_ t: String, _ size: CGFloat, _ c: Color) -> some View { Text(t.isEmpty ? "\u{266A}" : t).font(Letters.face(size, .semibold)).foregroundStyle(c).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true) }
+}
+
+private struct DaysWidget: View {
+    var size: WidgetSize, title: String?, day: Date?
+    @ObservedObject var minute: WidgetMinute
+    @Environment(\.pale) private var pale
+    var body: some View {
+        let to = day ?? Countdowns.newYear(minute.now), n = Countdowns.days(to, minute.now)
+        VStack(alignment: .leading, spacing: 0) {
+            Caption(text: title.flatMap { $0.isEmpty ? nil : $0 } ?? (day == nil ? "New Year" : "Countdown"), tint: Hue.pink)
+            Spacer(minLength: 0)
+            Text(n == 0 ? "Today" : "\(abs(n))").modifier(BigNumber(size: n == 0 ? 38 : 58)).lineLimit(1).minimumScaleFactor(0.5).rolls(n).frame(height: 64)
+            Text((n == 0 ? "" : n == 1 ? "day to go, " : n > 1 ? "days to go, " : n == -1 ? "day ago, " : "days ago, ") + Words.day(to)).font(Letters.face(size == .small ? 12 : 13)).foregroundStyle(pale).lineLimit(1).minimumScaleFactor(0.8).frame(height: 17)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+}
+enum Countdowns {
+    static func days(_ d: Date, _ now: Date, _ c: Calendar = .current) -> Int { c.dateComponents([.day], from: c.startOfDay(for: now), to: c.startOfDay(for: d)).day ?? 0 }
+    static func newYear(_ now: Date, _ c: Calendar = Calendar(identifier: .gregorian)) -> Date { c.date(from: DateComponents(year: c.component(.year, from: now) + 1, month: 1, day: 1)) ?? now }
+}
+
+private struct GraphsWidget: View {
+    var size: WidgetSize
+    @ObservedObject var source: WidgetHealth
+    @Environment(\.pale) private var pale
+    var body: some View {
+        let p = source.past, h = source.health
+        VStack(spacing: size == .small ? 9 : 8) {
+            line("Processor", h.cpu, p.cpu, Hue.blue); line("Graphics", h.gpu, p.gpu, Hue.green); line("Memory", h.memory, p.memory, Hue.violet)
+            HStack(spacing: 6) {
+                speed("arrow.down", p.down); if size == .small { Spacer(minLength: 0) }; speed("arrow.up", p.up)
+                if size != .small { Spacer(minLength: 0) }
+            }.frame(height: 15)
+        }.frame(maxHeight: .infinity)
+    }
+    private func line(_ t: String, _ v: Int?, _ l: [Int], _ c: Color) -> some View {
+        HStack(spacing: 10) {
+            if size != .small { Text(t).font(Letters.face(12, .medium)).foregroundStyle(pale).frame(width: 66, alignment: .leading) }
+            Spark(values: l, tint: c).frame(maxWidth: .infinity)
+            Text(v.map { "\($0)%" } ?? "\u{2013}").font(Letters.face(12, .semibold)).monospacedDigit().rolls(v).frame(width: 38, alignment: .trailing)
+        }.lineLimit(1).frame(maxHeight: .infinity).accessibilityElement(children: .ignore).accessibilityLabel("\(t) \(v ?? 0) percent")
+    }
+    private func speed(_ s: String, _ v: Double) -> some View { HStack(spacing: 3) { Image(systemName: s).font(.system(size: 9, weight: .bold)); Text(Speeds.words(v)).monospacedDigit().contentTransition(.numericText()) }.font(Letters.face(11.5)).foregroundStyle(pale).lineLimit(1).fixedSize() }
+}
+/// The last minutes as a line. It fills up from the right.
+private struct Spark: View {
+    var values: [Int], tint: Color
+    var body: some View {
+        Canvas { g, z in
+            guard values.count > 1 else { return }
+            let step = z.width / CGFloat(WidgetHealth.most - 1), from = z.width - step * CGFloat(values.count - 1)
+            var p = Path()
+            for (i, v) in values.enumerated() { let q = CGPoint(x: from + step * CGFloat(i), y: 1.5 + (z.height - 3) * (1 - CGFloat(max(0, min(100, v))) / 100)); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }
+            var under = p; under.addLine(to: CGPoint(x: z.width, y: z.height)); under.addLine(to: CGPoint(x: from, y: z.height)); under.closeSubpath()
+            g.fill(under, with: .linearGradient(Gradient(colors: [tint.opacity(0.35), tint.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: z.height)))
+            g.stroke(p, with: .color(tint), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+        }.background(alignment: .bottom) { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
+    }
+}
+enum Speeds { static func words(_ v: Double) -> String { v >= 1_000_000 ? String(format: "%.1f MB/s", v / 1_000_000) : "\(Int(v / 1000)) KB/s" } }

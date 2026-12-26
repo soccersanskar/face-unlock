@@ -627,7 +627,7 @@ enum SelfTest {
         n.isOpen = true; let open = n.bubbles.left; n.page = .home; let tall = n.size.height; talk.pretend(here: true, talks: true, linked: true, VoiceNow()); let known = talk.inCall, low = n.size.height
         n.isOpen = false; n.timer.stop(); n.agents.pretend([], []); talk.pretend(here: false)
         check(quiet.isEmpty && rings == [.call] && first == .home && open.isEmpty && tall > low && !known && calm == [.call] && (!Edition.ai || all.left == [.timer, .call] && all.right == [.claude]), "a call has a bubble at the left, and its buttons on the home page")
-        for (i, name) in Chime.tones.prefix(Chime.macs).enumerated() { for k in [Chime.Kind.good, .bad] { let l = Chime.sample(i, k); check((l.sound?.duration ?? 0) > 0.2 && l.loudest > 0.1 && l.loudest < 0.9, String(format: "the sound %@ is %.1f s, %.2f loud", name, l.sound?.duration ?? 0, l.loudest)) } }
+        for (i, name) in Chime.tones.enumerated() where i != Chime.macs && i != Chime.none { for k in [Chime.Kind.good, .bad] { let l = Chime.sample(i, k); check((l.sound?.duration ?? 0) > 0.2 && l.loudest > 0.1 && l.loudest < 0.9, String(format: "the sound %@ is %.1f s, %.2f loud", name, l.sound?.duration ?? 0, l.loudest)) } }
     }
 
     /// Every Mac with a camera in the display, in every size of the macOS display settings. The cutout is 370 x 64 dots of the
@@ -1156,27 +1156,13 @@ enum Shots {
         shot("06h-home-player") { s.style.player = true }
         shot("06h-home-paused") { s.music.track?.playing = false }
         s.style.player = false; s.music.track = nil; Wallpaper.shared.drawNow()
-        for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 1; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130; $0.tint = [0, 4, 9, 0][i] } } }
-        shot("06j-screens-two") { DeskKeeper.shared.pretend(screens: 2) { $0.screen = 0 } }
-        shot("06j-screens-four") { DeskKeeper.shared.pretend(screens: 4) { $0.screen = 3 } }
-        shot("06j-screens-one") { DeskKeeper.shared.pretend(screens: 1) { $0.screen = 3 } }
-        shot("06i-desktop-widgets") { s.page = .desktop; s.deskPart = 0 }
-        shot("06i-desktop-moving") { s.deskPart = 3 }
-        shot("06i-desktop-looks") { s.deskPart = 4 }
-        shot("06k-wallpapers") { s.deskPart = 2 }
-        for k in Scenery.sections { shot("06k-wallpapers-\(k.lowercased())") { s.gallery = k } }
-        s.gallery = nil; wait(1)
-        // On its way into a section.
-        for (i, at) in [0.05, 0.12, 0.2, 0.32].enumerated() {
-            s.gallery = nil; wait(1)
-            withAnimation(.open) { s.gallery = "Cars" }
-            let path = "\(out)/06k-flight-\(i).png"
-            DispatchQueue.global().asyncAfter(deadline: .now() + at) { capture(path) }
-            wait(1)
-        }
-        s.gallery = nil
-        if let f = Bundle.main.url(forResource: Scenery.all[4].id, withExtension: "webp", subdirectory: "walls") { shot("06k-wallpapers-own") { print("own picture: \(Wallpaper.shared.take(f))"); wait(2) }; Wallpaper.shared.putBack(); wait(2) }
-        DeskKeeper.shared.pretend { $0 = Desk() }; s.deskPart = 0
+        s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "com.apple.Music", playing: true, length: 243, at: 91, shuffle: 3, again: 1)
+        Played.shared.pretend(["Slow Rivers", "Glass Houses", "Night Bus", "Small Hours"].map { Heard(title: $0, artist: "The Made-Up Band", app: "") }, cover)
+        shot("06m-music") { s.page = .music }
+        shot("06m-music-lyrics") { Prefs.lyrics = true; Lyrics.shared.pretend([Sung(at: 80, words: "First made-up line of this song"), Sung(at: 90, words: "And here is the second one"), Sung(at: 99, words: "Then comes the third")]) }
+        shot("06m-music-paused") { Prefs.lyrics = false; Lyrics.shared.pretend(nil); s.music.track?.playing = false }
+        shot("06m-music-nothing") { s.music.track = nil }
+        Played.shared.pretend([], nil); s.page = .home
         // Really on this desktop, and back again.
         let old = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
         var took: Bool?
@@ -1193,8 +1179,8 @@ enum Shots {
         print("wallpaper is: \(NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }?.path ?? "-")")
         DeskKeeper.shared.weather = "72° Clear"; DeskKeeper.shared.song = "Paper Boats"
         for (i, k) in Desk.kinds.enumerated() {
-            var d = Desk(); d.kind = i; d.extra = i != 1
-            let v = ZStack { if let c = Scenery.all[i * 9].small() { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
+            var d = Desk(); d.kind = i
+            let v = ZStack { if let c = Scenery.all[i * 9].small() { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, above: i == 1 || i == 3 ? ["72\u{B0} Clear"] : [], below: i == 1 ? [] : i == 3 ? ["Paper Boats"] : ["72\u{B0} Clear", "Paper Boats"]) }.frame(width: 1440, height: 900)
             if let c = MainActor.assumeIsolated({ ImageRenderer(content: v).cgImage }) { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/06l-clock-\(k.lowercased()).png")) }
         }
         Glide.always = true
@@ -1322,7 +1308,7 @@ enum Shots {
         let icon = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }
         icon.lockFocus(); App.mark(144).draw(in: NSRect(x: 0, y: 0, width: 144, height: 144)); icon.unlockFocus()
         if let t = icon.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/menu-icon.png")) }
-        for (i, l) in Lesson.all(s.tabs).enumerated() where l.since == "4.0" || i % 8 == 0 || i == 1 { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i, step: 1); s.page = l.page; if let d = l.deskPart { s.deskPart = d } } }
+        for (i, l) in Lesson.all(s.tabs).enumerated() where l.since == "4.0" || i % 8 == 0 || i == 1 { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i, step: 1); s.page = l.page } }
         s.guide = nil; s.page = .home
         // Every place, beside a camera and without one.
         for (k, place) in [real, Place(width: 60, height: 24, real: false)].enumerated() {

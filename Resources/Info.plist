@@ -19,6 +19,7 @@
 	<key>NSAudioCaptureUsageDescription</key><string>FaceNotch needs this to change the volume of one app and to move the bars with your music. The sound is never kept.</string>
 	<key>NSScreenCaptureUsageDescription</key><string>FaceNotch records your screen and copies words from it, only when you ask for it. Its dock shows small pictures of open windows.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key><string>FaceNotch uses Bluetooth to connect and disconnect your headphones, only when you click.</string>
+	<key>NSAppleEventsUsageDescription</key><string>FaceNotch asks the Music app which songs come next, only when you want to see them.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key><string>FaceNotch shows your next meetings in the notch. They never leave this Mac.</string>
 	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 	<key>NSHighResolutionCapable</key><true/>
