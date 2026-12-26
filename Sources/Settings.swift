@@ -399,9 +399,19 @@ struct Mini: View {
     var body: some View {
         let shape = NotchShape(top: height * 0.05, bottom: height * 0.19)
         Vista(image: image).frame(maxWidth: .infinity).frame(height: height)
+            // The two glasses are painted from the picture itself, so they look right on every Mac and never alike:
+            // frosted is even and milky, liquid is clear and a little larger, like a lens.
+            .overlay {
+                if style.surface.isGlass {
+                    let liquid = style.surface == .liquid
+                    Vista(image: image).scaleEffect(liquid ? 1.3 : 1, anchor: .top).blur(radius: liquid ? height * 0.008 : height * 0.11, opaque: true)
+                        .overlay { liquid ? Color.black.opacity(0.1) : Color(red: 0.5, green: 0.51, blue: 0.56).opacity(0.42) }
+                        .mask(alignment: .top) { shape.frame(width: height * 1.05, height: height * 0.53) }
+                }
+            }
             .overlay(alignment: .top) {
-                Ground(surface: style.surface, corner: shape.bottom, hangs: true, ear: shape.top, song: song).clipShape(shape)
-                    .overlay { shape.stroke(LinearGradient(colors: [.clear, .white.opacity(style.surface.rim)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+                Group { if style.surface.isGlass { Color.clear } else { Ground(surface: style.surface, corner: shape.bottom, hangs: true, ear: shape.top, song: song) } }.clipShape(shape)
+                    .overlay { shape.stroke(LinearGradient(colors: [.clear, .white.opacity(style.surface == .liquid ? 0.75 : style.surface.rim)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
                     .frame(width: height * 1.05, height: height * 0.53)
             }
             .environment(\.style, style).environment(\.near, true)

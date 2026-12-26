@@ -15,7 +15,7 @@ enum MovingChecks {
         let all = MovingScene.all
         check(all.count == 18 && Set(all.map(\.id)).count == 18 && all.allSatisfy { $0.picture != nil && !$0.name.isEmpty && !$0.parts.isEmpty }, "every moving scene has its picture")
         check(all.allSatisfy { $0.grows >= 1 && $0.parts.allSatisfy { CGRect(x: 0, y: 0, width: 1, height: 1).insetBy(dx: -0.001, dy: -0.001).contains($0.area) } }, "and moves only on the screen")
-        check(all.allSatisfy { s in s.parts.allSatisfy { $0.many > 0 || !$0.spots.isEmpty } } && Known.panes("library-snowed-in").count == 2 && Known.panes("anime-late-night").count == 2, "the lights of our pictures are known, and the window panes")
+        check(all.allSatisfy { s in s.parts.allSatisfy { $0.many > 0 || !$0.spots.isEmpty } } && Known.panes("library-snowed-in").count == 4 && Known.panes("anime-late-night").count == 2, "the lights of our pictures are known, and the window panes")
         var a = Dice(at: 3), b = Dice(at: 3); check((0..<9).allSatisfy { _ in a.next() == b.next() }, "a scene is the same on every screen")
         check(Moving.place(0, 2) == 2 && Moving.place(1, 2) == 0 && Moving.place(2, 2) == 1 && Moving.place(3, 2) == 0, "every screen has its button")
 

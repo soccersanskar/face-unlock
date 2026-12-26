@@ -39,7 +39,7 @@ struct Glint: Decodable, Equatable {
 /// What's known of our pictures, the same file as on Windows.
 struct Known: Decodable {
     struct Lights: Decodable { var size: CGFloat?; var points: [Glint] }
-    struct Fall: Decodable { var inside: [[CGFloat]]?; var inside2: [[CGFloat]]? }
+    struct Fall: Decodable { var inside: [[CGFloat]]?; var inside2: [[CGFloat]]?; var inside3: [[CGFloat]]?; var inside4: [[CGFloat]]? }
     var glow: Lights?, twinkle: Lights?, snow: Fall?, rain: Fall?
     static let all: [String: Known] = {
         guard let u = Bundle.main.url(forResource: "motion", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u) else { return [:] }
@@ -53,7 +53,7 @@ struct Known: Decodable {
     static func stars(_ id: String) -> Drift { Drift(kind: .stars, many: 0, time: 3...8, spots: all[id]?.twinkle?.points ?? []) }
     static func panes(_ id: String) -> [[CGPoint]] {
         let f = all[id]?.snow ?? all[id]?.rain
-        return [f?.inside, f?.inside2].compactMap { $0?.filter { $0.count == 2 }.map { CGPoint(x: $0[0], y: $0[1]) } }
+        return [f?.inside, f?.inside2, f?.inside3, f?.inside4].compactMap { $0?.filter { $0.count == 2 }.map { CGPoint(x: $0[0], y: $0[1]) } }
     }
 }
 
