@@ -22,6 +22,51 @@ struct DiscordRow: View {
     }
 }
 
+/// On the home page while a call is on: its name, mute and deafen.
+struct CallRow: View {
+    @ObservedObject var state: NotchState
+    @ObservedObject private var call = DiscordCall.shared
+    private var name: String { (call.linked ? call.now?.room?.name : nil).flatMap { $0.isEmpty ? nil : $0 } ?? "Discord" }
+    var body: some View {
+        if call.inCall {
+            HStack(spacing: 8) {
+                Button { state.go(.discord) } label: {
+                    Tile { HStack(spacing: 9) { Hop(name: "headphones").font(.system(size: 14, weight: .medium)).frame(width: 20); Text(name).font(Letters.face(12.5, .semibold)).lineLimit(1).contentTransition(.interpolate).animation(.small, value: name) } }.frame(height: 44)
+                }.buttonStyle(Press()).help("Your call in Discord")
+                VoiceButtons(call: call, short: true)
+            }.transition(.blurReplace)
+        }
+    }
+}
+
+/// The bubble beside the closed notch.
+struct CallMark: View {
+    @ObservedObject var call = DiscordCall.shared
+    var body: some View { Image(systemName: call.now?.deaf == true ? "speaker.slash.fill" : call.now?.muted == true ? "mic.slash.fill" : "headphones").contentTransition(.symbolEffect(.replace)).help("Your call in Discord") }
+}
+
+/// Mute, deafen, and leave for who connected it. Without that nobody can tell whether the microphone is on.
+struct VoiceButtons: View {
+    @ObservedObject var call: DiscordCall
+    var short = false
+    var body: some View {
+        let n = call.linked ? call.now : nil
+        tile(n?.muted == true ? "mic.slash" : "mic", n.map { $0.muted ? "Unmute" : "Mute" } ?? (short ? "Mute" : "Mute on or off"), n?.muted == true) { call.press(deafen: false) }
+        tile(n?.deaf == true ? "speaker.slash" : "headphones", n.map { $0.deaf ? "Undeafen" : "Deafen" } ?? (short ? "Deafen" : "Deafen on or off"), n?.deaf == true) { call.press(deafen: true) }
+        if n?.room != nil {
+            Button { call.leave() } label: {
+                HStack(spacing: 9) { Hop(name: "phone.down.fill").font(.system(size: 14, weight: .medium)); Text("Leave").font(Letters.face(12.5, .semibold)) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.red.opacity(0.85))).frame(height: 44)
+            }.buttonStyle(Press()).help("Leave the call").transition(.blurReplace)
+        }
+    }
+    private func tile(_ s: String, _ t: String, _ on: Bool, go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            Tile(on: on) { HStack(spacing: 9) { Hop(name: s).font(.system(size: 14, weight: .medium)).frame(width: 20); Text(t).font(Letters.face(12.5, .semibold)).lineLimit(1).minimumScaleFactor(0.8).contentTransition(.interpolate) }.frame(maxWidth: .infinity) }.frame(height: 44)
+        }.buttonStyle(Press()).animation(.small, value: on).animation(.small, value: t)
+    }
+}
+
 /// Two buttons that work for everyone, and the voice call itself once the person has connected it.
 struct DiscordPage: View {
     @ObservedObject var call: DiscordCall
@@ -48,24 +93,7 @@ struct DiscordPage: View {
 
     // MARK: The buttons
 
-    private var buttons: some View {
-        let n = call.linked ? call.now : nil
-        return HStack(spacing: 8) {
-            tile(n?.muted == true ? "mic.slash" : "mic", n.map { $0.muted ? "Unmute" : "Mute" } ?? "Mute on or off", n?.muted == true) { call.press(deafen: false) }
-            tile(n?.deaf == true ? "speaker.slash" : "headphones", n.map { $0.deaf ? "Undeafen" : "Deafen" } ?? "Deafen on or off", n?.deaf == true) { call.press(deafen: true) }
-            if n?.room != nil {
-                Button { call.leave() } label: {
-                    HStack(spacing: 9) { Hop(name: "phone.down.fill").font(.system(size: 14, weight: .medium)); Text("Leave").font(Letters.face(12.5, .semibold)) }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.red.opacity(0.85))).frame(height: 44)
-                }.buttonStyle(Press()).help("Leave the call").transition(.blurReplace)
-            }
-        }
-    }
-    private func tile(_ s: String, _ t: String, _ on: Bool, go: @escaping () -> Void) -> some View {
-        Button(action: go) {
-            Tile(on: on) { HStack(spacing: 9) { Hop(name: s).font(.system(size: 14, weight: .medium)).frame(width: 20); Text(t).font(Letters.face(12.5, .semibold)).lineLimit(1).contentTransition(.interpolate) }.frame(maxWidth: .infinity) }.frame(height: 44)
-        }.buttonStyle(Press()).animation(.small, value: on).animation(.small, value: t)
-    }
+    private var buttons: some View { HStack(spacing: 8) { VoiceButtons(call: call) } }
     private func small(_ t: String, go: @escaping () -> Void) -> some View { Button(action: go) { Text(t).font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).frame(height: 22) }.buttonStyle(Press()) }
     private func white(_ t: String, go: @escaping () -> Void) -> some View { Button(action: go) { Text(t).font(Letters.face(12, .semibold)).foregroundStyle(.black).padding(.horizontal, 16).frame(height: 30).background(Capsule().fill(.white)) }.buttonStyle(Press()) }
     private func footer<B: View>(_ words: String, @ViewBuilder _ b: () -> B) -> some View {

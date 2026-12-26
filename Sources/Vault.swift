@@ -193,7 +193,7 @@ final class Vault {
 
 enum Prefs {
     private static let d = UserDefaults.standard
-    static func start() { d.register(defaults: ["face": true, "loud": 100, "closed": 0, "copies": true, "discord": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true,
+    static func start() { d.register(defaults: ["face": true, "loud": 100, "closed": 0, "copies": true, "discord": true, "callSign": true, "haptics": true, "visitors": true, "tapeSound": true, "claudeAnswers": true, "doneSound": true, "updates": true,
                                                  "quickAsk": true, "pasteOnClick": true, "hideFull": true, "menuIcon": true, "openKeys": true, "copyKeys": true, "wordKeys": true, "tapeKeys": true, "colorKeys": true, "askKeys": true, "followApps": true])
         #if NOTCHONLY && !NOAI
         ai = startsWithAI(d.object(forKey: "ai") as? Bool, connected: claude || codex, away: claudeAway)
@@ -211,6 +211,7 @@ enum Prefs {
     static var tapeSound: Bool { get { d.bool(forKey: "tapeSound") } set { d.set(newValue, forKey: "tapeSound") } }
     static var copies: Bool { get { d.bool(forKey: "copies") } set { d.set(newValue, forKey: "copies") } }
     /// Its row in the controls, while it runs.
+    static var callSign: Bool { get { d.bool(forKey: "callSign") } set { d.set(newValue, forKey: "callSign") } }
     static var discord: Bool { get { d.bool(forKey: "discord") } set { d.set(newValue, forKey: "discord") } }
     static var haptics: Bool { get { d.bool(forKey: "haptics") } set { d.set(newValue, forKey: "haptics") } }
     static var claude: Bool { get { d.bool(forKey: "claude") } set { d.set(newValue, forKey: "claude") } }

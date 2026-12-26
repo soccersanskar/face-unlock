@@ -562,6 +562,10 @@ enum SelfTest {
         n.agents.pretend(claude(.working), []); let alone = n.sign; n.music.track = Track(title: "a", artist: "b", app: "", playing: true, length: 9, at: 1); let playing = n.sign
         n.agents.pretend(claude(.asking), []); let asked = n.bubbles; n.timer.start(600); let both = n.bubbles; n.timer.stop(); n.agents.pretend([], [])
         check(playing == .song && (!Edition.ai || alone == nil && asked.right == [.claude] && asked.left.isEmpty && both.left == [.timer] && both.right == [.claude]), "music keeps its place, Claude always has its own bubble")
+        let talk = DiscordCall.shared; n.music.track = nil; let quiet = n.bubbles.left; talk.pretend(here: true, talks: true); let rings = n.bubbles.left; n.page = .timer; let first = n.landing; n.timer.start(600); n.agents.pretend(claude(.working), []); let all = n.bubbles
+        n.isOpen = true; let open = n.bubbles.left; n.page = .home; let tall = n.size.height; talk.pretend(here: true, talks: true, linked: true, VoiceNow()); let known = talk.inCall, low = n.size.height
+        n.isOpen = false; n.timer.stop(); n.agents.pretend([], []); talk.pretend(here: false)
+        check(quiet.isEmpty && rings == [.call] && first == .home && open.isEmpty && tall > low && !known && (!Edition.ai || all.left == [.timer, .call] && all.right == [.claude]), "a call has a bubble at the left, and its buttons on the home page")
         for (i, name) in Chime.tones.prefix(Chime.macs).enumerated() { for k in [Chime.Kind.good, .bad] { let l = Chime.sample(i, k); check((l.sound?.duration ?? 0) > 0.2 && l.loudest > 0.1 && l.loudest < 0.9, String(format: "the sound %@ is %.1f s, %.2f loud", name, l.sound?.duration ?? 0, l.loudest)) } }
     }
 
@@ -1054,6 +1058,10 @@ enum Shots {
         shot("07p-discord-call") { call.pretend(here: true, linked: true, VoiceNow(muted: true, room: VoiceRoom(id: "1", name: "Study room", people: friends))) }
         shot("07q-discord-full") { call.pretend(here: true, linked: true, VoiceNow(room: VoiceRoom(id: "1", name: "Study room", people: friends + (5...12).map { Talker(id: "\($0)", name: "Friend \($0)") }))) }
         shot("07r-discord-controls") { s.page = .controls }
+        shot("07s-call-home-connected") { s.page = .home; call.pretend(here: true, linked: true, VoiceNow(muted: true, room: VoiceRoom(id: "1", name: "Study room", people: friends))) }
+        shot("07t-call-home") { call.pretend(here: true, talks: true) }
+        shot("07u-call-bubble") { s.isOpen = false }
+        s.isOpen = true
         call.pretend(here: false)
         shot("06f-controls-again") { s.page = .controls }
         shot("06g-tools") { s.controlPart = 1 }

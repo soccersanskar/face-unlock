@@ -97,7 +97,7 @@ struct NotchView: View {
         .opacity(z.height < 1 ? 0 : 1)
         .padding(.top, island ? 5 : 0).offset(x: (l + r) / 2, y: state.up && !state.locked ? -z.height - 40 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.open, value: state.sign).animation(.open, value: state.second).animation(.open, value: state.light)
+        .animation(.open, value: state.sign).animation(.open, value: state.second).animation(.open, value: state.bubbles.left).animation(.open, value: state.light)
         .animation(.open, value: state.search.found.count).animation(.open, value: state.reminders.list.count)
         .animation(.open, value: state.page)
         .animation(.open, value: music.track?.playing)
@@ -314,6 +314,7 @@ struct SignOf: View {
     var body: some View {
         switch sign {
         case .claude: if let l = state.light { Spark(doing: l) }
+        case .call: CallMark()
         case .song: Cover(image: state.music.cover, size: ring ? 18 : 20, corner: ring ? 9 : 5)
         case .tape: RedDot()
         case .timer:
@@ -618,6 +619,7 @@ struct HomePage: View {
                     }.animation(.open, value: Glimpse.all(state, now.date).map(\.id))
                 }.frame(height: 54).transition(.blurReplace)
             }
+            CallRow(state: state)
         }.animation(.open, value: music.track == nil)
     }
 
