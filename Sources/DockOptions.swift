@@ -29,7 +29,7 @@ struct DockOptions: View {
         group {
             toggle("Names of the apps", nil, \.names); line
             toggle("Windows of an app when you point at it", seen ? nil : "Without Screen Recording you see icons and names.", \.previews)
-            if book.previews, !seen { row("Show real pictures of the windows", nil) { Chip("Allow") { Permission.askForScreen() } } }
+            if book.previews, !seen { row("Show real pictures of the windows", nil) { Chip("Allow") { Permits.shared.ask(.screen) } } }
             line
             toggle("Numbers on the icons", nil, \.badges); line
             toggle("What's playing", nil, \.song); line
