@@ -79,11 +79,18 @@ struct NotchView: View {
         let apart = abs(r - l), z = state.size, card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
         let shape = NotchShape(top: top, bottom: state.isOpen ? min(58, 46 * CGFloat(state.style.corners) / 100) * state.scale : (card && !state.showsFace ? 24 : big ? 36 : min(island ? 16 : state.pop == nil ? 12 : 17, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
         let lit = state.pop.map { $0.kind == .card && !state.isOpen && !state.locked ? state.light($0) : .clear } ?? .clear
+        // Closed it's black, like the real one. What opens or pops up is on the chosen ground.
+        let own = state.style.surface != .black && !state.locked && (state.isOpen || card || state.pop != nil && !state.place.real)
         return ZStack(alignment: .top) {
-            shape.fill(ground(z))
-                .shadow(color: .black.opacity(big ? 0.45 : 0), radius: big ? 16 : 0, y: big ? 7 : 0)
-                // A card shines a little around itself.
-                .shadow(color: lit.opacity(card ? 0.5 : 0), radius: card ? 13 : 0).padding(.horizontal, -apart / 2)
+            // On another ground the shape is only there for its shadow.
+            ZStack {
+                shape.fill(own ? LinearGradient(colors: [.black], startPoint: .top, endPoint: .bottom) : ground(z))
+                    .shadow(color: .black.opacity(big ? 0.45 : 0), radius: big ? 16 : 0, y: big ? 7 : 0)
+                    // A card shines a little around itself.
+                    .shadow(color: lit.opacity(card ? 0.5 : 0), radius: card ? 13 : 0)
+                if own { shape.fill(.black).blendMode(.destinationOut) }
+            }.compositingGroup().padding(.horizontal, -apart / 2)
+            if own { surface(shape, z, top, island).padding(.horizontal, -apart / 2).transition(.opacity) }
             content.frame(width: z.width, height: z.height, alignment: .top)
                 .clipShape(shape.inset(by: top))
             if let p = state.pop, p.kind == .card, !state.isOpen, !state.locked { CardEdge(shape: shape, tint: state.light(p)).id(state.cards).padding(.horizontal, -apart / 2).transition(.opacity) }
@@ -143,6 +150,16 @@ struct NotchView: View {
             for p in info.itemProviders(for: [.fileURL]) { _ = p.loadObject(ofClass: URL.self) { u, _ in if let u { DispatchQueue.main.async { state.drop([u], .keep) } } } }
             return true
         }
+    }
+
+    /// The chosen ground, cut by the shape, with light along its lower edge. Around a camera it begins black.
+    private func surface(_ shape: NotchShape, _ z: CGSize, _ ear: CGFloat, _ island: Bool) -> some View {
+        Ground(surface: state.style.surface, corner: shape.bottom, hangs: !island, ear: ear, song: state.playing ? music.tints : nil)
+            .overlay(alignment: .top) {
+                if state.place.real { LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: state.place.height * 1.6) }
+            }
+            .clipShape(shape)
+            .overlay { shape.stroke(LinearGradient(colors: [.clear, .white.opacity(state.style.surface.rim)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
     }
 
     /// Black beside a real notch, which can't be any other colour. What was chosen begins below it.

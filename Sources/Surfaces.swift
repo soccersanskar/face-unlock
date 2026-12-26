@@ -1,0 +1,151 @@
+import AppKit
+import SwiftUI
+
+/// What the notch, the widgets, the dock and the side of the settings are made of. Windows has the same six, with the same numbers.
+enum Surface: Int, Codable, CaseIterable, Identifiable {
+    case black, graphite, frosted, liquid, gradient, music
+    var id: Int { rawValue }
+    var name: String { ["Black", "Graphite", "Frosted glass", "Liquid glass", "Gradient", "Colors of your music"][rawValue] }
+    var isGlass: Bool { self == .frosted || self == .liquid }
+    /// What's drawn. Whoever wants no transparency gets graphite.
+    var drawn: Surface { isGlass && (Alive.flat || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency) ? .graphite : self }
+
+    /// Three lights from below, at the left, at the right and in the middle.
+    static let gradients: [(name: String, colours: [Color])] = [
+        ("Aurora", [rgb(0x5B3DF5), rgb(0xFF5FA2), rgb(0x27C7FF)]), ("Dawn", [rgb(0xFF7A45), rgb(0xFF4F8B), rgb(0xFFC46B)]), ("Ocean", [rgb(0x1257D6), rgb(0x12B5C9), rgb(0x3FE0D0)]),
+        ("Forest", [rgb(0x12824C), rgb(0x8CC63F), rgb(0x1FB6A0)]), ("Mono", [rgb(0x5A6070), rgb(0x8A90A0), rgb(0x3C404C)])]
+    static func rgb(_ n: Int) -> Color { Color(red: Double(n >> 16 & 255) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255) }
+}
+extension Style {
+    /// The last one is made of two colors of one's own.
+    var lights: [Color] { Surface.gradients.indices.contains(gradient) ? Surface.gradients[gradient].colours : [Surface.rgb(gradientOne), Surface.rgb(gradientTwo), Surface.rgb(gradientOne)] }
+}
+
+/// How bright it is behind the glass, taken from the wallpaper. Then it's as dark as white words need it, and nobody has to allow a look at the screen.
+final class Backdrop: ObservableObject {
+    static let shared = Backdrop()
+    /// 0 to 1, of the lightest part. The two strongest colors are for "Colors of your music" while nothing plays.
+    @Published private(set) var bright = 0.6
+    @Published private(set) var pair: (Color, Color) = (Surface.rgb(0x5B3DF5), Surface.rgb(0xFF5FA2))
+    private var seen: URL?, at = Date.distantPast
+    /// Cheap to call: it only looks again when there's another picture.
+    func look() {
+        guard Date().timeIntervalSince(at) > 5, let s = Place.screen, let u = NSWorkspace.shared.desktopImageURL(for: s), u != seen else { return }
+        seen = u; at = Date()
+        DispatchQueue.global(qos: .utility).async {
+            guard let src = CGImageSourceCreateWithURL(u as CFURL, nil), let i = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 24] as CFDictionary) else { return }
+            var b = [UInt8](repeating: 0, count: i.width * i.height * 4)
+            let ok = b.withUnsafeMutableBytes { p in
+                guard let g = CGContext(data: p.baseAddress, width: i.width, height: i.height, bitsPerComponent: 8, bytesPerRow: i.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+                g.draw(i, in: CGRect(x: 0, y: 0, width: i.width, height: i.height)); return true
+            }
+            guard ok else { return }
+            // The blur evens out single dots, so the brightest tenth counts.
+            var light: [Double] = [], sides: [(Double, NSColor)] = [(-1, .systemIndigo), (-1, .systemPink)]
+            for n in 0..<i.width * i.height {
+                let c = NSColor(srgbRed: CGFloat(b[n * 4]) / 255, green: CGFloat(b[n * 4 + 1]) / 255, blue: CGFloat(b[n * 4 + 2]) / 255, alpha: 1)
+                light.append(0.3 * c.redComponent + 0.59 * c.greenComponent + 0.11 * c.blueComponent)
+                let side = n % i.width < i.width / 2 ? 0 : 1, strong = c.saturationComponent * c.brightnessComponent
+                if strong > sides[side].0 { sides[side] = (strong, c) }
+            }
+            light.sort()
+            let top = light.suffix(max(1, light.count / 10)), v = top.reduce(0, +) / Double(top.count)
+            DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.3)) { self.bright = v; self.pair = (Color(nsColor: sides[0].1), Color(nsColor: sides[1].1)) } }
+        }
+    }
+    /// How much black has to lie on it, so that the quietest words still have a contrast of 4.5 to 1.
+    func tint(_ least: Double) -> Double { max(least, min(0.82, (bright - 0.3) / max(0.05, bright - 0.08))) }
+}
+
+/// The ground itself, drawn into whatever size it gets. `corner` is for the glass, which can't be cut by a shape: it's round at all
+/// four corners, or only below, where the upper edge touches the edge of the screen.
+struct Ground: View {
+    var surface: Surface, corner: CGFloat
+    var hangs = false, ear: CGFloat = 0
+    /// The colors of the cover, while there's one.
+    var song: (Color, Color)?
+    @Environment(\.style) private var style
+    @ObservedObject private var backdrop = Backdrop.shared
+    private static let noise: Image = {
+        var b = [UInt8](repeating: 0, count: 64 * 64 * 2)
+        for i in 0..<64 * 64 { let v = UInt8.random(in: 0...6); b[i * 2] = v; b[i * 2 + 1] = v }
+        let g = CGContext(data: &b, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 128, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        return g?.makeImage().map { Image(decorative: $0, scale: 2) } ?? Image(systemName: "square")
+    }()
+    private func fall(_ a: Color, _ b: Color) -> LinearGradient { LinearGradient(colors: [a, b], startPoint: .top, endPoint: .bottom) }
+
+    var body: some View {
+        Group {
+            switch surface.drawn {
+            case .black: style.back.opacity(1 - Double(style.through) / 100)
+            case .graphite: fall(Surface.rgb(0x17181B), Surface.rgb(0x232529))
+            case .frosted: glass(false).overlay { fall(Color(red: 0.07, green: 0.07, blue: 0.094).opacity(depth(0.62)), Color(red: 0.086, green: 0.086, blue: 0.118).opacity(depth(0.5))) }
+            case .liquid: glass(true).overlay { fall(Color(red: 0.04, green: 0.04, blue: 0.063).opacity(depth(0.52)), Color(red: 0.047, green: 0.047, blue: 0.07).opacity(depth(0.3))) }
+            case .gradient: lit(style.lights, [0.8, 0.73, 0.67])
+            case .music: let c = song ?? backdrop.pair; lit([c.0, c.1], [0.8, 0.73])
+            }
+        }.onAppear { if surface.isGlass || surface == .music { backdrop.look() } }
+    }
+    private func depth(_ least: Double) -> Double { min(0.94, backdrop.tint(least) + Double(style.shade) / 100 * 0.3) }
+    /// Reaches above the edge of the screen when it hangs there, so that only the lower corners are round.
+    private func glass(_ liquid: Bool) -> some View { Pane(liquid: liquid, corner: corner).padding(.top, hangs ? -corner - 4 : 0).padding(.horizontal, ear) }
+    private func lit(_ c: [Color], _ how: [Double]) -> some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            ZStack {
+                fall(Surface.rgb(0x050509), Surface.rgb(0x0C0B16))
+                ForEach(Array(zip(c.indices, [(0.05, 1.05), (0.95, 1.05), (0.5, 1.2)])), id: \.0) { i, at in
+                    EllipticalGradient(colors: [c[i].opacity(how[i]), c[i].opacity(how[i] * 0.42), .clear], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5).frame(width: w * (i == 2 ? 1 : 1.25), height: h * 1.35).position(x: w * at.0, y: h * at.1)
+                }
+                Self.noise.resizable(resizingMode: .tile).opacity(0.5)
+            }.frame(width: w, height: h).clipped()
+        }
+    }
+}
+
+/// macOS' own glass. From macOS 26 on the liquid one, before that its blur.
+private struct Pane: NSViewRepresentable {
+    var liquid: Bool, corner: CGFloat
+    final class Holder: NSView {
+        var liquid: Bool?, inner: NSView?
+        override func hitTest(_ p: NSPoint) -> NSView? { nil }
+        func set(_ l: Bool, _ corner: CGFloat) {
+            if l != liquid {
+                liquid = l; inner?.removeFromSuperview()
+                let v: NSView
+                #if compiler(>=6.2)
+                if #available(macOS 26, *), l { let g = NSGlassEffectView(); g.style = .regular; v = g } else { v = Self.blur(l) }
+                #else
+                v = Self.blur(l)
+                #endif
+                v.appearance = NSAppearance(named: .darkAqua); v.frame = bounds; v.autoresizingMask = [.width, .height]
+                addSubview(v); inner = v
+            }
+            #if compiler(>=6.2)
+            if #available(macOS 26, *), let g = inner as? NSGlassEffectView { g.cornerRadius = corner; return }
+            #endif
+            inner?.layer?.cornerRadius = corner
+        }
+        private static func blur(_ clear: Bool) -> NSView {
+            let v = NSVisualEffectView()
+            v.material = clear ? .popover : .hudWindow; v.blendingMode = .behindWindow; v.state = .active
+            v.wantsLayer = true; v.layer?.masksToBounds = true; v.layer?.cornerCurve = .continuous
+            return v
+        }
+    }
+    func makeNSView(context: Context) -> Holder { let h = Holder(); h.wantsLayer = true; h.set(liquid, corner); return h }
+    func updateNSView(_ v: Holder, context: Context) { v.set(liquid, corner) }
+}
+
+extension Surface {
+    /// How light the rim is at its lower edge.
+    var rim: Double { drawn.isGlass ? NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 0.6 : 0.42 : drawn == .graphite ? 0.14 : drawn == .black ? 0.1 : 0.22 }
+}
+extension View {
+    /// A tile, a widget or the dock on one of the six grounds, with its rim and its shadow.
+    func ground(_ s: Surface, corner: CGFloat, song: (Color, Color)? = nil, shadow: Bool = true) -> some View {
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        return background { Ground(surface: s, corner: corner, song: song).clipShape(shape).shadow(color: .black.opacity(shadow ? 0.5 : 0), radius: shadow ? 18 : 0, y: shadow ? 8 : 0) }
+            .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(s.drawn.isGlass ? 0.12 : 0), .white.opacity(s.rim)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false) }
+    }
+}

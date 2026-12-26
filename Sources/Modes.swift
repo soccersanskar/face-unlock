@@ -40,6 +40,8 @@ struct Style: Codable, Equatable {
     var clockColour = false
     // The pages: which of them are in the row, the buttons under Controls, and whether the song on the home page is large
     var row = ["home", "controls", "tray", "calendar", "desktop"], knobs = Knob.first, player = false
+    /// What the notch is made of, see Surface. Its gradient, two colors of one's own, and how much darker than needed a glass is, in percent.
+    var surface = Surface.black, gradient = 0, gradientOne = 0x5B3DF5, gradientTwo = 0xFF5FA2, shade = 0
 
     /// What stands there while nothing goes on: only the time, the date with it, or the battery too. -1 is a layout of one's own.
     var idle: Int {
@@ -81,7 +83,7 @@ extension Style {
         try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.onlyClaude, &onlyClaude); if c.contains(.noticed) { try get(.alerts, &alerts); try get(.onlyHere, &onlyHere) }; try get(.alertText, &alertText); try get(.appColour, &appColour); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
         try get(.sunrisePop, &sunrisePop); try get(.sunsetPop, &sunsetPop); try get(.dawnPop, &dawnPop); try get(.duskPop, &duskPop)
         try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
-        try get(.row, &row); try get(.knobs, &knobs); try get(.player, &player); try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
+        try get(.surface, &surface); try get(.gradient, &gradient); try get(.gradientOne, &gradientOne); try get(.gradientTwo, &gradientTwo); try get(.shade, &shade); try get(.row, &row); try get(.knobs, &knobs); try get(.player, &player); try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
     }
 }
 

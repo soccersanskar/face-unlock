@@ -354,8 +354,7 @@ struct DropZones: View {
                     Image(systemName: c.symbol).font(.system(size: 27, weight: .regular)).frame(height: 32).offset(y: on ? -2 : 0)
                     Text(c.name).font(Letters.face(13, .semibold))
                 }
-                .foregroundStyle(on ? .black : .white).frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? Color.white : .tile)).scaleEffect(on ? 1.02 : 1)
+                .foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate(on: on)).scaleEffect(on ? 1.02 : 1)
             }
         }.animation(.small, value: over)
     }
