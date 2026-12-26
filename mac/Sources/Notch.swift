@@ -255,6 +255,8 @@ final class NotchState: ObservableObject {
     }
     /// The page it opens on.
     var landing: Page {
+        // During a call its buttons come first.
+        if DiscordCall.shared.inCall { return .home }
         let i = style.opensOn
         if i == 1 { return page == .settings ? .home : page.tab }
         let p = Page.landings.indices.contains(i - 2) ? Page.landings[i - 2] : .home
@@ -312,7 +314,7 @@ final class NotchState: ObservableObject {
     var playing: Bool { music.track?.playing == true || lingers && music.track != nil }
 
     /// What goes on, the most important first. Music comes before everything. Claude isn't part of it, that always has a bubble of its own.
-    enum Sign: Equatable { case claude, song, tape, timer, watch, load, device, weather }
+    enum Sign: Equatable { case claude, call, song, tape, timer, watch, load, device, weather }
     var going: [Sign] {
         var l: [Sign] = []
         if playing { l.append(.song) }
@@ -338,7 +340,9 @@ final class NotchState: ObservableObject {
     /// The bubbles at the left and at the right, from left to right. Claude is always at the right, and the second thing goes to the left then.
     var bubbles: (left: [Sign], right: [Sign]) {
         let claude: [Sign] = light != nil && !isOpen && !locked && pop?.kind != .card ? [.claude] : [], other = second.map { [$0] } ?? []
-        return claude.isEmpty ? ([], other) : (other, claude)
+        // A call is always at the left, next to the notch. One click there leads to its buttons.
+        let call: [Sign] = DiscordCall.shared.inCall && Prefs.callSign && closedStyle != 2 && !thin && !isOpen && !locked && pop?.kind != .card ? [.call] : []
+        return claude.isEmpty ? (call, other) : (other + call, claude)
     }
     /// What just happened with Claude. Its bubble grows for it and says it.
     struct News: Equatable { var name: String, words: String, doing: AgentSession.Doing }
@@ -442,9 +446,9 @@ final class NotchState: ObservableObject {
         }
         if locked { return CGSize(width: place.width, height: place.real && !place.pill ? h : 0) }
         if isOpen {
-            let body: CGFloat
+            var body: CGFloat
             switch page {
-            case .home: body = music.track != nil ? 208 + (Prefs.lyrics && Lyrics.shared.lines?.isEmpty == false ? 87 : 0) : 156
+            case .home: body = music.track != nil ? 208 + (Prefs.lyrics && Lyrics.shared.lines?.isEmpty == false ? 87 : 0) : 156; if DiscordCall.shared.inCall { body += 58 }
             case .controls: body = controlPart == 0 ? 230 + CGFloat(min(3, monitor.gadgets.count) + (DiscordCall.shared.here ? 1 : 0)) * 50 : controlPart == 1 ? 166 : 206
             case .weather: body = Weather.shared.now == nil ? 168 : 238
             case .mixer: body = 236
@@ -663,6 +667,7 @@ final class NotchController {
         call.close = { [weak self] in self?.close() }
         call.show = { [weak self] p in self?.state.show(p, for: 14) }
         call.gone = { [weak self] in if let s = self?.state, s.page == .discord { s.go(.controls) } }
+        call.turned = { [weak self] in if let s = self?.state, !s.isOpen { s.page = s.landing } }
         call.keyboard = { [weak self] on in self?.borrow(on) ?? false }
         call.start()
         listen()
@@ -1100,6 +1105,7 @@ final class NotchController {
             case .claude: if state.tabs.contains(.claude) { state.page = .claude }
             case .timer, .watch: guard state.tabs.contains(.timer) else { break }; state.page = .timer; state.timerPart = s == .timer ? 0 : 1
             case .tape: state.page = .controls
+            case .call: state.page = .discord
             default: break
             }
         }

@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CoreAudio
 import SwiftUI
 
 /// Discord as the notch sees it: whether it's running, its own shortcuts for everyone, and the voice call for who connected it.
@@ -10,6 +11,10 @@ final class DiscordCall: ObservableObject {
 
     /// It's running, and the settings want it here.
     @Published private(set) var here = false
+    /// It uses the microphone, so there is a call. Known without connecting anything.
+    @Published private(set) var talks = false
+    /// A call is on. Its buttons are on the home page then, and there's a bubble beside the closed notch.
+    var inCall: Bool { here && (linked && now != nil ? now?.room != nil : talks) }
     /// The person has connected their own app, so there is more than the two buttons.
     @Published private(set) var linked = false
     @Published private(set) var step = Step.none
@@ -24,6 +29,8 @@ final class DiscordCall: ObservableObject {
     let resized = ObservableObjectPublisher()
 
     var did: (String, Bool) -> Void = { _, _ in }, close: () -> Void = {}, show: (Pop) -> Void = { _ in }, gone: () -> Void = {}
+    /// A call has begun or ended.
+    var turned: () -> Void = {}
     /// Gives the notch the keyboard, or gives it back. Says whether that worked.
     var keyboard: (Bool) -> Bool = { _ in false }
 
@@ -54,9 +61,45 @@ final class DiscordCall: ObservableObject {
         if !Prefs.discord { cancel() }
         // The page has nothing to offer without it. While it's being connected it stays, because Discord may start again.
         if !runs, step == .none { gone() }
+        hear(runs)
         if runs, kept { if link == nil { connect() } } else if step != .asking { drop() }
     }
-    private func change(_ what: () -> Void) { resized.send(); withAnimation(.open, what) }
+    private func change(_ what: () -> Void) {
+        let was = inCall
+        resized.send(); withAnimation(.open, what)
+        if inCall != was { turned() }
+    }
+
+    // MARK: Whether a call is on
+
+    private var ear: Timer?, sense = CallSense(), listening = false
+    private static let aside = DispatchQueue(label: "discord.call", qos: .utility)
+    /// Looks every second while Discord runs. Which app uses the microphone is known since macOS 14.4.
+    private func hear(_ on: Bool) {
+        guard #available(macOS 14.4, *), on else { ear?.invalidate(); ear = nil; sense = CallSense(); if talks { change { talks = false } }; return }
+        guard ear == nil else { return }
+        let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self, !listening else { return }
+            listening = true
+            Self.aside.async {
+                var records = false, plays = false
+                for o in Sound.list(Sound.system, kAudioHardwarePropertyProcessObjectList) where Sound.text(o, kAudioProcessPropertyBundleID)?.hasPrefix("com.hnc.Discord") == true {
+                    records = records || Sound.get(o, kAudioProcessPropertyIsRunningInput, UInt32(0)) ?? 0 != 0
+                    plays = plays || Sound.get(o, kAudioProcessPropertyIsRunningOutput, UInt32(0)) ?? 0 != 0
+                }
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    listening = false
+                    // It may have quit in the meantime.
+                    guard ear != nil else { return }
+                    let now = sense.look(records: records, plays: plays)
+                    if now != talks { change { self.talks = now } }
+                }
+            }
+        }
+        t.tolerance = 0.3
+        RunLoop.main.add(t, forMode: .common); ear = t
+    }
 
     // MARK: The connection
 
@@ -109,9 +152,11 @@ final class DiscordCall: ObservableObject {
     }
     private func heard(_ n: VoiceNow) {
         let same = (n.room == nil) == (now?.room == nil) && now != nil
+        let was = inCall
         if !same { resized.send() }
         withAnimation(same ? .small : .open) { now = n; people = seats.take(n.room?.people ?? []) }
         findFaces()
+        if inCall != was { turned() }
     }
 
     // MARK: Connecting it the first time
@@ -195,5 +240,5 @@ final class DiscordCall: ObservableObject {
     }
 
     /// Only for the pictures from the build machine.
-    func pretend(here h: Bool, linked l: Bool = false, step s: Step = .none, trouble t: String? = nil, _ n: VoiceNow? = nil) { acting = h; resized.send(); (here, linked, step, trouble, now) = (h, l, s, t, n); seats = Seats(); people = seats.take(n?.room?.people ?? []) }
+    func pretend(here h: Bool, talks k: Bool = false, linked l: Bool = false, step s: Step = .none, trouble t: String? = nil, _ n: VoiceNow? = nil) { acting = h; if h { ear?.invalidate(); ear = nil }; resized.send(); (here, talks, linked, step, trouble, now) = (h, k, l, s, t, n); seats = Seats(); people = seats.take(n?.room?.people ?? []) }
 }

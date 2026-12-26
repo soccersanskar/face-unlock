@@ -103,6 +103,9 @@ private final class PretendDiscord {
 /// The connection to Discord, with everything that can go wrong. The same checks as on Windows.
 enum DiscordChecks {
     static func run(_ check: (Bool, String) -> Void) {
+        var c = CallSense(); func look(_ r: Bool, _ p: Bool) -> Bool { c.look(records: r, plays: p) }
+        check(!look(false, true) && look(true, true), "a call begins with the microphone, not with a sound"); check(look(false, true) && look(false, true) && look(false, true), "muted, it's still on")
+        check(look(false, false) && look(true, false), "changing the channel doesn't end it"); check(look(false, false) && !look(false, false) && !look(false, true), "it's over when nothing is heard any more")
         let d = PretendDiscord(); defer { d.leave() }
         let id = "123456789012345678"
         var now: VoiceNow?, kept: DiscordPass?, told = 0, ready = false, wrong: Discord.Wrong?

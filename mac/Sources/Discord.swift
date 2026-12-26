@@ -305,3 +305,18 @@ private final class Way {
     /// The number may belong to another file right after this, so nothing may use it any more.
     private func shut() { out.async { [self] in lock.withLock { if !closed { closed = true; Foundation.close(to) } } } }
 }
+
+/// Whether a call is on, from the outside: Discord uses the microphone. Muted it may let go of it, but it still plays
+/// the others, so a call that is on stays on until both are over.
+struct CallSense {
+    private(set) var on = false
+    private var quiet = 0
+    mutating func look(records: Bool, plays: Bool) -> Bool {
+        if records { on = true }
+        if records || plays { quiet = 0; return on }
+        // Changing the channel takes a moment.
+        quiet += 1
+        if quiet >= 2 { on = false }
+        return on
+    }
+}
