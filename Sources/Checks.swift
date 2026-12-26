@@ -970,17 +970,6 @@ enum Shots {
         shot("97c-notice") { s.pop = Pop(symbol: "bell.fill", left: "Anna", right: "Lunch at noon?", kind: .card, picture: NSWorkspace.shared.icon(forFile: "/System/Applications/Mail.app"), from: "Mail", light: IconTint.of(NSWorkspace.shared.icon(forFile: "/System/Applications/Mail.app"), key: "x")) }
         shot("97c-notice-long") { s.pop = Pop(symbol: "bell.fill", left: "Anna and four others", right: "The train leaves at 9:40, so let's meet at the station at half past", kind: .card, picture: NSWorkspace.shared.icon(forFile: "/System/Applications/Messages.app"), from: "Messages", light: IconTint.of(NSWorkspace.shared.icon(forFile: "/System/Applications/Messages.app"), key: "m")) }
         shot("97d-rain") { s.pop = Pop(symbol: "cloud.rain.fill", left: "Rain is on its way", right: "Around 16:00 in Berlin", kind: .card, page: .weather) }
-        // On its way in, and one that takes the place of another.
-        for (tag, app) in [("in", "Mail"), ("next", "Calendar")] {
-            for (i, at) in [0.02, 0.1, 0.2, 0.35, 0.55].enumerated() {
-                let icon = NSWorkspace.shared.icon(forFile: "/System/Applications/\(app).app")
-                s.pop = tag == "in" ? nil : Pop(left: "Ben", right: "See you at noon", kind: .card, picture: icon); wait(1.2)
-                withAnimation(.open) { s.pop = Pop(left: "Anna", right: "Lunch at noon?", kind: .card, picture: icon, from: app, light: IconTint.of(icon, key: app)) }
-                let path = "\(out)/97e-\(tag)-\(i).png"
-                DispatchQueue.global().asyncAfter(deadline: .now() + at) { capture(path) }
-                wait(1.2)
-            }
-        }
         shot("97d-meeting") { s.pop = Pop(symbol: "calendar", left: "Design review", right: "Starts in 5 min. Point here to join", kind: .card, page: .calendar) }
         shot("97e-card-no-notch") { s.place = bar }
         s.pop = nil; s.place = real
@@ -1303,6 +1292,19 @@ enum Shots {
                 wait(1.2)
             }
         }
+        s.style = plainStyle; s.isOpen = false; s.place = real
+        // On its way in, and one that takes the place of another.
+        for (tag, app) in [("in", "Mail"), ("next", "Calendar")] {
+            for (i, at) in [0.02, 0.1, 0.2, 0.35, 0.55].enumerated() {
+                let icon = NSWorkspace.shared.icon(forFile: "/System/Applications/\(app).app")
+                s.pop = tag == "in" ? nil : Pop(left: "Ben", right: "See you at noon", kind: .card, picture: icon); wait(1.2)
+                withAnimation(.open) { s.pop = Pop(left: "Anna", right: "Lunch at noon?", kind: .card, picture: icon, from: app, light: IconTint.of(icon, key: app)) }
+                let path = "\(out)/97e-\(tag)-\(i).png"
+                DispatchQueue.global().asyncAfter(deadline: .now() + at) { capture(path) }
+                wait(1.2)
+            }
+        }
+        s.pop = nil
         s.style = plainStyle
         n.state.music.stop()
         exit(0)
