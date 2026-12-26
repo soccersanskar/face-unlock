@@ -118,8 +118,7 @@
           "The clock on one screen or on all of them"
         ],
         [
-          "36 wallpapers in four kinds: Calm, Anime, Space and Cars",
-          false
+          "36 wallpapers in four kinds: Calm, Anime, Space and Cars"
         ],
         [
           "Your own picture as wallpaper"
@@ -509,6 +508,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v3.4",
+        "version": "3.4",
+        "title": "36 new wallpapers, and Discord is easier to find",
+        "notes": "**New**\n- **Wallpaper gallery:** *Desktop > Wallpaper* starts with four cards: *Calm*, *Anime*, *Space* and *Cars*. Open one and pick from nine pictures, many of them dark. A picture is loaded when you choose it, 0.3 to 3 MB, and stays on your Mac after that. The app got smaller that way.\n- **Your own picture** is still there, right above the cards, and so is *Put my old one back*.\n- **Discord:** it has a row of its own under *Controls > Main* if it's on your Mac, and opens from there too.\n\n**To know**\n- The first time you choose a picture it needs the internet. If it can't be loaded, nothing changes. The pictures come from this page, so GitHub sees your internet address then, as every website does.\n- 22 of the pictures are photos under CC0, and 14 were made for FaceNotch with an image AI. Where each one is from is in `Resources/walls/SOURCES.md`.\n- The eleven photos from before left the app. If one of them is on your desktop, it stays there.\n- Tried on test Macs, where choosing a picture, loading it and putting the old one back worked. Not tried yet: two monitors with different pictures, the real Discord app, and opening these finished files on a Mac. If something doesn't work for you, please open an issue."
+      },
       {
         "tag": "mac-v3.3",
         "version": "3.3",
