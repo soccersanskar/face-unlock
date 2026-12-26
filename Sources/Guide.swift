@@ -17,7 +17,7 @@ struct Lesson: Equatable {
             Lesson(title: "This is your notch", words: "Point at the top of the screen and it opens. Move away and it closes.", symbol: "cursorarrow.rays"),
             Lesson(title: "Everything has a tab", words: "Point at a picture above to see its name. Click it to go there.", symbol: "hand.point.up.left", aim: "tabs"),
             Lesson(title: "Your music", words: "Shuffle, repeat, volume, lyrics, and the songs from before.", symbol: "music.note", page: .music, aim: "song", since: "4.0"),
-            Lesson(title: "Controls", words: "Click a round button to switch it, its name to open it. Edit chooses the buttons.", symbol: "slider.horizontal.3", page: .controls, aim: "knobs", since: "3.0"),
+            Lesson(title: "Controls", words: "Under Tools are the buttons. Edit chooses which ones, and This Mac shows how it's doing.", symbol: "slider.horizontal.3", page: .controls, aim: "knobs", since: "3.0"),
             Lesson(title: "New controls", words: "Pull the tall sliders for volume and brightness. Hold the volume for each app.", symbol: "slider.vertical.3", page: .controls, aim: "sliders", since: "4.0"),
             Lesson(title: "Calmer while nothing goes on", words: "Only the time now. The date and the battery can come back, in the settings.", symbol: "clock", part: .closed, row: "Weather when nothing goes on", since: "3.3"),
             Lesson(title: "Rain and the sun at a glance", words: "When rain comes, or when the sun rises or sets next.", symbol: "sunset", page: .home, aim: "sky", since: "3.3"),
@@ -153,6 +153,7 @@ extension NotchState {
 
     private func turn(_ g: Guide) {
         let l = g.lesson
+        if l.page == .controls { controlPart = l.aim == "knobs" ? 1 : 0 }
         withAnimation(.open) { named = nil; guide = g; page = l.page }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in if self?.guide == g { withAnimation(.open) { self?.guide?.step = 1 } } }
         // The names of the tabs slide out one after the other, as if somebody pointed at them.

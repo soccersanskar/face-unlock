@@ -247,10 +247,10 @@ struct Air: ViewModifier {
 enum Knob: String, CaseIterable, Identifiable {
     case mic, shot, record, awake, lock, dark, text, color, mirror, mixer, health
     var id: String { rawValue }
-    static let first = ["mic", "dark", "shot", "record", "awake", "lock", "text", "color", "mirror", "health"]
+    static let first = ["mic", "dark", "shot", "record", "awake", "lock", "text", "color", "mirror"]
     static func shown(_ s: NotchState) -> [Knob] { s.style.knobs.compactMap(Knob.init).filter { $0.able(s) } }
     static func spare(_ s: NotchState) -> [Knob] { allCases.filter { $0.able(s) && !s.style.knobs.contains($0.rawValue) } }
-    private func able(_ s: NotchState) -> Bool { self == .mic ? s.controls.micMuted != nil : self == .mixer ? Mixer.able : true }
+    private func able(_ s: NotchState) -> Bool { self == .mic ? s.controls.micMuted != nil : self == .mixer ? Mixer.able : self != .health }
 }
 
 struct ControlsPage: View {
@@ -272,11 +272,20 @@ struct ControlsPage: View {
     private static func rows(_ n: Int) -> CGFloat { CGFloat((n + across - 1) / across) }
     private static func block(_ n: Int) -> CGFloat { n == 0 ? 0 : rows(n) * (tall + gap) - gap }
     static func height(_ s: NotchState) -> CGFloat {
-        let n = Knob.shown(s).count, more = s.editing ? Knob.spare(s).count : 0
-        return 30 + 156 + (n == 0 ? 0 : gap + block(n)) + (s.music.track != nil ? 74 : 0) + (DiscordCall.shared.row ? 52 : 0) + 30 + (more == 0 ? 0 : 26 + block(more) + gap)
+        let n = Knob.shown(s).count, more = s.editing ? Knob.spare(s).count : 0, top: CGFloat = 26 + gap
+        if s.controlPart == 1 { return top + block(n) + 30 + (more == 0 ? 0 : 26 + block(more) + gap) }
+        if s.controlPart == 2 { return top + 170 }
+        return top + 156 + (s.music.track != nil ? 74 : 0) + (DiscordCall.shared.row ? 52 : 0)
     }
 
     var body: some View {
+        VStack(spacing: Self.gap) {
+            HStack(spacing: 0) { Parts(names: ["Main", "Tools", "This Mac"], at: state.controlPart) { state.editing = false; state.controlPart = $0 }; Spacer(minLength: 0) }.frame(height: 26)
+            Group { switch state.controlPart { case 1: tools; case 2: HealthRow(monitor: monitor).aim("health"); default: main } }.transition(.blurReplace)
+        }
+        .onDisappear { state.editing = false }
+    }
+    private var main: some View {
         VStack(spacing: Self.gap) {
             HStack(spacing: Self.gap) {
                 connections
@@ -287,11 +296,14 @@ struct ControlsPage: View {
             }.frame(height: 156)
             if let t = music.track { MusicRow(music: music, track: t) { if state.style.musicPage { state.go(.music) } else { Modes.shared.style.player = true; state.go(.home) } }.transition(.blurReplace) }
             DiscordRow(state: state).aim("discord")
+        }.animation(.open, value: music.track == nil)
+    }
+    private var tools: some View {
+        VStack(spacing: Self.gap) {
             knobs.aim("knobs")
             if state.editing { spare.transition(.opacity) }
             Button { withAnimation(.open) { state.editing.toggle() } } label: { Text(state.editing ? "Done" : "Edit").font(Letters.face(12, .semibold)).foregroundStyle(state.editing ? .white : Color.dim).padding(.horizontal, 14).frame(height: 22).contentShape(Rectangle()) }.buttonStyle(Press()).frame(height: 20)
-        }.animation(.open, value: music.track == nil)
-        .onDisappear { state.editing = false }
+        }
     }
 
     // Wi-Fi, Bluetooth and the focus timer

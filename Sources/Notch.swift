@@ -141,6 +141,8 @@ final class NotchState: ObservableObject {
     var trayPage: Page { tray.contains(lastTray) ? lastTray : tray.first ?? .home }
     /// Whether a page can be opened at all.
     func has(_ p: Page) -> Bool { p.tab == .tray && p != .tray ? tray.contains(p) : p == .more ? rest.count > 1 : tabs.contains(p.tab) }
+    /// Which part of Controls is shown: Main, Tools or This Mac.
+    @Published var controlPart = 0
     /// The buttons under Controls are being chosen.
     @Published var editing = false
     @Published var hover = false

@@ -680,7 +680,7 @@ private struct SunWidget: View {
     var body: some View {
         if let s = weather.spot {
             let l = Sun.times(s.lat, s.lon, minute.now, zone: s.time), up = l.first { $0.turn == .sunrise }?.at, down = l.first { $0.turn == .sunset }?.at
-            if let up, let down { day(up, down, s) } else { Nothing(symbol: "sun.horizon", title: "No sunrise today", detail: "It stays \(s.lat > 0 == (4...9).contains(Calendar.current.component(.month, from: minute.now)) ? "light" : "dark") in \(s.name.components(separatedBy: ",").first ?? s.name)") }
+            if let up, let down { day(up, down, s) } else { Nothing(symbol: "sun.horizon", title: "No sunrise today", detail: "It stays \((s.lat > 0) == (4...9).contains(Calendar.current.component(.month, from: minute.now)) ? "light" : "dark") in \(s.name.components(separatedBy: ",").first ?? s.name)") }
         } else { Nothing(symbol: "sun.horizon", title: "Sun", detail: "Choose your town in the notch") }
     }
     private func day(_ up: Date, _ down: Date, _ s: Spot) -> some View {
@@ -871,14 +871,14 @@ private struct GraphsWidget: View {
     private func line(_ t: String, _ v: Int?, _ l: [Int], _ c: Color) -> some View {
         HStack(spacing: 10) {
             if size != .small { Text(t).font(Letters.face(12, .medium)).foregroundStyle(pale).frame(width: 66, alignment: .leading) }
-            Spark(values: l, tint: c).frame(maxWidth: .infinity)
+            Trace(values: l, tint: c).frame(maxWidth: .infinity)
             Text(v.map { "\($0)%" } ?? "\u{2013}").font(Letters.face(12, .semibold)).monospacedDigit().rolls(v).frame(width: 38, alignment: .trailing)
         }.lineLimit(1).frame(maxHeight: .infinity).accessibilityElement(children: .ignore).accessibilityLabel("\(t) \(v ?? 0) percent")
     }
     private func speed(_ s: String, _ v: Double) -> some View { HStack(spacing: 3) { Image(systemName: s).font(.system(size: 9, weight: .bold)); Text(Speeds.words(v)).monospacedDigit().contentTransition(.numericText()) }.font(Letters.face(11.5)).foregroundStyle(pale).lineLimit(1).fixedSize() }
 }
 /// The last minutes as a line. It fills up from the right.
-private struct Spark: View {
+private struct Trace: View {
     var values: [Int], tint: Color
     var body: some View {
         Canvas { g, z in
