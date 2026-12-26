@@ -123,6 +123,21 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with: { name: "${{ matrix.os == 'macos-26' && 'lock' || matrix.os == 'macos-15' && 'lock-15' || 'lock-27' }}", path: out/lock*, retention-days: 7 }
+  # Pictures of macOS' own glass, to compare ours with.
+  glass:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'glass')
+    strategy: { fail-fast: false, matrix: { os: [macos-26, xcode-27] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$x" ] || export DEVELOPER_DIR=$x
+          bash tools/glass.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "glass-${{ matrix.os }}", path: out, retention-days: 3 }
   look:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'look')

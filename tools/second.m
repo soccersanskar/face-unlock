@@ -18,10 +18,10 @@
 @end
 int main(int argc, char **argv) { @autoreleasepool {
     CGVirtualDisplayDescriptor *d = [NSClassFromString(@"CGVirtualDisplayDescriptor") new];
-    d.queue = dispatch_get_main_queue(); d.name = @"Second"; d.maxPixelsWide = 1600; d.maxPixelsHigh = 900; d.sizeInMillimeters = CGSizeMake(530, 300); d.productID = 0x1234; d.vendorID = 0x3456; d.serialNum = 1;
+    d.queue = dispatch_get_main_queue(); d.name = @"Second"; BOOL fine = getenv("FINE") != NULL; unsigned high = fine ? 1000 : 900; d.maxPixelsWide = fine ? 3200 : 1600; d.maxPixelsHigh = fine ? 2000 : 900; d.sizeInMillimeters = CGSizeMake(530, 300); d.productID = 0x1234; d.vendorID = 0x3456; d.serialNum = 1;
     CGVirtualDisplay *v = [[NSClassFromString(@"CGVirtualDisplay") alloc] initWithDescriptor:d];
     CGVirtualDisplaySettings *s = [NSClassFromString(@"CGVirtualDisplaySettings") new];
-    s.hiDPI = 0; s.modes = @[[[NSClassFromString(@"CGVirtualDisplayMode") alloc] initWithWidth:1600 height:900 refreshRate:60]];
+    s.hiDPI = fine; s.modes = @[[[NSClassFromString(@"CGVirtualDisplayMode") alloc] initWithWidth:1600 height:high refreshRate:60]];
     BOOL ok = [v applySettings:s];
     printf("second screen: %d, id %u\n", ok, v.displayID); fflush(stdout);
     [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:argc > 1 ? atof(argv[1]) : 60]];

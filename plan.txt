@@ -1,2 +1,2 @@
-jobs=check build
+jobs=glass
 run=0
