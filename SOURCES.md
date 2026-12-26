@@ -45,3 +45,10 @@
 - Black hole (space-black-hole): calculated by our own program
 - Blue hole (space-blue-hole): calculated by our own program
 - Tunnel (cars-tunnel): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+
+## New in 4.0
+
+45 more pictures made for FaceNotch, free to use under CC0 1.0 as well. The places in them don't exist.
+
+- Gradients (9): calculated by our own program
+- Dreams, Retro, Nature and Library (9 each): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
