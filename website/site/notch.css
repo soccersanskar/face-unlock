@@ -420,3 +420,6 @@
 }
 /* closed look of 1.1: the time in the exact middle, no title */
 
+
+/* 3.3: only the time while nothing goes on */
+.n-c-idle>b,.n-s1 .n-lclock{grid-column:2}.n-shut.n-quiet:not(.n-song-on){--W:8em}.n-shut.n-quiet .n-c-idle{width:8em;padding:0}.n-quiet:not(.n-song-on)~.n-bubble{--half:4em}

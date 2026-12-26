@@ -36,6 +36,9 @@
           "Weather"
         ],
         [
+          "Heads-up before rain, sunset and your events"
+        ],
+        [
           "Battery"
         ],
         [
@@ -66,6 +69,9 @@
           "Notifications of other apps"
         ],
         [
+          "Pop-ups of other apps only in the notch"
+        ],
+        [
           "Wi-Fi and Bluetooth switches"
         ],
         [
@@ -73,6 +79,9 @@
         ],
         [
           "Discord: mute, deafen, see your call"
+        ],
+        [
+          "Discord call beside the notch, one click away"
         ]
       ]
     },
@@ -103,11 +112,17 @@
       "group": "For your desktop",
       "items": [
         [
-          "Clock in four styles, any color and size",
+          "Clock in four styles, any color and size"
+        ],
+        [
+          "The clock on one screen or on all of them"
+        ],
+        [
+          "36 wallpapers in four kinds: Calm, Anime, Space and Cars",
           false
         ],
         [
-          "Eleven wallpapers, or your own picture"
+          "Your own picture as wallpaper"
         ]
       ]
     },
@@ -178,6 +193,10 @@
         [
           "Does my Mac need a real notch?",
           "No. The notch is drawn at the top of any screen."
+        ],
+        [
+          "Can I stop it from starting by itself?",
+          "Yes. On Windows, FaceNotch is in the list of startup apps in Windows' settings, where you can switch it off. On a Mac, switch off Open when I sign in in FaceNotch's settings."
         ]
       ]
     },
@@ -261,7 +280,7 @@
       "items": [
         [
           "Where is the desktop clock?",
-          "Open the Desktop tab in the notch, pick a style and switch on Clock on the desktop. It's off until you do. It came with version 3.0. On a Mac, a mistake of ours keeps the clock from showing in 3.0. Version 3.2 for the Mac will fix that."
+          "Open the Desktop tab in the notch, pick a style and switch on Clock on the desktop. It's off until you do. With more than one screen, you choose there which ones show it. It came with version 3.0. On a Mac it needs version 3.3 or newer."
         ],
         [
           "My phone can't get the file",
@@ -302,6 +321,12 @@
   ],
   "versions": {
     "windows": [
+      {
+        "tag": "v3.4",
+        "version": "3.4",
+        "title": "New wallpapers, a calmer notch and heads-ups",
+        "notes": "**New**\n- **New wallpapers, in four kinds:** Calm, Anime, Space and Cars, with nine pictures each, up to 4K. Open *Desktop > Wallpaper*, click a card, and pick one. Your own picture is one click away at the top, and *Put my old one back* is still there.\n- The app got smaller: only small previews come along. The full picture is loaded from GitHub when you pick it, and then kept on your PC. GitHub sees your internet address then, as every website does.\n- **Discord is easier to find:** it has a row in *Controls > Main*. While Discord is closed, you can open it from there.\n\n**To know**\n- The eleven photos of before have left the app. If you use one of them, it stays on your desktop.\n- 22 of the pictures are photos under CC0, and 14 were made for FaceNotch with an image AI. Where each one is from is in `notch/walls/SOURCES.md`.\n\n**New in 3.3**\n\n- **There as soon as your desktop is:** a tiny starter shows the notch right after you sign in, while the rest loads behind it. FaceNotch is now also in Windows' own list of startup apps, so you can switch it off there.\n- **Calmer while nothing goes on:** the closed notch shows only the time, in the middle. *Settings* also has *Date and time* and *All three*, and a layout you made yourself stays as it is. A low battery still shows by itself.\n- **Heads-ups, 30 minutes before:** rain, sunrise, sunset, and the events in your calendar. Dawn and dusk can be switched on. The sun and the rain need your place in the settings.\n- **The home page looks outside:** it shows rain that's coming, or the next sunrise or sunset, in place of Claude's limit.\n- **Only in the notch:** a switch in the settings keeps the pop-ups of other apps from sliding in at the right. They still show in the notch, and nothing gets lost in Windows' own list. It's off until you turn it on, and turning it off puts everything back.\n\n**To know**\n- With *Only in the notch*, an app that never sent anything before pops up once. Alarms and Windows Security always do.\n- How fast the notch shows after a real sign-in, and the switch for the pop-ups as a whole, weren't measured on a real PC yet. If something doesn't work for you, please open an issue.\n\n**New in 3.1 and 3.2**\n\n**Fixed**\n- **The orange dot shows again when your microphone is in use.** Newer versions of Windows 11 stopped writing the list the notch read for that. It now looks at the recordings that are running.\n- The camera is followed in a new way too, for the same reason.\n\n**New**\n- **Your Discord call is one step away:** during a call there is a small bubble at the left of the notch, and one click opens the call. The first page has a row with *Mute* and *Deafen*, and *Leave* too if you connected Discord. You can switch it off under *Settings > Pages*.\n- **The desktop clock on the screens you choose:** with two or more screens connected, *Its screen* on the Desktop page (part *Place*) puts the clock on the main one, another one, or all of them. If the chosen screen is unplugged, the clock moves to the main one until it's back.\n\n**To know**\n- The dot for the microphone relies on what we saw on a real PC during a Discord call. The new way for the camera wasn't tried with a camera that's on yet, and Discord's buttons not in a real call. If something doesn't work for you, please open an issue.\n- The clock on several screens was tried on two simulated screens, not on a PC with two real ones yet."
+      },
       {
         "tag": "v3.0",
         "version": "3.0",
@@ -485,10 +510,16 @@
     ],
     "mac": [
       {
+        "tag": "mac-v3.3",
+        "version": "3.3",
+        "title": "Calmer, there sooner, and heads-ups before sunset",
+        "notes": "**New**\n- **There sooner:** the notch comes down first and everything else loads behind it. On our test Macs that took 0.3 seconds instead of 0.6, and 3 to 5 instead of 5 to 10 when nothing was loaded yet, as after a restart.\n- **Face unlock gets going sooner:** the camera is prepared when you lock the Mac, without being switched on, and starts the moment the screen wakes. What counts as your face didn't change.\n- **Calmer while nothing goes on:** the closed notch shows only the time. *Settings > Closed* also has *Date and time* and *All three*, and a layout you made yourself stays as it is. A low battery still shows by itself.\n- **Heads-ups, 30 minutes before:** sunrise, sunset, and the events in your calendar, which also remind you when the calendar itself says so. Dawn and dusk can be switched on under *Settings > Pop-ups*. Rain still says so up to two hours before. The sun and the rain need your town.\n- **The home page looks outside:** it shows rain that's coming, or the next sunrise or sunset.\n- **Only in the notch:** a switch under *Settings > Pop-ups* keeps the pop-ups of other apps from showing at the side. They show in the notch, a click there opens them, and they stay in the Mac's own list. It's off until you turn it on, needs Accessibility, and turning it off puts everything back.\n\n**To know**\n- With *Only in the notch*, pop-ups that wait for an answer still show at the side.\n- How much sooner face unlock gets going wasn't measured on a real Mac with a camera yet. If something doesn't work for you, please open an issue.\n\n**Also fixed since 3.0**\n- The clock on the desktop never appeared in 3.0 on the Mac, even when it was switched on. Sorry about that. If you switched it on back then, it's there after this update.\n\n**Also new since 3.0**\n- **Monitors:** with two or more connected, the *Desktop* tab has a row *Screen*: *Main*, *Second* and *All*, or a button for each with three or more. If the chosen one is gone, the clock moves to the main one until it's back.\n- **Discord calls:** while you're in a call, headphones stand beside the closed notch. One click opens Discord's page, and the home page has *Mute* and *Deafen* right there. If you connected Discord, there's *Leave* too, and the headphones show when someone talks or you're muted. You can switch them off in the settings under *Pages*.\n\n**To know about those**\n- Noticing a call without connecting Discord needs macOS 14.4 or later.\n- Discord was tried with a stand-in and not with the real app yet. If it doesn't work for you, please open an issue."
+      },
+      {
         "tag": "mac-v3.0",
         "version": "3.0",
         "title": "Your desktop, your phone and Discord",
-        "notes": "**New**\n- **The clock** sits behind your windows, and clicks go through it. It can also show the weather and what's playing. **It doesn't show in this version because of a bug. 3.2 will fix it.**\n- **Wallpapers:** one click brings your old one back. If that was one of macOS' moving ones, choose it again in System Settings.\n- **Discord:** while it runs, mute and deafen yourself from the notch. If you connect it with a free Discord application of your own, it also shows who is in your call and who is talking.\n- **Send to your phone:** point at a file in the tray, click the phone, scan the code, and the file downloads over your own Wi-Fi. The address is random and ends after 10 minutes.\n\n**Tidier**\n- **Controls** has three small parts now: *Main*, *Tools* and *This Mac*.\n- **Tray:** what you copied, your files and your note share one tab.\n- **Desktop** has a tab of its own, and an entry in the menu of the icon in the menu bar.\n- Gone, to keep it simple: profiles, the break after a timer and the System Settings button. The look of the profile you used stays.\n\n**Face unlock**\n- A face held right in front of the camera doesn't count until it's a little further back, because most photos and screens that got through were held like that. The rule was measured on Windows. A good photo or video can still open it, so don't use it where that matters.\n\n**To know**\n- Sending to a phone needs both on the same Wi-Fi.\n- Discord was tried with a stand-in and not with the real app yet. If it doesn't work for you, please open an issue."
+        "notes": "**New**\n- **The clock** sits behind your windows, and clicks go through it. It can also show the weather and what's playing. **It doesn't show in this version because of a bug. 3.3 fixes it.**\n- **Wallpapers:** one click brings your old one back. If that was one of macOS' moving ones, choose it again in System Settings.\n- **Discord:** while it runs, mute and deafen yourself from the notch. If you connect it with a free Discord application of your own, it also shows who is in your call and who is talking.\n- **Send to your phone:** point at a file in the tray, click the phone, scan the code, and the file downloads over your own Wi-Fi. The address is random and ends after 10 minutes.\n\n**Tidier**\n- **Controls** has three small parts now: *Main*, *Tools* and *This Mac*.\n- **Tray:** what you copied, your files and your note share one tab.\n- **Desktop** has a tab of its own, and an entry in the menu of the icon in the menu bar.\n- Gone, to keep it simple: profiles, the break after a timer and the System Settings button. The look of the profile you used stays.\n\n**Face unlock**\n- A face held right in front of the camera doesn't count until it's a little further back, because most photos and screens that got through were held like that. The rule was measured on Windows. A good photo or video can still open it, so don't use it where that matters.\n\n**To know**\n- Sending to a phone needs both on the same Wi-Fi.\n- Discord was tried with a stand-in and not with the real app yet. If it doesn't work for you, please open an issue."
       },
       {
         "tag": "mac-v2.5",
