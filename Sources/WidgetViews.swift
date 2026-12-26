@@ -401,7 +401,7 @@ private struct EventsWidget: View {
     @Environment(\.style) private var style
     @Environment(\.pale) private var pale
     init(size: WidgetSize, minute: WidgetMinute) { self.size = size; self.minute = minute }
-    private static let bars = [hue.blue, hue.pink, hue.green]
+    private var bars: [Color] { [hue.blue, hue.pink, hue.green] }
     var body: some View {
         let now = minute.now, list = Array(agenda.list.filter { $0.end > now }.prefix(size == .wide ? 3 : 2))
         HStack(spacing: 18) {
@@ -412,7 +412,7 @@ private struct EventsWidget: View {
             }.frame(width: 76, alignment: .leading)
             Group {
                 if list.isEmpty { none } else {
-                    VStack(alignment: .leading, spacing: 9) { ForEach(Array(list.enumerated()), id: \.element.id) { i, m in row(m, Self.bars[i % 3], now) } }.frame(maxHeight: .infinity, alignment: .top)
+                    VStack(alignment: .leading, spacing: 9) { ForEach(Array(list.enumerated()), id: \.element.id) { i, m in row(m, bars[i % 3], now) } }.frame(maxHeight: .infinity, alignment: .top)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.frame(maxHeight: .infinity).animation(.open, value: list.map(\.id))
@@ -894,6 +894,7 @@ private struct SunWidget: View {
     private func left(_ d: Date, _ now: Date) -> String { let m = max(0, Int(d.timeIntervalSince(now) / 60)); return m >= 60 ? "in \(m / 60) h \(m % 60) min" : "in \(m) min" }
     private func time(_ s: String, _ d: Date) -> some View { Text(Words.time(d, style)).lettered(13, .semibold).monospacedDigit().lineLimit(1).fixedSize().accessibilityLabel(s + " " + Words.time(d, style)) }
     private struct Arc: View {
+        @Environment(\.hues) var hue
         var part: CGFloat, light: Bool
         private struct Way: Shape {
             func path(in r: CGRect) -> Path { var p = Path(); for i in 0...48 { let x = CGFloat(i) / 48, q = CGPoint(x: r.minX + r.width * x, y: r.maxY - r.height * sin(x * .pi)); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }; return p }
