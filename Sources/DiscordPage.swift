@@ -48,7 +48,7 @@ struct CallMark: View {
     var body: some View {
         let n = call.linked ? call.now : nil, off = n?.deaf == true || n?.muted == true, talking = call.people.contains(where: \.talking)
         Image(systemName: n?.deaf == true ? "speaker.slash.fill" : n?.muted == true ? "mic.slash.fill" : "headphones").font(.system(size: 9.5, weight: .semibold))
-            .foregroundStyle(off ? Color.red : .white).contentTransition(.symbolEffect(.replace)).frame(width: 19, height: 19)
+            .foregroundStyle(off ? Color.orange : .white).contentTransition(.symbolEffect(.replace)).frame(width: 19, height: 19)
             .overlay(Circle().strokeBorder(talking ? Color.green : .white.opacity(0.28), lineWidth: 1.5)).animation(.small, value: talking).animation(.small, value: off).help("Your call in Discord")
     }
 }

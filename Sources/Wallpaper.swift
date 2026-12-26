@@ -31,6 +31,10 @@ struct Scenery: Decodable, Equatable {
     }()
     static var all: [Scenery] { list.pictures }
     static var sections: [String] { list.sections }
+    /// The sections of still pictures. "Live" has none of its own, its pictures are under Animated.
+    static var stillSections: [String] { sections.filter { $0 != "Live" } }
+    /// Each can be put up still. Those of "Live" are with the kind that their id begins with.
+    static func stills(_ s: String) -> [Scenery] { of(s) + of("Live").filter { $0.id.hasPrefix(s.lowercased() + "-") } }
     /// The first one of a section is its cover.
     static func of(_ s: String) -> [Scenery] { all.filter { $0.section == s } }
 
@@ -69,6 +73,7 @@ final class Wallpaper: ObservableObject {
 
     /// macOS changes only the desktop that's in front, so the others get theirs when they come to the front.
     func start() {
+        WallMatch.shared.start()
         let again: (Notification) -> Void = { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.follow() } }
         watching = [NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main, using: again),
                     NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: again)]
@@ -118,12 +123,17 @@ final class Wallpaper: ObservableObject {
         load?.cancel(); load = nil; following = nil; turn += 1
         let mine = turn, u = Self.folder.appendingPathComponent(s.kept + ".jpg")
         func end(_ wrong: String?) { guard turn == mine else { return }; withAnimation(.small) { busy = nil }; load = nil; following = nil; done(wrong) }
-        func use() {
+        func apply() {
             guard turn == mine else { return }
             note()
             guard NSScreen.screens.map({ Self.set(u, $0) }).allSatisfy({ $0 }) else { return end("macOS didn't take it") }
             withAnimation(.small) { name = s.kept; own = nil }
             kept.name = s.kept; kept.own = nil; tidy(); end(nil)
+        }
+        // The one that's up already doesn't spread again.
+        func use() {
+            guard turn == mine else { return }
+            if name == s.kept { apply() } else { Reveal.play(u, then: apply) }
         }
         if FileManager.default.fileExists(atPath: u.path) { return use() }
         guard let web = s.web else { return end("Couldn't load it") }
@@ -169,7 +179,9 @@ final class Wallpaper: ObservableObject {
         NSApp.activate(ignoringOtherApps: true)
         p.begin { [weak self] r in
             guard let self, r == .OK, let u = p.url else { return }
-            done(self.take(u))
+            self.turn += 1; let mine = self.turn
+            self.load?.cancel(); self.load = nil; self.following = nil; withAnimation(.small) { self.busy = nil }
+            Reveal.play(u) { if self.turn == mine { done(self.take(u)) } }
         }
     }
     func take(_ u: URL) -> Bool {
@@ -242,20 +254,24 @@ final class Colours: NSObject {
 // MARK: The page
 
 /// One picture. Its name shows while the pointer is on it, and a small ring fills while it loads.
-/// One that can move has a small sign, shows how while the pointer is on it, and moves as soon as it's clicked.
+/// Where it can move, it has a small sign, shows how while the pointer is on it, and moves as soon as it's clicked.
 struct WallTile: View {
     var s: Scenery
+    /// False in the sections of still pictures: there it's put up still, also one that could move.
+    var live = true
     var state: NotchState
     @ObservedObject var paper: Wallpaper
     @ObservedObject var moving = Moving.shared
     @State private var over = false
     @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
-        let on = paper.name == s.kept, busy = paper.busy == s.kept, scene = MovingScene.all.first { $0.id == s.id }
-        let rest = on && moving.on && moving.scene?.id == s.id ? moving.resting : nil
+        let busy = paper.busy == s.kept, scene = live ? MovingScene.all.first { $0.id == s.id } : nil
+        let moves = moving.on && moving.film == nil && moving.scene?.id == s.id
+        let on = paper.name == s.kept && moves == (scene != nil)
+        let rest = on && moves ? moving.resting : nil
         Button {
             if let scene { moving.choose(scene) { state.did($0 ?? moving.resting?.words ?? "\(s.name) is moving", bad: $0 != nil) } }
-            else { paper.choose(s) { state.did($0 ?? "\(s.name) is on the desktop", bad: $0 != nil) } }
+            else { moving.still(s) { state.did($0 ?? "\(s.name) is on the desktop", bad: $0 != nil) } }
         } label: {
             Color.white.opacity(0.06).overlay { if let i = paper.picture(s.kept) { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) } }
                 .overlay { if over, !calm || Glide.always, let scene, let i = paper.picture(s.kept) { MovingPreview(scene: scene, picture: i).transition(.opacity) } }

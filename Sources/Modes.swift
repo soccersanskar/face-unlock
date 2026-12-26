@@ -22,6 +22,16 @@ struct Style: Codable, Equatable {
     private var songFirst = true
     /// Since 4.0 the weather is in the row and the timer under More. Changed once, then it's up to the person.
     private var weatherFirst = true
+    /// Since 4.1 there are six tabs, the music is only on its page, and every button is on one page of controls. Changed once.
+    private var tidy = true
+    static func tidied(_ row: [String]) -> [String] {
+        let now = ["home", "music", "controls", "tray", "calendar", "weather"]
+        // Whoever never arranged them gets the new order. An order of one's own stays.
+        if row == ["home", "music", "controls", "weather", "tray", "calendar"] { return now }
+        var r = row.filter { $0 != "timer" }
+        if !r.contains("music") { r.insert("music", at: min(1, r.count)) }
+        return r + now.filter { !r.contains($0) }
+    }
     /// Music comes first: while it plays, the time leaves too, unless someone wants to keep it.
     var songTitle = true, songLine = true, keepTime = false, realBars = false, strip = false
     var split = true, sensors = true, gadgetSign = true, progress = true
@@ -49,7 +59,7 @@ struct Style: Codable, Equatable {
     var seconds = 0
     var clockColour = false
     // The pages: which of them are in the row, the buttons under Controls, and whether the song on the home page is large
-    var row = ["home", "music", "controls", "weather", "tray", "calendar"], knobs = Knob.first, player = true
+    var row = ["home", "music", "controls", "tray", "calendar", "weather"], knobs = Knob.first, player = true
     /// What the notch is made of, see Surface. Its gradient, two colors of one's own, and how much darker than needed a glass is, in percent.
     var surface = Surface.black, gradient = 0, gradientOne = 0x5B3DF5, gradientTwo = 0xFF5FA2, shade = 0
 
@@ -105,6 +115,10 @@ extension Style {
         try get(.sunrisePop, &sunrisePop); try get(.sunsetPop, &sunsetPop); try get(.dawnPop, &dawnPop); try get(.duskPop, &duskPop)
         try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
         try get(.surface, &surface); try get(.gradient, &gradient); try get(.gradientOne, &gradientOne); try get(.gradientTwo, &gradientTwo); try get(.shade, &shade); try get(.row, &row); if !c.contains(.musicPage), !row.contains("music") { row.insert("music", at: min(1, row.count)) }; if !c.contains(.weatherFirst) { row = Style.weatherIn(row) }; try get(.knobs, &knobs); if c.contains(.songFirst) { try get(.player, &player) }; try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
+        if !c.contains(.tidy) {
+            row = Style.tidied(row); musicPage = true
+            knobs += ["mixer", "health"].filter { !knobs.contains($0) }
+        }
     }
 }
 

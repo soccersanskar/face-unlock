@@ -366,7 +366,7 @@ struct SignOf: View {
         case .claude: if let l = state.light { Spark(doing: l) }
         case .call: CallMark()
         case .song: Cover(image: state.music.cover, size: ring ? 18 : 20, corner: ring ? 9 : 5)
-        case .tape: RedDot()
+        case .tape: Circle().fill(state.style.tint).frame(width: 8, height: 8)
         case .timer:
             if ring, state.timer.total > 0 {
                 TimelineView(.periodic(from: .now, by: 1)) { t in
@@ -431,7 +431,7 @@ struct Bars: View {
 struct BatteryMark: View {
     var power: Power, tint = Color.white
     var body: some View {
-        let c: Color = power.plugged ? .green : power.percent <= 20 ? .alarm : tint
+        let c: Color = power.plugged ? .green : power.percent <= 20 ? .orange : tint
         HStack(spacing: 1.5) {
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.white.opacity(0.28))
@@ -488,43 +488,65 @@ struct OpenView: View {
     @ObservedObject private var updates = Updates.shared
     @State private var over: Page?
     @State private var gear = false
+    @State private var pin = false
 
     private func tab(_ p: Page) -> some View {
-        let on = page.tab == p, named = on || state.named == p
+        let on = page.tab == p, named = over == p || state.named == p
         // One of the pages under More leads back there.
         return Button { state.go(on && p != .more && state.rest.contains(p) && state.rest.count > 1 ? .more : p) } label: {
-            HStack(spacing: 6) {
-                Glyph(name: p.symbol, size: 15.5, weight: .medium).frame(width: 20, height: 30)
-                if named { Text(p.name).font(Letters.face(12.5, .semibold)).lineLimit(1).fixedSize().transition(.opacity.combined(with: .move(edge: .leading))) }
-            }
-            .padding(.leading, named ? 9 : 6).padding(.trailing, named ? 12 : 6)
-            .foregroundStyle(named || over == p ? .white : .white.opacity(0.66)).clipShape(Capsule())
-            .background { if !on, named || over == p { Capsule().fill(.white.opacity(0.08)) } }
-            .contentShape(Capsule())
+            Glyph(name: p.symbol, size: 15.5, weight: .medium).frame(width: Self.across, height: 30)
+                .foregroundStyle(on || named ? .white : .white.opacity(0.6)).contentShape(Rectangle())
         }
-        .buttonStyle(Press()).accessibilityLabel(p.name).help(p.name)
+        .buttonStyle(Press()).accessibilityLabel(p.name)
+        // Its name, just below it. It takes no room, so nothing moves under the pointer.
+        .overlay(alignment: .bottom) {
+            if named {
+                Text(p.name).font(Letters.face(11, .semibold)).lineLimit(1).fixedSize().padding(.horizontal, 8).frame(height: 18)
+                    .background(Capsule().fill(.black.opacity(0.92))).offset(y: 17).allowsHitTesting(false).transition(.opacity)
+            }
+        }
         .onHover { h in withAnimation(.small) { if h { over = p } else if over == p { over = nil } } }
-        .spot(p).aim("tab " + p.rawValue).fontDesign(nil).fontWidth(nil).transition(.blurReplace)
+        .aim("tab " + p.rawValue).fontDesign(nil).fontWidth(nil).transition(.blurReplace)
+    }
+    /// How wide a tab is, and the room between two.
+    private static let across: CGFloat = 34, between: CGFloat = 2
+    /// The part of the settings that belongs to what's open.
+    private var part: Part? {
+        switch page {
+        case .home: return nil
+        case .controls, .mixer, .health, .mirror: return .controls
+        case .claude, .ask, .discord: return .ai
+        case .update, .news: return .about
+        default: return .pages
+        }
     }
 
-    /// The tabs, and at the right the time, what's being done, and the settings.
+    /// The tabs, and at the right the time, what's being done, the pin and the settings.
     private var bar: some View {
         let l = state.row + (state.last.map { [$0] } ?? [])
-        let names = Set([l.contains(page.tab) ? page.tab : nil, state.named.flatMap { l.contains($0) ? $0 : nil }].compactMap { $0 })
-        let tabs = 34 * CGFloat(l.count - names.count) + names.reduce(0) { $0 + NotchState.wide($1) + 2 }
-        let room = state.openWidth - 2 * NotchState.inset - 32
+        let tabs = (Self.across + Self.between) * CGFloat(l.count) - Self.between
+        let room = state.openWidth - 2 * NotchState.inset - 62
         let recorded = Letters.wide("88:88", 12, .semibold) + 5, taped = state.taping ? 31 + recorded : 0
         let offers = updates.found != nil && state.mark == nil && page != .update, offered = offers ? Letters.wide("Update", 12, .semibold) + 38 : 0
         // What has to be read takes the place of the tabs for a moment, if there's no room next to them.
         let words = state.mark.flatMap { $0.bad || $0.says ? $0.words : nil }.map { Glide.width($0, 12, .semibold) + 1 }
         let covers = tabs + taped + (words ?? 0) + 8 > room && words != nil, free = room - (covers ? 0 : tabs) - taped - 8
         return HStack(spacing: 0) {
-            if !covers { HStack(spacing: 2) { ForEach(l) { tab($0) } }.pill(page.tab).aim("tabs").animation(Move.pill, value: page.tab).transition(.blurReplace) }
+            if !covers {
+                HStack(spacing: Self.between) { ForEach(l) { tab($0) } }
+                    // A line under the open one, which slides to the next.
+                    .overlay(alignment: .bottomLeading) {
+                        if let i = l.firstIndex(of: page.tab) {
+                            Capsule().fill(state.style.tint).frame(width: 16, height: 2.5).offset(x: (Self.across - 16) / 2 + (Self.across + Self.between) * CGFloat(i)).animation(Move.pill, value: i).allowsHitTesting(false)
+                        }
+                    }
+                    .aim("tabs").transition(.blurReplace)
+            }
             Spacer(minLength: 0)
             if state.taping {
                 Button { state.tool(.record) } label: {
                     TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 1)) { t in
-                        HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(Color.alarm).frame(width: 8, height: 8); Text(Recorder.text(recorder.since, t.date)).font(Letters.face(12, .semibold)).monospacedDigit().rolls(Recorder.text(recorder.since, t.date)).fixedSize() }
+                        HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(state.style.tint).frame(width: 8, height: 8); Text(Recorder.text(recorder.since, t.date)).font(Letters.face(12, .semibold)).monospacedDigit().rolls(Recorder.text(recorder.since, t.date)).fixedSize() }
                             .padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(.white.opacity(0.14)))
                     }
                 }.buttonStyle(Press()).help("Stop the recording").padding(.trailing, 5).transition(.blurReplace)
@@ -542,15 +564,19 @@ struct OpenView: View {
             if let m = state.mark, let w = words { Glide(text: m.words, size: 12).frame(width: max(40, min(free, w))).transition(.opacity) }
             else if !state.taping {
                 if let p = battery.power, p.percent <= 20, !p.charging { BatteryMark(power: p).padding(.trailing, 6) }
-                if page != .home || state.style.player && music.track != nil, free > offered + 60 {
+                if page != .home, free > offered + 60 {
                     TimelineView(.everyMinute) { t in Text(Words.time(t.date, state.style)).font(Letters.face(12.5, .semibold)).monospacedDigit().rolls(Words.time(t.date, state.style), by: t.date.timeIntervalSinceReferenceDate).foregroundStyle(.white.opacity(0.9)).lineLimit(1).fixedSize() }.padding(.trailing, 3).transition(.opacity)
                 }
             }
+            // Keeps the notch open while the pointer is elsewhere.
+            Button { withAnimation(.small) { state.pinned.toggle() } } label: {
+                Image(systemName: state.pinned ? "pin.fill" : "pin").font(.system(size: 13, weight: .medium)).morphs(state.pinned ? "pin.fill" : "pin").foregroundStyle(state.pinned ? state.style.tint : pin ? .white : .white.opacity(0.66)).frame(width: 30, height: 30).contentShape(Rectangle())
+            }.buttonStyle(Press()).help(state.pinned ? "Let it close again" : "Keep it open").accessibilityLabel("Keep it open").onHover { h in withAnimation(.small) { pin = h } }
             if let m = state.mark { SignMark(bad: m.bad, swatch: m.swatch).id(m.id).frame(width: 30, height: 30).transition(.opacity) }
             else {
-                Button { state.settings() } label: {
+                Button { state.settings(part) } label: {
                     Image(systemName: "gearshape").font(.system(size: 15, weight: .medium)).foregroundStyle(gear ? .white : .white.opacity(0.66)).frame(width: 30, height: 30)
-                        .background { if gear { Capsule().fill(.white.opacity(0.08)) } }.contentShape(Capsule())
+                        .contentShape(Rectangle())
                 }.buttonStyle(Press()).help("Settings").aim("gear").onHover { h in withAnimation(.small) { gear = h } }
             }
         }.padding(.horizontal, NotchState.inset).frame(height: 30).animation(.small, value: covers)
@@ -568,11 +594,11 @@ struct OpenView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
-                bar.padding(.top, state.above - 34)
+                bar.padding(.top, state.above - 34).zIndex(1)
                 Group {
                     switch page {
-                    case .home: HomePage(state: state, music: music, battery: battery, timer: timer)
-                    case .controls: ControlsPage(state: state, c: state.controls, recorder: recorder, monitor: state.monitor, music: music, timer: timer)
+                    case .home: HomePage(state: state, battery: battery)
+                    case .controls: ControlsPage(state: state, c: state.controls, recorder: recorder, monitor: state.monitor, timer: timer)
                     case .health: HealthPage(monitor: state.monitor) { state.go(.controls) }
                     case .more: MorePage(state: state)
                     case .weather: WeatherPage { state.settings(.pages) }
@@ -776,7 +802,7 @@ struct CopiesPage: View {
                 }.opacity(done ? 1 : 0.5)
             }
             .padding(12).frame(width: 136, height: 128)
-            .foregroundStyle(.white).modifier(Plate(corner: 18, on: done))
+            .foregroundStyle(.white).modifier(Plate(on: done))
         }
         .buttonStyle(Press())
         .overlay(alignment: .bottomTrailing) {
@@ -835,18 +861,18 @@ struct ShelfPage: View {
             FileStack(files: shelf.files, spread: fan, size: 40).padding(.bottom, 9)
             Text("\(shelf.files.count) files").font(Letters.face(12, .semibold))
             Text("Drag them all").font(Letters.face(11)).foregroundStyle(Color.dim)
-        }.lineLimit(1).frame(width: 99.5, height: 104).modifier(Plate(corner: 18)).overlay { if !Alive.flat { AllGrip(files: shelf.files) } }.onHover { fan = $0 }.accessibilityLabel("All files")
+        }.lineLimit(1).frame(width: 99.5, height: 104).modifier(Plate()).overlay { if !Alive.flat { AllGrip(files: shelf.files) } }.onHover { fan = $0 }.accessibilityLabel("All files")
     }
     private func take(_ u: URL) { withAnimation(.gap) { shelf.remove(u) } }
     private func small(_ t: String, _ s: String, go: @escaping () -> Void) -> some View {
-        Button(action: go) { HStack(spacing: 7) { Image(systemName: s).font(.system(size: 13, weight: .medium)); Text(t).font(Letters.face(13, .semibold)) }.frame(maxWidth: .infinity).frame(height: 44).modifier(Plate(corner: 18)) }.buttonStyle(Press())
+        Button(action: go) { HStack(spacing: 7) { Image(systemName: s).font(.system(size: 13, weight: .medium)); Text(t).font(Letters.face(13, .semibold)) }.frame(maxWidth: .infinity).frame(height: 44).modifier(Plate()) }.buttonStyle(Press())
     }
     private func file(_ u: URL) -> some View {
         VStack(spacing: 0) {
             Image(nsImage: NSWorkspace.shared.icon(forFile: u.path)).resizable().frame(width: 44, height: 44).padding(.bottom, 7)
             Text(u.lastPathComponent).font(Letters.face(12, .semibold)).truncationMode(.middle)
             Text(Self.size(u)).font(Letters.face(11)).foregroundStyle(Color.dim)
-        }.lineLimit(1).padding(.horizontal, 8).frame(width: 99.5, height: 104).modifier(Plate(corner: 18))
+        }.lineLimit(1).padding(.horizontal, 8).frame(width: 99.5, height: 104).modifier(Plate())
         .overlay(alignment: .topTrailing) { if over == u { Button { take(u) } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 14)) }.buttonStyle(Press()).padding(6) } }
         .onHover { on in withAnimation(.easeOut(duration: 0.14)) { over = on ? u : over == u ? nil : over } }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(u) }

@@ -4,7 +4,7 @@ import SwiftUI
 /// Tests for the widgets on the desktop, and pictures of all of them. Nothing here needs a mouse or a permission.
 enum WidgetChecks {
     static func run(_ check: (Bool, String) -> Void) {
-        grid(check); screens(check); saving(check); words(check); windows(check)
+        grid(check); screens(check); saving(check); words(check); more(check); windows(check)
     }
 
     private static func box(_ x: CGFloat, _ y: CGFloat, _ s: WidgetSize = .small) -> CGRect { CGRect(origin: CGPoint(x: x, y: y), size: s.points) }
@@ -73,6 +73,23 @@ enum WidgetChecks {
         c.firstWeekday = 2; check(MonthDays.of(at, c).days.firstIndex(of: 1) == 1 && MonthDays.names(c).first == "M" && MonthDays.names(c).count == 7, "weeks may begin on Monday")
         let l = WidgetCell.all(Power(percent: 14, charging: true, plugged: true), [Gadget(id: "1", name: "Buds", kind: "Headphones", battery: 12), Gadget(id: "2", name: "Keys", kind: "Keyboard", battery: nil)])
         check(l.map(\.id) == ["mac", "1"] && !l[0].low && l[1].low, "batteries of what tells about them, and which are low")
+    }
+
+    private static func more(_ check: (Bool, String) -> Void) {
+        check(WidgetKind.allCases.allSatisfy { $0.sizes.contains(.small) && ($0.sizes.contains(.flat) || $0.sizes.contains(.wide)) }, "every widget has a small and a full size")
+        check(WordClock.say(10, 15) == ["Quarter", "past", "ten"] && WordClock.say(23, 58) == ["It's", "twelve", "o'clock"] && WordClock.say(12, 40) == ["Twenty", "to", "one"] && WordClock.say(0, 31) == ["Half", "past", "twelve"], "the time in words")
+        check(WidgetGallery.found("rat cur", .all).contains(.money) && WidgetGallery.found("", .mac).allSatisfy { $0.shelf == .mac } && WidgetGallery.found("zzz", .all).isEmpty, "the library is searched and sorted")
+        let t = Rates.read(Data(#"{"amount":1.0,"base":"EUR","date":"2026-12-24","rates":{"USD":1.25,"GBP":0.8}}"#.utf8))
+        check(t?.rate("EUR", "USD") == 1.25 && t?.rate("USD", "GBP") == 0.64 && t?.rate("USD", "XXX") == nil && Rates.read(Data("no".utf8)) == nil, "currency rates are read and counted over")
+        check(Rates.address.query == "base=EUR" && !Rates.others("USD").contains("USD") && Rates.others("SEK").count == 3, "the same question for everyone")
+        check(WidgetKeeper.needs([.clock, .money]).isEmpty && WidgetKeeper.needs([.network]) == [.net] && WidgetKeeper.needs([.disk]) == [.disk], "only what's shown is measured")
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC") ?? .current
+        check(DayGone.part(Date(timeIntervalSince1970: 1_798_243_200), c) == 0 && DayGone.part(Date(timeIntervalSince1970: 1_798_243_200 + 43_200), c) == 0.5, "how much of the day is gone")
+        let k = WidgetKeeper(nil)
+        k.lay(on: .black); k.lay(on: .graphite)
+        check(k.changed && k.surface == .graphite, "changes can be taken back")
+        k.back(); check(k.surface == .black, "one at a time")
+        k.lay(on: .graphite); k.reset(); check(k.surface == nil && !k.changed, "or all of them")
     }
 
     private static func windows(_ check: (Bool, String) -> Void) {

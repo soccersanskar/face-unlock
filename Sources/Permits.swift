@@ -54,8 +54,8 @@ enum Permit: String, CaseIterable, Identifiable {
         case .camera: return Fill.make(Surface.rgb(0x6DB3FF), Surface.rgb(0x2A6DF5))
         case .accessibility: return Fill.make(Surface.rgb(0xB197FF), Surface.rgb(0x6A48F0))
         case .screen: return Fill.make(Surface.rgb(0xFFB76B), Surface.rgb(0xF2702C))
-        case .sound: return Fill.make(Surface.rgb(0xFF8FBD), Surface.rgb(0xE8457F))
-        case .calendar: return Fill.make(Surface.rgb(0xFF8F8F), Surface.rgb(0xE84545))
+        case .sound: return Fill.make(Surface.rgb(0x9AA8FF), Surface.rgb(0x4F5BE8))
+        case .calendar: return Fill.make(Surface.rgb(0x6FDBCB), Surface.rgb(0x149C90))
         case .bluetooth: return Fill.make(Surface.rgb(0x5EC8FF), Surface.rgb(0x1A8CF0))
         }
     }
@@ -563,15 +563,18 @@ private struct Ring: View {
     }
 }
 
-/// The button of the setup's screen with one permission. It goes on by itself once that is given.
+/// The buttons of the setup's screen with one permission. It goes on by itself once that is given.
 struct AllowStep: View {
     @ObservedObject var s: Setup
+    var back: (() -> Void)?
     @ObservedObject private var permits = Permits.shared
     var body: some View {
         let state = permits.state(s.needs)
-        VStack(alignment: .leading, spacing: 10) {
-            Button(state == .refused || s.needs.isSwitch ? "Open System Settings" : "Allow camera") { permits.ask(s.needs, from: s.here) }
-                .buttonStyle(Big()).keyboardShortcut(.defaultAction).disabled(permits.asking != nil)
+        VStack(spacing: 8) {
+            SetupRow(back: back) {
+                Button(state == .refused || s.needs.isSwitch ? "Open System Settings" : "Allow camera") { permits.ask(s.needs, from: s.here) }
+                    .buttonStyle(Primary()).keyboardShortcut(.defaultAction).disabled(permits.asking != nil)
+            }
             Button("Not now") { s.notNow() }.buttonStyle(Quiet())
         }
         .watched(permits).onAppear { permits.look(); if permits.state(s.needs) == .given { s.granted() } }

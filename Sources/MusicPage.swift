@@ -141,13 +141,15 @@ struct MusicPage: View {
     init(state: NotchState, music: Music, c: Controls) { self.state = state; self.music = music; self.c = c }
 
     private static func list(_ s: NotchState) -> (title: String, songs: [Heard]) {
-        if ComingUp.can(s.music.track), !ComingUp.shared.list.isEmpty { return ("Next", Array(ComingUp.shared.list.prefix(4))) }
-        return ("Played before", Array(Played.shared.list.filter { $0.title != s.music.track?.title }.prefix(4)))
+        // With the lyrics there's only room for one row of them.
+        let most = Prefs.lyrics && s.music.track != nil ? 2 : 4
+        if ComingUp.can(s.music.track), !ComingUp.shared.list.isEmpty { return ("Next", Array(ComingUp.shared.list.prefix(most))) }
+        return ("Played before", Array(Played.shared.list.filter { $0.title != s.music.track?.title }.prefix(most)))
     }
     static func height(_ s: NotchState) -> CGFloat {
         let n = list(s).songs.count, below: CGFloat = n == 0 ? 0 : 16 + 20 + 6 + CGFloat((n + 1) / 2) * 50 - 6
         guard s.music.track != nil else { return 30 + 150 + below }
-        return 30 + 116 + 45 + 52 + 38 + (Prefs.lyrics ? 83 : 0) + below
+        return 30 + 148 + 45 + 52 + 38 + (Prefs.lyrics ? 83 : 0) + below
     }
 
     var body: some View {
@@ -164,11 +166,11 @@ struct MusicPage: View {
     private func song(_ t: Track) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 18) {
-                Button { music.openPlayer() } label: { Cover(image: music.cover, size: 116, corner: 22).dimmed(!t.playing) }.buttonStyle(Press()).help("Open the app it plays in")
+                Button { music.openPlayer() } label: { Cover(image: music.cover, size: 148, corner: Plate.card).dimmed(!t.playing) }.buttonStyle(Press()).help("Open the app it plays in")
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         Glide(text: t.title, size: 20).frame(height: 26)
-                        Glide(text: t.artist, size: 14, weight: .regular).foregroundStyle(music.tint == .white ? Color.dim : music.tint).frame(height: 19).padding(.top, 2)
+                        Glide(text: t.artist, size: 14, weight: .regular).foregroundStyle(Color.dim).frame(height: 19).padding(.top, 2)
                     }.turns(t.title + t.artist)
                     Spacer(minLength: 0)
                     HStack(spacing: 8) {
@@ -176,18 +178,18 @@ struct MusicPage: View {
                         Chip("Lyrics", "quote.bubble", on: Prefs.lyrics) { withAnimation(.open) { Prefs.lyrics.toggle() }; lyrics.follow(t); lyrics.objectWillChange.send() }.help("From lrclib.net")
                     }
                 }.padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
-            }.frame(height: 116).aim("song")
+            }.frame(height: 148).aim("song")
             TimelineView(.periodic(from: .now, by: 0.5)) { now in
                 let at = t.position(now.date)
                 VStack(spacing: 4) {
-                    Slide(value: t.length > 0 ? at / t.length : 0, tint: music.tint, height: 5, live: false, wave: t.playing) { music.seek($0 * t.length) }.frame(height: 14).disabled(t.length <= 0)
+                    Slide(value: t.length > 0 ? at / t.length : 0, tint: style.tint, height: 5, live: false, wave: t.playing) { music.seek($0 * t.length) }.frame(height: 14).disabled(t.length <= 0)
                     HStack { Text(Player.clock(at)); Spacer(); if t.length > 0 { Text("-" + Player.clock(t.length - at)) } }.font(Letters.face(11.5)).monospacedDigit().foregroundStyle(Color.dim).frame(height: 15)
                 }
             }.frame(height: 33).padding(.top, 12)
             buttons(t).frame(height: 44).padding(.top, 8)
             sound.frame(height: 28).padding(.top, 10)
             if Prefs.lyrics { Singing(track: t).padding(.top, 10).transition(.opacity) }
-        }.animation(.small, value: music.tint)
+        }
     }
     private func buttons(_ t: Track) -> some View {
         ZStack {
@@ -205,15 +207,15 @@ struct MusicPage: View {
     }
     private func side(_ s: String, _ on: Bool, _ help: String, _ go: @escaping () -> Void) -> some View {
         Button { withAnimation(.small) { go() } } label: {
-            Image(systemName: s).font(.system(size: 15, weight: .semibold)).morphs(s).foregroundStyle(on ? .black : .white.opacity(0.75)).frame(width: 36, height: 36)
-                .background(Circle().fill(on ? AnyShapeStyle(music.tint) : AnyShapeStyle(Color.white.opacity(0.1))))
+            Image(systemName: s).font(.system(size: 15, weight: .semibold)).morphs(s).foregroundStyle(on ? .white : .white.opacity(0.75)).frame(width: 36, height: 36)
+                .background(Circle().fill(on ? AnyShapeStyle(style.fill) : AnyShapeStyle(Color.white.opacity(0.1))))
         }.buttonStyle(Press()).help(help).accessibilityLabel(help)
     }
     /// The volume, and a click on the name goes on to the next speaker.
     private var sound: some View {
         HStack(spacing: 10) {
             Button { c.toggleMute() } label: { Image(systemName: c.muted || c.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.system(size: 13, weight: .medium)).morphs(c.muted ? "off" : "on").foregroundStyle(Color.dim).frame(width: 24, height: 28) }.buttonStyle(Press()).accessibilityLabel("Mute")
-            Slide(value: c.muted ? 0 : Double(c.volume), tint: .white) { c.setVolume(Float($0)) }.accessibilityLabel("Volume")
+            Slide(value: c.muted ? 0 : Double(c.volume), tint: style.tint) { c.setVolume(Float($0)) }.accessibilityLabel("Volume")
             if let n = speakers.first(where: { $0.id == out }) {
                 Menu {
                     ForEach(speakers) { s in Button { if s.use() { withAnimation(.small) { out = s.id }; state.did("Sound goes to \(s.name)") } else { state.did("macOS didn't allow it", bad: true) } } label: { Label(s.name, systemImage: s.id == out ? "checkmark" : s.symbol) } }
@@ -270,7 +272,7 @@ struct MusicPage: View {
                     Text(h.artist).font(Letters.face(11)).foregroundStyle(Color.dim).frame(height: 14)
                 }.lineLimit(1)
                 Spacer(minLength: 0)
-            }.padding(.horizontal, 6).frame(height: 44).modifier(Plate(corner: 14))
+            }.padding(.horizontal, 6).frame(height: 44).modifier(Plate())
         }.buttonStyle(Press(tile: true)).help(Played.link(h) == nil ? "Copy its name" : "Find it in the app")
     }
 }

@@ -97,7 +97,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
         dock = DockKeeper.shared.$book.sink { b in
             let deep = b.on && !b.hides ? 92 * CGFloat(b.size) / 100 : 0
-            k.margins = NSEdgeInsets(top: 0, left: b.side == 1 ? deep : 0, bottom: b.side == 0 ? deep : 0, right: b.side == 2 ? deep : 0)
+            k.margins = NSEdgeInsets(top: 0, left: b.edge == 1 ? deep : 0, bottom: b.edge == 0 ? deep : 0, right: b.edge == 2 ? deep : 0)
         }
         k.start()
     }
@@ -159,18 +159,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         return false
     }
 
-    /// The app's face in the menu bar's own color.
+    /// A screen with its notch, in the menu bar's own color.
     static func mark(_ side: CGFloat = 18) -> NSImage {
-        let i = NSImage(size: NSSize(width: side, height: side), flipped: true) { r in
+        let i = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
             let u = side / 18
             NSColor.black.setFill(); NSColor.black.setStroke()
-            NSBezierPath(roundedRect: r.insetBy(dx: 1 * u, dy: 1 * u), xRadius: 4.4 * u, yRadius: 4.4 * u).fill()
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
-            let p = NSBezierPath()
-            p.lineCapStyle = .round; p.lineWidth = 1.7 * u
-            for x in [6.0, 12.0] { p.move(to: NSPoint(x: x * u, y: 5.8 * u)); p.line(to: NSPoint(x: x * u, y: 8.2 * u)) }
-            p.move(to: NSPoint(x: 6 * u, y: 11.6 * u)); p.curve(to: NSPoint(x: 12 * u, y: 11.6 * u), controlPoint1: NSPoint(x: 7.6 * u, y: 13.7 * u), controlPoint2: NSPoint(x: 10.4 * u, y: 13.7 * u))
-            p.stroke()
+            let screen = NSBezierPath(roundedRect: NSRect(x: 1.5 * u, y: 3 * u, width: 15 * u, height: 12 * u), xRadius: 3 * u, yRadius: 3 * u)
+            screen.lineWidth = 1.5 * u; screen.stroke()
+            NSBezierPath(roundedRect: NSRect(x: 5.5 * u, y: 3 * u, width: 7 * u, height: 4 * u), xRadius: 1.6 * u, yRadius: 1.6 * u).fill()
+            NSBezierPath(rect: NSRect(x: 5.5 * u, y: 3 * u, width: 7 * u, height: 1.8 * u)).fill()
             return true
         }
         i.isTemplate = true; i.accessibilityDescription = "FaceNotch"
@@ -361,11 +358,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             s.settings = { [weak self] in self?.settings() }
             s.walk = { [weak self] in self?.showAround() }
             s.say = { [weak self, weak s] t, bad in if Edition.notch { self?.notch.state.did(t, bad: bad) } else { s?.tell(note: t, bad) } }
-            let z = Setup.size(s.step), w = NSWindow(contentRect: NSRect(origin: .zero, size: z), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "FaceNotch"; w.isMovableByWindowBackground = true
-            w.backgroundColor = .black; w.appearance = NSAppearance(named: .darkAqua); w.isReleasedWhenClosed = false; w.delegate = self
-            let v = NSHostingView(rootView: MainWindow(s: s)); v.sizingOptions = []
-            w.contentView = v; w.center()
+            // The first setup is a panel out of the notch, afterwards it's an ordinary window.
+            let w: NSWindow = Prefs.setUp ? plainWindow(s) : SetupPanel(s)
+            w.delegate = self
             s.resize = { [weak self] z in self?.fit(z) }; s.close = { [weak w] in w?.close() }
             (window, setup) = (w, s)
         }
@@ -376,8 +371,17 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         window?.makeKeyAndOrderFront(nil); window?.orderFrontRegardless()
     }
 
+    private func plainWindow(_ s: Setup) -> NSWindow {
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: Setup.size(s.step)), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+        w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "FaceNotch"; w.isMovableByWindowBackground = true
+        w.backgroundColor = .black; w.appearance = NSAppearance(named: .darkAqua); w.isReleasedWhenClosed = false
+        let v = NSHostingView(rootView: MainWindow(s: s)); v.sizingOptions = []
+        w.contentView = v; w.center()
+        return w
+    }
     /// The window grows and shrinks around its middle, and stays on its screen.
     private func fit(_ z: CGSize) {
+        if let p = window as? SetupPanel { return p.fit(z) }
         guard let w = window, abs(w.frame.width - z.width) > 0.5 || abs(w.frame.height - z.height) > 0.5 else { return }
         let f = w.frame, s = w.screen?.visibleFrame ?? f
         let x = max(s.minX, min(s.maxX - z.width, f.midX - z.width / 2)), y = max(s.minY, min(s.maxY - z.height, f.midY - z.height / 2))

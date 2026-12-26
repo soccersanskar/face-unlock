@@ -15,8 +15,8 @@ final class SettingsWindow {
         extra = [.general: { AnyView(PermitsView(inSettings: true)) }, .dock: { AnyView(DockOptions()) },
                  .widgets: { AnyView(WidgetGallery(state: s)) },
                  .wallpaper: { AnyView(MovingPicks(wide: true) { s.did($0, bad: $1); shared.model.say($0, bad: $1) }) }]
-        words = [.general: Permit.allCases.map(\.name) + ["permissions privacy allow"], .dock: DockLook.all.map(\.name) + ["design style taskbar icons apps folders left right hide preview badge"],
-                 .widgets: WidgetKind.allCases.flatMap { [$0.name, $0.about] } + ["desktop"], .wallpaper: ["moving live video animated battery"]]
+        words = [.general: Permit.allCases.map(\.name) + ["permissions privacy allow"], .dock: DockLook.all.map(\.name) + ["design style taskbar icons apps folders left right hide preview badge processor memory network disk clock bar"],
+                 .widgets: WidgetKind.offered.flatMap { [$0.name, $0.about] } + ["desktop", "library undo reset"], .wallpaper: ["moving live video animated battery"]]
         Looks.widgets = Looks.Hook(get: { WidgetKeeper.shared.data }, set: { WidgetKeeper.shared.data = $0 })
         Looks.dock = Looks.Hook(get: { DockKeeper.shared.data }, set: { DockKeeper.shared.data = $0 })
     }

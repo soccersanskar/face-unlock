@@ -1274,6 +1274,7 @@ enum Shots {
         step("23b-test", .test) { m.captured = false; mirror(); m.scene.checking = true; m.title = "Look at the camera" }
         shot("23c-no") { m.title = "Face not recognised"; m.hint = "Let's try that again."; m.wrong = true; m.scene.checking = false; m.scene.shake() }
         shot("23d-you") { m.captured = true; m.wrong = false; m.title = "That's you"; m.hint = ""; m.scene.show(.done, sun: 1) }
+        step("23e-name", .name); step("23f-look", .look); step("23g-inside", .inside)
         step("24-password", .password); shot("24b-wrong") { m.problem = "That isn't the password of this Mac" }
         m.holds = true; step("27-done", .done); shot("site-done") {}
         // The first setup as somebody sees it who wants to use their face, for the guide on the website.
@@ -1377,7 +1378,9 @@ enum Icon {
             ZStack {
                 shape.fill(LinearGradient(colors: [Color(white: 0.24), Color(white: 0.09), .black], startPoint: .top, endPoint: .bottom))
                     .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 6))
-                Eyes().frame(width: 760, height: 760)
+                // A notch at the top, and nothing else.
+                UnevenRoundedRectangle(bottomLeadingRadius: 96, bottomTrailingRadius: 96, style: .continuous).fill(.white)
+                    .frame(width: 440, height: 200).frame(maxHeight: .infinity, alignment: .top)
             }.frame(width: 824, height: 824).shadow(color: .black.opacity(0.35), radius: 14, y: 12).frame(width: 1024, height: 1024)
         }
     }

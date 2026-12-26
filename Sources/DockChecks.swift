@@ -4,7 +4,7 @@ import SwiftUI
 /// Tests of our dock. `run` needs no Dock, pointer or permission. `asked` is for tools/dock.sh and changes the real one.
 enum DockChecks {
     static func run(_ check: (Bool, String) -> Void) {
-        rows(check); lists(check); keeps(check)
+        rows(check); lists(check); items(check); keeps(check)
         // An app's icon keeps its middle and loses its margin.
         let i = NSImage(size: NSSize(width: 100, height: 100), flipped: false) { _ in NSColor.red.setFill(); NSRect(x: 10, y: 10, width: 80, height: 80).fill(); return true }
         let c = DockIcons.picture(i, 60)
@@ -53,6 +53,21 @@ enum DockChecks {
         check(named.cells[1].word == 60 && named.cells[1].long == 98 && named.cells[2].at == named.cells[1].at + 116, "the name of an open app has room beside it")
         check(row(2, [:], 300).need > 300 && row(2, [:], 300).total == row(2, [:], 300).need, "and it says when there isn't enough room")
         check(DockRow().total == 0 && DockRow().hit(0) == nil, "an empty one is nothing")
+    }
+
+    private static func items(_ check: (Bool, String) -> Void) {
+        var b = DockBook(); b.rings = true; b.net = true; b.disk = true; b.bigClock = true
+        let l = DockParts.sizes(b, nil, false, Style(), false, 1, bell: false)
+        check(l.map(\.0) == [DockRow.rings, DockRow.net, DockRow.disk, DockRow.signs, DockRow.clock] && l.allSatisfy { $0.1 > 0 }, "the new items, with the large clock instead of the small one")
+        check(!DockBook().rings && !DockBook().net && !DockBook().disk && !DockBook().bigClock, "they're off until wanted")
+        for p in DockPreset.allCases {
+            var x = DockBook(); x.apps = ["/a.app"]; p.apply(&x)
+            check(!x.on && !x.firm && x.apps == ["/a.app"] && DockLook.all.indices.contains(x.design), "\(p.name) neither switches it on nor touches what's in it")
+        }
+        var side = DockBook(); DockPreset.side.apply(&side); side.side = 0
+        check(side.edge == 1 && DockBook().edge == 0, "the side bar stands at the left")
+        let r = DockRow(apps: ["a", "b"], folders: ["trash"])
+        check(r.landing(0, ["a", "b"]).before == "a" && r.landing(r.cells[1].at, ["a", "b"]).before == "b" && r.landing(r.total, ["a", "b"]).mark == DockMark(id: "b", after: true), "where a dropped app would land")
     }
 
     private static func lists(_ check: (Bool, String) -> Void) {
@@ -165,8 +180,8 @@ enum DockChecks {
         }
         func shot(_ name: String, _ z: CGSize = CGSize(width: 1200, height: 220), opening: Set<String> = [], _ f: (DockHand) -> Void = { _ in }) {
             k.pretend(book, apps: apps, folders: [trash], front: apps.first?.id ?? "", badges: [mail: "3"], icons: icons); k.pretend(opening: opening)
-            let h = DockHand(); h.side = book.side; h.out = true
-            h.row = DockRow.of(book, apps, [trash], s.music.track, true, Modes.shared.style, book.side != 0, book.side != 0 ? z.height : z.width)
+            let h = DockHand(); h.side = book.edge; h.out = true
+            h.row = DockRow.of(book, apps, [trash], s.music.track, true, Modes.shared.style, book.edge != 0, book.edge != 0 ? z.height : z.width)
             f(h)
             save(DockFace(keeper: k, hand: h, music: s.music, battery: s.battery, controls: s.controls).frame(width: z.width, height: z.height).background { LinearGradient(colors: [.indigo, .pink.opacity(0.7), .black], startPoint: .top, endPoint: .bottom) }, name)
         }

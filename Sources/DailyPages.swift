@@ -396,7 +396,7 @@ struct Glimpse: Identifiable {
         if let p = s.battery.power { l.append(Glimpse(symbol: p.plugged ? "bolt.fill" : "battery.75percent", title: "\(p.percent)%", detail: p.minutes.map { "\($0 / 60) h \($0 % 60) min \(p.plugged ? "to full" : "left")" } ?? (p.plugged ? "Plugged in" : "On battery"), page: .controls)) }
         if let g = s.monitor.gadgets.first(where: \.worn) { l.append(Glimpse(symbol: g.symbol, title: g.name, detail: g.battery.map { "\($0)%" } ?? "Connected", page: .controls)) }
         if look.shelf, !s.shelf.files.isEmpty { l.append(Glimpse(symbol: "tray", title: s.shelf.files.count == 1 ? "1 file" : "\(s.shelf.files.count) files", detail: "In the tray", page: .shelf)) }
-        if Edition.face { l.append(Glimpse(symbol: "face.smiling", title: "Face unlock", detail: s.faceReady ? "On" : "Set up", page: .home)) }
+        if Edition.face { l.append(Glimpse(symbol: "lock.fill", title: "Face unlock", detail: s.faceReady ? "On" : "Set up", page: .home)) }
         if look.timer, !s.timer.active { l.append(Glimpse(symbol: "timer", title: "Timer", detail: "Start one", page: .timer, part: 0)) }
         if look.copies { l.append(Glimpse(symbol: "doc.on.clipboard", title: "Copied", detail: s.copies.list.isEmpty ? "Nothing yet" : s.copies.list.count == 1 ? "1 thing" : "\(s.copies.list.count) things", page: .copies)) }
         if look.calendar, !l.contains(where: { $0.page == .calendar }) { l.append(Glimpse(symbol: "calendar", title: "Week \(Calendar(identifier: .iso8601).component(.weekOfYear, from: now))", detail: Words.month(now), page: .calendar)) }

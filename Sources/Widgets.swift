@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// What a widget on the desktop can show.
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
-    case clock, date, week, weather, sun, world, music, record, lyrics, calendar, reminders, days, timer, note, batteries, graphs, mac, photo
+    case clock, date, week, weather, sun, world, music, record, lyrics, calendar, reminders, days, timer, note, batteries, graphs, mac, photo, daygone, next, rings, network, disk, money, usage
     var id: String { rawValue }
     var name: String {
         switch self {
@@ -27,12 +27,31 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .lyrics: return "Lyrics"
         case .days: return "Countdown"
         case .graphs: return "Performance"
+        case .daygone: return "Day so far"
+        case .next: return "Next event"
+        case .rings: return "Processor and memory"
+        case .network: return "Network speed"
+        case .disk: return "Disk space"
+        case .money: return "Currency rates"
+        case .usage: return "Claude and Codex"
         }
     }
+    /// Which shelf of the library it's on.
+    var shelf: WidgetShelf {
+        switch self {
+        case .clock, .date, .week, .world, .daygone, .days, .timer: return .time
+        case .calendar, .next, .reminders, .note: return .plans
+        case .mac, .rings, .network, .disk, .graphs, .batteries: return .mac
+        case .music, .record, .lyrics, .photo: return .media
+        case .weather, .sun, .money, .usage: return .info
+        }
+    }
+    /// Those that this edition has.
+    static var offered: [WidgetKind] { allCases.filter { $0 != .usage || Edition.ai } }
     /// One line about it, for the page where they're chosen.
     var about: String {
         switch self {
-        case .clock: return "The time, large"
+        case .clock: return "Five faces to choose from"
         case .weather: return "Now and the next hours"
         case .calendar: return "The month, or what's next"
         case .batteries: return "This Mac and your devices"
@@ -50,6 +69,13 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .lyrics: return "The line that's sung now"
         case .days: return "Days until something big"
         case .graphs: return "The last five minutes"
+        case .daygone: return "How much of today is over"
+        case .next: return "What comes up first"
+        case .rings: return "Two rings, how busy it is"
+        case .network: return "What comes in and goes out"
+        case .disk: return "How much room is left"
+        case .money: return "Daily rates, no account"
+        case .usage: return "How much of your plan is used"
         }
     }
     /// The sizes that make sense for it. A new one has the first.
@@ -58,32 +84,46 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .clock, .photo: return [.small, .wide]
         case .weather: return [.wide, .small]
         case .calendar: return [.small, .wide, .flat]
-        case .batteries, .music, .mac, .timer: return [.small, .flat]
+        case .batteries, .music, .mac, .timer, .daygone, .next, .rings, .network, .disk, .money, .usage: return [.small, .flat]
         case .note: return [.small, .wide, .flat]
         case .reminders: return [.flat, .wide, .small]
-        case .date: return [.wide]
-        case .week, .lyrics: return [.flat]
+        case .date: return [.wide, .small]
+        case .week, .lyrics: return [.flat, .small]
         case .sun, .world: return [.flat, .small]
         case .record, .days: return [.small, .flat]
         case .graphs: return [.wide, .small]
         }
     }
     /// Whether what it says changes with the time.
-    var ages: Bool { [.clock, .calendar, .reminders, .date, .week, .sun, .world, .days].contains(self) }
+    var ages: Bool { [.clock, .calendar, .reminders, .date, .week, .sun, .world, .days, .daygone, .next, .usage].contains(self) }
     /// Letters right on the wallpaper, without a card behind them.
     var bare: Bool { self == .date }
     /// The page of the notch that knows more about it.
     var page: Page? {
         switch self {
         case .weather, .sun: return .weather
-        case .calendar, .week, .date: return .calendar
-        case .mac, .graphs: return .health
+        case .calendar, .week, .date, .next: return .calendar
+        case .mac, .graphs, .rings, .network, .disk: return .health
+        case .usage: return .claude
         case .note: return .note
         case .reminders, .timer: return .timer
         case .music, .record, .lyrics: return Modes.shared.style.musicPage ? .music : .home
         default: return nil
         }
     }
+}
+
+/// The shelves of the library.
+enum WidgetShelf: Int, CaseIterable {
+    case all, time, plans, mac, media, info
+    var name: String { ["All", "Time", "Plans", "Mac", "Media", "Info"][rawValue] }
+}
+
+/// What a clock widget looks like.
+enum ClockFace: Int, CaseIterable {
+    case date, large, analog, words, cities
+    var name: String { ["Time and date", "Large", "Analog", "Words", "Two cities"][rawValue] }
+    static let towns = ["America/New_York", "Europe/London"]
 }
 
 enum WidgetSize: String, Codable, CaseIterable, Identifiable {
@@ -110,6 +150,11 @@ struct DeskWidget: Codable, Equatable, Identifiable {
     var zones: [String]?
     /// What a countdown is for, and when.
     var title: String?, day: Date?
+    /// Which face a clock has. Nil is time and date.
+    var face: Int?
+    /// What the currency rates are counted from. Nil is the one of this Mac's region.
+    var money: String?
+    var clockFace: ClockFace { face.flatMap { ClockFace(rawValue: $0) } ?? .date }
 
     init(_ kind: WidgetKind, _ size: WidgetSize? = nil) { self.kind = kind; self.size = size ?? kind.sizes[0] }
 
@@ -133,6 +178,8 @@ struct DeskWidget: Codable, Equatable, Identifiable {
         if let p = photo, p.range(of: "^[A-Za-z0-9-]+\\.jpg$", options: .regularExpression) == nil { w.photo = nil }
         if let z = zones { w.zones = Array(z.filter { TimeZone(identifier: $0) != nil }.prefix(3)) }
         if let t = title { w.title = String(t.prefix(40)) }
+        if let n = face, ClockFace(rawValue: n) == nil { w.face = nil }
+        if let c = money, !Rates.codes.contains(c) { w.money = nil }
         return w
     }
 }
@@ -213,20 +260,26 @@ final class WidgetHealth: ObservableObject {
     struct Past: Equatable { var cpu: [Int] = [], gpu: [Int] = [], memory: [Int] = [], down = 0.0, up = 0.0 }
     @Published private(set) var past = Past()
     static let most = 60
-    /// Only when there's a widget with lines.
-    var draws = false { didSet { if !draws, past != Past() { past = Past(); net = nil } } }
+    /// What something on screen shows. Nothing else is measured.
+    enum Need: CaseIterable { case cpu, memory, gpu, disk, net, lines }
+    private(set) var needs: Set<Need> = []
     private var net: (at: Date, bytes: [String: (UInt32, UInt32)])?
     private var timer: Timer?, last: (busy: UInt64, all: UInt64)?
     private let queue = DispatchQueue(label: "widget-health", qos: .utility)
     deinit { timer?.invalidate() }
 
-    func follow(_ on: Bool) {
-        guard on != (timer != nil) else { return }
-        timer?.invalidate(); timer = nil
-        guard on else { return }
-        last = Health.ticks()
-        // The processor needs two looks, so the first number comes after a second.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in if self?.timer != nil { self?.look() } }
+    func follow(_ want: Set<Need>) {
+        guard want != needs else { return }
+        let more = want.subtracting(needs)
+        needs = want
+        if !want.contains(.lines), !past.cpu.isEmpty || !past.gpu.isEmpty || !past.memory.isEmpty { past.cpu = []; past.gpu = []; past.memory = [] }
+        if !want.contains(.net), !want.contains(.lines) { net = nil; if past != Past() { past.down = 0; past.up = 0 } }
+        if want.isEmpty { timer?.invalidate(); timer = nil; return }
+        if more.contains(.cpu) { last = Health.ticks() }
+        if (want.contains(.net) || want.contains(.lines)), net == nil { net = (Date(), Self.carried()) }
+        // The processor and the network need two looks, so the first numbers come after a second.
+        if !more.isEmpty { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in if self?.timer != nil { self?.look() } } }
+        guard timer == nil else { return }
         let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in self?.look() }
         t.tolerance = 1; RunLoop.main.add(t, forMode: .common); timer = t
     }
@@ -244,9 +297,9 @@ final class WidgetHealth: ObservableObject {
         return l
     }
     private func draw(_ h: Health, _ now: [String: (UInt32, UInt32)]) {
-        guard draws else { return }
+        guard needs.contains(.lines) || needs.contains(.net) else { return }
         var p = past
-        func add(_ v: Int?, _ k: WritableKeyPath<Past, [Int]>) { if let v { p[keyPath: k] = Array((p[keyPath: k] + [v]).suffix(Self.most)) } }
+        func add(_ v: Int?, _ k: WritableKeyPath<Past, [Int]>) { if needs.contains(.lines), let v { p[keyPath: k] = Array((p[keyPath: k] + [v]).suffix(Self.most)) } }
         add(h.cpu, \.cpu); add(h.gpu, \.gpu); add(h.memory, \.memory)
         let at = Date()
         if let n = net {
@@ -255,21 +308,25 @@ final class WidgetHealth: ObservableObject {
             for (k, v) in now { if let o = n.bytes[k] { down += UInt64(v.0 &- o.0); up += UInt64(v.1 &- o.1) } }
             p.down = Double(down) / s; p.up = Double(up) / s
         }
-        net = (at, now); past = p
+        net = (at, now); if p != past { past = p }
     }
     func pretend(_ p: Past) { past = p }
     private func look() {
-        let lines = draws
+        let n = needs
         queue.async { [weak self] in
-            let net = lines ? Self.carried() : [:]
-            let t = Health.ticks(), d = Health.drive(), g = Health.graphics(), m = Health.memoryUsed()
+            let net = n.contains(.net) || n.contains(.lines) ? Self.carried() : [:]
+            let t = n.contains(.cpu) ? Health.ticks() : nil, d = n.contains(.disk) ? Health.drive() : nil
+            let g = n.contains(.gpu) ? Health.graphics() : nil, m = n.contains(.memory) ? Health.memoryUsed() : nil
             DispatchQueue.main.async {
-                guard let self else { return }
+                guard let self, !self.needs.isEmpty else { return }
+                var h = self.health
+                if n.contains(.gpu) { h.gpu = g }
+                if n.contains(.memory) { h.memory = m }
                 // The free space changes all the time by a little that nobody would see.
                 let part: Int64 = 100_000_000
-                var h = Health(cpu: self.health.cpu, gpu: g, memory: m, disk: d?.used, free: (d?.free ?? 0) / part * part)
+                if n.contains(.disk) { h.disk = d?.used; h.free = (d?.free ?? 0) / part * part }
                 if let t, let l = self.last, t.all > l.all, t.busy >= l.busy { h.cpu = Health.share(busy: t.busy - l.busy, all: t.all - l.all) }
-                self.last = t
+                if let t { self.last = t }
                 if h != self.health { withAnimation(.small) { self.health = h } }
                 self.draw(h, net)
             }
@@ -343,6 +400,30 @@ final class WidgetKeeper: ObservableObject {
 
     private(set) var feed: WidgetFeed?
     private(set) var running = false
+    /// The arrangement as it was before each change, since Done was last pressed.
+    private struct Before { var list: [DeskWidget], surface: Surface? }
+    @Published private var before: [Before] = []
+    /// The first of them, which Reset goes back to. It stays when the others get too many.
+    private var began: Before?
+    /// The one whose name is being typed, so that not every letter is a step of its own.
+    private var naming: UUID?
+    var changed: Bool { !before.isEmpty }
+    private func mark(naming id: UUID? = nil) {
+        if let id, id == naming { return }
+        naming = id
+        let b = Before(list: list, surface: surface)
+        if began == nil { began = b }
+        before = Array((before + [b]).suffix(30))
+    }
+    private func restore(_ b: Before) {
+        stopTrip(); naming = nil
+        withAnimation(.open) { list = b.list; surface = b.surface }
+        save(); put()
+    }
+    func back() { if let b = before.popLast() { restore(b); if before.isEmpty { began = nil } } }
+    func reset() { if let b = began { before = []; began = nil; restore(b) } }
+    /// Keeps it as it is now.
+    func done() { before = []; began = nil; naming = nil }
     private var panels: [UUID: WidgetPanel] = [:], watching: [(NotificationCenter, NSObjectProtocol)] = []
     private var clock: Timer?, power: Timer?, asked = Date.distantPast
     private let store: UserDefaults?
@@ -359,7 +440,7 @@ final class WidgetKeeper: ObservableObject {
         get { list.isEmpty ? nil : kept }
         set {
             let k = newValue.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept(list: [], surface: nil, locked: locked)
-            stopTrip()
+            stopTrip(); done()
             withAnimation(.open) { (list, surface, locked) = (k.list, k.surface, k.locked) }
             save(); put()
         }
@@ -400,6 +481,7 @@ final class WidgetKeeper: ObservableObject {
         let room = area(s).size
         guard let r = WidgetGrid.free(CGRect(origin: .zero, size: w.size.points), taken(id), room) else { return false }
         w.screen = id; w.sit(r, room)
+        mark()
         withAnimation(.open) { list.append(w) }
         save(); put()
         return true
@@ -408,6 +490,8 @@ final class WidgetKeeper: ObservableObject {
         guard let i = list.firstIndex(where: { $0.id == id }) else { return }
         var w = list[i]; f(&w)
         guard w != list[i] else { return }
+        var same = w; same.title = list[i].title
+        mark(naming: same == list[i] ? id : nil)
         list[i] = w; save(); put()
     }
     /// Where one would land that's let go there, on the small picture of a screen.
@@ -430,6 +514,7 @@ final class WidgetKeeper: ObservableObject {
     @discardableResult private func take(_ ids: [UUID]) -> UUID? {
         let gone = list.enumerated().filter { ids.contains($0.element.id) }.map { (at: $0.offset, one: $0.element) }
         guard !gone.isEmpty else { return nil }
+        mark()
         withAnimation(.open) { list.removeAll { ids.contains($0.id) } }
         save(); put()
         return Undo.shared.keep(.widgets) { [weak self] in
@@ -441,6 +526,7 @@ final class WidgetKeeper: ObservableObject {
     func lock(_ on: Bool) { guard on != locked else { return }; stopTrip(); withAnimation(.small) { locked = on }; save() }
     /// For all of them, also those that had their own.
     func lay(on s: Surface?) {
+        mark()
         withAnimation(.small) { surface = s; for i in list.indices { list[i].surface = nil } }
         save(); put()
     }
@@ -513,9 +599,11 @@ final class WidgetKeeper: ObservableObject {
     var peeks = false { didSet { if peeks != oldValue { watch() } } }
     /// Only what someone can see costs anything.
     private func watch() {
-        let kinds = Set(list.filter { panels[$0.id]?.spot.seen == true }.map(\.kind)).union(peeks ? [.mac, .graphs] : [])
-        feed?.health.draws = kinds.contains(.graphs)
-        feed?.health.follow(kinds.contains(.mac) || kinds.contains(.graphs))
+        let there = Set(list.filter { panels[$0.id]?.spot.seen == true }.map(\.kind))
+        // The rates are only asked for while their widget is on the desktop, never for a picture in the settings.
+        Rates.shared.follow(there.contains(.money))
+        let kinds = there.union(peeks ? [.mac, .graphs, .rings, .network, .disk] : [])
+        feed?.health.follow(Self.needs(kinds))
         let sings = kinds.contains(.lyrics)
         if sings != Lyrics.shared.wanted { Lyrics.shared.wanted = sings; Lyrics.shared.follow(feed?.music.track) }
         if kinds.contains(where: \.ages) { if clock == nil { tick() } } else { clock?.invalidate(); clock = nil }
@@ -526,6 +614,15 @@ final class WidgetKeeper: ObservableObject {
                 devices()
             }
         } else { power?.invalidate(); power = nil }
+    }
+    static func needs(_ kinds: Set<WidgetKind>) -> Set<WidgetHealth.Need> {
+        var n: Set<WidgetHealth.Need> = []
+        if kinds.contains(.mac) { n.formUnion([.cpu, .memory, .gpu, .disk]) }
+        if kinds.contains(.graphs) { n.formUnion([.cpu, .memory, .gpu, .lines]) }
+        if kinds.contains(.rings) { n.formUnion([.cpu, .memory]) }
+        if kinds.contains(.network) { n.insert(.net) }
+        if kinds.contains(.disk) { n.insert(.disk) }
+        return n
     }
     /// macOS doesn't tell when the battery of a mouse gets lower, so it's asked now and then.
     private func devices() { if Date().timeIntervalSince(asked) > 600 { asked = Date(); feed?.monitor.refresh() } }
@@ -593,6 +690,7 @@ final class WidgetKeeper: ObservableObject {
         guard let to else { if t.fresh { t.panel.leave() } else { put() }; return }
         var w = list.first { $0.id == t.widget.id } ?? t.widget
         w.screen = to.screen; w.sit(to.rect, to.area)
+        if t.fresh || list.first(where: { $0.id == w.id }) != w { mark() }
         if t.fresh { panels[w.id] = t.panel; withAnimation(.open) { list.append(w) } } else if let i = list.firstIndex(where: { $0.id == w.id }) { list[i] = w }
         save(); put()
         if t.fresh { DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self, weak p = t.panel] in if self?.trip?.panel !== p { p?.lift(false) } } }

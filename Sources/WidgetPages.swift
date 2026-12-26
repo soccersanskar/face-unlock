@@ -1,19 +1,51 @@
 import SwiftUI
 
-/// All kinds of widgets in the settings. A click puts one on the desktop, and it can be pulled there too.
+/// The library of widgets in the settings. A click puts one on the desktop, and it can be pulled there too.
 struct WidgetGallery: View {
     let state: NotchState
     @ObservedObject private var keeper = WidgetKeeper.shared
     @State private var feed: WidgetFeed
+    @State private var typed = ""
+    @State private var shelf = 0
+    /// The tiles come one after another.
+    @State private var there = false
     init(state: NotchState) { self.state = state; _feed = State(initialValue: WidgetKeeper.shared.feed ?? WidgetFeed(state)) }
+
+    /// Those on the shelf that have every typed word in their name or their line.
+    static func found(_ typed: String, _ shelf: WidgetShelf, _ kinds: [WidgetKind] = WidgetKind.offered) -> [WidgetKind] {
+        let want = typed.lowercased().split(separator: " ")
+        return kinds.filter { k in
+            let all = (k.name + " " + k.about).lowercased()
+            return (shelf == .all || k.shelf == shelf) && want.allSatisfy { all.contains($0) }
+        }
+    }
+
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
-            ForEach(WidgetKind.allCases) { k in
-                WidgetCard(kind: k, count: keeper.list.filter { $0.kind == k }.count, feed: feed) {
-                    if keeper.add(k) { keeper.chosen = keeper.list.last?.id } else { SettingsWindow.shared.model.say("There's no room left on your desktop", bad: true) }
-                } pull: { keeper.pull(k, from: SettingsWindow.shared.window?.frame ?? .null) }
+        let list = Self.found(typed, WidgetShelf(rawValue: shelf) ?? .all)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                HStack(spacing: 7) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.dim)
+                    TextField("", text: $typed, prompt: Text("Search widgets").foregroundColor(.white.opacity(0.4))).textFieldStyle(.plain).font(.system(size: 13)).accessibilityLabel("Search widgets")
+                    if !typed.isEmpty { Button { typed = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.dim) }.buttonStyle(Press()).accessibilityLabel("Clear the search") }
+                }.padding(.horizontal, 11).frame(height: 30).background(Capsule().fill(.white.opacity(0.09)))
+                Chip("Undo", "arrow.uturn.backward") { keeper.back() }.disabled(!keeper.changed).opacity(keeper.changed ? 1 : 0.4)
+                Chip("Reset") { keeper.reset() }.disabled(!keeper.changed).opacity(keeper.changed ? 1 : 0.4).help("As it was before your changes")
+                Chip("Done", on: true) { keeper.done(); SettingsWindow.shared.close() }
             }
-        }.onAppear { feed.minute.now = Date(); keeper.peeks = true }.onDisappear { keeper.peeks = false }
+            Segments(list: WidgetShelf.allCases.map(\.name), value: $shelf)
+            if list.isEmpty { Text("No widget by that name").font(.system(size: 13)).foregroundStyle(Color.dim).frame(maxWidth: .infinity).frame(height: 80) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
+                ForEach(Array(list.enumerated()), id: \.element) { i, k in
+                    WidgetCard(kind: k, count: keeper.list.filter { $0.kind == k }.count, feed: feed) {
+                        if keeper.add(k) { keeper.chosen = keeper.list.last?.id } else { SettingsWindow.shared.model.say("There's no room left on your desktop", bad: true) }
+                    } pull: { keeper.pull(k, from: SettingsWindow.shared.window?.frame ?? .null) }
+                    .opacity(there ? 1 : 0).scaleEffect(there ? 1 : 0.94)
+                    .animation(.open.delay(Animation.flows ? Double(min(i, 14)) * 0.03 : 0), value: there)
+                }
+            }
+        }
+        .onAppear { feed.minute.now = Date(); keeper.peeks = true; there = true }.onDisappear { keeper.peeks = false; there = false }
     }
 }
 private struct WidgetCard: View {
@@ -25,27 +57,23 @@ private struct WidgetCard: View {
     var body: some View {
         let z = size.points, k = min(190 / z.width, 108 / z.height)
         Button(action: add) {
-            VStack(alignment: .leading, spacing: 0) {
-                WidgetPlate(widget: DeskWidget(kind, size), surface: .graphite, feed: feed, live: false).frame(width: z.width, height: z.height)
-                    .scaleEffect(k).frame(width: z.width * k, height: z.height * k).allowsHitTesting(false)
-                    .scaleEffect(over ? 1.03 : 1).frame(maxWidth: .infinity).frame(height: 132)
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(kind.name).font(.system(size: 13.5, weight: .semibold))
-                        Text(kind.about).font(.system(size: 12)).foregroundStyle(Color.dim).minimumScaleFactor(0.85)
-                    }.lineLimit(1)
-                    Spacer(minLength: 0)
-                    ZStack {
-                        Circle().fill(.white.opacity(over ? 1 : 0.13))
-                        if count > 0, !over { Text("\(count)").font(.system(size: 12, weight: .bold)).monospacedDigit().transition(.blurReplace) }
-                        else { Image(systemName: "plus").font(.system(size: 11.5, weight: .bold)).foregroundStyle(over ? .black : .white).transition(.blurReplace) }
-                    }.frame(width: 26, height: 26)
-                }.padding(.horizontal, 14).padding(.bottom, 13)
-            }.background(Surface.rgb(0x1E1E23)).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)).contentShape(Rectangle())
+            WidgetPlate(widget: DeskWidget(kind, size), surface: .graphite, feed: feed, live: false).frame(width: z.width, height: z.height)
+                .scaleEffect(k).frame(width: z.width * k, height: z.height * k).allowsHitTesting(false)
+                .scaleEffect(over ? 1.03 : 1).frame(maxWidth: .infinity).frame(height: 140)
+                .overlay(alignment: .bottom) {
+                    if over {
+                        HStack(spacing: 6) { Image(systemName: "plus").font(.system(size: 10, weight: .bold)); Text(kind.name).font(.system(size: 12, weight: .semibold)).lineLimit(1) }
+                            .foregroundStyle(.black).padding(.horizontal, 11).frame(height: 24).background(Capsule().fill(.white)).padding(.bottom, 8).transition(.opacity)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 { Text("\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().frame(width: 20, height: 20).background(Circle().fill(.white.opacity(0.18))).padding(7).transition(.blurReplace) }
+                }
+                .background(Surface.rgb(0x1E1E23)).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)).contentShape(Rectangle())
         }
         .buttonStyle(Press(tile: true)).onHover { h in withAnimation(.small) { over = h } }.animation(.small, value: count)
         .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in if !pulled { pulled = true; pull() } }.onEnded { _ in pulled = false })
-        .help("Click to add it, or drag it onto your desktop").accessibilityLabel(kind.name + ", " + kind.about).accessibilityHint("Adds it to the desktop")
+        .help(kind.about + ". Click to add it, or drag it onto your desktop.").accessibilityLabel(kind.name + ", " + kind.about).accessibilityHint("Adds it to the desktop")
     }
 }
 
@@ -124,7 +152,7 @@ struct DesktopMap: View {
                     }
                 })
             .offset(x: r.minX + by.width, y: r.minY + by.height).zIndex(by == .zero ? 0 : 1).animation(.open, value: r)
-            .transition(.scale(scale: 0.8).combined(with: .opacity)).accessibilityLabel(w.kind.name).accessibilityAddTraits(.isButton)
+            .transition(.scale(scale: 0.8).combined(with: .opacity)).help(w.kind.name).accessibilityLabel(w.kind.name).accessibilityAddTraits(.isButton)
     }
 }
 
@@ -153,9 +181,19 @@ private struct WidgetChoices: View {
                     }.fixedSize()
                 }
             }
-            if w.kind == .world {
+            if w.kind == .clock {
+                line; row("Face") {
+                    Menu(w.clockFace.name) { ForEach(ClockFace.allCases, id: \.self) { c in Button(c.name) { keeper.change(w.id) { $0.face = c == .date ? nil : c.rawValue } } } }.fixedSize()
+                }
+            }
+            if w.kind == .money {
+                line; row("Counted from") {
+                    Menu(w.money ?? Rates.home) { ForEach(Rates.codes, id: \.self) { c in Button(c) { keeper.change(w.id) { $0.money = c } } } }.fixedSize()
+                }
+            }
+            if w.kind == .world || (w.kind == .clock && w.clockFace == .cities) {
                 line; row("Towns") {
-                    let now = w.zones ?? Towns.first
+                    let now = w.kind == .clock ? Array((w.zones ?? ClockFace.towns).prefix(2)) : w.zones ?? Towns.first
                     ForEach(now.indices, id: \.self) { i in
                         Menu(Towns.name(now[i])) { ForEach(Towns.all, id: \.self) { z in Button(Towns.name(z)) { keeper.change(w.id) { var l = now; l[i] = z; $0.zones = l } } } }.fixedSize()
                     }

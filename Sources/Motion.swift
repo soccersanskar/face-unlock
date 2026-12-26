@@ -160,7 +160,7 @@ struct Paging: Transition {
         let grows = Move.grows, far: CGFloat = grows || Move.still ? 0 : phase == .willAppear ? 24 : phase == .didDisappear ? -12 : 0
         let gone = phase == .didDisappear, late: Animation = .easeOut(duration: 0.14).delay(gone ? 0.08 : 0), how: Animation = grows ? late : Move.page
         content.environment(\.grown, phase.isIdentity || !grows).offset(x: far * Move.side)
-            .animation(how) { $0.opacity(phase.isIdentity ? 1 : 0) }
+            .animation(how) { $0.opacity(phase.isIdentity ? 1 : 0).blur(radius: phase.isIdentity || Move.still ? 0 : 8) }
     }
 }
 /// The page that grows out of the tile. Its ground is that of the tile and goes away on the way.

@@ -21,7 +21,7 @@ enum Part: String, CaseIterable, Identifiable {
         case .dock: return "dock.rectangle"
         case .widgets: return "puzzlepiece.extension"
         case .wallpaper: return "photo"
-        case .face: return "faceid"
+        case .face: return "lock"
         case .ai: return "sparkles"
         case .about: return "info.circle"
         case .ideas: return "bubble.left"
@@ -195,7 +195,7 @@ extension SettingsView {
 
     private var pages: [SettingGroup] {
         [SettingGroup("The row of tabs", bare: true) {
-            Setting("The row of tabs", words: "order arrange sort pages five " + state.tabs.map(\.name).joined(separator: " ")) {
+            Setting("The row of tabs", words: "order arrange sort pages six " + state.tabs.map(\.name).joined(separator: " ")) {
                 Arrange(inside: state.chosen.map(Self.item), outside: state.tabs.filter { !state.chosen.contains($0) }.map(Self.item), most: NotchState.across, below: "Under More", change: setRow)
             }
         }, SettingGroup("") {
@@ -209,7 +209,7 @@ extension SettingsView {
             toggle("Tray: files", style(\.shelf), words: "shelf")
             toggle("Tray: what I copied", style(\.copies), words: "clipboard")
             toggle("Tray: note", style(\.note))
-        }, SettingGroup("Home") {
+        }, SettingGroup("Home and music") {
             toggle("Weather on the home page", style(\.homeWeather))
             toggle("Lyrics while a song plays", "From lrclib.net", kept({ Prefs.lyrics }, { Prefs.lyrics = $0 }), words: "music text")
         }, SettingGroup("Weather and calendar") {
@@ -324,17 +324,24 @@ extension SettingsView {
             Setting("Your own picture", "Any picture on this Mac", words: "photo wallpaper") { pill("Choose") { paper.pick { model.say($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } }
             if paper.on { Setting("Your old wallpaper", "The one from before ours", words: "back undo") { pill("Put it back") { model.say(paper.putBack() ? "Your old wallpaper is back" : "macOS' own wallpaper is back") } } }
             toggle("Notch in the colors of the wallpaper", "A gradient that changes with the picture", Binding(get: { modes.style.fromPaper }, set: { v in withAnimation(.open) { modes.style.takePaper(v) } }), words: "gradient match")
-        }, slot(.wallpaper, "Moving wallpapers")]
-        // The sections and their order are the list's.
-        for k in Scenery.sections {
-            let names = Scenery.of(k).map(\.name).joined(separator: " ")
-            l.append(SettingGroup(k, bare: true) { Setting(k, words: "wallpaper picture " + names) { gallery(k) } })
+            toggle("Match the wallpaper", "Accent color, letters and corners follow the picture", Binding(get: { WallMatch.shared.on }, set: { v in withAnimation(.open) { WallMatch.shared.set(v); model.touch() } }), words: "accent color colour font")
+        }, SettingGroup("Browse", bare: true) {
+            Setting("Browse", words: "wallpaper carousel all pictures") { WallCarousel(state: state) }
+        }, SettingGroup("Animated", bare: true) {
+            // Your own videos, then ours.
+            if let v = SettingsWindow.extra[.wallpaper] { Setting("Moving wallpapers", words: (SettingsWindow.words[.wallpaper] ?? []).joined(separator: " ")) { v() } }
+            Setting("Animated", words: "wallpaper moving live " + MovingScene.all.map(\.name).joined(separator: " ")) { gallery(MovingScene.all.compactMap(\.picture), live: true) }
+        }]
+        // The still ones, in the sections of the list and in its order.
+        for k in Scenery.stillSections {
+            let pictures = Scenery.stills(k)
+            l.append(SettingGroup(k, bare: true) { Setting(k, words: "wallpaper still picture " + pictures.map(\.name).joined(separator: " ")) { gallery(pictures, live: false) } })
         }
         return l
     }
-    private func gallery(_ k: String) -> some View {
+    private func gallery(_ pictures: [Scenery], live: Bool) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-            ForEach(Scenery.of(k), id: \.id) { w in WallTile(s: w, state: state, paper: paper).frame(height: 100) }
+            ForEach(pictures, id: \.id) { w in WallTile(s: w, live: live, state: state, paper: paper).frame(height: 100) }
         }
     }
 

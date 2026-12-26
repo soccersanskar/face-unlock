@@ -17,7 +17,7 @@ struct DockOptions: View {
         .animation(.open, value: book.on)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in seen = DockWindows.seen }
     }
-    /// Seven small pictures, all of them in sight.
+    /// Small pictures, all of them in sight.
     private var designs: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 14) {
             ForEach(DockLook.all.indices, id: \.self) { n in
@@ -35,7 +35,7 @@ struct DockOptions: View {
     }
     private var place: some View {
         group {
-            choice("Place", ["Bottom", "Left", "Right"], at(\.side)); line
+            if !DockLook.all[book.design].stands { choice("Place", ["Bottom", "Left", "Right"], at(\.side)); line }
             if keeper.screens > 1 { choice("Screen", Desk.places(keeper.screens), screen); line }
             size; line
             if DockLook.all[book.design].grow > 0 { toggle("Icons grow under the pointer", nil, \.grows); line }
@@ -56,6 +56,10 @@ struct DockOptions: View {
                 toggle("What's playing", nil, \.song); line
                 toggle("Wi-Fi, sound and battery", nil, \.signs); line
                 toggle("Time", nil, \.time); line
+                toggle("Large clock", "In place of the small one.", \.bigClock); line
+                toggle("Processor and memory rings", nil, \.rings); line
+                toggle("Network speed", nil, \.net); line
+                toggle("Free disk space", nil, \.disk); line
                 toggle("Bell for the notifications", DockBell.there ? nil : "Needs Accessibility", \.bell)
             }
         }
@@ -67,7 +71,7 @@ struct DockOptions: View {
         }
     }
     private var hint: some View {
-        Text("macOS keeps no room for our dock, so it makes way for windows instead. Drag an app onto the dock to add it, and off the dock to take it out.")
+        Text("macOS keeps no room for our dock, so it makes way for windows instead. Drag an app or a folder onto the dock to add it, and off the dock to take it out. A right click beside the icons has ready sets.")
             .font(.system(size: 12)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
     }
 
@@ -109,6 +113,18 @@ private struct DockSketch: View {
     var look: DockLook
     private static let tints: [Color] = [.cyan, .green, .orange, .purple]
     var body: some View {
+        if look.stands { standing } else { lying }
+    }
+    private var sky: LinearGradient { LinearGradient(colors: [Color(red: 0.36, green: 0.36, blue: 0.62), Color(red: 0.72, green: 0.5, blue: 0.62)], startPoint: .topLeading, endPoint: .bottomTrailing) }
+    /// The one at the left edge.
+    private var standing: some View {
+        ZStack(alignment: .leading) {
+            sky
+            Rectangle().fill(.black).frame(width: look.tall * 0.3)
+                .overlay { VStack(spacing: 3) { ForEach(Self.tints.indices, id: \.self) { tile(look.icon * 0.3, Self.tints[$0]) } } }
+        }.accessibilityHidden(true)
+    }
+    private var lying: some View {
         GeometryReader { g in
             let k: CGFloat = 0.3, ids = Self.tints.indices.map { "\($0)" }
             let words: [String: CGFloat] = look.kind == .classic ? ["0": 46 * k, "1": 34 * k] : [:]
@@ -116,7 +132,7 @@ private struct DockSketch: View {
             let r = DockRow(apps: ids, parts: parts, words: words, look: look, room: g.size.width - 2 * look.edge * k, k: k)
             let from = (g.size.width - r.total) / 2, base = g.size.height - look.edge * k, mid = base - look.tall * k / 2
             ZStack(alignment: .topLeading) {
-                LinearGradient(colors: [Color(red: 0.36, green: 0.36, blue: 0.62), Color(red: 0.72, green: 0.5, blue: 0.62)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                sky
                 if look.ground {
                     ForEach(r.plates.indices, id: \.self) { n in
                         let p = r.plates[n], long = p.upperBound - p.lowerBound

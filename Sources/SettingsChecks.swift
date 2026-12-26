@@ -66,7 +66,7 @@ enum SettingsChecks {
         let v = view(), l = Lesson.all(Page.allCases)
         let lost = l.filter { l in guard let p = l.part else { return false }; if p != .ideas, !Part.shown.contains(p) { return true }; return l.row.map { !titles(v, p).contains($0) } ?? false }.map(\.title)
         check(lost.isEmpty, "the walkthrough finds every row it points at\(lost.isEmpty ? "" : ", but \(lost)")")
-        check(titles(v, .wallpaper).filter(Scenery.sections.contains) == Scenery.sections, "the wallpapers are in the sections of the list, in its order")
+        check(titles(v, .wallpaper).filter(Scenery.sections.contains) == Scenery.stillSections && titles(v, .wallpaper).contains("Animated"), "moving wallpapers have their own section, the still ones those of the list")
 
         func picture(_ f: (Int, Int) -> (UInt8, UInt8, UInt8)) -> [UInt8] { var b: [UInt8] = []; for y in 0..<12 { for x in 0..<20 { let c = f(x, y); b += [c.0, c.1, c.2, 255] } }; return b }
         let two = Backdrop.three(picture { x, _ in x < 10 ? (20, 60, 220) : (240, 120, 30) }, 20, 12), gray = Backdrop.three(picture { x, _ in let g = UInt8(x * 12); return (g, g, g) }, 20, 12)
@@ -129,6 +129,7 @@ enum SettingsChecks {
         var s = Style(); s.accent = 3; s.font = 2; s.row = ["home"]
         let n = Looks.ready[1].on(s)
         check(Style.weatherIn(["home", "music", "controls", "timer", "calendar"]) == ["home", "music", "controls", "weather", "calendar"] && Style.weatherIn(["home", "weather", "timer"]) == ["home", "weather"], "the weather takes the timer's place in the row")
+        check(Style.tidied(["home", "music", "controls", "weather", "tray", "calendar"]) == Style().row && Style.tidied(["home", "search", "timer"]) == ["home", "music", "search", "controls", "tray", "calendar", "weather"], "six tabs, and an order of one's own stays")
         check(n.surface == .liquid && n.accent == 7 && n.font == 2 && n.row == ["home"], "a look changes nothing else")
         var d = Desk(); d.screen = 2; d.weather = 1
         let e = Looks.ready[1].on(d)

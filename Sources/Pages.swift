@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-// What every page is made of, and the pages Home, Controls and More. Windows has the same numbers.
+// What every page is made of, and the pages Home, Controls and More.
 
 /// The gradients of what's on.
 enum Fill {
@@ -19,14 +19,14 @@ extension Style {
     }
 }
 
-/// The ground of a tile: a breath of white, and light along its upper edge.
+/// The ground of a tile: a breath of white, without a border. All cards are rounded alike.
 struct Plate: ViewModifier {
-    var corner: CGFloat = 22, on = false
+    static let card: CGFloat = 18
+    var corner: CGFloat = Plate.card, on = false
     @Environment(\.style) private var style
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         content.background { ZStack { shape.fill(Color.tile); shape.fill(style.fill).opacity(on ? 1 : 0) } }
-            .overlay { shape.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.14), location: 0), .init(color: .clear, location: 0.3)], startPoint: .top, endPoint: .bottom), lineWidth: 0.5).allowsHitTesting(false) }
             .contentShape(shape).modifier(PointerLight(corner: corner, on: style.surface.drawn == .liquid))
     }
 }
@@ -54,83 +54,27 @@ struct TwoLines: View {
 
 // MARK: Music
 
-/// The song in one row, washed in the colors of its cover.
-struct MusicRow: View {
-    @ObservedObject var music: Music
-    let track: Track
-    var open: () -> Void
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous), two = music.tints
-        HStack(spacing: 12) {
-            Button(action: open) {
-                HStack(spacing: 12) {
-                    Cover(image: music.cover, size: 44, corner: 12).dimmed(!track.playing)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Glide(text: track.title, size: 13).frame(height: 17)
-                        Glide(text: track.artist, size: 11.5, weight: .regular).foregroundStyle(Color.dim).frame(height: 15)
-                    }.turns(track.title + track.artist)
-                }.contentShape(Rectangle())
-            }.buttonStyle(Press(grow: 1.01))
-            HStack(spacing: 8) {
-                Player.button("backward.end.fill", 16, 30) { music.previous() }
-                Player.button(track.playing ? "pause.fill" : "play.fill", 22, 32) { music.toggle() }
-                Player.button("forward.end.fill", 16, 30) { music.next() }
-            }
-        }
-        .padding(.leading, 10).padding(.trailing, 10).frame(height: 64)
-        .background { shape.fill(LinearGradient(stops: [.init(color: two.0.opacity(0.5), location: 0), .init(color: two.1.opacity(0.3), location: 0.55), .init(color: .white.opacity(0.07), location: 1)], startPoint: .leading, endPoint: .trailing)) }
-        .overlay { shape.strokeBorder(.white.opacity(0.06), lineWidth: 0.5) }
-        .animation(.easeOut(duration: 0.3), value: music.tint)
-    }
-}
 extension View {
     /// A cover steps back while its song stands still.
     func dimmed(_ d: Bool) -> some View { scaleEffect(d ? 0.88 : 1).brightness(d ? -0.15 : 0).animation(.small, value: d) }
 }
 
-/// The song on the home page, large.
-struct Player: View {
-    @ObservedObject var music: Music
-    let track: Track
-    var small: () -> Void
-    /// Opens the page with everything about it.
-    var more: (() -> Void)?
-    @State private var lyrics = Prefs.lyrics
+/// What every music player is made of.
+enum Player {
     static func clock(_ s: Double) -> String { let n = Int(max(0, s)); return n >= 3600 ? String(format: "%d:%02d:%02d", n / 3600, n / 60 % 60, n % 60) : String(format: "%d:%02d", n / 60, n % 60) }
     static func button(_ s: String, _ size: CGFloat, _ box: CGFloat, _ go: @escaping () -> Void) -> some View {
         Button(action: go) { Image(systemName: s).font(.system(size: size)).morphs(s).frame(width: box, height: max(34, box)) }.buttonStyle(Press())
     }
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 16) {
-                Button { music.openPlayer() } label: { Cover(image: music.cover, size: 108, corner: 20).dimmed(!track.playing) }.buttonStyle(Press()).help("Open the app it plays in")
-                VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Glide(text: track.title, size: 18).frame(height: 23)
-                        Glide(text: track.artist, size: 13.5, weight: .regular).foregroundStyle(music.tint == .white ? Color.dim : music.tint).frame(height: 18).padding(.top, 2)
-                    }.turns(track.title + track.artist).contentShape(Rectangle()).onTapGesture { more?() }.help(more == nil ? "" : "Shuffle, repeat, volume and more")
-                    Spacer(minLength: 0)
-                    HStack(spacing: 14) {
-                        Self.button("backward.end.fill", 21, 38) { music.previous() }.padding(.leading, -8)
-                        Self.button(track.playing ? "pause.fill" : "play.fill", 31, 42) { music.toggle() }
-                        Self.button("forward.end.fill", 21, 38) { music.next() }
-                        Spacer(minLength: 0)
-                        quiet("quote.bubble", lyrics, "Lyrics, from lrclib.net") { withAnimation(.open) { Prefs.lyrics.toggle(); lyrics = Prefs.lyrics }; if lyrics { Lyrics.shared.follow(track) }; Lyrics.shared.objectWillChange.send() }
-                        quiet("rectangle.grid.1x2", false, "Show time and weather too", small)
-                    }.frame(height: 42)
-                }.padding(.vertical, 6)
-            }.frame(height: 108)
-            TimelineView(.periodic(from: .now, by: 0.5)) { now in
-                let at = track.position(now.date)
-                VStack(spacing: 4) {
-                    Slide(value: track.length > 0 ? at / track.length : 0, tint: music.tint, height: 5, live: false, wave: track.playing) { music.seek($0 * track.length) }.frame(height: 14).disabled(track.length <= 0)
-                    HStack { Text(Self.clock(at)); Spacer(); if track.length > 0 { Text("-" + Self.clock(track.length - at)) } }.font(Letters.face(11.5)).monospacedDigit().foregroundStyle(Color.dim)
-                }
-            }.padding(.top, 13)
-        }.animation(.small, value: track.title + track.artist).animation(.small, value: music.tint)
-    }
-    private func quiet(_ s: String, _ on: Bool, _ help: String, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { Image(systemName: s).font(.system(size: 15, weight: .medium)).foregroundStyle(on ? .white : Color.dim).frame(width: 28, height: 34) }.buttonStyle(Press()).help(help).padding(.leading, -6)
+}
+
+/// Tiles come one after another when their page opens. It's one short fade each, and nothing runs afterwards.
+struct Arrives: ViewModifier {
+    var n: Int
+    @State private var here = Alive.flat
+    init(_ n: Int) { self.n = n }
+    func body(content: Content) -> some View {
+        content.opacity(here || Move.still ? 1 : 0).offset(y: here || Move.still ? 0 : 7)
+            .onAppear { if !here { withAnimation(Move.page.delay(0.025 * Double(n))) { here = true } } }
     }
 }
 
@@ -138,28 +82,37 @@ struct Player: View {
 
 struct HomePage: View {
     @ObservedObject var state: NotchState
-    @ObservedObject var music: Music
     @ObservedObject var battery: Battery
-    @ObservedObject var timer: Countdown
     @ObservedObject var weather = Weather.shared
-    private static func words(_ s: NotchState) -> Bool { Prefs.lyrics && Lyrics.shared.lines?.isEmpty == false }
-    static func height(_ s: NotchState) -> CGFloat {
-        let large = s.music.track != nil && s.style.player
-        return 30 + (large ? 156 : 186) + (s.music.track != nil && words(s) ? 83 : 0) + (DiscordCall.shared.inCall ? 54 : 0)
-    }
+    @ObservedObject var agenda = Agenda.shared
+    /// The time, the date, the weather, what's next and the battery. A call adds its buttons while it lasts.
+    private static func below(_ s: NotchState) -> Bool { s.style.calendar || s.battery.power != nil }
+    static func height(_ s: NotchState) -> CGFloat { 30 + 112 + (below(s) ? 74 : 0) + (DiscordCall.shared.inCall ? 54 : 0) }
     var body: some View {
         VStack(spacing: 10) {
-            if let t = music.track, state.style.player {
-                Player(music: music, track: t, small: { flip(false) }, more: state.style.musicPage ? { state.go(.music) } : nil).frame(height: 156, alignment: .top).transition(.blurReplace)
-            } else {
-                HStack(spacing: 10) { clock; if state.style.homeWeather { sky.aim("sky") } }.frame(height: 112).transition(.blurReplace)
-                if let t = music.track { MusicRow(music: music, track: t) { flip(true) }.transition(.blurReplace) } else { glimpses.transition(.blurReplace) }
+            HStack(spacing: 10) { clock.modifier(Arrives(0)); if state.style.homeWeather { sky.aim("sky").modifier(Arrives(1)) } }.frame(height: 112)
+            if Self.below(state) {
+                TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 20)) { t in
+                    HStack(spacing: 10) {
+                        if state.style.calendar { event(t.date).modifier(Arrives(2)) }
+                        if let p = battery.power { charge(p).modifier(Arrives(3)) }
+                    }
+                }.frame(height: 64)
             }
-            if let t = music.track, Self.words(state) { Singing(track: t).transition(.opacity) }
             CallRow(state: state).aim("call")
-        }.animation(.open, value: music.track == nil).animation(.open, value: state.style.player)
+        }
     }
-    private func flip(_ large: Bool) { withAnimation(.open) { Modes.shared.style.player = large } }
+    private func event(_ now: Date) -> some View {
+        let m = agenda.list.first, when = m.map { $0.when(now) } ?? ""
+        return Button { state.go(.calendar) } label: {
+            Tile { TwoLines(symbol: "calendar", title: m?.title ?? "No event ahead", detail: m == nil ? Words.month(now) : when.prefix(1).uppercased() + when.dropFirst()) }
+        }.buttonStyle(Press(tile: true))
+    }
+    private func charge(_ p: Power) -> some View {
+        Button { state.go(.controls) } label: {
+            Tile { TwoLines(symbol: p.plugged ? "bolt.fill" : "battery.75percent", title: "\(p.percent)%", detail: p.minutes.map { "\($0 / 60) h \($0 % 60) min \(p.plugged ? "to full" : "left")" } ?? (p.plugged ? "Plugged in" : "On battery")) }
+        }.buttonStyle(Press(tile: true))
+    }
 
     private var clock: some View {
         let look = state.style
@@ -200,20 +153,6 @@ struct HomePage: View {
         guard let s = Sun.soon(spot, now).first(where: { $0.turn == .sunrise || $0.turn == .sunset }) else { return spot.name }
         return "\(s.turn.name) \(Words.time(s.at, state.style))"
     }
-    private var glimpses: some View {
-        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: timer.active || state.lapse.running ? 1 : 20)) { now in
-            let list = Array(Glimpse.all(state, now.date).filter { $0.page != .weather || !state.style.homeWeather }.prefix(2))
-            HStack(spacing: 10) {
-                ForEach(list) { g in
-                    Button {
-                        if g.symbol == "face.smiling" { state.openSettings(); return }
-                        if let p = g.part { state.timerPart = p }
-                        state.go(g.page)
-                    } label: { Tile(corner: 22) { TwoLines(symbol: g.symbol, title: g.title, detail: g.detail) } }.buttonStyle(Press(tile: true)).transition(.blurReplace)
-                }
-            }.animation(.open, value: list.map(\.id))
-        }.frame(height: 64)
-    }
 }
 
 /// A sky in one color, for a ground that has one of its own.
@@ -225,7 +164,7 @@ struct PlainSky: View {
 /// The colors of the sky at the moment.
 struct Air: ViewModifier {
     var sky: Sky?
-    var corner: CGFloat = 22
+    var corner: CGFloat = Plate.card
     private var colours: [Color] {
         func c(_ r: Double, _ g: Double, _ b: Double, _ o: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255).opacity(o) }
         guard let s = sky else { return [c(70, 140, 255, 0.4), c(120, 110, 240, 0.28), c(255, 170, 110, 0.2)] }
@@ -237,7 +176,7 @@ struct Air: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous), l = colours
         content.background { shape.fill(LinearGradient(stops: [.init(color: l[0], location: 0), .init(color: l[1], location: 0.6), .init(color: l[2], location: 1)], startPoint: .topLeading, endPoint: .bottomTrailing)) }
-            .overlay { shape.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.18), location: 0), .init(color: .clear, location: 0.3)], startPoint: .top, endPoint: .bottom), lineWidth: 0.5) }.contentShape(shape)
+            .contentShape(shape)
     }
 }
 
@@ -247,10 +186,10 @@ struct Air: ViewModifier {
 enum Knob: String, CaseIterable, Identifiable {
     case mic, shot, record, awake, lock, dark, text, color, mirror, mixer, health
     var id: String { rawValue }
-    static let first = ["mic", "dark", "shot", "record", "awake", "lock", "text", "color", "mirror"]
+    static let first = ["mic", "dark", "shot", "record", "awake", "lock", "text", "color", "mirror", "mixer", "health"]
     static func shown(_ s: NotchState) -> [Knob] { s.style.knobs.compactMap(Knob.init).filter { $0.able(s) } }
     static func spare(_ s: NotchState) -> [Knob] { allCases.filter { $0.able(s) && !s.style.knobs.contains($0.rawValue) } }
-    private func able(_ s: NotchState) -> Bool { self == .mic ? s.controls.micMuted != nil : self == .mixer ? Mixer.able : self != .health }
+    private func able(_ s: NotchState) -> Bool { self == .mic ? s.controls.micMuted != nil : self == .mixer ? Mixer.able : true }
 }
 
 struct ControlsPage: View {
@@ -258,7 +197,6 @@ struct ControlsPage: View {
     @ObservedObject var c: Controls
     @ObservedObject var recorder: Recorder
     @ObservedObject var monitor: Monitor
-    @ObservedObject var music: Music
     @ObservedObject var timer: Countdown
     @State private var list = false
     @State private var held: Knob?
@@ -266,65 +204,43 @@ struct ControlsPage: View {
     @State private var grip = CGPoint.zero
     @State private var before: [String] = []
     @State private var finger = CGPoint.zero
-    @Namespace private var space
-    private static let across = 5, gap: CGFloat = 10, tall: CGFloat = 62
+    private static let across = 5, gap: CGFloat = 10, tall: CGFloat = 62, slider: CGFloat = 46
 
     private static func rows(_ n: Int) -> CGFloat { CGFloat((n + across - 1) / across) }
     private static func block(_ n: Int) -> CGFloat { n == 0 ? 0 : rows(n) * (tall + gap) - gap }
+    /// Wi-Fi, Bluetooth and the focus timer come before the buttons, in the same grid.
+    private static func lead(_ c: Controls) -> Int { c.wifi == nil ? 2 : 3 }
     static func height(_ s: NotchState) -> CGFloat {
-        let n = Knob.shown(s).count, more = s.editing ? Knob.spare(s).count : 0, top: CGFloat = 26 + gap
-        if s.controlPart == 1 { return top + block(n) + 30 + (more == 0 ? 0 : 26 + block(more) + gap) }
-        if s.controlPart == 2 { return top + 170 }
-        return top + 156 + (s.music.track != nil ? 74 : 0) + (DiscordCall.shared.row ? 52 : 0)
+        let more = s.editing ? Knob.spare(s).count : 0
+        let sliders = (s.controls.brightness == nil ? 1 : 2) * (slider + gap)
+        let grid = block(lead(s.controls) + Knob.shown(s).count) + gap + 20
+        return 30 + sliders + grid + (more == 0 ? 0 : gap + 26 + block(more)) + (DiscordCall.shared.row ? 52 : 0)
     }
 
     var body: some View {
         VStack(spacing: Self.gap) {
-            HStack(spacing: 0) { Parts(names: ["Main", "Tools", "This Mac"], at: state.controlPart) { state.editing = false; state.controlPart = $0 }; Spacer(minLength: 0) }.frame(height: 26)
-            Group { switch state.controlPart { case 1: tools; case 2: HealthRow(monitor: monitor).aim("health"); default: main } }.transition(.blurReplace)
+            sliders.aim("sliders")
+            Group { if list { devices.transition(.blurReplace) } else { grid.transition(.blurReplace) } }
+                .frame(height: Self.block(Self.lead(c) + Knob.shown(state).count)).aim("knobs", "health")
+            if state.editing { spare.transition(.opacity) }
+            Button { withAnimation(.open) { list = false; state.editing.toggle() } } label: { Text(state.editing ? "Done" : "Edit").font(Letters.face(12, .semibold)).foregroundStyle(state.editing ? .white : Color.dim).padding(.horizontal, 14).frame(height: 22).contentShape(Rectangle()) }.buttonStyle(Press()).frame(height: 20)
+            DiscordRow(state: state).aim("discord")
         }
         .onDisappear { state.editing = false }
     }
-    private var main: some View {
+    private var sliders: some View {
         VStack(spacing: Self.gap) {
-            HStack(spacing: Self.gap) {
-                connections
-                HStack(spacing: Self.gap) {
-                    if let b = c.brightness { Pillar(value: Double(b), symbol: "sun.max.fill") { c.setBrightness(Float($0)) }.frame(width: 90).help("Brightness") }
-                    Pillar(value: c.muted ? 0 : Double(c.volume), symbol: c.muted || c.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tap: { c.toggleMute() }, hold: Mixer.able ? { Move.tile = CGRect(x: state.openWidth - 2 * NotchState.inset - 90, y: 0, width: 90, height: 156); state.go(.mixer) } : nil) { c.setVolume(Float($0)) }.frame(width: 90).help("Volume. Hold it for each app.")
-                }.fixedSize(horizontal: true, vertical: false).aim("sliders")
-            }.frame(height: 156)
-            if let t = music.track { MusicRow(music: music, track: t) { if state.style.musicPage { state.go(.music) } else { Modes.shared.style.player = true; state.go(.home) } }.transition(.blurReplace) }
-            DiscordRow(state: state).aim("discord")
-        }.animation(.open, value: music.track == nil)
-    }
-    private var tools: some View {
-        VStack(spacing: Self.gap) {
-            knobs.aim("knobs")
-            if state.editing { spare.transition(.opacity) }
-            Button { withAnimation(.open) { state.editing.toggle() } } label: { Text(state.editing ? "Done" : "Edit").font(Letters.face(12, .semibold)).foregroundStyle(state.editing ? .white : Color.dim).padding(.horizontal, 14).frame(height: 22).contentShape(Rectangle()) }.buttonStyle(Press()).frame(height: 20)
+            if let b = c.brightness {
+                ThickSlider(value: Double(b), symbol: "sun.max.fill", name: "Brightness") { c.setBrightness(Float($0)) }.frame(height: Self.slider).modifier(Arrives(0))
+            }
+            ThickSlider(value: c.muted ? 0 : Double(c.volume), symbol: c.muted || c.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", name: "Volume", tap: { c.toggleMute() }, hold: Mixer.able ? {
+                Move.tile = CGRect(x: 0, y: c.brightness == nil ? 0 : Self.slider + Self.gap, width: state.openWidth - 2 * NotchState.inset, height: Self.slider); state.go(.mixer)
+            } : nil) { c.setVolume(Float($0)) }.frame(height: Self.slider).help("Volume. Hold it for each app.").modifier(Arrives(1))
         }
     }
 
     // Wi-Fi, Bluetooth and the focus timer
 
-    private var connections: some View {
-        ZStack {
-            if list { devices.transition(.blurReplace) } else {
-                VStack(spacing: 0) {
-                    if let w = c.wifi {
-                        wire(w ? "wifi" : "wifi.slash", "Wi-Fi", w ? "On" : "Off", w, toggle: { if c.toggleWifi() { state.did(c.wifi == true ? "Wi-Fi is on" : "Wi-Fi is off") } else { state.did("macOS didn't allow it", bad: true) } }) {
-                            if let u = URL(string: "x-apple.systempreferences:com.apple.wifi-settings-extension") { NSWorkspace.shared.open(u) }
-                        }
-                    }
-                    wire("dot.radiowaves.left.and.right", "Bluetooth", blue, monitor.power == true, toggle: { monitor.toggleBluetooth() }) { withAnimation(Move.grow) { list = true } }
-                    TimelineView(.periodic(from: .now, by: 20)) { _ in
-                        wire("moon.fill", "Focus timer", focus, focused, violet: true, toggle: flipFocus) { state.timerPart = 0; state.go(.timer) }
-                    }
-                }.padding(.vertical, 6).transition(.blurReplace)
-            }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate())
-    }
     private var blue: String {
         guard monitor.power != false else { return "Off" }
         guard let g = monitor.gadgets.first(where: \.worn) ?? monitor.gadgets.first else { return monitor.power == nil ? "Looking" : "On" }
@@ -338,25 +254,41 @@ struct ControlsPage: View {
             if focused { timer.stop(); Modes.shared.style.focus = false } else { Modes.shared.style.focus = true; if !timer.active { timer.start(1500) } }
         }
     }
-    private func wire(_ s: String, _ title: String, _ detail: String, _ on: Bool, violet: Bool = false, toggle: @escaping () -> Void, open: @escaping () -> Void) -> some View {
-        HStack(spacing: 11) {
-            Button(action: toggle) {
-                Hop(name: s).font(.system(size: 15, weight: .medium)).matchedGeometryEffect(id: "icon " + title, in: space, properties: .position).frame(width: 34, height: 34)
-                    .background { ZStack { Circle().fill(.white.opacity(0.13)); Circle().fill(violet ? Fill.violet : Fill.blue).opacity(on ? 1 : 0) } }.contentShape(Circle())
-            }.buttonStyle(Press(grow: 1.06)).accessibilityLabel(title)
-            Button(action: open) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(Letters.face(13, .semibold)).frame(height: 17).matchedGeometryEffect(id: title, in: space, properties: .position, anchor: .leading)
-                    Text(detail).font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(height: 15).contentTransition(.interpolate)
-                }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }.buttonStyle(Press(grow: 1.02))
-        }.padding(.horizontal, 14).frame(maxHeight: .infinity).animation(.small, value: on).animation(.small, value: detail)
+    /// A click switches it, and the dots lead to more about it.
+    private func wire(_ s: String, _ title: String, _ detail: String, _ on: Bool, toggle: @escaping () -> Void, open: @escaping () -> Void) -> some View {
+        Button(action: toggle) {
+            VStack(spacing: 5) {
+                Hop(name: s).font(.system(size: 18, weight: .medium)).frame(height: 22)
+                Text(title).font(Letters.face(11, .medium)).foregroundStyle(.white.opacity(on ? 1 : 0.77)).lineLimit(1).minimumScaleFactor(0.8).contentTransition(.interpolate)
+            }.padding(.horizontal, 4).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate(on: on))
+        }
+        .buttonStyle(Press(tile: true)).help(detail).accessibilityValue(detail)
+        .overlay(alignment: .topTrailing) {
+            Button(action: open) { Image(systemName: "ellipsis").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.65)).frame(width: 24, height: 20).contentShape(Rectangle()) }.buttonStyle(Press()).help("More about " + title)
+        }
+        .animation(.small, value: on).animation(.small, value: title)
+    }
+    @ViewBuilder private func fixed(_ i: Int) -> some View {
+        // Without Wi-Fi the others move up.
+        switch i + 3 - Self.lead(c) {
+        case 0:
+            let w = c.wifi == true
+            wire(w ? "wifi" : "wifi.slash", "Wi-Fi", w ? "On" : "Off", w, toggle: { if c.toggleWifi() { state.did(c.wifi == true ? "Wi-Fi is on" : "Wi-Fi is off") } else { state.did("macOS didn't allow it", bad: true) } }) {
+                if let u = URL(string: "x-apple.systempreferences:com.apple.wifi-settings-extension") { NSWorkspace.shared.open(u) }
+            }
+        case 1:
+            wire("dot.radiowaves.left.and.right", monitor.gadgets.first(where: \.worn)?.name ?? "Bluetooth", blue, monitor.power == true, toggle: { monitor.toggleBluetooth() }) { withAnimation(Move.grow) { list = true } }
+        default:
+            TimelineView(.periodic(from: .now, by: 20)) { _ in
+                wire("moon.fill", focused ? focus : "Focus", focus, focused, toggle: flipFocus) { state.timerPart = 0; state.go(.timer) }
+            }
+        }
     }
     /// What's connected and what was before. A click connects or disconnects.
     private var devices: some View {
         VStack(spacing: 2) {
             Button { withAnimation(Move.grow) { list = false } } label: {
-                HStack(spacing: 6) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.dim); Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 12, weight: .medium)).matchedGeometryEffect(id: "icon Bluetooth", in: space, properties: .position).frame(width: 20); Text("Bluetooth").font(Letters.face(13, .semibold)).frame(height: 17).matchedGeometryEffect(id: "Bluetooth", in: space, properties: .position, anchor: .leading); Spacer(minLength: 0) }.frame(height: 30).contentShape(Rectangle())
+                HStack(spacing: 6) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.dim); Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 12, weight: .medium)).frame(width: 20); Text("Bluetooth").font(Letters.face(13, .semibold)).frame(height: 17); Spacer(minLength: 0) }.frame(height: 30).contentShape(Rectangle())
             }.buttonStyle(Press(grow: 1.01))
             let all = monitor.gadgets.map { ($0, true) } + monitor.paired.map { ($0, false) }
             if all.isEmpty { Text(monitor.power == false ? "Bluetooth is off" : "No devices yet").font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(maxWidth: .infinity, maxHeight: .infinity) }
@@ -372,36 +304,40 @@ struct ControlsPage: View {
                     }.buttonStyle(Press(grow: 1.01)).disabled(g.leaving).help(here ? "Disconnect" : "Connect")
                 } } }.scrollIndicators(.never)
             }
-        }.padding(.horizontal, 14).padding(.vertical, 6)
+        }.padding(.horizontal, 14).padding(.vertical, 6).modifier(Plate())
     }
 
     // The buttons
 
-    private var knobs: some View {
-        let l = Knob.shown(state)
+    private var grid: some View {
+        let l = Knob.shown(state), lead = Self.lead(c)
         return GeometryReader { g in
-            let w = (g.size.width - Self.gap * CGFloat(Self.across - 1)) / CGFloat(Self.across)
+            let n = Self.across, wide = (g.size.width - Self.gap * CGFloat(n - 1)) / CGFloat(n)
+            let spot: (Int) -> CGPoint = { j in CGPoint(x: CGFloat(j % n) * (wide + Self.gap), y: CGFloat(j / n) * (Self.tall + Self.gap)) }
             ZStack(alignment: .topLeading) {
+                ForEach(0..<lead, id: \.self) { i in
+                    fixed(i).frame(width: wide, height: Self.tall).offset(x: spot(i).x, y: spot(i).y).opacity(state.editing ? 0.45 : 1).disabled(state.editing).modifier(Arrives(2 + i))
+                }
                 ForEach(Array(l.enumerated()), id: \.element) { i, k in
-                    // A short last row fills the whole width when it's the only one.
-                    let n = l.count < Self.across ? l.count : Self.across, wide = l.count < Self.across ? (g.size.width - Self.gap * CGFloat(n - 1)) / CGFloat(n) : w
-                    let spot = CGPoint(x: CGFloat(i % n) * (wide + Self.gap), y: CGFloat(i / n) * (Self.tall + Self.gap)), up = held == k
-                    let x: CGFloat = up ? finger.x - grip.x : spot.x, y: CGFloat = up ? finger.y - grip.y : spot.y
+                    let home = spot(lead + i), up = held == k
+                    let x: CGFloat = up ? finger.x - grip.x : home.x, y: CGFloat = up ? finger.y - grip.y : home.y
                     // The others make room one after the other.
                     let ease: Animation? = up ? nil : Animation.hand(22, 0.85).delay(0.015 * Double(i % n))
-                    knob(k, CGRect(origin: spot, size: CGSize(width: wide, height: Self.tall)), g).frame(width: wide, height: Self.tall)
+                    knob(k, CGRect(origin: home, size: CGSize(width: wide, height: Self.tall)), g).frame(width: wide, height: Self.tall)
                         .overlay(alignment: .topLeading) { if state.editing { badge("minus") { drop(k) }.offset(x: -5, y: -5).transition(.scale.combined(with: .opacity)) } }
-                        .scaleEffect(up ? 1.04 : 1).shadow(color: .black.opacity(up ? 0.4 : 0), radius: up ? 18 : 4, y: up ? 6 : 1)
+                        .scaleEffect(up ? 1.04 : 1).shadow(color: .black.opacity(up ? 0.4 : 0), radius: up ? 18 : 0, y: up ? 6 : 0)
                         .offset(x: x, y: y).zIndex(up ? 1 : 0).animation(ease, value: i)
                         .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("knobs")).onChanged { d in
                             finger = d.location
-                            if held != k { grip = CGPoint(x: d.startLocation.x - spot.x, y: d.startLocation.y - spot.y); before = Modes.shared.style.knobs; withAnimation(.easeOut(duration: 0.12)) { held = k } }
-                            let to = max(0, min(l.count - 1, Int(max(0, d.location.y) / (Self.tall + Self.gap)) * n + max(0, min(n - 1, Int(d.location.x / (wide + Self.gap))))))
+                            if held != k { grip = CGPoint(x: d.startLocation.x - home.x, y: d.startLocation.y - home.y); before = Modes.shared.style.knobs; withAnimation(.easeOut(duration: 0.12)) { held = k } }
+                            let row = Int(max(0, d.location.y) / (Self.tall + Self.gap)), column = max(0, min(n - 1, Int(d.location.x / (wide + Self.gap))))
+                            let to = max(0, min(l.count - 1, row * n + column - lead))
                             if to != i { move(k, l[to]) }
                         }.onEnded { _ in withAnimation(.hand(24, 0.8)) { held = nil }; moved() }, including: state.editing ? .all : .subviews)
+                        .modifier(Arrives(2 + lead + i))
                 }
             }.coordinateSpace(name: "knobs").animation(.small, value: l)
-        }.frame(height: Self.block(l.count))
+        }
     }
     private var spare: some View {
         let l = Knob.spare(state)
@@ -447,7 +383,7 @@ struct ControlsPage: View {
         return VStack(spacing: 5) {
             Hop(name: s).font(.system(size: 18, weight: .medium)).frame(height: 22)
             Text(t).font(Letters.face(11, .medium)).foregroundStyle(.white.opacity(on ? 1 : 0.77)).lineLimit(1).minimumScaleFactor(0.8).contentTransition(.interpolate)
-        }.padding(.horizontal, 4).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate(corner: 20, on: on)).animation(.small, value: on).animation(.small, value: t)
+        }.padding(.horizontal, 4).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate(on: on)).animation(.small, value: on).animation(.small, value: t)
     }
     private func look(_ k: Knob) -> (String, String, Bool) {
         switch k {
@@ -491,51 +427,55 @@ struct ControlsPage: View {
     }
 }
 
-/// A tall slider that fills from below. It's dragged anywhere, or turned with the wheel.
-struct Pillar: View {
-    var value: Double, symbol: String
+/// A thick slider that fills from the left. It's dragged anywhere, or turned with the wheel.
+struct ThickSlider: View {
+    var value: Double, symbol: String, name: String
     /// A click on the picture, and holding still.
     var tap: (() -> Void)?, hold: (() -> Void)?
     var change: (Double) -> Void
+    @Environment(\.style) private var style
     @State private var from: Double?
     @State private var wait: DispatchWorkItem?
     @State private var moved = false
-    @State private var shown = false
-    init(value: Double, symbol: String, tap: (() -> Void)? = nil, hold: (() -> Void)? = nil, change: @escaping (Double) -> Void) { (self.value, self.symbol, self.tap, self.hold, self.change) = (value, symbol, tap, hold, change) }
+    init(value: Double, symbol: String, name: String, tap: (() -> Void)? = nil, hold: (() -> Void)? = nil, change: @escaping (Double) -> Void) { (self.value, self.symbol, self.name, self.tap, self.hold, self.change) = (value, symbol, name, tap, hold, change) }
 
     var body: some View {
         GeometryReader { g in
-            let h = g.size.height, v = max(0, min(1, value))
-            ZStack(alignment: .bottom) {
-                Color.white.opacity(0.1)
-                Rectangle().fill(LinearGradient(colors: [.white.opacity(0.98), .white.opacity(0.86)], startPoint: .top, endPoint: .bottom)).frame(height: h * v)
-                Image(systemName: symbol).font(.system(size: 20, weight: .medium)).morphs(symbol).foregroundStyle(h * v > 32 ? Color(red: 0.227, green: 0.239, blue: 0.271) : .white).frame(height: 24).padding(.bottom, 15)
-                Text("\(Int((v * 100).rounded()))").font(Letters.face(12, .semibold)).monospacedDigit().foregroundStyle(v > 0.86 ? .black.opacity(0.6) : .white.opacity(0.8)).frame(maxHeight: .infinity, alignment: .top).padding(.top, 13).opacity(shown ? 1 : 0)
+            let w = g.size.width, v = max(0, min(1, value))
+            ZStack(alignment: .leading) {
+                Color.tile
+                Rectangle().fill(style.fill).frame(width: w * v)
+                HStack {
+                    Image(systemName: symbol).font(.system(size: 17, weight: .medium)).morphs(symbol).frame(width: 24)
+                    Spacer()
+                    Text("\(Int((v * 100).rounded()))").font(Letters.face(12, .semibold)).monospacedDigit().foregroundStyle(.white.opacity(0.85))
+                }.padding(.horizontal, 14)
             }
-            .frame(width: g.size.width, height: h).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)).contentShape(Rectangle())
-            .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.14), location: 0), .init(color: .clear, location: 0.3)], startPoint: .top, endPoint: .bottom), lineWidth: 0.5) }
-            .scaleEffect(x: from == nil ? 1 : 0.985, y: from == nil ? 1 : 1.015).animation(.small, value: from == nil).animation(from == nil ? .small : nil, value: value).animation(.easeOut(duration: 0.15), value: shown)
+            .frame(width: w, height: g.size.height).clipShape(RoundedRectangle(cornerRadius: Plate.card, style: .continuous)).contentShape(Rectangle())
+            .animation(from == nil ? .small : nil, value: value)
             .gesture(DragGesture(minimumDistance: 0).onChanged { d in
                 if from == nil {
                     from = v; moved = false
                     if let hold {
-                        let w = DispatchWorkItem { if !moved { from = nil; shown = false; hold() } }
-                        wait = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: w)
+                        let work = DispatchWorkItem { if !moved { from = nil; hold() } }
+                        wait = work; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: work)
                     }
                 }
-                guard moved || abs(d.translation.height) > 2 else { return }
-                if !moved { moved = true; shown = true; wait?.cancel() }
-                let began: Double = from ?? v, by: Double = Double(d.translation.height) / Double(h), next: Double = began - by
-                change(max(0, min(1, next)))
+                guard moved || abs(d.translation.width) > 2 else { return }
+                if !moved { moved = true; wait?.cancel() }
+                let began: Double = from ?? v, by: Double = Double(d.translation.width) / Double(w)
+                change(max(0, min(1, began + by)))
             }.onEnded { d in
                 let still = !moved && from != nil
-                wait?.cancel(); from = nil; shown = false
+                wait?.cancel(); from = nil
                 guard still else { return }
                 // A click goes there, or on the picture to what it does.
-                if let tap, d.location.y > h - 44 { tap() } else { let to = Double(1 - d.location.y / h); withAnimation(.open) { change(max(0.0, min(1.0, to))) } }
+                if let tap, d.location.x < 46 { tap() } else { let to = Double(d.location.x / w); withAnimation(.open) { change(max(0.0, min(1.0, to))) } }
             })
             .background(Wheel { change(max(0, min(1, value + $0 / 160))) })
         }
+        .accessibilityElement().accessibilityLabel(name).accessibilityValue("\(Int((value * 100).rounded())) percent")
+        .accessibilityAdjustableAction { d in change(max(0, min(1, value + (d == .increment ? 0.1 : -0.1)))) }
     }
 }
 
@@ -577,11 +517,11 @@ struct MorePage: View {
     static func height(_ n: Int) -> CGFloat { 30 + CGFloat(max(1, (n + 3) / 4)) * 94 - 10 }
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
-            ForEach(state.rest) { p in
+            ForEach(Array(state.rest.enumerated()), id: \.element) { i, p in
                 Button { state.go(p) } label: {
                     VStack(spacing: 9) { Glyph(name: p.symbol, size: 22, weight: .medium).frame(height: 28); Text(p.name).font(Letters.face(12, .semibold)).lineLimit(1) }
                         .frame(maxWidth: .infinity).frame(height: 84).modifier(Plate())
-                }.buttonStyle(Press(tile: true))
+                }.buttonStyle(Press(tile: true)).modifier(Arrives(i))
             }
         }
     }

@@ -622,6 +622,14 @@ final class Moving: ObservableObject {
         guard Wallpaper.shared.take(f.still) else { return done("macOS didn't take it") }
         use(Choice(on: true, film: f.id)); done(nil)
     }
+    /// Puts a picture up as a still one, also one that could move or is moving now.
+    func still(_ p: Scenery, done: @escaping (String?) -> Void) {
+        round += 1; withAnimation(.small) { busy = nil }
+        Wallpaper.shared.choose(p) { [weak self] wrong in
+            if wrong == nil { self?.off() }
+            done(wrong)
+        }
+    }
     private func use(_ c: Choice) { change { $0.choice = c; $0.still = Wallpaper.shared.shown?.lastPathComponent } }
     /// Lets the person look for a video.
     func pick(done: @escaping (String?) -> Void) {
@@ -647,13 +655,6 @@ final class Moving: ObservableObject {
     }
     /// Its picture stays on the desktop as a still one.
     func off() { round += 1; withAnimation(.small) { busy = nil }; change { $0.choice.on = false } }
-    func turn(_ on: Bool, done: @escaping (String?) -> Void = { _ in }) {
-        guard on else { off(); return done(nil) }
-        if let film { return choose(film, done: done) }
-        // The one that's on the desktop, if it can move.
-        guard let s = MovingScene.all.first(where: { $0.picture?.kept == Wallpaper.shared.name }) ?? scene ?? MovingScene.all.first else { return done("Couldn't load it") }
-        choose(s, done: done)
-    }
     func letGo() { if !stills.isEmpty { stills = [:] } }
     func remove(_ f: Film) { if film == f { off() }; change { $0.films.removeAll { $0.id == f.id }; if $0.choice.film == f.id { $0.choice.film = nil } }; stills[f.id] = nil; f.remove() }
     /// When the person has everything deleted.
@@ -796,7 +797,7 @@ struct MovingPreview: NSViewRepresentable {
     func updateNSView(_ v: StageView, context: Context) {}
 }
 
-/// The person's own videos, and how it all moves. Our moving pictures are in the gallery. 428 points wide.
+/// The person's own videos, and how it all moves. It's at the head of the section Animated, above our moving pictures. 428 points wide.
 struct MovingPicks: View {
     /// Tells the person what happened, and whether that's bad.
     var say: (String, Bool) -> Void
@@ -808,10 +809,7 @@ struct MovingPicks: View {
         VStack(spacing: 8) {
             films.frame(height: 38)
             if keeper.screens > 1 { places.frame(height: 32) }
-            HStack(spacing: 22) {
-                flag("Moving", moving.on) { v in moving.turn(v) { if let w = $0 { say(w, true) } } }
-                flag("Rest on battery", moving.saves) { moving.saves = $0 }.help("Low Power Mode always lets it rest")
-            }.frame(height: 28)
+            flag("Rest on battery", moving.saves) { moving.saves = $0 }.help("Low Power Mode always lets it rest").frame(height: 28)
         }.onAppear { moving.draw() }
     }
     private func words(_ name: String) -> String { moving.resting?.words ?? "\(name) is moving" }

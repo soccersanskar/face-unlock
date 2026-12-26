@@ -17,6 +17,8 @@ final class DockHand: ObservableObject {
     @Published var far = false
     /// What happens with the files over it.
     @Published var note: String?
+    /// Where they would land.
+    @Published var mark: DockMark?
     @Published var out = false
     var side = 0
 }
@@ -73,7 +75,7 @@ final class DockScreen {
     }
     func fit() {
         guard !gone else { return }
-        hand.side = keeper.book.side
+        hand.side = keeper.book.edge
         let whole = DockLook.all[keeper.book.design].full, tall = whole ? on.visibleFrame.maxY - on.frame.minY : on.frame.height
         let r = DockRow.of(keeper.book, keeper.apps, keeper.folders, keeper.state?.music.track, keeper.state?.battery.power != nil, Modes.shared.style, upright, upright ? tall : on.frame.width), first = hand.row.cells.isEmpty
         if r != hand.row { if first { hand.row = r } else { withAnimation(.open) { hand.row = r } } }
@@ -111,7 +113,7 @@ final class DockScreen {
         guard !gone, hand.out != yes else { return }
         if yes { art.orderFrontRegardless() }
         withAnimation(yes ? .open : .close) { hand.out = yes }
-        listen()
+        listen(); keeper.measure()
         // Out of sight nothing of it is drawn.
         if !yes { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in if let s = self, !s.hand.out { s.art.orderOut(nil) } } }
     }
@@ -165,7 +167,7 @@ final class DockScreen {
     }
     private func still() {
         withAnimation(.easeOut(duration: 0.16)) { hand.much = 0 }
-        hand.at = nil; hand.over = nil; hand.down = nil; hand.note = nil
+        hand.at = nil; hand.over = nil; hand.down = nil; hand.note = nil; hand.mark = nil
         listen(); DockPeek.shared.away(); rest()
     }
     /// The middle of an app on the screen, for its windows.
@@ -193,7 +195,8 @@ final class DockScreen {
         switch id {
         case DockRow.song: s.music.toggle()
         case DockRow.bell: if !DockBell.press() { s.did("The notifications didn't open", bad: true) }
-        case DockRow.time: App.shared?.notch.toggle(s.has(.calendar) ? .calendar : .home)
+        case DockRow.time, DockRow.clock: App.shared?.notch.toggle(s.has(.calendar) ? .calendar : .home)
+        case DockRow.rings, DockRow.net, DockRow.disk: App.shared?.notch.toggle(s.has(.health) ? .health : .home)
         default: App.shared?.notch.toggle(.controls)
         }
     }
@@ -226,17 +229,24 @@ final class DockScreen {
     func files(_ l: [URL], go: Bool) -> NSDragOperation {
         guard hand.out else { move(); return [] }
         let apps = l.filter { $0.pathExtension == "app" }, cell = hand.row.hit(place.x), i = cell.flatMap { keeper.item($0.id) }
-        var note: String?, how: NSDragOperation = []
+        var note: String?, mark: DockMark?, how: NSDragOperation = []
+        let folders = l.filter { u in var d: ObjCBool = false; return u.pathExtension != "app" && FileManager.default.fileExists(atPath: u.path, isDirectory: &d) && d.boolValue }
         if i?.kind == .trash { note = "Move to Trash"; how = .delete; if go { keeper.trash(l) } }
         else if !apps.isEmpty, apps.count == l.count {
             note = "Keep in the dock"; how = .link
-            if go { let next = hand.row.cells.first { $0.grows && $0.at + $0.long / 2 > place.x }?.id; keeper.add(apps, before: next) }
+            let to = hand.row.landing(place.x, keeper.apps.filter { $0.kept && $0.id != DockItem.finder }.map(\.id))
+            mark = to.mark
+            if go { keeper.add(apps, before: to.before) }
+        } else if !folders.isEmpty, folders.count == l.count, i?.kind != .app {
+            note = "Keep in the dock"; how = .link; mark = DockMark(id: DockItem.trash, after: false)
+            if go { keeper.addFolders(folders) }
         } else if let i, i.kind == .app, !l.isEmpty { note = "Open with \(i.name)"; how = .generic; if go { keeper.open(i, l) } }
         if hand.note != note { hand.note = note }
-        if go { hand.note = nil } else { move() }
+        if hand.mark != mark { withAnimation(.small) { hand.mark = mark } }
+        if go { hand.note = nil; hand.mark = nil } else { move() }
         return how
     }
-    func filesLeft() { hand.note = nil; left() }
+    func filesLeft() { hand.note = nil; hand.mark = nil; left() }
 
     // MARK: The menu
 
@@ -269,10 +279,13 @@ final class DockScreen {
             m.addItem(.separator()); add("Open the player") { s.openPlayer() }
         } else {
             add("Hide by itself", on: k.book.hides) { k.change { $0.hides.toggle() } }
-            for (n, t) in ["At the bottom", "At the left", "At the right"].enumerated() { add(t, on: k.book.side == n) { k.change { $0.side = n } } }
+            for (n, t) in ["At the bottom", "At the left", "At the right"].enumerated() { add(t, on: k.book.edge == n) { k.change { $0.side = n; if DockLook.all[$0.design].stands, n != 1 { $0.design = 1 } } } }
             m.addItem(.separator())
             for (n, d) in DockLook.all.enumerated() { add(d.name, on: k.book.design == n) { k.change { $0.design = n } } }
             m.addItem(.separator())
+            let ready = NSMenu(); ready.autoenablesItems = false
+            for p in DockPreset.allCases { ready.addItem(DockChoice(p.name, false) { k.change { p.apply(&$0) } }) }
+            let head = NSMenuItem(title: "Ready sets", action: nil, keyEquivalent: ""); head.submenu = ready; m.addItem(head)
             add("Settings\u{2026}") { k.state?.openSettings() }
             add("Back to Apple's Dock") { k.on = false }
         }
@@ -399,8 +412,13 @@ enum DockParts {
     static func sizes(_ b: DockBook, _ track: Track?, _ battery: Bool, _ look: Style, _ upright: Bool, _ k: CGFloat, bell: Bool = DockBell.there) -> [(String, CGFloat)] {
         var l: [(String, CGFloat)] = []; let cover = DockLook.all[b.design].cover
         if b.song, let t = track { l.append((DockRow.song, upright ? cover * k : (cover + 10 + words(t)) * k)) }
+        if b.rings { l.append((DockRow.rings, 66 * k)) }
+        if b.net { l.append((DockRow.net, upright ? 30 * k : (Letters.wide("888 KB/s", 11.5, .regular) + 14) * k)) }
+        if b.disk { l.append((DockRow.disk, upright ? 28 * k : (Letters.wide("888 GB", 13, .semibold) + 2) * k)) }
         if b.signs { l.append((DockRow.signs, (battery ? 84 : 54) * k)) }
-        if b.time { l.append((DockRow.time, upright ? 34 * k : (max(Letters.wide("88:88", 13, .semibold), Letters.wide("88/88", 11.5, .regular)) + 2) * k)) }
+        // The large clock takes the place of the small one.
+        if b.bigClock { l.append((DockRow.clock, upright ? 50 * k : (Letters.wide("88:88", 27, .semibold) + 4) * k)) }
+        else if b.time { l.append((DockRow.time, upright ? 34 * k : (max(Letters.wide("88:88", 13, .semibold), Letters.wide("88/88", 11.5, .regular)) + 2) * k)) }
         if b.bell, bell { l.append((DockRow.bell, 20 * k)) }
         return l
     }
@@ -453,6 +471,7 @@ private struct DockShelf: View, Animatable {
         ZStack(alignment: .topLeading) {
             ForEach(s.plates.indices, id: \.self) { ground(s.plates[$0].lowerBound, s.plates[$0].upperBound) }
             ForEach(Array(hand.row.cells.enumerated()), id: \.element.id) { n, c in cell(c, s.spots[n]) }
+            landing(s.spots)
             label(s.spots)
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -482,12 +501,26 @@ private struct DockShelf: View, Animatable {
         }
     }
 
+    /// A light line between the two icons where it would go.
+    @ViewBuilder private func landing(_ spots: [DockRow.Spot]) -> some View {
+        if let mark = hand.mark, let n = hand.row.cells.firstIndex(where: { $0.id == mark.id }), spots.indices.contains(n) {
+            let half = m.gap * k / 2, x = mark.after ? spots[n].at + hand.row.cells[n].long * spots[n].scale + half : spots[n].at - half
+            Capsule().fill(.white).frame(width: side == 0 ? 3 : m.icon * k, height: side == 0 ? m.icon * k : 3).shadow(color: .black.opacity(0.5), radius: 3)
+                .position(point(x, m.pad * k + m.icon * k / 2)).allowsHitTesting(false).accessibilityHidden(true).transition(.opacity)
+        }
+    }
+
     @ViewBuilder private func cell(_ c: DockRow.Cell, _ s: DockRow.Spot) -> some View {
         let mid = s.at + c.long * s.scale / 2, half = m.tall * k / 2
         if c.id.hasPrefix("|line") {
             Rectangle().fill(.white.opacity(0.16)).frame(width: side == 0 ? 1 : m.line * k, height: side == 0 ? m.line * k : 1).position(point(mid, half)).transition(.opacity)
         } else if c.id == DockRow.song { if let t = music.track { song(t).position(point(mid, half)).transition(.opacity) } }
         else if c.id == DockRow.signs { signs.position(point(mid, half)).transition(.opacity) }
+        else if c.id == DockRow.rings || c.id == DockRow.net || c.id == DockRow.disk {
+            DockMeter(id: c.id, source: keeper.health, k: k, upright: side != 0, dim: dim).frame(width: side == 0 ? c.long : nil, height: side == 0 ? nil : c.long)
+                .opacity(hand.down == c.id ? 0.6 : 1).position(point(mid, half)).transition(.opacity)
+        }
+        else if c.id == DockRow.clock { DockClock(look: look, k: k, upright: side != 0, dim: dim).opacity(hand.down == c.id ? 0.6 : 1).position(point(mid, half)).transition(.opacity) }
         else if c.id == DockRow.bell { sign("bell.fill").opacity(hand.down == DockRow.bell ? 0.6 : 1).accessibilityElement().accessibilityLabel("Notifications").accessibilityAddTraits(.isButton).accessibilityAction { _ = DockBell.press() }.position(point(mid, half)).transition(.opacity) }
         else if c.id == DockRow.time { DockTime(look: look, k: k, upright: side != 0, dim: dim).frame(width: side == 0 ? c.long : nil, alignment: .trailing).position(point(mid, half)).transition(.opacity) }
         else if let i = keeper.item(c.id) { icon(i, c, s) }
@@ -582,6 +615,59 @@ private struct DockTime: View {
                 }.monospacedDigit()
             }
         }.foregroundStyle(.white).lineLimit(1).fixedSize()
+    }
+}
+
+/// Processor and memory as two rings, the network's speed, or the free space. Only this part is drawn again when they change.
+private struct DockMeter: View {
+    var id: String
+    @ObservedObject var source: WidgetHealth
+    var k: CGFloat, upright: Bool, dim: Color
+    var body: some View {
+        if id == DockRow.rings {
+            let way = upright ? AnyLayout(VStackLayout(spacing: 6 * k)) : AnyLayout(HStackLayout(spacing: 6 * k))
+            way { ring(source.health.cpu, "cpu", "Processor", .cyan); ring(source.health.memory, "memorychip", "Memory", .purple) }
+        } else if id == DockRow.net {
+            VStack(alignment: .leading, spacing: 1) { speed("arrow.down", source.past.down); speed("arrow.up", source.past.up) }
+                .accessibilityElement(children: .combine)
+        } else {
+            let free = source.health.disk == nil ? "\u{2013}" : DiskWords.size(source.health.free)
+            VStack(spacing: 0) {
+                Text(free).font(Letters.face((upright ? 10 : 13) * k, .semibold)).monospacedDigit().foregroundStyle(.white).minimumScaleFactor(0.6)
+                Text("free").font(Letters.face((upright ? 9.5 : 11) * k)).foregroundStyle(dim)
+            }.lineLimit(1).accessibilityElement(children: .combine)
+        }
+    }
+    private func ring(_ v: Int?, _ symbol: String, _ name: String, _ tint: Color) -> some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.18), lineWidth: 3.5 * k)
+            Circle().trim(from: 0, to: CGFloat(max(0, min(100, v ?? 0))) / 100).stroke(tint, style: StrokeStyle(lineWidth: 3.5 * k, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.open, value: v)
+            Image(systemName: symbol).font(.system(size: 10.5 * k, weight: .semibold)).foregroundStyle(.white)
+        }.padding(1.75 * k).frame(width: 30 * k, height: 30 * k)
+            .accessibilityElement(children: .ignore).accessibilityLabel("\(name) \(v ?? 0) percent")
+    }
+    private func speed(_ symbol: String, _ v: Double) -> some View {
+        HStack(spacing: 3 * k) {
+            if !upright { Image(systemName: symbol).font(.system(size: 8.5 * k, weight: .bold)).foregroundStyle(dim) }
+            // Standing, there's only room for the number and its letter.
+            Text(upright ? Speeds.short(v) : Speeds.words(v)).font(Letters.face((upright ? 10.5 : 11.5) * k)).monospacedDigit().foregroundStyle(.white)
+        }.lineLimit(1).fixedSize()
+    }
+}
+
+/// The time, large.
+private struct DockClock: View {
+    var look: Style, k: CGFloat, upright: Bool, dim: Color
+    var body: some View {
+        TimelineView(.everyMinute) { t in
+            if upright {
+                let p = DeskWords.parts(t.date, look.hours)
+                VStack(spacing: -4) { Text(p.0).foregroundStyle(.white).rolls(p.0); Text(p.1).foregroundStyle(dim).rolls(p.1) }.font(Letters.face(23 * k, .semibold))
+            } else {
+                let now = Words.time(t.date, look)
+                Text(now).font(Letters.face(27 * k, .semibold)).foregroundStyle(.white).rolls(now)
+            }
+        }.monospacedDigit().lineLimit(1).fixedSize()
     }
 }
 

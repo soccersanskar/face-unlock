@@ -141,10 +141,10 @@ final class NotchState: ObservableObject {
     var trayPage: Page { tray.contains(lastTray) ? lastTray : tray.first ?? .home }
     /// Whether a page can be opened at all.
     func has(_ p: Page) -> Bool { p.tab == .tray && p != .tray ? tray.contains(p) : p == .more ? rest.count > 1 : tabs.contains(p.tab) }
-    /// Which part of Controls is shown: Main, Tools or This Mac.
-    @Published var controlPart = 0
     /// The buttons under Controls are being chosen.
     @Published var editing = false
+    /// The open notch stays until it's let go of again.
+    @Published var pinned = false
     @Published var hover = false
     @Published var pop: Pop? { didSet { if let p = pop, p.kind == .card, p != oldValue { cards += 1 }; if pop == nil, !pile.isEmpty { pile = [] } } }
     /// The notifications behind the one in front, the newest first. Empty unless several came at once.
@@ -272,16 +272,16 @@ final class NotchState: ObservableObject {
         var l: [Page] = [.home]
         if style.musicPage { l.append(.music) }
         l.append(.controls)
-        if style.search { l.append(.search) }
         if !tray.isEmpty { l.append(.tray) }
         if style.calendar { l.append(.calendar) }
         if style.weather { l.append(.weather) }
+        if style.search { l.append(.search) }
         if style.timer { l.append(.timer) }
         if Edition.ai, style.claude { l.append(.claude) }
         return l
     }
     /// How many of them are in the row. The others are under More.
-    static let across = 5
+    static let across = 6
     /// While Claude works, its page takes the last place, unless it has one already.
     var row: [Page] {
         let r = chosen
@@ -316,8 +316,6 @@ final class NotchState: ObservableObject {
     static let inset: CGFloat = 20
     /// What's above a page: the camera, the tabs, and the air around them.
     var above: CGFloat { (inner.real ? inner.height + 2 : 12) + 34 }
-    /// How wide the open tab is, with its name.
-    static func wide(_ p: Page) -> CGFloat { Letters.wide(p.name, 12.5, .semibold) + 47 }
     /// The widest it can get, for the window around it.
     var widest: CGFloat { openWidth }
     /// -1 is the left, 1 the right.
@@ -1198,7 +1196,7 @@ final class NotchController {
     }
 
     private func moved(_ e: NSEvent) {
-        if e.type == .leftMouseDown { dragCount = NSPasteboard(name: .drag).changeCount; if state.isOpen, !shape.contains(NSEvent.mouseLocation), byKey || panel.types, state.guide == nil { close() }; return }
+        if e.type == .leftMouseDown { dragCount = NSPasteboard(name: .drag).changeCount; if state.isOpen, !shape.contains(NSEvent.mouseLocation), byKey || panel.types, state.guide == nil, !state.pinned { close() }; return }
         guard !state.locked, !state.hidden, !travels else { return }
         if Prefs.screen > 1, !state.isOpen, Date().timeIntervalSince(closedAt) > 0.45, let at, !NSMouseInRect(NSEvent.mouseLocation, at.frame, false) { put() }
         if e.type == .leftMouseDragged, !state.isOpen {
@@ -1252,12 +1250,14 @@ final class NotchController {
     /// Only runs while the mouse is at the notch.
     private func tick() {
         check()
+        // Kept open, it mustn't take the clicks around it while the pointer is elsewhere.
+        if state.isOpen, state.pinned, panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         if inside {
             if state.page == .update, Updates.shared.part != nil { offered = Date().addingTimeInterval(12) }
             if !state.isOpen, waits { panel.ignoresMouseEvents = false; since = Date(); return }
             if !state.isOpen, !state.hush, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : Self.rest), NSEvent.pressedMouseButtons == 0 { open() }
         } else if state.isOpen {
-            if Date().timeIntervalSince(since) > 0.3, Date().timeIntervalSince(openedAt) > 0.5, !holds, NSEvent.pressedMouseButtons == 0 { close() }
+            if Date().timeIntervalSince(since) > 0.3, Date().timeIntervalSince(openedAt) > 0.5, !holds, !state.pinned, NSEvent.pressedMouseButtons == 0 { close() }
         } else { poll?.invalidate(); poll = nil; panel.ignoresMouseEvents = true }
     }
 
@@ -1297,7 +1297,7 @@ final class NotchController {
 
     func close() {
         panel.ignoresMouseEvents = true; byKey = false; offered = .distantPast; closedAt = Date()
-        withAnimation(.close) { state.isOpen = false; state.guide = nil; state.named = nil; state.agents.reading = nil; state.dropping = false; state.mark = nil }
+        withAnimation(.close) { state.isOpen = false; state.guide = nil; state.named = nil; state.agents.reading = nil; state.dropping = false; state.mark = nil; state.pinned = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if let s = self?.state, !s.isOpen { s.page = s.landing } }
         Memory.rest { [weak self] in self?.state.isOpen == true }
     }

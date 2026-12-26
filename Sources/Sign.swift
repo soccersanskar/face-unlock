@@ -135,7 +135,7 @@ struct FaceMark: View {
         switch l { case .off: return .asleep; case .resting: return .resting; case .looking: return .looking; case .checking: return .checking; case .yes: return .yes; case .no, .paused: return .no }
     }
     var body: some View {
-        SignView(state: Self.state(look), size: size, round: false)
+        UnlockRing(state: Self.state(look), size: size)
             .modifier(Shake(amount: shake, wide: size * 0.1))
             .onChange(of: look, initial: true) { _, now in
                 if case .no = now, !reduced || Glide.always { shake = 0; withAnimation(.linear(duration: 0.45)) { shake = 1 } }
