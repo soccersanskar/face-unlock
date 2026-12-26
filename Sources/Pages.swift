@@ -492,7 +492,8 @@ struct Pillar: View {
                 }
                 guard moved || abs(d.translation.height) > 2 else { return }
                 if !moved { moved = true; shown = true; wait?.cancel() }
-                change(max(0, min(1, (from ?? v) - Double(d.translation.height / h))))
+                let began: Double = from ?? v, by: Double = Double(d.translation.height) / Double(h), next: Double = began - by
+                change(max(0, min(1, next)))
             }.onEnded { d in
                 let still = !moved && from != nil
                 wait?.cancel(); from = nil; shown = false
