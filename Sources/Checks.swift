@@ -1111,10 +1111,10 @@ enum Shots {
         print("wallpaper took: \(took ?? false), is: \(now?.lastPathComponent ?? "-"), was: \(old?.path ?? "-")")
         shot("06n-real-moving") { DeskKeeper.shared.move(true) }
         // Nothing answers there, as without internet.
-        let real = Wallpaper.web, dead = URLSessionConfiguration.ephemeral, before = Wallpaper.shared.name
+        let online = Wallpaper.web, dead = URLSessionConfiguration.ephemeral, before = Wallpaper.shared.name
         dead.connectionProxyDictionary = ["HTTPSEnable": 1, "HTTPSProxy": "127.0.0.1", "HTTPSPort": 9]
         shot("06n-real-offline") { Wallpaper.web = URLSession(configuration: dead); Wallpaper.shared.choose(Scenery.all[20]) { s.did($0 ?? "", bad: $0 != nil); print("offline: \($0 ?? "loaded"), kept: \(Wallpaper.shared.name == before)") }; wait(2) }
-        Wallpaper.web = real
+        Wallpaper.web = online
         shot("06o-real-back") { DeskKeeper.shared.change { $0 = Desk() }; print("the same came back: \(Wallpaper.shared.putBack())"); wait(3) }
         print("wallpaper is: \(NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }?.path ?? "-")")
         DeskKeeper.shared.weather = "72° Clear"; DeskKeeper.shared.song = "Paper Boats"
