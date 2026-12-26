@@ -8,7 +8,7 @@ enum SettingsChecks {
         .general: ["Open it by", "Place", "Screen", "Open when I sign in", "Icon in the menu bar", "Look for new versions", "Walkthrough", "Hide in full screen", "Tap on the trackpad when it opens",
                    "⌃⌥ N opens, H hides, K searches", "⌃⌥ V opens what I copied", "⌃⌥ 1 to 9 open a page", "⌃⌥ M mutes the microphone", "⌃⌥ T copies text off the screen", "⌃⌥ R records the screen", "⌃⌥ C picks a color"],
         .look: ["Size", "Color", "Your own color", "Background", "See-through", "Corners", "Animations", "The look as it was at first"],
-        .fonts: ["Font", "Font of the clock", "Font of the date", "Clock", "Hours", "Seconds", "Clock in your color", "Date when closed"],
+        .fonts: ["Font", "Font of the clock", "Font of the date", "Clock", "Hours", "Seconds", "Closed notch in your color", "Date when closed"],
         .closed: ["It shows", "When nothing goes on", "Left", "Middle", "Right", "Bluetooth device while connected", "Weather when nothing goes on", "Mic and camera in use", "Line for timers and downloads", "Time while music plays", "Title of what is playing",
                   "Sound bars follow the real sound", "Own bubble for a second thing", "Slim strip over maximized windows", "Line that follows the song"],
         .pages: ["Opens on", "Lyrics while a song plays", "Search for apps and files", "Weather on the home page", "Weather page", "Desktop page", "Weather for", "Temperature", "Calendars of this Mac", "Calendar", "Tray: what I copied", "Remember what I copy",

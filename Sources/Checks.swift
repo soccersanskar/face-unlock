@@ -593,6 +593,14 @@ enum SelfTest {
             if !real { check(s.size.width >= 13 + 27 + 180 + 12 + 18 + 13, "and a long title gets the room: \(s.size.width)") }
             s.music.track = nil
         }
+        // A click that leads to a smaller page doesn't close the notch.
+        var k = Stay(); let tall = NSRect(x: 0, y: 0, width: 400, height: 300), low = NSRect(x: 0, y: 120, width: 400, height: 180), p = NSPoint(x: 200, y: 60), t0 = Date()
+        _ = k.counts(true, was: true, open: true, tall, p, t0)
+        check(k.counts(false, was: true, open: true, low, p, t0) && k.counts(false, was: true, open: true, low, p, t0 + 60), "a smaller page stays open under a pointer that rests")
+        check(k.counts(false, was: true, open: true, low, NSPoint(x: 200, y: 110), t0 + 1) && k.counts(true, was: true, open: true, low, NSPoint(x: 200, y: 150), t0 + 2) && !k.counts(false, was: true, open: true, low, NSPoint(x: 200, y: 100), t0 + 3), "it can be reached, and closes when it's left")
+        k = Stay(); _ = k.counts(true, was: true, open: true, tall, p, t0); _ = k.counts(false, was: true, open: true, low, p, t0)
+        check(!k.counts(false, was: true, open: true, low, NSPoint(x: 100, y: 60), t0 + 4) && !k.counts(false, was: false, open: true, low, p, t0 + 4), "also when the pointer goes on elsewhere")
+        k = Stay(); check(k.opened(true, low, NSPoint(x: -20, y: 200), t0) && k.counts(false, was: true, open: true, low, NSPoint(x: -20, y: 200), t0 + 9) && !k.counts(false, was: true, open: true, low, NSPoint(x: -80, y: 200), t0 + 9), "and a bubble beside it opens it for good")
         var y = Style(); (y.left, y.middle, y.right) = (2, 1, 3); y.put(3, \.middle); check((y.left, y.middle, y.right) == (2, 3, 1), "two places change over")
         y.put(8, \.middle); check((y.left, y.middle, y.right) == (3, 8, 0), "the date and the time take both: \(y.left) \(y.middle) \(y.right)")
         s.style = was
@@ -985,12 +993,17 @@ enum Shots {
             shot("97-\(n)-same") { s.watch.pretend(mic: false, camera: false, loading: nil); (s.style.left, s.style.middle, s.style.right) = (2, 3, 3) }
             shot("97-\(n)-three") { (s.style.left, s.style.middle, s.style.right) = (2, 1, 3) }
             shot("97-\(n)-one") { (s.style.left, s.style.middle, s.style.right) = (0, 1, 0) }
-            shot("97-\(n)-song") { s.music.track = song }
-            shot("97-\(n)-song-long") { s.music.track = Track(title: "With The Engine Running All Night Long", artist: "x", app: "", playing: true, length: 243, at: 91) }
+            shot("97-\(n)-song-new") { s.music.track = song }
+            shot("97-\(n)-song") { s.pop = nil }
+            shot("97-\(n)-song-long-new") { s.music.track = Track(title: "With The Engine Running All Night Long", artist: "Nora Lind", app: "", playing: true, length: 243, at: 91) }
+            shot("97-\(n)-song-long") { s.pop = nil }
             shot("97-\(n)-song-mic") { s.watch.pretend(mic: true, camera: false, loading: nil) }
             s.watch.pretend(mic: false, camera: false, loading: nil); s.music.track = nil
         }
-        s.style = plain; s.place = real
+        Weather.shared.pretend(Spot(lat: 52.5, lon: 13.4, name: "Berlin", zone: nil), Forecast(degrees: 12, sky: Sky(code: 2), feels: 10, humidity: 70, wind: 14, hours: [], days: []))
+        shot("97-plain-colour") { s.place = bar; s.style.clockColour = true; s.style.accent = 5; (s.style.left, s.style.middle, s.style.right) = (8, 3, 4) }
+        shot("97-camera-colour") { s.place = real }
+        Weather.shared.pretend(nil, nil); s.style = plain; s.place = real
         shot("96b-loading") { s.watch.pretend(mic: false, camera: false, loading: 0.42) }
         s.watch.pretend(mic: false, camera: false, loading: nil)
         shot("96c-stopwatch") { s.lapse.toggle(now.addingTimeInterval(-83)) }

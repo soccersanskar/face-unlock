@@ -285,7 +285,7 @@ struct ClosedView: View {
     }
     /// As bright and as strong as the time, so the two belong together.
     private func date(_ now: Date) -> some View {
-        Text(Words.date(now, state.style.dateAs)).font(Letters.face(12.5, state.style.clockWeight, state.style.dateLetters)).letters(state.style.dateLetters).foregroundStyle(.white)
+        Text(Words.date(now, state.style.dateAs)).font(Letters.face(12.5, state.style.clockWeight, state.style.dateLetters)).letters(state.style.dateLetters).foregroundStyle(state.style.clockTint)
     }
     @ViewBuilder private func slot(_ s: Int, _ now: Date) -> some View {
         if state.shows(s) {
@@ -293,10 +293,10 @@ struct ClosedView: View {
             case 1: time(now)
             case 2: date(now)
             case 8: HStack(spacing: 9) { date(now); time(now) }
-            case 3: if let p = battery.power { BatteryMark(power: p) }
-            case 4: if let w = weather.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5); Text(weather.degrees(w.degrees)).monospacedDigit().rolls(w.degrees) } }
-            case 5: if let l = state.limit { HStack(spacing: 4) { Glyph(name: "sparkle", size: 10.5); Text("\(l)%").monospacedDigit().rolls(l) }.foregroundStyle(l >= 90 ? .orange : .white) }
-            case 7: if let m = state.next { HStack(spacing: 4) { Image(systemName: "calendar").font(.system(size: 10.5, weight: .semibold)); Text(m.when(now)) }}
+            case 3: if let p = battery.power { BatteryMark(power: p, tint: state.style.clockTint) }
+            case 4: if let w = weather.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5, tint: state.style.clockColour ? state.style.tint : nil); Text(weather.degrees(w.degrees)).monospacedDigit().rolls(w.degrees) }.foregroundStyle(state.style.clockTint) }
+            case 5: if let l = state.limit { HStack(spacing: 4) { Glyph(name: "sparkle", size: 10.5); Text("\(l)%").monospacedDigit().rolls(l) }.foregroundStyle(l >= 90 ? .orange : state.style.clockTint) }
+            case 7: if let m = state.next { HStack(spacing: 4) { Image(systemName: "calendar").font(.system(size: 10.5, weight: .semibold)); Text(m.when(now)) }.foregroundStyle(state.style.clockTint) }
             default: EmptyView()
             }
         }
@@ -320,6 +320,12 @@ struct ClosedView: View {
                        ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.2)); Capsule().fill(state.style.tint).frame(width: 62 * max(0, min(1, v))) }.frame(width: 62, height: 5).modifier(beside))
             case .done, .wrong:
                 around(SignMark(bad: p.kind == .wrong, swatch: p.swatch).modifier(beside), Fit(text: p.right).padding(.horizontal, 10).modifier(beside))
+            case .song where !state.place.real:
+                // The title gets all the room that the artist leaves.
+                HStack(spacing: 10) {
+                    HStack(spacing: 7) { Cover(image: music.cover, size: 20, corner: 5); Glide(text: p.left, size: 12.5) }.frame(maxWidth: .infinity, alignment: .leading)
+                    if !p.right.isEmpty { Text(p.right).foregroundStyle(.white.opacity(0.7)).truncationMode(.tail).frame(width: min(110, ceil(Letters.wide(p.right, 12.5, .semibold)) + 1), alignment: .trailing) }
+                }.padding(.horizontal, NotchState.edge)
             case .song:
                 around(HStack(spacing: 7) { Cover(image: music.cover, size: 20, corner: 5); Glide(text: p.left, size: 12.5) }.padding(.leading, 12).padding(.trailing, 8).modifier(beside),
                        Text(p.right).foregroundStyle(.white.opacity(0.7)).truncationMode(.tail).padding(.leading, 8).padding(.trailing, 12).modifier(beside))
@@ -370,7 +376,7 @@ struct SignOf: View {
         case .watch: Image(systemName: "stopwatch")
         case .load: Image(systemName: "arrow.down.circle")
         case .device: if let g = state.monitor.gadgets.first(where: \.worn) { Image(systemName: g.symbol).foregroundStyle(g.battery ?? 100 <= 15 ? .orange : .white.opacity(0.8)) }
-        case .weather: if let w = Weather.shared.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5); Text(Weather.shared.degrees(w.degrees)).monospacedDigit().rolls(w.degrees) } }
+        case .weather: if let w = Weather.shared.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5, tint: state.style.clockColour ? state.style.tint : nil); Text(Weather.shared.degrees(w.degrees)).monospacedDigit().rolls(w.degrees) }.foregroundStyle(state.style.clockTint) }
         }
     }
 }
@@ -423,9 +429,9 @@ struct Bars: View {
 
 /// A battery with the number inside, so it fits beside the notch.
 struct BatteryMark: View {
-    var power: Power
+    var power: Power, tint = Color.white
     var body: some View {
-        let c: Color = power.plugged ? .green : power.percent <= 20 ? .alarm : .white
+        let c: Color = power.plugged ? .green : power.percent <= 20 ? .alarm : tint
         HStack(spacing: 1.5) {
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.white.opacity(0.28))

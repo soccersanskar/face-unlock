@@ -1231,8 +1231,9 @@ final class NotchController {
     /// A notification waits for a click, like a banner, and so do several.
     private var waits: Bool { state.pop?.app != nil || !state.pile.isEmpty }
 
+    private var stay = Stay()
     private func check() {
-        let now = pointed
+        let now = stay.counts(pointed, was: inside, open: state.isOpen, shape, NSEvent.mouseLocation)
         if now != inside {
             inside = now; since = Date(); if !now { state.hush = false }
             if now, !state.isOpen { DispatchQueue.main.asyncAfter(deadline: .now() + Self.rest + 0.005) { [weak self] in if self?.poll != nil { self?.tick() } } }
@@ -1263,6 +1264,7 @@ final class NotchController {
     func open() {
         guard !state.isOpen, !state.locked else { return }
         openedAt = Date(); byKey = false; keyed = false; visited = false
+        let was = pointed, m = NSEvent.mouseLocation
         // What popped up leads to its own page.
         if let p = state.pop, let to = p.page, state.has(to) { state.page = to; if let n = p.part { state.timerPart = n } }
         else if let s = bubble {
@@ -1285,7 +1287,8 @@ final class NotchController {
             let ready = Edition.face && Unlocker.missing == nil
             if s.faceReady != ready { s.faceReady = ready }
         }
-        inside = shape.contains(NSEvent.mouseLocation); since = Date()
+        // A bubble beside it may lie outside of what opens.
+        inside = stay.opened(was, shape, m); since = Date()
         if poll == nil {
             let t = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tick() }
             RunLoop.main.add(t, forMode: .common); poll = t
@@ -1318,5 +1321,23 @@ final class NotchController {
             if state.hidden { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if let self, !self.lifted, self.state.hidden { self.panel.orderOut(nil) } } } else { panel.orderFrontRegardless() }
             put()
         }
+    }
+}
+
+/// Whether the pointer still counts as being at the open notch. A click can lead to a smaller page, and then the pointer is suddenly
+/// outside without having moved. That must not close it. It's over once the pointer leaves the room that was there before, or goes on elsewhere.
+struct Stay {
+    private var last = NSRect.zero, kept: (room: NSRect, at: NSPoint, since: Date)?
+    mutating func counts(_ now: Bool, was: Bool, open: Bool, _ shape: NSRect, _ m: NSPoint, _ time: Date = Date()) -> Bool {
+        guard open, !now else { kept = nil; last = open ? shape : .zero; return now }
+        if was, kept == nil, last != shape, last.contains(m) { kept = (last, m, time) }
+        if let k = kept, k.room.contains(m), hypot(m.x - k.at.x, m.y - k.at.y) < 30 || time.timeIntervalSince(k.since) < 3 { return true }
+        kept = nil; last = .zero; return false
+    }
+    mutating func opened(_ pointed: Bool, _ shape: NSRect, _ m: NSPoint, _ time: Date = Date()) -> Bool {
+        kept = nil; last = shape
+        if shape.contains(m) { return true }
+        if pointed { kept = (NSRect(x: m.x - 40, y: m.y - 40, width: 80, height: 80), m, time) }
+        return pointed
     }
 }

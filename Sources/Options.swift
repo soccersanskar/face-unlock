@@ -153,7 +153,7 @@ extension SettingsView {
             choice("Clock", ["Thin", "Normal", "Bold"], style(\.bold), words: "weight")
             choice("Hours", ["Like macOS", "12", "24"], style(\.hours), words: "time")
             choice("Seconds", ["Off", "Home page", "Always"], style(\.seconds))
-            toggle("Clock in your color", style(\.clockColour))
+            toggle("Closed notch in your color", style(\.clockColour), words: "battery weather text tint")
             steps("Date when closed", Style.dates, style(\.dateAs))
         }, SettingGroup("On the desktop") {
             toggle("Clock on the desktop", Binding(get: { keeper.desk.on }, set: { v in keeper.change { $0.on = v } }))

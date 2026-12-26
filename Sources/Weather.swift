@@ -265,8 +265,9 @@ final class Weather: ObservableObject {
 }
 
 struct SkyMark: View {
-    var sky: Sky, size: CGFloat
-    var body: some View { Image(systemName: sky.symbol).symbolRenderingMode(.multicolor).font(.system(size: size)) }
+    var sky: Sky, size: CGFloat, tint: Color?
+    init(sky: Sky, size: CGFloat, tint: Color? = nil) { (self.sky, self.size, self.tint) = (sky, size, tint) }
+    var body: some View { Image(systemName: sky.symbol).symbolRenderingMode(tint == nil ? .multicolor : .monochrome).font(.system(size: size)).foregroundStyle(tint ?? .white) }
 }
 
 struct WeatherPage: View {
