@@ -24,7 +24,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             // that question could be hidden, and then no other copy started until the Mac was restarted.
             Self.end(mine)
         }
+        Launch.mark("checks")
         makeMenu()
+        Launch.mark("menu")
         notch.state.openSettings = { [weak self] in self?.notch.close(); self?.open() }
         notch.state.changed = { [weak self] in self?.changed() }
         notch.appear()
@@ -342,6 +344,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     }
 }
 
+Launch.mark("main")
 // Started by Claude Code, for a moment and without anything to see.
 if CommandLine.arguments.dropFirst().first == Claude.flag { Claude.hook(); exit(0) }
 if CommandLine.arguments.dropFirst().first == Claude.statusFlag { Claude.status(); exit(0) }
@@ -353,6 +356,7 @@ if CommandLine.arguments.contains("--cover") { MainActor.assumeIsolated { Icon.c
 if CommandLine.arguments.contains("--speed") { Speed.start() }
 if CommandLine.arguments.contains("--shots") { Shots.start() } else {
     let delegate = App()
+    Launch.mark("parts")
     app.delegate = delegate
     app.setActivationPolicy(.accessory)
     withExtendedLifetime(delegate) { app.run() }

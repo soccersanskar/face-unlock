@@ -631,9 +631,11 @@ final class NotchController {
         if shown { return }
         shown = true
         panel.contentView = HostView(rootView: NotchView(state: state, music: state.music, battery: state.battery, timer: state.timer, recorder: state.recorder, monitor: state.monitor))
+        Launch.mark("view")
         // Without a notch, all there is to see is the face on the lock screen.
         if !Edition.notch { state.hidden = true }
         put()
+        Launch.mark("placed")
         state.page = state.landing
         if Edition.notch {
             // It comes down from the edge.

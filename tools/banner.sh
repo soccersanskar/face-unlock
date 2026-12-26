@@ -14,8 +14,11 @@ S
 swiftc t/where.swift -o t/where
 say() { osascript -e "display notification \"$2\" with title \"$1\""; }
 turn() { # name, words
-    echo "$1"; say "$2" "$3"; for k in 1 2 3 4; do sleep 0.7; echo " after $k"; t/where; screencapture -x "out/$1-$k.png"; done; sleep 8; echo " later"; t/where
+    echo "$1"; say "$2" "$3"; for k in 1 2 3; do sleep 0.8; echo " after $k"; t/where; screencapture -x "out/$1-$k.png"; done; sleep 8; echo " later"; t/where
 }
+# These Macs have it switched off.
+pgrep -lf notificationcenterui || echo "no Notification Center"; launchctl enable gui/$(id -u)/com.apple.notificationcenterui.agent; ls /System/Library/LaunchAgents | grep -i notificationcenter
+launchctl bootstrap gui/$(id -u) /System/Library/LaunchAgents/com.apple.notificationcenterui.plist; launchctl kickstart gui/$(id -u)/com.apple.notificationcenterui.agent; sleep 4; pgrep -lf -i notificationcenter
 say "First" "Only to wake it up"; sleep 9
 turn 1-without "Anna" "Lunch at one?"
 defaults write $id style -data "$(printf '{"alerts":true,"onlyHere":true}' | xxd -p | tr -d '\n')"
