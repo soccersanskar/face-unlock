@@ -86,6 +86,12 @@ jobs:
           ditto -c -k --norsrc --noextattr --noacl --keepParent build/face/FaceNotch.app apps/face.zip
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.os == 'macos-26' && 'apps' || matrix.os == 'macos-15' && 'apps-15' || 'apps-27' }}", path: apps, retention-days: 7 }
+      - name: The clock on the desktop
+        continue-on-error: true
+        timeout-minutes: 4
+        run: bash tools/look.sh; mkdir -p seen; mv out/one.png out/two.png seen/
+      - uses: actions/upload-artifact@v4
+        with: { name: "seen-${{ matrix.os }}", path: seen, retention-days: 3 }
       - name: Tests
         run: mkdir -p out && TEST_OUT="$PWD/out" "build/FaceNotch.app/Contents/MacOS/FaceNotch" --test build/models
       - name: Pictures of every screen

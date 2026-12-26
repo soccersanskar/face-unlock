@@ -241,6 +241,11 @@ enum SelfTest {
         check(Desk.places(2) == ["Main", "Second", "All"] && Desk.places(4) == ["Main", "2", "3", "4", "All"], "every screen has a button")
         let f = CGRect(x: -100, y: 0, width: 1000, height: 600), p = DeskPanel.place(CGSize(width: 400, height: 200), f, x: 0.2, y: 0.2)
         check(f.contains(p) && p.minX == -100 && p.maxY == 580, "the clock never leaves its screen")
+        if let m = NSScreen.main {
+            let w = DeskPanel(m, DeskKeeper.shared), was = w.frame.size
+            w.orderFrontRegardless(); w.fit(); wait(0.3)
+            check(was.width > 300 && was.height > 100 && w.frame.size == was && m.frame.contains(w.frame), "the clock's window is as large as the clock: \(Int(was.width)) by \(Int(was.height))"); w.orderOut(nil)
+        }
         let s = NotchState(); s.page = .shelf; s.page = .home; s.page = .tray
         check(s.page == .shelf, "the tray opens its last part")
         let h = "192.168.1.5:5000", k = "abc"

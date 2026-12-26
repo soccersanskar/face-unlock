@@ -7,7 +7,14 @@ mkdir -p out/clocks build; app=/Applications/FaceNotch.app; id=app.faceunlock.ma
 rm -rf "$app"; ditto build/noai/FaceNotch.app "$app"
 defaults write $id setUp -bool true; defaults write $id toured -bool true; defaults write $id face -bool false; defaults write $id screen -int 0
 desk() { defaults write $id desk -data "$(printf '{"on":%s,"kind":0,"size":100,"screen":%s}' "$1" "$2" | xxd -p | tr -d '\n')"; }
-shot() { rm -f "out/clocks/$1-main.png" "out/clocks/$1-second.png"; screencapture -x "out/clocks/$1-main.png" "out/clocks/$1-second.png"; }
+cat > build/list.swift <<'E'
+import AppKit
+for w in CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String: Any]] where ["FaceNotch", "WallpaperAgent", "Finder", "Dock", "Wallpaper"].contains(w["kCGWindowOwnerName"] as? String ?? "") {
+    print("window", w["kCGWindowOwnerName"]!, w["kCGWindowLayer"]!, w["kCGWindowAlpha"]!, w["kCGWindowIsOnscreen"] ?? 0, (w["kCGWindowBounds"] as! [String: Any]).map { "\($0.key)\($0.value)" }.sorted().joined(separator: " "))
+}
+E
+swiftc build/list.swift -o build/list 2>/dev/null
+shot() { rm -f "out/clocks/$1-main.png" "out/clocks/$1-second.png"; screencapture -x "out/clocks/$1-main.png" "out/clocks/$1-second.png"; echo "$1"; build/list | grep "FaceNotch -"; }
 begin() { pkill -f "$app"; sleep 1; open "$app"; sleep 6; }
 seconds() { ps -o time= -p "$(pgrep -f "$app" | head -1)" | awk -F: '{print $1 * 60 + $2}'; }
 # Three whole minutes, so three redraws, after it has settled.

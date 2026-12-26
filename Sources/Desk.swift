@@ -268,7 +268,8 @@ final class DeskPanel: NSPanel {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false; backgroundColor = .clear; hasShadow = false; isReleasedWhenClosed = false; hidesOnDeactivate = false; animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        host.sizingOptions = []; contentView = host
+        // Without this it doesn't know its own size, and the window stays empty.
+        host.sizingOptions = [.intrinsicContentSize]; contentView = host
         host.rootView.drag = { [weak self] by, done in self?.drag(by, done) }
         lift(false); fit()
     }

@@ -25,4 +25,4 @@ rm -rf "$app"; ditto -x -k apps/noai.zip /Applications
 defaults write $id setUp -bool true; defaults write $id toured -bool true; defaults write $id face -bool false
 defaults write $id desk -data "$(printf '{"on":true,"kind":0,"size":100,"screen":0}' | xxd -p | tr -d '\n')"
 defaults read $id desk; open "$app"; sleep 7; build/list; screencapture -x out/one.png; defaults read $id desk
-sleep 60; build/list | grep FaceNotch; screencapture -x out/two.png; pkill -f "$app"
+sleep 20; build/list | grep FaceNotch; screencapture -x out/two.png; pkill -f "$app"
