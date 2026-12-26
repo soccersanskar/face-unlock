@@ -12,8 +12,14 @@ enum Surface: Int, Codable, CaseIterable, Identifiable {
 
     /// Three lights from below, at the left, at the right and in the middle.
     static let gradients: [(name: String, colours: [Color])] = [
-        ("Aurora", [rgb(0x5B3DF5), rgb(0xFF5FA2), rgb(0x27C7FF)]), ("Dawn", [rgb(0xFF7A45), rgb(0xFF4F8B), rgb(0xFFC46B)]), ("Ocean", [rgb(0x1257D6), rgb(0x12B5C9), rgb(0x3FE0D0)]),
-        ("Forest", [rgb(0x12824C), rgb(0x8CC63F), rgb(0x1FB6A0)]), ("Mono", [rgb(0x5A6070), rgb(0x8A90A0), rgb(0x3C404C)])]
+        ("Dusk", [rgb(0x5B3DF5), rgb(0xFF5FA2), rgb(0x27C7FF)]), ("Dawn", [rgb(0xFF7A45), rgb(0xFF4F8B), rgb(0xFFC46B)]), ("Ocean", [rgb(0x1257D6), rgb(0x12B5C9), rgb(0x3FE0D0)]),
+        ("Forest", [rgb(0x12824C), rgb(0x8CC63F), rgb(0x1FB6A0)]), ("Mono", [rgb(0x5A6070), rgb(0x8A90A0), rgb(0x3C404C)]),
+        ("Oatmeal", [rgb(0xA89A8C), rgb(0xE6D8C8), rgb(0xA89A8C)])]
+    /// How strong the three lights are, and the ground they lie on. The light colors of Oatmeal are dimmed until the quietest words on them
+    /// have a contrast of 4.5 to 1.
+    static func recipe(_ gradient: Int) -> (lights: [Double], ground: (Color, Color)) {
+        gradients.indices.contains(gradient) && gradients[gradient].name == "Oatmeal" ? ([0.42, 0.31, 0.12], (rgb(0x161513), rgb(0x3A3732))) : ([0.8, 0.73, 0.67], (rgb(0x050509), rgb(0x0C0B16)))
+    }
     static func rgb(_ n: Int) -> Color { Color(red: Double(n >> 16 & 255) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255) }
 }
 extension Style {
@@ -91,19 +97,19 @@ struct Ground: View {
             case .graphite: fall(Surface.rgb(0x17181B), Surface.rgb(0x232529))
             case .frosted: glass(false).overlay { fall(Color(red: 0.19, green: 0.2, blue: 0.235).opacity(depth(0.66)), Color(red: 0.23, green: 0.24, blue: 0.28).opacity(depth(0.6))) }
             case .liquid: glass(true).overlay { let c = Color(red: 0.04, green: 0.04, blue: 0.063); fall(c.opacity(depth(Self.real ? 0.3 : 0.5)), c.opacity(depth(Self.real ? 0.12 : 0.28))) }
-            case .gradient: lit(style.lights, [0.8, 0.73, 0.67])
-            case .music: let c = song ?? backdrop.pair; lit([c.0, c.1], [0.8, 0.73])
+            case .gradient: let r = Surface.recipe(style.gradient); lit(style.lights, r.lights, r.ground)
+            case .music: let c = song ?? backdrop.pair; let r = Surface.recipe(0); lit([c.0, c.1], r.lights, r.ground)
             }
         }.onAppear { if surface.isGlass || surface == .music { backdrop.look() } }
     }
     private func depth(_ least: Double) -> Double { min(0.94, backdrop.tint(least) + Double(style.shade) / 100 * 0.3) }
     /// Reaches above the edge of the screen when it hangs there, so that only the lower corners are round.
     private func glass(_ liquid: Bool) -> some View { Pane(liquid: liquid, corner: corner).padding(.top, hangs ? -corner - 4 : 0).padding(.horizontal, ear) }
-    private func lit(_ c: [Color], _ how: [Double]) -> some View {
+    private func lit(_ c: [Color], _ how: [Double], _ ground: (Color, Color)) -> some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             ZStack {
-                fall(Surface.rgb(0x050509), Surface.rgb(0x0C0B16))
+                fall(ground.0, ground.1)
                 ForEach(Array(zip(c.indices, [(0.05, 1.05), (0.95, 1.05), (0.5, 1.2)])), id: \.0) { i, at in
                     EllipticalGradient(colors: [c[i].opacity(how[i]), c[i].opacity(how[i] * 0.42), .clear], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5).frame(width: w * (i == 2 ? 1 : 1.25), height: h * 1.35).position(x: w * at.0, y: h * at.1)
                 }

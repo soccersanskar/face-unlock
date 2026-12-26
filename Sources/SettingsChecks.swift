@@ -120,6 +120,7 @@ enum SettingsChecks {
         shot("34-look-open") { w.open(.look); m.kind = 1 }
         shot("34-look-notification") { m.kind = 2 }
         for x in Surface.allCases { shot("34-look-\(x)") { m.kind = x == .black ? 0 : 1; put { $0.surface = x } } }
+        shot("34-look-oatmeal") { put { $0.surface = .gradient; $0.gradient = Surface.gradients.count - 1 } }
         shot("34-look-own-gradient") { put { $0.surface = .gradient; $0.gradient = Surface.gradients.count; $0.accent = Style.colours.count } }
         shot("35-look-changed") { put { $0.accent = 8; $0.font = 1; $0.ground = 2; $0.size = 115; $0.clockColour = true } }
         put { _ in }

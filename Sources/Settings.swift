@@ -453,7 +453,7 @@ struct Surfaces: View {
 struct Gradients: View {
     var style: Style, choose: (Int) -> Void
     var body: some View {
-        HStack(spacing: 24) {
+        HStack(spacing: 18) {
             ForEach(0...Surface.gradients.count, id: \.self) { i in
                 let on = min(style.gradient, Surface.gradients.count) == i, name = i < Surface.gradients.count ? Surface.gradients[i].name : "Your own"
                 Button { choose(i) } label: {
