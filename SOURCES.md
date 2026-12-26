@@ -56,3 +56,7 @@
 ## New in the 4.0 list
 
 15 more pictures made for FaceNotch (anime-butterflies, anime-headphones, anime-kimono, anime-moonlight, anime-neon-city, anime-red-moon, anime-seaside, anime-snowfall, anime-stargazer, calm-red-sun, cars-full-moon, cars-night-drive, space-astronaut, space-ringed-planet, space-twin-planets), free to use under CC0 1.0. The people and places in them do not exist. Made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN.
+
+## Animated (for 4.1)
+
+Ten 12 s loops and their first frames, made for FaceNotch, free to use under CC0 1.0. Black hole, Night drive and Liquid color are drawn by our own programs. The other seven are stills made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN and moved by our own program.
