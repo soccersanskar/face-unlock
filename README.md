@@ -46,7 +46,8 @@ The app was called Face Unlock before, so two of the Windows files still have th
 | Music, copied items, files, timer, battery | ✓ | ✓ |
 | Volume per app, screen recording, copy text, color picker | ✓ | ✓ |
 | More than one screen, and a dot while an app uses the microphone or camera | ✓ | ✓ |
-| A clock on the desktop, and wallpapers | ✓ | ✓ |
+| Wallpapers | ✓ | ✓ |
+| A clock on the desktop | ✓ | not showing in 3.0, fixed in 3.2 soon |
 | Send a file to your phone over your own Wi-Fi | ✓ | ✓ |
 | Discord: mute and deafen yourself, and see your call if you connect it | ✓ | ✓ |
 | A slim strip while a window fills the screen | ✓ | ✓ |
