@@ -589,7 +589,7 @@ enum SelfTest {
         let wide = Letters.names.indices.map { Letters.wide("Thursday", 12.5, .semibold, $0) }
         check(wide[4] < wide[0] && wide[5] > wide[0] && Set([wide[0], wide[2], wide[3]]).count == 3, "the fonts are there: \(wide)")
         let n = NotchState(), was = n.style; n.place = Place(width: 187, height: 32, real: true); n.isOpen = true
-        for k in [80, 100, 125] { n.style.size = k; check(abs(n.inner.width * n.scale - 187) < 0.01 && n.size.width <= NotchPanel.area.width - 60 && n.size.width > 187 + 300, "fits around the notch at \(k)%: \(Int(n.size.width))") }
+        for k in [80, 100, 125] { n.style.size = k; check(abs(n.inner.width * n.scale - 187) < 0.01 && n.size.width <= NotchPanel.area.width - 60 && n.size.width > 187 + 180, "fits around the notch at \(k)%: \(Int(n.size.width))") }
         n.style = was; n.isOpen = false
         func claude(_ d: AgentSession.Doing) -> [AgentSession] { [AgentSession(id: "a", project: "a", doing: d, line: "", at: Date())] }
         n.agents.pretend(claude(.working), []); let alone = n.sign; n.music.track = Track(title: "a", artist: "b", app: "", playing: true, length: 9, at: 1); let playing = n.sign

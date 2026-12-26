@@ -150,8 +150,19 @@ final class Behind: ObservableObject {
         seen = u
         if ["Desktop", "Documents", "Downloads", "Library/Mobile Documents", "Library/CloudStorage"].contains(where: { u.path.hasPrefix(NSHomeDirectory() + "/" + $0) }) || u.path.hasPrefix("/Volumes/") { image = nil; return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let i = Scenery.small(u, 1400)
+            let i = Scenery.small(u, 1400).flatMap { Self.empty($0) ? nil : $0 }
             DispatchQueue.main.async { if let self, self.seen == u { withAnimation(.small) { self.image = i } } }
+        }
+    }
+}
+extension Behind {
+    /// Nothing but black. Some of macOS' own wallpapers have no better picture in their file.
+    static func empty(_ i: CGImage) -> Bool {
+        var b = [UInt8](repeating: 0, count: 16 * 10 * 4)
+        return b.withUnsafeMutableBytes { p in
+            guard let g = CGContext(data: p.baseAddress, width: 16, height: 10, bitsPerComponent: 8, bytesPerRow: 64, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue) else { return false }
+            g.draw(i, in: CGRect(x: 0, y: 0, width: 16, height: 10))
+            return stride(from: 0, to: 640, by: 4).allSatisfy { max(p[$0 + 1], p[$0 + 2], p[$0 + 3]) < 6 }
         }
     }
 }

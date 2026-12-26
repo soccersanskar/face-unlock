@@ -81,6 +81,8 @@ struct NotchView: View {
         let lit = state.pop.map { $0.kind == .card && !state.isOpen && !state.locked ? state.light($0) : .clear } ?? .clear
         // Closed it's black, like the real one. What opens or pops up is on the chosen ground.
         let own = state.style.surface != .black && !state.locked && (state.isOpen || card || state.pop != nil && !state.place.real)
+        // At a side of a small screen its light would reach the camera.
+        let tight = state.lean != 0 && abs(state.lean) - z.width / 2 - state.cam.width / 2 < 26
         return ZStack(alignment: .top) {
             if card, !state.isOpen, !state.locked { PileEdges(shape: shape, count: state.pile.count, spread: state.spread).padding(.horizontal, -apart / 2) }
             // On another ground the shape is only there for its shadow.
@@ -88,7 +90,7 @@ struct NotchView: View {
                 shape.fill(own ? LinearGradient(colors: [.black], startPoint: .top, endPoint: .bottom) : ground(z))
                     .shadow(color: .black.opacity(big ? 0.45 : 0), radius: big ? 16 : 0, y: big ? 7 : 0)
                     // A card shines a little around itself.
-                    .shadow(color: lit.opacity(card ? 0.5 : 0), radius: card ? 13 : 0)
+                    .shadow(color: lit.opacity(card && !tight ? 0.5 : 0), radius: card ? 13 : 0)
                 if own { shape.fill(.black).blendMode(.destinationOut) }
             }.compositingGroup().padding(.horizontal, -apart / 2)
             if own { surface(shape, z, top, island).padding(.horizontal, -apart / 2).transition(.opacity) }

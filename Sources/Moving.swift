@@ -21,13 +21,13 @@ struct Drift: Equatable {
     /// Where on the screen, as parts of it, from the upper left.
     var area = CGRect(x: 0, y: 0, width: 1, height: 1)
     /// Where the lights and stars of the picture itself are. Then there are as many as these, and no others.
-    var spots: [Spot] = []
+    var spots: [Glint] = []
     /// Window panes. What falls is only seen behind them.
     var panes: [[CGPoint]] = []
 }
 
 /// A light or a star in one of our pictures, found in it once. Parts of the picture from its upper left, how strong, and its colour.
-struct Spot: Decodable, Equatable {
+struct Glint: Decodable, Equatable {
     var x: CGFloat, y: CGFloat, strong: CGFloat, tint: Int
     init(from d: Decoder) throws {
         var l = try d.unkeyedContainer()
@@ -38,7 +38,7 @@ struct Spot: Decodable, Equatable {
 
 /// What's known of our pictures, the same file as on Windows.
 struct Known: Decodable {
-    struct Lights: Decodable { var size: CGFloat?; var points: [Spot] }
+    struct Lights: Decodable { var size: CGFloat?; var points: [Glint] }
     struct Fall: Decodable { var inside: [[CGFloat]]?; var inside2: [[CGFloat]]? }
     var glow: Lights?, twinkle: Lights?, snow: Fall?, rain: Fall?
     static let all: [String: Known] = {

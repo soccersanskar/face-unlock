@@ -590,9 +590,38 @@ struct WidgetOptions: View {
     @Environment(\.style) private var style
     @State private var sure = false
     static let height: CGFloat = 82
-    init() {}
+    /// In the settings, as rows like all the others there.
+    var rows = false
+    init(rows: Bool = false) { self.rows = rows }
 
     var body: some View {
+        if rows { listed } else { small }
+    }
+    private var listed: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) { Text("Lock widgets").font(.system(size: 13, weight: .semibold)); Text("They stay where they are").font(.system(size: 11)).foregroundStyle(Color.dim) }
+                Spacer(minLength: 0)
+                Toggle("Lock widgets", isOn: Binding(get: { keeper.locked }, set: { keeper.lock($0) })).toggleStyle(GreenSwitch()).labelsHidden()
+            }.frame(height: 48)
+            Rectangle().fill(.white.opacity(0.07)).frame(height: 1)
+            HStack(spacing: 5) {
+                Text("Surface").font(.system(size: 13, weight: .semibold))
+                Spacer(minLength: 0)
+                Chip("Same as the notch", on: keeper.surface == nil) { keeper.lay(on: nil) }.padding(.trailing, 6)
+                ForEach(Surface.allCases) { swatch($0) }
+            }.frame(height: 48)
+            if !keeper.list.isEmpty {
+                Rectangle().fill(.white.opacity(0.07)).frame(height: 1)
+                HStack(spacing: 10) {
+                    Text("On your desktop").font(.system(size: 13, weight: .semibold))
+                    Spacer(minLength: 0); UndoWord(.widgets)
+                    Chip(sure ? "Remove all \(keeper.list.count)?" : "Remove all") { if sure { keeper.removeAll(); sure = false } else { ask() } }
+                }.frame(height: 48)
+            }
+        }.padding(.horizontal, 16).modifier(Plate(corner: 18)).animation(.small, value: keeper.list.isEmpty)
+    }
+    private var small: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 Text("Lock widgets").font(Letters.face(13, .medium)).lineLimit(1)
@@ -652,7 +681,7 @@ struct WidgetPicks: View {
                     }.buttonStyle(Press()).help("Click to put it on your desktop")
                 }
             }
-            WidgetOptions()
+            WidgetOptions(rows: true)
         }.padding(.top, 2)
     }
 }

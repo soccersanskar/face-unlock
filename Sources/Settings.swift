@@ -316,25 +316,50 @@ struct Dimmer: View {
     }
 }
 
-/// One of many, with an arrow on each side. Fonts are written in themselves.
+/// One of many, all of them in sight. They go on in the next line, from the right. Fonts are written in themselves.
 struct Steps: View {
     var list: [String]
     @Binding var value: Int
     /// The place of the first font in the list.
     var written: Int?
     private var at: Int { max(0, min(list.count - 1, value)) }
-    private func go(_ by: Int) { withAnimation(.small) { value = (at + by + list.count) % list.count } }
-    private func arrow(_ s: String, _ name: String, _ by: Int) -> some View {
-        Button { go(by) } label: { Image(systemName: s).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.dim).frame(width: 32, height: 30).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel(name)
-    }
     var body: some View {
-        let font = written.map { at - $0 } ?? -1
-        HStack(spacing: 0) {
-            arrow("chevron.left", "Previous", -1)
-            Text(list[at]).font(font >= 0 ? Letters.face(13, .semibold, font) : .system(size: 13, weight: .semibold)).letters(max(0, font)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).id(at).transition(.blurReplace)
-                .contentShape(Rectangle()).onTapGesture { go(1) }
-            arrow("chevron.right", "Next", 1)
-        }.frame(width: 196, height: 30).background(Capsule().fill(.white.opacity(0.08))).clipShape(Capsule())
+        Lines(gap: 6) {
+            ForEach(list.indices, id: \.self) { i in
+                let font = written.map { i - $0 } ?? -1, on = i == at
+                Button { withAnimation(.small) { value = i } } label: {
+                    Text(list[i]).font(font >= 0 ? Letters.face(12.5, .semibold, font) : .system(size: 12.5, weight: .semibold)).letters(max(0, font)).lineLimit(1).fixedSize()
+                        .foregroundStyle(on ? .black : .white.opacity(0.85)).padding(.horizontal, 12).frame(height: 28)
+                        .background(Capsule().fill(on ? .white : .white.opacity(0.09))).contentShape(Capsule())
+                }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }.frame(width: 400, alignment: .trailing).padding(.vertical, 3)
+    }
+}
+/// Lines that fill up and begin at the right.
+struct Lines: Layout {
+    var gap: CGFloat
+    private func lines(_ wide: CGFloat, _ l: Subviews) -> [(range: Range<Int>, width: CGFloat, height: CGFloat)] {
+        var out: [(range: Range<Int>, width: CGFloat, height: CGFloat)] = [], from = 0, x: CGFloat = 0, high: CGFloat = 0
+        for (i, v) in l.enumerated() {
+            let z = v.sizeThatFits(.unspecified)
+            if i > from, x + gap + z.width > wide { out.append((from..<i, x, high)); from = i; x = 0; high = 0 }
+            x += (i > from ? gap : 0) + z.width; high = max(high, z.height)
+        }
+        if from < l.count { out.append((from..<l.count, x, high)) }
+        return out
+    }
+    func sizeThatFits(proposal p: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let l = lines(p.width ?? .infinity, subviews)
+        return CGSize(width: l.map(\.width).max() ?? 0, height: l.map(\.height).reduce(0, +) + gap * CGFloat(max(0, l.count - 1)))
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = b.minY
+        for l in lines(b.width + 0.5, subviews) {
+            var x = b.maxX - l.width
+            for i in l.range { let z = subviews[i].sizeThatFits(.unspecified); subviews[i].place(at: CGPoint(x: x, y: y + (l.height - z.height) / 2), proposal: .unspecified); x += z.width + gap }
+            y += l.height + gap
+        }
     }
 }
 

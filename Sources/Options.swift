@@ -304,7 +304,7 @@ extension SettingsView {
         return l
     }
     private func gallery(_ k: String) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
             ForEach(Scenery.of(k), id: \.id) { w in WallTile(s: w, state: state, paper: paper).frame(height: 100) }
         }
     }

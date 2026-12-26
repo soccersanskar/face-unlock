@@ -49,6 +49,8 @@ final class Backdrop: ObservableObject {
                 if strong > sides[side].0 { sides[side] = (strong, c) }
             }
             light.sort()
+            // Some of macOS' own moving wallpapers only have a black picture in their file. That says nothing.
+            guard (light.last ?? 0) > 0.02 else { return }
             let top = light.suffix(max(1, light.count / 10)), v = top.reduce(0, +) / Double(top.count)
             DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.3)) { self.bright = v; self.pair = (Color(nsColor: sides[0].1), Color(nsColor: sides[1].1)) } }
         }
