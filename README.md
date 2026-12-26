@@ -1,6 +1,7 @@
 <p align="center"><img src="docs/images/icon.png" width="96" alt=""></p>
-<h1 align="center">FaceNotch</h1>
+<h1 align="center">FaceNotch <sup>beta</sup></h1>
 <p align="center">Unlock your computer by looking at its ordinary webcam,<br>and get a notch full of useful things at the top of the screen.<br>For Windows and Mac. Free, open source and built by one person.</p>
+<p align="center"><b>Beta</b> · FaceNotch isn't fully developed yet, on Windows and on the Mac. Things may break or change from one version to the next.<br>If something goes wrong, please <a href="https://github.com/soccersanskar/face-unlock/issues">report it</a>.</p>
 <p align="center"><a href="https://soccersanskar.github.io/face-unlock/"><b>Website</b></a></p>
 
 ## Download

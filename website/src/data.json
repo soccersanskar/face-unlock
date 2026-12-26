@@ -182,6 +182,10 @@
           "No. FaceNotch is free and open source. Only Ask Claude can cost money, because it uses your own API key."
         ],
         [
+          "What does beta mean here?",
+          "FaceNotch isn't fully developed yet, on Windows and on the Mac. You can use all of it, but things may break or change from one version to the next. Your PIN and password keep working whatever happens. If something goes wrong, please <a href=\"https://github.com/soccersanskar/face-unlock/issues\">report it</a>."
+        ],
+        [
           "Which computers does it run on?",
           "Windows 10 or 11, 64-bit, with an Intel or AMD processor. Macs with Apple silicon and macOS 14 or newer."
         ],

@@ -17,7 +17,7 @@ const nav = [['features.html', 'Features'], ['guide.html', 'Setup'], ['safety.ht
 const pages = {
   'index.html': ['FaceNotch', 'Unlock your Windows PC or Mac with the webcam you already have, and get a notch with your music, controls and copies. Free and open source.', ['notch', 'pics']],
   'features.html': ['Features of FaceNotch', 'Everything FaceNotch does at the lock screen and in the notch, on Windows and Mac.', ['notch', 'pics']],
-  'download.html': ['Download FaceNotch', 'Free downloads of FaceNotch for Windows and Mac: full, with no AI features, only the notch or only face unlock.', ['pics']],
+  'download.html': ['Download FaceNotch', 'Free beta downloads of FaceNotch for Windows and Mac: full, with no AI features, only the notch or only face unlock.', ['pics']],
   'guide.html': ['Set up FaceNotch', 'Step by step setup with pictures for Windows and Mac, and help when something goes wrong.', ['pics']],
   'safety.html': ['How safe is FaceNotch?', 'How FaceNotch recognizes you, how easily it can be fooled, what it stores and what goes online.', ['pics']],
   'privacy.html': ['Privacy at FaceNotch', 'What FaceNotch reads, keeps and sends, including what it does with your Google Calendar.', []],
@@ -50,7 +50,7 @@ const panels = {
 const isle = file => `<header class="isle" data-state="wide">
   <nav class="i-body" aria-label="Main">
     <div class="i-bar">
-      <a class="i-brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch</a>
+      <a class="i-brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch<span class="beta">Beta</span></a>
       <span class="i-live" aria-hidden="true"><span data-k="music"><i class="i-cover"></i><span class="i-bars"><i></i><i></i><i></i></span></span><span data-k="lock">${line(PAD)}</span><span data-k="ai">${line(BURST)}</span><span data-k="copied">${line('<path d="m5 12.500 4.700 4.700L19.200 7.500"/>')}</span><span data-k="meet">${line('<rect x="4" y="5.500" width="16" height="14.500" rx="2.200"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/>')}<b>19 min</b></span><span data-k="record"><i></i><b>0:00</b></span></span>
       <div class="i-end"><a class="i-get" href="download.html" data-panel="download"${file === 'download.html' ? ' aria-current="page"' : ''}>Download</a><button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button></div>
     </div>
@@ -106,7 +106,7 @@ ${file === 'guide.html' ? '' : guide}
 <footer>
   <div class="wrap">
     <div class="cols">
-      <div><a class="brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch</a><p>Free, open source and built by one person.</p></div>
+      <div><a class="brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch<span class="beta">Beta</span></a><p>Free, open source and built by one person. Still in beta, so some things may not work yet.</p></div>
       <div><b>App</b><a href="features.html">Features</a><a href="download.html">Download</a><a href="changelog.html">What's new</a></div>
       <div><b>Help</b><a href="guide.html">Setup guide</a><a href="faq.html">Questions</a><a href="https://github.com/soccersanskar/face-unlock/issues">Report a problem</a></div>
       <div><b>Project</b><a href="safety.html">Safety</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="about.html">About</a><a href="https://github.com/soccersanskar/face-unlock">Code on GitHub</a></div>
