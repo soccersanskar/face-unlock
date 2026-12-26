@@ -22,6 +22,8 @@ The weather goes online only once a town is chosen, and sends nothing but the pl
 
 macOS asks for a permission only when something needs it: Bluetooth for Disconnect, the camera for the mirror, calendars for your meetings, the sound of this Mac for bars that follow the music, and Accessibility for pasting with a click and for showing other apps' notifications. macOS lets no app replace its own banners and volume sign, so those stay. The calendar page can also sign in with Google: your browser opens Google's own page, and FaceNotch only gets to read your events. That button needs a Google client of your own when you build the app yourself (`GOOGLE_CLIENT`, the contents of the file Google gives out for a desktop app); without one, the page takes a calendar's address.
 
+Discord goes online only if you connect it, with a free Discord application of your own. Then FaceNotch asks Discord for a pass, keeps it sealed on this Mac, and loads the pictures of the people in your call. Mute and deafen without connecting only press Discord's own shortcuts. Send to phone opens a small server in your own network while its code is on, and ends it after 10 minutes; nothing goes to the internet.
+
 - `Sources/`: the app. `Checks.swift` holds the tests (`--test`), pictures of every screen (`--shots`), the icon (`--icon`) and what's behind the app in the disk image (`--cover`).
 - `tools/build.sh` builds all editions, `tools/models.py` gets and converts the face models, `tools/fonts.py` gets two of the fonts, `tools/dmg.py` makes the disk images. `SIGN` names a certificate from your keychain, without it the app is signed for this Mac only.
 - `tools/lock-test.sh` records the screen and locks the Mac it runs on, so only use it on a machine for testing.

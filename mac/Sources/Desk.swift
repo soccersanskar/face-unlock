@@ -10,6 +10,8 @@ struct Desk: Codable, Equatable {
     var on = false, kind = 0, tint = 0, extra = false
     /// Any other color, as red, green and blue in one number, for when `tint` is past the list.
     var own = 0xFFC98A
+    /// Which screen shows it: 1 is the main one, 2 the second and so on, 0 is all of them.
+    var screen = 0
     /// In percent.
     var size = 100
     /// Where its middle is, as parts of the screen, so it fits every one.
@@ -19,6 +21,10 @@ struct Desk: Codable, Equatable {
         get { UserDefaults.standard.data(forKey: "desk").flatMap { try? JSONDecoder().decode(Desk.self, from: $0) } ?? Desk() }
         set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "desk") }
     }
+    /// Where the clock goes with so many screens. If the chosen one is gone, it's on the main one until it's back.
+    func shown(_ count: Int) -> Range<Int> { screen == 0 ? 0..<count : count == 0 ? 0..<0 : screen <= count ? screen - 1..<screen : 0..<1 }
+    /// The buttons for it, for two screens or more. The last one is all of them.
+    static func places(_ count: Int) -> [String] { ["Main"] + (count < 3 ? ["Second"] : (2...count).map(String.init)) + ["All"] }
     var spot: Int? { Self.spots.firstIndex { abs($0.x - x) < 0.001 && abs($0.y - y) < 0.001 } }
     var ownColour: Color { Color(.sRGB, red: Double(own >> 16 & 255) / 255, green: Double(own >> 8 & 255) / 255, blue: Double(own & 255) / 255) }
     var colour: Color { Self.tints.indices.contains(tint) ? Self.tints[tint] : ownColour }
@@ -30,7 +36,7 @@ extension Desk {
         self.init()
         let c = try d.container(keyedBy: CodingKeys.self)
         on = try c.decodeIfPresent(Bool.self, forKey: .on) ?? on; kind = try c.decodeIfPresent(Int.self, forKey: .kind) ?? kind; tint = try c.decodeIfPresent(Int.self, forKey: .tint) ?? tint; own = try c.decodeIfPresent(Int.self, forKey: .own) ?? own
-        extra = try c.decodeIfPresent(Bool.self, forKey: .extra) ?? extra; size = try c.decodeIfPresent(Int.self, forKey: .size) ?? size
+        extra = try c.decodeIfPresent(Bool.self, forKey: .extra) ?? extra; size = try c.decodeIfPresent(Int.self, forKey: .size) ?? size; screen = max(0, try c.decodeIfPresent(Int.self, forKey: .screen) ?? screen)
         x = try c.decodeIfPresent(Double.self, forKey: .x) ?? x; y = try c.decodeIfPresent(Double.self, forKey: .y) ?? y
     }
 }
@@ -188,11 +194,14 @@ final class DeskKeeper: ObservableObject {
     @Published private(set) var desk = Desk.kept
     @Published private(set) var now = Date()
     @Published private(set) var moving = false
+    /// How many screens are connected. The page has one row more with two.
+    @Published private(set) var screens = max(1, NSScreen.screens.count) { willSet { if newValue != screens { resized.send() } } }
+    let resized = ObservableObjectPublisher()
     /// The weather and the song, as the notch knows them.
     @Published var weather: String?
     @Published var song: String?
     var extra: String? { let l = [weather, song].compactMap { $0 }; return desk.extra && !l.isEmpty ? l.joined(separator: "   ·   ") : nil }
-    private var panels: [NSScreen: DeskPanel] = [:], timer: Timer?, watching: [NSObjectProtocol] = [], links: [AnyCancellable] = []
+    private var panels: [CGDirectDisplayID: DeskPanel] = [:], timer: Timer?, watching: [NSObjectProtocol] = [], links: [AnyCancellable] = []
 
     func change(_ f: (inout Desk) -> Void) {
         var d = desk; f(&d); guard d != desk else { return }
@@ -200,7 +209,7 @@ final class DeskKeeper: ObservableObject {
         Desk.kept = d; put()
     }
     /// For the pictures: nothing is kept and nothing goes on the desktop.
-    func pretend(_ f: (inout Desk) -> Void) { f(&desk) }
+    func pretend(screens n: Int? = nil, _ f: (inout Desk) -> Void) { f(&desk); if let n { screens = n } }
     func start(_ music: Music) {
         guard Edition.notch else { return }
         let w0 = Weather.shared
@@ -208,14 +217,19 @@ final class DeskKeeper: ObservableObject {
         music.$track.receive(on: DispatchQueue.main).map { t in t.flatMap { $0.playing ? $0.title : nil }.map { $0.count > 44 ? $0.prefix(42) + "…" : $0 } }.removeDuplicates().sink { [weak self] t in withAnimation(.open) { self?.song = t } }.store(in: &links)
         let c = NotificationCenter.default, w = NSWorkspace.shared.notificationCenter
         for n in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange, NSLocale.currentLocaleDidChangeNotification] { watching.append(c.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.tick() }) }
-        watching.append(c.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.put() })
+        watching.append(c.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self else { return }
+            let n = max(1, NSScreen.screens.count); if n != self.screens { withAnimation(.open) { self.screens = n } }
+            self.put()
+        })
         watching.append(w.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.tick() })
         put()
     }
     private func tick() {
         timer?.invalidate(); timer = nil
         guard desk.on else { return }
-        withAnimation(.easeInOut(duration: 0.5)) { now = Date() }
+        // One timer and one time for all of them. Behind windows that fill every screen there's nobody to animate it for.
+        if panels.values.contains(where: { $0.occlusionState.contains(.visible) }) { withAnimation(.easeInOut(duration: 0.5)) { now = Date() } } else { now = Date() }
         // At the start of the next minute.
         let t = Timer(fire: Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60 + 60.02), interval: 0, repeats: false) { [weak self] _ in self?.tick() }
         t.tolerance = 0.3; RunLoop.main.add(t, forMode: .common); timer = t
@@ -223,9 +237,12 @@ final class DeskKeeper: ObservableObject {
     }
     private func put() {
         guard desk.on else { timer?.invalidate(); timer = nil; moving = false; panels.values.forEach { $0.leave() }; panels = [:]; return }
-        let all = NSScreen.screens
-        for (s, p) in panels where !all.contains(s) { p.leave(); panels[s] = nil }
-        for s in all where panels[s] == nil { let p = DeskPanel(s, self); panels[s] = p; p.come() }
+        let all = NSScreen.screens; var left = panels
+        for i in desk.shown(all.count) {
+            guard let id = Wallpaper.number(all[i]) else { continue }
+            if let p = panels[id] { left[id] = nil; p.on = all[i] } else { let p = DeskPanel(all[i], self); panels[id] = p; p.lift(moving); p.come() }
+        }
+        for (id, p) in left { p.leave(); panels[id] = nil }
         tick()
     }
     func refit() { DispatchQueue.main.async { [weak self] in self?.panels.values.forEach { $0.fit() } } }
@@ -240,7 +257,9 @@ final class DeskKeeper: ObservableObject {
 
 /// One of them, on one screen, never larger than what's in it.
 final class DeskPanel: NSPanel {
-    private let on: NSScreen, keeper: DeskKeeper
+    /// macOS makes new ones when screens change, so this is kept up to date.
+    var on: NSScreen
+    private let keeper: DeskKeeper
     private final class Host: NSHostingView<DeskFace> { override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true } }
     private let host: Host
     init(_ s: NSScreen, _ k: DeskKeeper) {

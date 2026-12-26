@@ -234,7 +234,11 @@ enum SelfTest {
         check(Strokes.all.count == 26 && Strokes.wide("WEDNESDAY") != nil && Strokes.wide("DÍA") == nil, "all our letters are there")
         check(Scenery.all.count == 11 && Scenery.all.allSatisfy { $0.small() != nil }, "all our wallpapers are there")
         let d = try JSONDecoder().decode(Desk.self, from: Data(#"{"on":true,"kind":2}"#.utf8))
-        check(d.on && d.kind == 2 && d.size == 100, "an older clock opens")
+        check(d.on && d.kind == 2 && d.size == 100 && d.screen == 0, "an older clock opens, and stays on every screen")
+        func shown(_ s: Int, _ n: Int) -> [Int] { var d = Desk(); d.screen = s; return Array(d.shown(n)) }
+        check(shown(0, 3) == [0, 1, 2] && shown(1, 2) == [0] && shown(2, 2) == [1] && shown(3, 3) == [2], "the clock is on the screens that were chosen")
+        check(shown(2, 1) == [0] && shown(3, 2) == [0] && shown(0, 0) == [] && shown(2, 0) == [], "and on the main one while the other is gone")
+        check(Desk.places(2) == ["Main", "Second", "All"] && Desk.places(4) == ["Main", "2", "3", "4", "All"], "every screen has a button")
         let f = CGRect(x: -100, y: 0, width: 1000, height: 600), p = DeskPanel.place(CGSize(width: 400, height: 200), f, x: 0.2, y: 0.2)
         check(f.contains(p) && p.minX == -100 && p.maxY == 580, "the clock never leaves its screen")
         let s = NotchState(); s.page = .shelf; s.page = .home; s.page = .tray
@@ -1059,6 +1063,9 @@ enum Shots {
         shot("06h-tools-at-once") { s.controlPart = 1; s.page = .controls }
         s.controlPart = 0; Wallpaper.shared.drawNow()
         for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 0; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130; $0.tint = [0, 4, 9, 0][i] } } }
+        shot("06j-screens-two") { DeskKeeper.shared.pretend(screens: 2) { $0.screen = 0 } }
+        shot("06j-screens-four") { DeskKeeper.shared.pretend(screens: 4) { $0.screen = 3 } }
+        shot("06j-screens-one") { DeskKeeper.shared.pretend(screens: 1) { $0.screen = 3 } }
         shot("06k-wallpapers") { s.deskPart = 1 }
         if let f = Scenery.all[4].file { shot("06k-wallpapers-own") { print("own picture: \(Wallpaper.shared.take(f))"); wait(2) }; Wallpaper.shared.putBack(); wait(2) }
         DeskKeeper.shared.pretend { $0 = Desk() }; s.deskPart = 0
