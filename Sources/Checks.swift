@@ -580,16 +580,16 @@ enum SelfTest {
         func set(_ l: Int, _ m: Int, _ r: Int) { (s.style.left, s.style.middle, s.style.right) = (l, m, r) }
         for real in [false, true] {
             s.place = Place(width: real ? 187 : 60, height: 28, real: real); s.watch.pretend(mic: false, camera: false, loading: nil)
-            set(2, 3, 3); check(s.row == [[.slot(2)], [.slot(3)]], "the same thing twice shows once, and nothing goes missing")
-            set(1, 2, 2); check(s.row == [[.slot(1)], [.slot(2)]], "also the date"); set(8, 2, 3); check(s.row == [[.slot(8)], [.slot(3)]], "also next to the date and the time together")
-            set(2, 1, 3); check(s.row == (real ? [[.slot(2)], [.slot(1), .slot(3)]] : [[.slot(2)], [.slot(1)], [.slot(3)]]), "three things")
-            set(0, 1, 0); check(s.row == (real ? [[], [.slot(1)]] : [[.slot(1)]]), "one thing")
-            s.watch.pretend(mic: true, camera: false, loading: nil); check(s.row == (real ? [[.dot], [.slot(1)]] : [[.dot, .slot(1)]]), "the dot belongs to it")
-            set(0, 0, 0); check(s.row == (real ? [[], [.dot]] : [[.dot]]) && s.size.height >= 28, "by itself it's in the middle: \(s.size)")
-            s.style.closed = 2; check(s.row == (real ? [[], [.dot]] : [[.dot]]) && s.size.height >= 28, "also when nothing else may show"); s.watch.pretend(mic: false, camera: false, loading: nil); check(s.row.isEmpty, "and then it's gone"); s.style.closed = 0
+            set(2, 3, 3); check(s.pieces == [[.slot(2)], [.slot(3)]], "the same thing twice shows once, and nothing goes missing")
+            set(1, 2, 2); check(s.pieces == [[.slot(1)], [.slot(2)]], "also the date"); set(8, 2, 3); check(s.pieces == [[.slot(8)], [.slot(3)]], "also next to the date and the time together")
+            set(2, 1, 3); check(s.pieces == (real ? [[.slot(2)], [.slot(1), .slot(3)]] : [[.slot(2)], [.slot(1)], [.slot(3)]]), "three things")
+            set(0, 1, 0); check(s.pieces == (real ? [[], [.slot(1)]] : [[.slot(1)]]), "one thing")
+            s.watch.pretend(mic: true, camera: false, loading: nil); check(s.pieces == (real ? [[.dot], [.slot(1)]] : [[.dot, .slot(1)]]), "the dot belongs to it")
+            set(0, 0, 0); check(s.pieces == (real ? [[], [.dot]] : [[.dot]]) && s.size.height >= 28, "by itself it's in the middle: \(s.size)")
+            s.style.closed = 2; check(s.pieces == (real ? [[], [.dot]] : [[.dot]]) && s.size.height >= 28, "also when nothing else may show"); s.watch.pretend(mic: false, camera: false, loading: nil); check(s.pieces.isEmpty, "and then it's gone"); s.style.closed = 0
             // An app that starts while a song plays.
             let fresh = NotchState(); fresh.style = s.style; fresh.place = s.place; let long = Track(title: "A made-up song with quite a long title", artist: "x", app: "", playing: true, length: 100, at: 1)
-            fresh.music.track = long; s.music.track = long; check(fresh.size == s.size && fresh.row == [[.sign, .title], [.bars]], "music from the start looks the same: \(fresh.size), \(s.size)")
+            fresh.music.track = long; s.music.track = long; check(fresh.size == s.size && fresh.pieces == [[.sign, .title], [.bars]], "music from the start looks the same: \(fresh.size), \(s.size)")
             if !real { check(s.size.width >= 13 + 27 + 180 + 12 + 18 + 13, "and a long title gets the room: \(s.size.width)") }
             s.music.track = nil
         }

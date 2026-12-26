@@ -230,7 +230,7 @@ struct ClosedView: View {
         TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: exact ? 1 : state.next == nil ? 60 : 20)) { t in
             if let p = state.pop { pop(p) }
             else if state.size.height > 12, !real || state.wing > 0 {
-                let row = state.row, last = row.last ?? []
+                let row = state.pieces, last = row.last ?? []
                 if real {
                     let left = row.first ?? []
                     if song {

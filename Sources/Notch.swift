@@ -456,7 +456,7 @@ final class NotchState: ObservableObject {
     enum Piece: Hashable { case dot, sign, title, gadget, bars, count, slot(Int) }
     /// What really shows in the closed notch, in up to three groups from left to right. Beside a camera it's two, one at each side of it.
     /// A single thing stands in the middle, two stand at the ends, and with three the second one is exactly in the middle.
-    var row: [[Piece]] {
+    var pieces: [[Piece]] {
         if bare { return inUse ? (place.real ? [[], [.dot]] : [[.dot]]) : [] }
         if sign == .song {
             return [[.sign] + (style.songTitle && closedStyle == 0 ? [.title] : []), (style.keepTime ? [.slot(1)] : []) + (lowGadget ? [.gadget] : []) + (inUse ? [.dot] : []) + [.bars]]
@@ -493,10 +493,10 @@ final class NotchState: ObservableObject {
     }
     /// How wide the closed notch is where there's no camera.
     private var across: CGFloat {
-        let now = Date(), w = row.map { wide($0, now) }, all = closedStyle == 0
+        let now = Date(), w = pieces.map { wide($0, now) }, all = closedStyle == 0
         switch w.count {
         case 0: return 90
-        case 1: return max(row[0] == [.dot] ? 90 : 112, w[0] + 60)
+        case 1: return max(pieces[0] == [.dot] ? 90 : 112, w[0] + 60)
         case 2: return max(!all ? 130 : sign == .song ? 220 : 180, w[0] + w[1] + Self.apart + 2 * Self.edge)
         default: return max(220, 2 * max(w[0], w[2]) + w[1] + 2 * Self.apart + 2 * Self.edge)
         }
@@ -514,7 +514,7 @@ final class NotchState: ObservableObject {
             }
         }
         if closedStyle == 2 && !inUse && (!taping || !place.real) || thin { return 0 }
-        let now = Date(), r = row, most = r.map { wide($0, now) }.max() ?? 0
+        let now = Date(), r = pieces, most = r.map { wide($0, now) }.max() ?? 0
         return most == 0 ? 0 : r == [[], [.dot]] ? 26 : min(172, max(44, most + Self.edge + 12))
     }
 
@@ -570,7 +570,7 @@ final class NotchState: ObservableObject {
         if place.real { return CGSize(width: place.width + 2 * wing, height: h + under + (hover ? 3 : 0)) }
         if pop != nil { return CGSize(width: max(300, 2 * wing + 30), height: max(h, 38)) }
         if thin { return hover ? CGSize(width: 112, height: 10) : CGSize(width: 104, height: 7) }
-        if row.isEmpty { return CGSize(width: 90, height: hover ? 8 : 4) }
+        if pieces.isEmpty { return CGSize(width: 90, height: hover ? 8 : 4) }
         return CGSize(width: across, height: h + under + (hover ? 2 : 0))
     }
 
