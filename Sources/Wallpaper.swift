@@ -84,7 +84,7 @@ final class Wallpaper: ObservableObject {
     /// How much of it has come, from 0 to 1.
     @Published private(set) var part = 0.0
     private var load: URLSessionDataTask?, following: NSKeyValueObservation?
-    private static let web: URLSession = { let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 15; c.httpAdditionalHeaders = ["User-Agent": Updates.name]; return URLSession(configuration: c) }()
+    static var web: URLSession = { let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 15; c.httpAdditionalHeaders = ["User-Agent": Updates.name]; return URLSession(configuration: c) }()
 
     /// - Parameter done: Says what went wrong, or nil. It isn't called when another one was chosen meanwhile.
     func choose(_ s: Scenery, done: @escaping (String?) -> Void) {
@@ -321,9 +321,10 @@ struct DesktopPage: View {
                 ForEach(Scenery.sections, id: \.self) { k in
                     let l = Scenery.of(k)
                     Button { withAnimation(.open) { state.gallery = k } } label: {
-                        cover(k).overlay { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom) }
+                        Color.clear.overlay { picture(l.first?.kept ?? "") }.overlay { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom) }
                             .overlay(alignment: .bottomLeading) { Text(k).font(Letters.face(14, .semibold)).foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 8) }
-                            .frame(height: 112).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay { ring(l.contains { $0.kept == paper.name }, 14) }.contentShape(Rectangle())
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay { ring(l.contains { $0.kept == paper.name }, 14) }
+                            .matchedGeometryEffect(id: k, in: grow).frame(height: 112).contentShape(Rectangle())
                     }.buttonStyle(Press())
                 }
             }
@@ -332,26 +333,30 @@ struct DesktopPage: View {
     @ViewBuilder private var old: some View {
         if paper.on { Chip("Put my old one back") { let same = paper.putBack(); state.did(same ? "Your old wallpaper is back" : "macOS' own wallpaper is back") }.transition(.blurReplace) }
     }
-    private func cover(_ k: String) -> some View {
-        Color.clear.overlay { picture(Scenery.of(k).first?.kept ?? "") }.matchedGeometryEffect(id: k, in: grow)
-    }
     private func section(_ k: String) -> some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) { Button { withAnimation(.open) { state.gallery = nil } } label: {
                 HStack(spacing: 7) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.dim); Text(k).font(Letters.face(13.5, .semibold)); Spacer(minLength: 0) }.frame(height: 26).contentShape(Rectangle())
             }.buttonStyle(Press()).help("Back"); old }.frame(height: 26)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) { ForEach(Scenery.of(k), id: \.id) { WallTile(s: $0, state: state, paper: paper) } }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) { ForEach(Array(Scenery.of(k).enumerated()), id: \.element.id) { i, w in
+                // The card's picture flies here and is the first one. The others come out from behind it.
+                if i == 0 { WallTile(s: w, state: state, paper: paper).matchedGeometryEffect(id: k, in: grow).frame(height: 76).zIndex(1) }
+                else { WallTile(s: w, state: state, paper: paper).frame(height: 76).modifier(FanOut(column: i % 3, row: i / 3)) }
+            } }
         }
-        // The card's picture is what grows. It fades as the nine come out of it.
-        .background { cover(k).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).modifier(FadeAway()).allowsHitTesting(false) }
     }
-    private func ring(_ on: Bool, _ corner: CGFloat) -> some View { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.12), lineWidth: on ? 2 : 1).animation(.small, value: on) }
+    private func ring(_ on: Bool, _ corner: CGFloat) -> some View { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.13), lineWidth: on ? 2 : 1).animation(.small, value: on) }
 }
 
-/// Is there at first, and gone a moment later.
-private struct FadeAway: ViewModifier {
-    @State private var gone = false
-    func body(content: Content) -> some View { content.opacity(gone ? 0 : 1).onAppear { withAnimation(.easeOut(duration: 0.3)) { gone = true } } }
+/// Starts behind the first picture and goes to its own place.
+private struct FanOut: ViewModifier {
+    var column: Int, row: Int
+    @Environment(\.accessibilityReduceMotion) private var calm
+    @State private var out = false
+    func body(content: Content) -> some View {
+        content.offset(x: out || calm ? 0 : CGFloat(column) * -170, y: out || calm ? 0 : CGFloat(row) * -84).opacity(out ? 1 : 0)
+            .onAppear { withAnimation(.spring(duration: 0.55, bounce: 0.12).delay(0.03 * Double(column + row))) { out = true } }
+    }
 }
 
 /// One picture. Its name shows while the pointer is on it, and a small ring fills while it loads.
@@ -372,8 +377,8 @@ private struct WallTile: View {
                             .frame(width: 30, height: 30).transition(.scale(scale: 0.7).combined(with: .opacity))
                     }
                 }
-                .frame(height: 76).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.12), lineWidth: on ? 2 : 1).animation(.small, value: on) }.contentShape(Rectangle())
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.13), lineWidth: on ? 2 : 1).animation(.small, value: on) }.contentShape(Rectangle())
         }.buttonStyle(Press()).onHover { h in withAnimation(.small) { over = h } }.accessibilityLabel(s.name)
     }
 }

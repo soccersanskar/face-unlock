@@ -17,7 +17,7 @@ struct Lesson: Equatable {
             Lesson(title: "Calmer while nothing goes on", words: "Only the time now. The date and the battery can come back here.", symbol: "clock", page: .settings, part: .closed, since: "3.3"),
             Lesson(title: "Rain and the sun at a glance", words: "When rain comes, or when the sun rises or sets next.", symbol: "sunset", page: .home, since: "3.3"),
             Lesson(title: "Your Discord call, right here", words: "In a call it's beside the notch, and here with mute and deafen.", symbol: "headphones", page: .home, since: "3.2"),
-            Lesson(title: "Discord", words: "While Discord runs, mute, deafen and your voice call are here.", symbol: "headphones", page: .controls, since: "3.0"),
+            Lesson(title: "Discord, easier to find", words: "It has a row under Main now, and opens from there too.", symbol: "headphones", page: .controls, since: "3.4"),
             Lesson(title: "Search", words: "Type an app, a file or a sum.", symbol: "magnifyingglass", page: .search),
         ]
         if Edition.ai { l.append(Lesson(title: "Ask Claude", words: "Type a question in the same box. It needs an API key.", symbol: "sparkle", page: .search)) }
@@ -26,7 +26,7 @@ struct Lesson: Equatable {
             Lesson(title: "Send to your phone", words: "Drop files on the notch, choose Phone and scan the code.", symbol: "iphone", page: .shelf, since: "3.0"),
             Lesson(title: "A clock on your desktop", words: "Four styles. Choose its place, size and color.", symbol: "clock", page: .desktop, since: "3.0"),
             Lesson(title: "Clock on the screens you choose", words: "With two or more: the main one, another one, or all of them.", symbol: "display.2", page: .desktop, deskPart: 0, since: "3.1"),
-            Lesson(title: "New wallpapers", words: "Calm, Anime, Space and Cars, or the plus for your own picture.", symbol: "photo", page: .desktop, deskPart: 1, since: "3.4"),
+            Lesson(title: "New wallpapers", words: "Four kinds with nine pictures each. Open a card and pick one.", symbol: "photo", page: .desktop, deskPart: 1, since: "3.4"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, since: Google.own == nil ? "2.0" : "2.3"),
             Lesson(title: "Reminded in time", words: "30 minutes before an event, and when your calendar says so.", symbol: "bell", page: .calendar, since: "3.3"),

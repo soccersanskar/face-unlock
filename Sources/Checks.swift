@@ -1073,6 +1073,8 @@ enum Shots {
         s.mixer.follow(false)
         shot("06f-apps") { s.mixer.apps = [AppVolume(id: "a", name: "Music", path: "/System/Applications/Music.app", level: 0.8, playing: true), AppVolume(id: "b", name: "Safari", path: "/Applications/Safari.app", level: 0.35, playing: true), AppVolume(id: "c", name: "FaceTime", path: "/System/Applications/FaceTime.app", muted: true), AppVolume(id: "d", name: "TV", path: "/System/Applications/TV.app")] }
         let friends = [Talker(id: "1", name: "Sam", talking: true), Talker(id: "2", name: "Kim", muted: true), Talker(id: "3", name: "Lee", muted: true, deaf: true), Talker(id: "4", name: "Ana")], call = DiscordCall.shared
+        shot("07i-discord-closed") { s.page = .discord; call.pretend(here: false, found: true) }
+        shot("07j-discord-row-closed") { s.page = .controls }
         shot("07l-discord") { s.page = .discord; call.pretend(here: true) }
         shot("07m-discord-steps") { call.pretend(here: true, step: .steps) }
         shot("07n-discord-trouble") { call.pretend(here: true, step: .steps, trouble: "That isn't your own app. Make one first") }
@@ -1108,6 +1110,11 @@ enum Shots {
         let now = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
         print("wallpaper took: \(took ?? false), is: \(now?.lastPathComponent ?? "-"), was: \(old?.path ?? "-")")
         shot("06n-real-moving") { DeskKeeper.shared.move(true) }
+        // Nothing answers there, as without internet.
+        let real = Wallpaper.web, dead = URLSessionConfiguration.ephemeral, before = Wallpaper.shared.name
+        dead.connectionProxyDictionary = ["HTTPSEnable": 1, "HTTPSProxy": "127.0.0.1", "HTTPSPort": 9]
+        shot("06n-real-offline") { Wallpaper.web = URLSession(configuration: dead); Wallpaper.shared.choose(Scenery.all[20]) { s.did($0 ?? "", bad: $0 != nil); print("offline: \($0 ?? "loaded"), kept: \(Wallpaper.shared.name == before)") }; wait(2) }
+        Wallpaper.web = real
         shot("06o-real-back") { DeskKeeper.shared.change { $0 = Desk() }; print("the same came back: \(Wallpaper.shared.putBack())"); wait(3) }
         print("wallpaper is: \(NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }?.path ?? "-")")
         DeskKeeper.shared.weather = "72° Clear"; DeskKeeper.shared.song = "Paper Boats"

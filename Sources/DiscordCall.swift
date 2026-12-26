@@ -11,6 +11,12 @@ final class DiscordCall: ObservableObject {
 
     /// It's running, and the settings want it here.
     @Published private(set) var here = false
+    /// It's on this Mac, running or not.
+    @Published private(set) var found = false
+    /// It was opened from here and isn't there yet.
+    @Published private(set) var opening = false
+    /// Whether it has a row of its own in the controls.
+    var row: Bool { here || found }
     /// It uses the microphone, so there is a call. Known without connecting anything.
     @Published private(set) var talks = false
     /// A call is on. Its buttons are on the home page then, and there's a bubble beside the closed notch.
@@ -34,7 +40,7 @@ final class DiscordCall: ObservableObject {
     /// Gives the notch the keyboard, or gives it back. Says whether that worked.
     var keyboard: (Bool) -> Bool = { _ in false }
 
-    private static let names: Set<String> = ["com.hnc.Discord", "com.hnc.DiscordPTB", "com.hnc.DiscordCanary"]
+    private static let names = ["com.hnc.Discord", "com.hnc.DiscordPTB", "com.hnc.DiscordCanary"]
     private static var file: URL { Store.folder.appendingPathComponent("discord.dat") }
     private var link: Discord?, seats = Seats(), missed = 0, again: DispatchWorkItem?, lookout: Timer?, pressed = 0, ears: [NSObjectProtocol] = [], looked = false, wanted: Set<String> = []
 
@@ -57,12 +63,26 @@ final class DiscordCall: ObservableObject {
         let runs = Prefs.discord && NSWorkspace.shared.runningApplications.contains { Self.names.contains($0.bundleIdentifier ?? "") && !$0.isTerminated }
         let kept = FileManager.default.fileExists(atPath: Self.file.path)
         if runs != here { missed = 0; again?.cancel() }
-        if runs != here || kept != linked { change { here = runs; linked = kept } }
+        let there = Prefs.discord && (runs || Self.place != nil)
+        if runs != here || kept != linked || there != found { change { here = runs; linked = kept; found = there; if runs { opening = false } } }
         if !Prefs.discord { cancel() }
         // The page has nothing to offer without it. While it's being connected it stays, because Discord may start again.
-        if !runs, step == .none { gone() }
+        if !there, step == .none { gone() }
         hear(runs)
         if runs, kept { if link == nil { connect() } } else if step != .asking { drop() }
+    }
+    private static var place: URL? { names.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first }
+
+    func open() {
+        guard let u = Self.place else { return look() }
+        change { opening = true }
+        NSWorkspace.shared.openApplication(at: u, configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, wrong in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if wrong != nil { self.change { self.opening = false }; self.did("Discord didn't open", true) } else { self.look() }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in if let self, self.opening { self.change { self.opening = false } } }
     }
     private func change(_ what: () -> Void) {
         let was = inCall
@@ -240,5 +260,5 @@ final class DiscordCall: ObservableObject {
     }
 
     /// Only for the pictures from the build machine.
-    func pretend(here h: Bool, talks k: Bool = false, linked l: Bool = false, step s: Step = .none, trouble t: String? = nil, _ n: VoiceNow? = nil) { acting = h; if h { ear?.invalidate(); ear = nil }; resized.send(); (here, talks, linked, step, trouble, now) = (h, k, l, s, t, n); seats = Seats(); people = seats.take(n?.room?.people ?? []) }
+    func pretend(here h: Bool, found f: Bool = false, talks k: Bool = false, linked l: Bool = false, step s: Step = .none, trouble t: String? = nil, _ n: VoiceNow? = nil) { acting = h || f; found = f; opening = false; if h { ear?.invalidate(); ear = nil }; resized.send(); (here, talks, linked, step, trouble, now) = (h, k, l, s, t, n); seats = Seats(); people = seats.take(n?.room?.people ?? []) }
 }

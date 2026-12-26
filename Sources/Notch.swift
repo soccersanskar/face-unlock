@@ -467,7 +467,7 @@ final class NotchState: ObservableObject {
             var body: CGFloat
             switch page {
             case .home: body = music.track != nil ? 208 + (Prefs.lyrics && Lyrics.shared.lines?.isEmpty == false ? 87 : 0) : 156; if DiscordCall.shared.inCall { body += 58 }
-            case .controls: body = controlPart == 0 ? 230 + CGFloat(min(3, monitor.gadgets.count) + (DiscordCall.shared.here ? 1 : 0)) * 50 : controlPart == 1 ? 166 : 206
+            case .controls: body = controlPart == 0 ? 230 + CGFloat(min(3, monitor.gadgets.count) + (DiscordCall.shared.row ? 1 : 0)) * 50 : controlPart == 1 ? 166 : 206
             case .weather: body = Weather.shared.now == nil ? 168 : 238
             case .mixer: body = 236
             case .discord: body = DiscordPage.height(DiscordCall.shared)

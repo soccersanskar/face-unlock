@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The way to Discord's page, at the end of the controls. It's only there while Discord is running.
+/// The way to Discord's page, at the end of the controls. While Discord is closed it can be opened right there.
 struct DiscordRow: View {
     @ObservedObject var state: NotchState
     @ObservedObject private var call = DiscordCall.shared
-    private var detail: String { call.now.map { ($0.room?.name ?? "Not in a call") + ($0.deaf ? ", deafened" : $0.muted ? ", muted" : "") } ?? "Mute and deafen" }
+    private var detail: String { !call.here ? call.opening ? "Opening" : "Not open" : call.now.map { ($0.room?.name ?? "Not in a call") + ($0.deaf ? ", deafened" : $0.muted ? ", muted" : "") } ?? "Mute and deafen" }
     var body: some View {
-        if call.here {
+        if call.row {
             Button { state.go(.discord) } label: {
                 Tile {
                     HStack(spacing: 9) {
@@ -14,10 +14,13 @@ struct DiscordRow: View {
                         Text("Discord").font(Letters.face(12.5, .semibold)).fixedSize()
                         Text(detail).font(Letters.face(11.5)).foregroundStyle(Color.dim).lineLimit(1).contentTransition(.interpolate).animation(.small, value: detail)
                         Spacer(minLength: 4)
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.dim)
+                        if call.here || call.opening { Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.dim).transition(.opacity) }
                     }
                 }.frame(height: 42)
-            }.buttonStyle(Press(grow: 1.01)).transition(.opacity)
+            }.buttonStyle(Press(grow: 1.01))
+            .overlay(alignment: .trailing) {
+                if !call.here, !call.opening { Button { call.open() } label: { Text("Open").font(Letters.face(11.5, .semibold)).padding(.horizontal, 13).frame(height: 26).background(Capsule().fill(.white.opacity(0.13))) }.buttonStyle(Press()).padding(.trailing, 10).transition(.opacity) }
+            }.transition(.opacity)
         }
     }
 }
@@ -79,13 +82,19 @@ struct DiscordPage: View {
 
     static let steps = ["Make a new application on Discord's site. Any name works.", "On its OAuth2 page, add the redirect http://localhost", "Turn on Public Client there, save, and copy the Client ID."]
     /// With the room above and below that every page has.
-    static func height(_ c: DiscordCall) -> CGFloat { c.step != .none ? 184 : !c.linked ? 148 : c.now?.room != nil ? 220 : 138 }
+    static func height(_ c: DiscordCall) -> CGFloat { away(c) ? 128 : c.step != .none ? 184 : !c.linked ? 148 : c.now?.room != nil ? 220 : 138 }
 
-    private var title: String { call.step != .none ? "Connect Discord" : !call.linked ? "Discord" : call.now.map { $0.room?.name ?? "Not in a call" } ?? "Connecting to Discord" }
+    private static func away(_ c: DiscordCall) -> Bool { !c.here && c.step == .none }
+    private var title: String { Self.away(call) ? call.opening ? "Opening Discord" : call.found ? "Discord isn't open" : "Discord isn't on this Mac" : call.step != .none ? "Connect Discord" : !call.linked ? "Discord" : call.now.map { $0.room?.name ?? "Not in a call" } ?? "Connecting to Discord" }
     var body: some View {
         VStack(spacing: 10) {
             Heading(title: title, back: back).animation(.small, value: title)
-            if call.step != .none { steps.transition(.blurReplace) } else {
+            if Self.away(call) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(call.found ? "Open it to mute, deafen and see your call from here." : "This needs the Discord app. It can't use Discord in a browser.").font(Letters.face(12)).foregroundStyle(Color.dim).lineLimit(1).minimumScaleFactor(0.8)
+                    white(call.found ? "Open Discord" : "Get Discord") { call.open() }.opacity(call.opening ? 0 : 1).disabled(call.opening)
+                }.frame(maxWidth: .infinity, alignment: .leading).transition(.blurReplace)
+            } else if call.step != .none { steps.transition(.blurReplace) } else {
                 VStack(spacing: 10) {
                     if call.now?.room != nil { people.transition(.blurReplace) }
                     buttons
