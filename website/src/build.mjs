@@ -10,7 +10,7 @@ const fresh = f => `${f}?v=${createHash('sha1').update(fs.readFileSync(path.join
 const read = f => fs.readFileSync(path.join(here, f), 'utf8');
 const data = JSON.parse(read('data.json'));
 const esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '$1').replace(/\[(.+?)\]\((https:.+?)\)/g, '<a href="$2">$1</a>');
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*([^*\s][^*]*?)\*/g, '<i>$1</i>').replace(/`(.+?)`/g, '$1').replace(/\[(.+?)\]\((https:.+?)\)/g, '<a href="$2">$1</a>');
 
 // The mark below and google596fdc199639e313.html in site/ show Google that this site is ours. Both have to stay.
 const nav = [['features.html', 'Features'], ['guide.html', 'Setup'], ['safety.html', 'Safety'], ['faq.html', 'Questions'], ['changelog.html', "What's new"]];
