@@ -131,7 +131,10 @@ final class NotchState: ObservableObject {
     var awayRight = false
     @Published var isOpen = false
     /// The tray is never open itself, only one of its three parts.
-    @Published var page = Page.home { didSet { if page == .tray { page = trayPage } else if page.tab == .tray { lastTray = page }; Move.turned(oldValue, page, row: row) } }
+    @Published var page = Page.home { didSet { if page == .tray { page = trayPage } else if page.tab == .tray { lastTray = page }; Move.turned(oldValue, page, row: row); if page != oldValue { nudge() } } }
+    /// When something else changed in the same moment, SwiftUI can stop at the first picture of the way to the new page, until the
+    /// next change. So there is one.
+    private func nudge() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.objectWillChange.send() } }
     private var lastTray = Page.copies
     /// What the tray has in it, and which part of it opens.
     var tray: [Page] { (style.copies ? [.copies] : []) + (style.shelf ? [.shelf] : []) + (style.note ? [.note] : []) }

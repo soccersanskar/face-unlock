@@ -178,18 +178,17 @@ jobs:
   part:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'part')
-    strategy: { fail-fast: false, matrix: { what: [calendar], os: [macos-26, macos-15] } }
-    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { what: [hang] } }
+    runs-on: ${{ matrix.what == 'screens' && 'macos-26' || 'macos-15' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$x" ] || echo "DEVELOPER_DIR=$x" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with: { name: apps, path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
       - run: bash tools/part.sh "${{ matrix.what }}"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "part-${{ matrix.what }}-${{ matrix.os }}", path: out, retention-days: 3 }
+        with: { name: "part-${{ matrix.what }}", path: out, retention-days: 3 }
   # Two versions against each other on the same machine.
   start:
     needs: plan

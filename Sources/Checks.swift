@@ -1017,21 +1017,6 @@ enum Shots {
         shot("02-closed") { s.place = real }
         shot("03-charging") { s.pop = Pop(symbol: "bolt.fill", left: "Charging", right: "82%", tint: .green) }
         shot("04-home") { s.pop = nil; s.isOpen = true }
-        if a.contains("--calendar") {
-            let now = Date(), meets = [Meeting(title: "Design review", start: now.addingTimeInterval(720), end: now.addingTimeInterval(2520), link: URL(string: "https://meet.google.com/x")), Meeting(title: "Lunch with Sam", start: now.addingTimeInterval(9000), end: now.addingTimeInterval(12_600), link: nil)]
-            func then(_ n: String) { wait(2); capture("\(out)/\(n)-later.png"); print(n, s.page, s.isOpen) }
-            let sum = [Found(kind: .sum, name: "90", more: "Copy", open: "90")]
-            Agenda.shared.pretend(meets)
-            for i in 0..<4 {
-                for (k, clears, to) in [("clear", true, Page.calendar), ("keep", false, .calendar), ("home", true, .home)] {
-                    shot("m-\(i)-\(k)-1") { s.search.pretend("no", []); s.page = .search }
-                    shot("m-\(i)-\(k)-2") { s.search.pretend("12*(3+4.5)", sum) }
-                    if clears { s.search.pretend("", []) }
-                    shot("m-\(i)-\(k)-3") { s.page = to }; then("m-\(i)-\(k)-3")
-                }
-            }
-            exit(0)
-        }
         let few = a.contains("--few")
         if few { shot("few-controls") { s.page = .controls } }
         if few { shot("few-weather") { s.page = .weather; weather.pretend(berlin, sample) }; weather.pretend(nil, nil) }

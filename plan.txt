@@ -1,2 +1,2 @@
-jobs=part
-run=51915327302
+jobs=check build
+run=0
