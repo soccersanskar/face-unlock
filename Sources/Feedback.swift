@@ -98,14 +98,15 @@ enum Uninstall {
     static func go(_ failed: @escaping (String) -> Void) {
         let agents = Agents.shared, files = FileManager.default, app = Bundle.main.bundleURL
         func end() {
-            Moving.shared.stop(); if Wallpaper.shared.on { Wallpaper.shared.putBack() }
-            // Stops the helpers and puts Apple's Dock and the notifications back.
-            NSApp.delegate?.applicationWillTerminate?(Notification(name: NSApplication.willTerminateNotification))
-            try? SMAppService.mainApp.unregister()
+            // The app goes first, so that nothing is taken apart when macOS doesn't let it go. The running copy stays alive.
             do { try files.trashItem(at: app, resultingItemURL: nil) } catch {
                 Log.add("Uninstall: \(error.localizedDescription)")
                 return failed("macOS didn't let it go. Quit it and drag FaceNotch from Applications to the Trash.")
             }
+            Moving.shared.stop(); if Wallpaper.shared.on { Wallpaper.shared.putBack() }
+            // Stops the helpers and puts Apple's Dock and the notifications back.
+            NSApp.delegate?.applicationWillTerminate?(Notification(name: NSApplication.willTerminateNotification))
+            try? SMAppService.mainApp.unregister()
             clearInstallers()
             for s in items { SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: s] as CFDictionary) }
             try? files.removeItem(at: Store.folder)

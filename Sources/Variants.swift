@@ -41,6 +41,8 @@ enum Variant: String, CaseIterable {
 
 /// Gets the chosen kind and puts it where this copy is. The app fetched it itself, so macOS doesn't ask about it again.
 final class Chooser: ObservableObject {
+    /// One for the app, so a window that was closed and opened again shows the same download.
+    static let shared = Chooser()
     @Published var picked = Variant.ai
     /// How much of it is here, from 0 to 1, while it's on its way.
     @Published private(set) var part: Double?

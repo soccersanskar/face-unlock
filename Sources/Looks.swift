@@ -39,12 +39,14 @@ final class Looks: ObservableObject {
 
     /// The ones that come with the app. The widgets and the dock have the surface of the style, so they change along.
     static let ready: [One] = [
-        One(id: "midnight", name: "Midnight", surface: .black, accent: 0, desk: clock(0, 100, 0.5, 0.34), wall: "w-space-milky-way"),
-        One(id: "sakura", name: "Sakura", surface: .liquid, accent: 7, desk: clock(1, 90, 0.5, 0.2), wall: "w-calm-sakura"),
-        One(id: "lanterns", name: "Lanterns", surface: .frosted, accent: 2, desk: clock(2, 90, 0.2, 0.5), wall: "w-anime-lantern-lake"),
-        One(id: "aurora", name: "Aurora", surface: .gradient, gradient: Surface.gradients.count, gradientOne: 0x1FA36B, gradientTwo: 0x6B4BD8, accent: 4, desk: clock(0, 90, 0.5, 0.2), wall: "w-space-northern-lights"),
-        One(id: "nightdrive", name: "Night drive", surface: .graphite, accent: 5, desk: clock(3, 90, 0.8, 0.5), wall: "w-cars-rainy-night"),
+        One(id: "midnight", name: "Midnight", surface: .black, accent: 0, desk: clock(0, 100, 0.5, 0.34), wall: ours("space-milky-way", "Space")),
+        One(id: "sakura", name: "Sakura", surface: .liquid, accent: 7, desk: clock(1, 90, 0.5, 0.2), wall: ours("calm-sakura", "Calm")),
+        One(id: "lanterns", name: "Lanterns", surface: .frosted, accent: 2, desk: clock(2, 90, 0.2, 0.5), wall: ours("anime-lantern-lake", "Live")),
+        One(id: "aurora", name: "Aurora", surface: .gradient, gradient: Surface.gradients.count, gradientOne: 0x1FA36B, gradientTwo: 0x6B4BD8, accent: 4, desk: clock(0, 90, 0.5, 0.2), wall: ours("space-northern-lights", "Space")),
+        One(id: "nightdrive", name: "Night drive", surface: .graphite, accent: 5, desk: clock(3, 90, 0.8, 0.5), wall: ours("cars-rainy-night", "Cars")),
     ]
+    /// Ours by its name, or the first of its section when that one isn't listed any more.
+    private static func ours(_ id: String, _ section: String) -> String { (Scenery.all.first { $0.id == id } ?? Scenery.of(section).first)?.kept ?? "w-" + id }
     private static func clock(_ kind: Int, _ size: Int, _ x: Double, _ y: Double) -> Desk { var d = Desk(); (d.on, d.kind, d.size, d.x, d.y) = (true, kind, size, x, y); return d }
 
     /// The saved ones, and how it looked before the last one was put on.
@@ -134,6 +136,7 @@ final class Looks: ObservableObject {
         guard let w, w != wall() else { return done(nil) }
         if w.isEmpty { p.putBack(); return done(nil) }
         if let s = Scenery.all.first(where: { $0.kept == w }) { return p.choose(s, done: done) }
+        if !w.hasPrefix(mark), p.again(w) { return done(nil) }
         done(p.take(path(w)) ? nil : "Couldn't use that picture")
     }
     /// Copies that no look needs any more.

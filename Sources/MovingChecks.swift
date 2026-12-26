@@ -14,6 +14,11 @@ enum MovingChecks {
 
         let all = MovingScene.all
         check(all.count >= 12 && Set(all.map(\.id)).count == all.count && Scenery.of("Live").allSatisfy { p in all.contains { $0.id == p.id } } && all.allSatisfy { $0.picture != nil && !$0.name.isEmpty && !$0.parts.isEmpty }, "every moving scene has its picture")
+        check(Scenery.all.allSatisfy { p in p.moves?.kinds == nil || all.contains { $0.id == p.id } }, "one that the list says moves does")
+        func listed(_ more: String) -> Scenery? { try? JSONDecoder().decode(Scenery.self, from: Data((#"{"id":"t","section":"Live","name":"T","file":"t.webp","bytes":1,"sha256":"""# + more + "}").utf8)) }
+        let two = listed(##","moves":["rain","unknown"],"colors":["#102030","#A0B0C0"]"##).flatMap { MovingScene.made($0) }
+        check(two?.parts.map(\.kind) == [.rain, .sparks] && two?.parts.last?.tints == [0x102030, 0xA0B0C0], "movement is made from the list, in the picture's colors")
+        check(listed("").map { MovingScene.made($0) == nil } == true && listed(#","moves":false"#).map { MovingScene.made($0) == nil } == true && listed(#","moves":7,"colors":7"#).flatMap { MovingScene.made($0) }?.parts.isEmpty == false, "a still one stays still, and an odd entry breaks nothing")
         check(all.allSatisfy { $0.grows >= 1 && $0.parts.allSatisfy { CGRect(x: 0, y: 0, width: 1, height: 1).insetBy(dx: -0.001, dy: -0.001).contains($0.area) } }, "and moves only on the screen")
         check(all.allSatisfy { s in s.parts.allSatisfy { $0.many > 0 || !$0.spots.isEmpty } } && Known.panes("library-snowed-in").count == 8 && Known.panes("anime-late-night").count == 2, "the lights of our pictures are known, and the window panes")
         var a = Dice(at: 3), b = Dice(at: 3); check((0..<9).allSatisfy { _ in a.next() == b.next() }, "a scene is the same on every screen")

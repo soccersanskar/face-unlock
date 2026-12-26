@@ -79,7 +79,7 @@ ditto "$app" "$face"
 cp build/faceunlock-face "$face/Contents/MacOS/FaceNotch"
 rm -r "$face/Contents/Frameworks" "$face/Contents/Resources/mediaremote-adapter.pl"
 rm -rf "$face/Contents/Resources/google.json" "$face/Contents/Resources/walls" "$face/Contents/Resources/letters.txt"
-for k in $(plutil -p "$face/Contents/Info.plist" | sed -n 's/^  "\(NS[A-Za-z]*UsageDescription\)".*/\1/p' | grep -v NSCamera); do plutil -remove "$k" "$face/Contents/Info.plist"; done
+for k in $(plutil -p "$face/Contents/Info.plist" | sed -n 's/^  "\(NS[A-Za-z]*UsageDescription\)".*/\1/p' | grep -vE 'NSCamera|NSDownloadsFolder|NSDesktopFolder'); do plutil -remove "$k" "$face/Contents/Info.plist"; done
 # An update only takes the place of the same edition.
 plutil -insert FaceNotchEdition -string ai "$app/Contents/Info.plist"
 plutil -insert FaceNotchEdition -string noai "$plain/Contents/Info.plist"

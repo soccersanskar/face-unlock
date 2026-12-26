@@ -6,6 +6,28 @@ import UniformTypeIdentifiers
 /// One of the pictures to choose from. The app has a small one of each, the large one comes from the internet when it's chosen. Windows has the same.
 struct Scenery: Decodable, Equatable {
     var id: String, section: String, name: String, file: String, bytes: Int, sha256: String
+    /// What moves over it, and two colors of it for that. Nothing, and it's a still one.
+    var moves: Moves?, colors: Colors?
+    /// The kinds of movement by their names. Read loosely, one odd entry mustn't cost the whole list.
+    struct Moves: Decodable, Equatable {
+        var kinds: [String]?
+        init(from d: Decoder) throws {
+            struct One: Decodable { var kind: String }
+            let c = try d.singleValueContainer()
+            if let b = try? c.decode(Bool.self) { kinds = b ? [] : nil }
+            else if let s = try? c.decode(String.self) { kinds = [s] }
+            else if let l = try? c.decode([String].self) { kinds = l }
+            else if let l = try? c.decode([One].self) { kinds = l.map(\.kind) }
+            else { kinds = (try? c.decode(One.self)).map { [$0.kind] } ?? [] }
+        }
+    }
+    struct Colors: Decodable, Equatable {
+        var tints: [Int]
+        init(from d: Decoder) throws {
+            let l = (try? d.singleValueContainer().decode([String].self)) ?? []
+            tints = l.compactMap { Int($0.drop { $0 == "#" }, radix: 16) }
+        }
+    }
     private struct List: Decodable { var from: String, sections: [String], pictures: [Scenery] }
     private static let list: List = {
         guard let u = Bundle.main.url(forResource: "walls", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u), let l = try? JSONDecoder().decode(List.self, from: d) else { return List(from: "", sections: [], pictures: []) }
@@ -134,6 +156,17 @@ final class Wallpaper: ObservableObject {
         (try? NSWorkspace.shared.setDesktopImageURL(u, for: s, options: [.imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue, .allowClipping: true])) != nil
     }
 
+    /// One of ours that isn't listed any more, but is still here from before.
+    func again(_ n: String) -> Bool {
+        let u = Self.folder.appendingPathComponent(n + ".jpg")
+        guard FileManager.default.fileExists(atPath: u.path) else { return false }
+        note()
+        guard NSScreen.screens.map({ Self.set(u, $0) }).allSatisfy({ $0 }) else { return false }
+        load?.cancel(); load = nil; following = nil; turn += 1
+        withAnimation(.small) { name = n; own = nil; busy = nil }
+        kept.name = n; kept.own = nil; tidy(); return true
+    }
+
     /// Lets the person look for a picture. It's copied, so it may be moved or deleted later.
     func pick(done: @escaping (Bool) -> Void) {
         let p = NSOpenPanel(); p.allowedContentTypes = [.image]; p.allowsMultipleSelection = false; p.canChooseDirectories = false; p.message = "Choose a picture for your desktop"; p.prompt = "Use it"
@@ -213,18 +246,26 @@ final class Colours: NSObject {
 // MARK: The page
 
 /// One picture. Its name shows while the pointer is on it, and a small ring fills while it loads.
+/// One that can move has a small sign, shows how while the pointer is on it, and moves as soon as it's clicked.
 struct WallTile: View {
     var s: Scenery
     var state: NotchState
     @ObservedObject var paper: Wallpaper
+    @ObservedObject var moving = Moving.shared
     @State private var over = false
+    @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
-        let on = paper.name == s.kept, busy = paper.busy == s.kept
-        Button { paper.choose(s) { state.did($0 ?? "\(s.name) is on the desktop", bad: $0 != nil) } } label: {
+        let on = paper.name == s.kept, busy = paper.busy == s.kept, scene = MovingScene.all.first { $0.id == s.id }
+        let rest = on && moving.on && moving.scene?.id == s.id ? moving.resting : nil
+        Button {
+            if let scene { moving.choose(scene) { state.did($0 ?? moving.resting?.words ?? "\(s.name) is moving", bad: $0 != nil) } }
+            else { paper.choose(s) { state.did($0 ?? "\(s.name) is on the desktop", bad: $0 != nil) } }
+        } label: {
             Color.white.opacity(0.06).overlay { if let i = paper.picture(s.kept) { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) } }
+                .overlay { if over, !calm || Glide.always, let scene, let i = paper.picture(s.kept) { MovingPreview(scene: scene, picture: i).transition(.opacity) } }
                 .overlay { if over { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom).transition(.opacity) } }
                 .overlay(alignment: .bottomLeading) { if over { Text(s.name).font(Letters.face(11, .semibold)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 5).transition(.opacity) } }
-                .overlay(alignment: .topTrailing) { if MovingScene.all.contains(where: { $0.id == s.id }) { Image(systemName: "play.fill").font(.system(size: 8)).foregroundStyle(.white).frame(width: 18, height: 18).background(Circle().fill(.black.opacity(0.4))).padding(6).help("It's under Moving wallpapers too") } }
+                .overlay(alignment: .topTrailing) { if scene != nil { Image(systemName: rest == nil ? "play.fill" : "pause.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.white).frame(width: 18, height: 18).background(Circle().fill(.black.opacity(0.55))).padding(6).help(rest?.words ?? "This one moves") } }
                 .overlay {
                     if busy {
                         ZStack { Circle().fill(.black.opacity(0.45)); Circle().stroke(.white.opacity(0.25), lineWidth: 2.5).padding(5); Circle().trim(from: 0, to: max(0.04, paper.part)).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)).padding(5) }
@@ -233,7 +274,7 @@ struct WallTile: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.13), lineWidth: on ? 2 : 1).animation(.small, value: on) }.contentShape(Rectangle())
-        }.buttonStyle(Press()).onHover { h in withAnimation(.small) { over = h } }.accessibilityLabel(s.name)
+        }.buttonStyle(Press()).onHover { h in withAnimation(.small) { over = h } }.accessibilityLabel(s.name).accessibilityValue(scene == nil ? "" : "Moves").accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

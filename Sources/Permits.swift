@@ -570,7 +570,7 @@ struct AllowStep: View {
     var body: some View {
         let state = permits.state(s.needs)
         VStack(alignment: .leading, spacing: 10) {
-            Button(state == .refused || s.needs.isSwitch ? "Open System Settings" : "Allow camera") { permits.ask(s.needs, from: .setup) }
+            Button(state == .refused || s.needs.isSwitch ? "Open System Settings" : "Allow camera") { permits.ask(s.needs, from: s.here) }
                 .buttonStyle(Big()).keyboardShortcut(.defaultAction).disabled(permits.asking != nil)
             Button("Not now") { s.notNow() }.buttonStyle(Quiet())
         }

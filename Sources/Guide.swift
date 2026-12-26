@@ -32,7 +32,7 @@ struct Lesson: Equatable {
             Lesson(title: "Widgets for your desktop", words: "Eighteen kinds. Click one to add it, or drag it out of the window.", symbol: "square.grid.2x2", part: .widgets, row: "Add a widget", since: "4.0"),
             Lesson(title: "A clock on your desktop", words: "Four styles, with the weather and your music above or below it.", symbol: "clock", part: .widgets, row: "Clock on the desktop", since: "4.0"),
             Lesson(title: "New wallpapers", words: "Pick a kind and click a picture. The notch can take its colors.", symbol: "photo", part: .wallpaper, since: "3.4"),
-            Lesson(title: "Wallpapers that move", words: "They're the first thing on this page: rain, snow, stars, or your own video.", symbol: "sparkles", part: .wallpaper, row: "Moving wallpapers", since: "4.0"),
+            Lesson(title: "Wallpapers that move", words: "Click a picture with the small play sign and it moves. Or use your own video.", symbol: "sparkles", part: .wallpaper, row: "Moving wallpapers", since: "4.0"),
             Lesson(title: "Looks", words: "One click changes the notch, the clock and the wallpaper. Save your own.", symbol: "wand.and.stars", part: .look, row: "Looks", since: "4.0"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer, aim: "box"),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, aim: "connect", since: Google.own == nil ? "2.0" : "2.3"),

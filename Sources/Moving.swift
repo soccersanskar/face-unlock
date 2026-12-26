@@ -74,12 +74,31 @@ struct MovingScene: Identifiable, Equatable {
     var name: String { picture?.name ?? "" }
     static func == (a: MovingScene, b: MovingScene) -> Bool { a.id == b.id }
 
-    /// Written one by one, so the compiler has little to think about.
     /// Only those whose picture is still in the gallery, and first the ones that are made for it.
+    /// Ours are written here, and a picture that the list says moves gets one made from what's said there.
     static let all: [MovingScene] = {
-        let l = every.filter { $0.picture != nil }
+        let written = every.filter { $0.picture != nil }
+        let l = written + Scenery.all.compactMap { p in written.contains { $0.id == p.id } ? nil : made(p) }
         return l.filter { $0.picture?.section == "Live" } + l.filter { $0.picture?.section != "Live" }
     }()
+    /// Nil for a still one. A kind that isn't known here gets slow sparks in the picture's colors.
+    static func made(_ p: Scenery) -> MovingScene? {
+        guard let kinds = p.moves?.kinds else { return nil }
+        let tints = p.colors.flatMap { $0.tints.isEmpty ? nil : $0.tints } ?? [0xFFFFFF, 0xDCE8FF]
+        let sparks = Drift(kind: .sparks, many: 16, size: 4...10, time: 20...36, tints: tints)
+        let parts: [Drift] = (kinds.isEmpty ? [""] : kinds).map {
+            switch $0.lowercased() {
+            case "petals", "leaves": return petals(18, tints)
+            case "snow": return snow
+            case "rain": return Drift(kind: .rain, many: 0.8)
+            case "stars": return Drift(kind: .stars, many: 46, size: 6...17, time: 3...8, tints: tints, area: CGRect(x: 0, y: 0, width: 1, height: 0.5))
+            case "lights", "fireflies": return Drift(kind: .lights, many: 14, size: 12...30, time: 3...7, tints: tints, area: CGRect(x: 0.02, y: 0.3, width: 0.96, height: 0.6))
+            default: return sparks
+            }
+        }
+        return MovingScene(id: p.id, parts: parts, grows: kinds.contains { $0.lowercased() == "rain" } ? 1.03 : 1.05)
+    }
+    /// Written one by one, so the compiler has little to think about.
     static let every: [MovingScene] = {
         var l: [MovingScene] = []
         func add(_ id: String, _ parts: [Drift], grows: CGFloat = 1.05) { l.append(MovingScene(id: id, parts: parts, grows: grows)) }
@@ -540,6 +559,8 @@ final class Moving: ObservableObject {
             guard let self, self.on, Wallpaper.shared.shown?.lastPathComponent != self.kept.still else { return }
             self.off()
         }.store(in: &links)
+        // One that isn't listed any more stays on the desktop as a still picture.
+        if on, film == nil, scene == nil { change { $0.choice.on = false } }
         put()
     }
     /// Takes it off the desktop, for example before the app ends. What was chosen stays chosen.
@@ -618,7 +639,11 @@ final class Moving: ObservableObject {
     /// Its picture stays on the desktop as a still one.
     func off() { round += 1; withAnimation(.small) { busy = nil }; change { $0.choice.on = false } }
     func turn(_ on: Bool, done: @escaping (String?) -> Void = { _ in }) {
-        if !on { off(); done(nil) } else if let film { choose(film, done: done) } else { choose(scene ?? MovingScene.all[0], done: done) }
+        guard on else { off(); return done(nil) }
+        if let film { return choose(film, done: done) }
+        // The one that's on the desktop, if it can move.
+        guard let s = MovingScene.all.first(where: { $0.picture?.kept == Wallpaper.shared.name }) ?? scene ?? MovingScene.all.first else { return done("Couldn't load it") }
+        choose(s, done: done)
     }
     func letGo() { if !stills.isEmpty { stills = [:] } }
     func remove(_ f: Film) { if film == f { off() }; change { $0.films.removeAll { $0.id == f.id }; if $0.choice.film == f.id { $0.choice.film = nil } }; stills[f.id] = nil; f.remove() }
@@ -762,23 +787,17 @@ struct MovingPreview: NSViewRepresentable {
     func updateNSView(_ v: StageView, context: Context) {}
 }
 
-/// All of them, and the person's own videos. 428 points wide.
+/// The person's own videos, and how it all moves. Our moving pictures are in the gallery. 428 points wide.
 struct MovingPicks: View {
     /// Tells the person what happened, and whether that's bad.
     var say: (String, Bool) -> Void
     @ObservedObject var moving = Moving.shared
-    @ObservedObject var paper = Wallpaper.shared
     @ObservedObject var keeper = DeskKeeper.shared
-    /// The settings have more room.
-    var wide = false
-    init(wide: Bool = false, say: @escaping (String, Bool) -> Void) { self.say = say; self.wide = wide }
+    init(wide: Bool = false, say: @escaping (String, Bool) -> Void) { self.say = say }
 
     var body: some View {
         VStack(spacing: 8) {
             films.frame(height: 38)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: wide ? 3 : 6), spacing: 8) {
-                ForEach(MovingScene.all) { s in MovingTile(scene: s, moving: moving, paper: paper) { choose(s) }.frame(height: wide ? 100 : 60) }
-            }
             if keeper.screens > 1 { places.frame(height: 32) }
             HStack(spacing: 22) {
                 flag("Moving", moving.on) { v in moving.turn(v) { if let w = $0 { say(w, true) } } }
@@ -786,7 +805,6 @@ struct MovingPicks: View {
             }.frame(height: 28)
         }.onAppear { moving.draw() }
     }
-    private func choose(_ s: MovingScene) { moving.choose(s) { say($0 ?? words(s.name), $0 != nil) } }
     private func words(_ name: String) -> String { moving.resting?.words ?? "\(name) is moving" }
 
     private var films: some View {
@@ -824,34 +842,6 @@ extension Moving {
     static func place(_ screen: Int, _ n: Int) -> Int { var d = Desk(); d.screen = screen; return screen == 0 ? n : d.shown(n).lowerBound }
 }
 
-private struct MovingTile: View {
-    var scene: MovingScene
-    @ObservedObject var moving: Moving
-    @ObservedObject var paper: Wallpaper
-    var go: () -> Void
-    @State private var over = false
-    @Environment(\.accessibilityReduceMotion) private var calm
-    private var small: CGImage? { scene.picture.flatMap { paper.picture($0.kept) } }
-    var body: some View {
-        let on = moving.on && moving.scene == scene, busy = moving.busy == scene.id && paper.busy == scene.picture?.kept
-        Button(action: go) {
-            Color.white.opacity(0.06)
-                .overlay { if let i = small { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) } }
-                .overlay { if over, !calm || Glide.always, let i = small { MovingPreview(scene: scene, picture: i).transition(.opacity) } }
-                .overlay { if over { LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom).transition(.opacity) } }
-                .overlay(alignment: .bottomLeading) { if over { Text(scene.name).font(Letters.face(10.5, .semibold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 7).padding(.vertical, 4).transition(.opacity) } }
-                .overlay { if busy { ring.transition(.scale(scale: 0.7).combined(with: .opacity)) } }
-                .overlay(alignment: .topTrailing) { if on, let r = moving.resting { Pause(rest: r) } }
-                .modifier(Framed(on: on, corner: 12))
-        }.buttonStyle(Press()).onHover { h in withAnimation(.small) { over = h } }.accessibilityLabel(scene.name).accessibilityAddTraits(on ? .isSelected : [])
-    }
-    private var ring: some View {
-        ZStack {
-            Circle().fill(.black.opacity(0.45)); Circle().stroke(.white.opacity(0.25), lineWidth: 2.5).padding(5)
-            Circle().trim(from: 0, to: max(0.04, paper.part)).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)).padding(5)
-        }.frame(width: 30, height: 30)
-    }
-}
 private struct FilmTile: View {
     var film: Film, still: CGImage?, on: Bool, rest: Moving.Rest?, go: () -> Void, remove: () -> Void
     @State private var over = false

@@ -325,8 +325,8 @@ extension SettingsView {
             if paper.on { Setting("Your old wallpaper", "The one from before ours", words: "back undo") { pill("Put it back") { model.say(paper.putBack() ? "Your old wallpaper is back" : "macOS' own wallpaper is back") } } }
             toggle("Notch in the colors of the wallpaper", "A gradient that changes with the picture", Binding(get: { modes.style.fromPaper }, set: { v in withAnimation(.open) { modes.style.takePaper(v) } }), words: "gradient match")
         }, slot(.wallpaper, "Moving wallpapers")]
-        // The live ones are among those that move already.
-        for k in Scenery.sections where k != "Live" {
+        // The sections and their order are the list's.
+        for k in Scenery.sections {
             let names = Scenery.of(k).map(\.name).joined(separator: " ")
             l.append(SettingGroup(k, bare: true) { Setting(k, words: "wallpaper picture " + names) { gallery(k) } })
         }

@@ -66,6 +66,7 @@ enum SettingsChecks {
         let v = view(), l = Lesson.all(Page.allCases)
         let lost = l.filter { l in guard let p = l.part else { return false }; if p != .ideas, !Part.shown.contains(p) { return true }; return l.row.map { !titles(v, p).contains($0) } ?? false }.map(\.title)
         check(lost.isEmpty, "the walkthrough finds every row it points at\(lost.isEmpty ? "" : ", but \(lost)")")
+        check(titles(v, .wallpaper).filter(Scenery.sections.contains) == Scenery.sections, "the wallpapers are in the sections of the list, in its order")
 
         func picture(_ f: (Int, Int) -> (UInt8, UInt8, UInt8)) -> [UInt8] { var b: [UInt8] = []; for y in 0..<12 { for x in 0..<20 { let c = f(x, y); b += [c.0, c.1, c.2, 255] } }; return b }
         let two = Backdrop.three(picture { x, _ in x < 10 ? (20, 60, 220) : (240, 120, 30) }, 20, 12), gray = Backdrop.three(picture { x, _ in let g = UInt8(x * 12); return (g, g, g) }, 20, 12)

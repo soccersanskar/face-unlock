@@ -27,7 +27,7 @@ final class Setup: ObservableObject {
     var resize: (CGSize) -> Void = { _ in }, close: () -> Void = {}
     /// Where the page of permissions was opened from.
     private(set) var place = Permits.Place.main
-    let chooser = Chooser()
+    let chooser = Chooser.shared
     /// The one permission the setup is at.
     @Published var needs = Permit.camera
     var say: (String, Bool) -> Void = { _, _ in }
@@ -40,6 +40,8 @@ final class Setup: ObservableObject {
 
     /// In the settings it's a part of their page, and only the first setup has a window of its own.
     private let inside: Bool
+    /// Where to come back to when macOS wants the app started again for a permission.
+    var here: Permits.Place { inside ? .settings : .setup }
     init(inside: Bool = false) { self.inside = inside; step = inside ? .main : Variant.asks ? .choose : !Prefs.setUp ? .welcome : Self.toured ? .main : .tour; paint() }
     /// With a notch, that shows everything itself.
     private static var toured: Bool { Prefs.toured || Edition.notch }
@@ -105,7 +107,7 @@ final class Setup: ObservableObject {
     /// A screen with one permission on it. The camera's question comes right away, after the click that led here.
     func allow(_ p: Permit) {
         needs = p; go(.allow)
-        if p == .camera, !Camera.allowed, !Camera.refused { Permits.shared.ask(.camera, from: .setup) }
+        if p == .camera, !Camera.allowed, !Camera.refused { Permits.shared.ask(.camera, from: here) }
     }
     /// It's been given.
     func granted() {
@@ -468,6 +470,7 @@ struct MainPage: View, Rows {
     @State private var copied = false
     @State private var looking = false
     @State private var later = false
+    @State private var removing = false
     @ObservedObject private var newest = Updates.shared
     @ObservedObject private var permits = Permits.shared
 
@@ -518,12 +521,14 @@ struct MainPage: View, Rows {
                     Button(copied ? "Copied" : "Copy log") { let b = NSPasteboard.general; b.clearContents(); b.setString(Log.text, forType: .string); copied = true }.buttonStyle(Quiet())
                     Button("Credits") { if let u = Bundle.main.url(forResource: "Credits", withExtension: "txt") { NSWorkspace.shared.open(u) } }.buttonStyle(Quiet())
                     if Edition.face || AskState.kept { Button(Edition.face ? "Delete my data" : "Delete my API key") { sure = true }.buttonStyle(Quiet()) }
+                    if !Edition.notch { Button("Uninstall") { removing = true }.buttonStyle(Quiet()) }
                     Button("Quit") { NSApp.terminate(nil) }.buttonStyle(Quiet())
                 }.padding(.vertical, 16).animation(.small, value: copied)
             }.frame(maxWidth: .infinity)
             .animation(.open, value: missing).animation(.open, value: s.faces.map(\.id)).animation(.open, value: newest.found == nil).animation(.small, value: looking).animation(.small, value: newest.part == nil)
         }
         .scrollIndicators(.never).onAppear { permits.look() }
+        .overlay { if removing { UninstallCard { removing = false } } }
         .confirmationDialog(Edition.face ? "Delete your face and the stored password?" : "Delete your API key?", isPresented: $sure) { Button("Delete", role: .destructive) { s.deleteAll() } } message: { Text(!Edition.face ? "It's the only secret kept here. Your settings stay." : Edition.ai ? "The pictures of who tried to get in and your API key go too." : "The pictures of who tried to get in go too.") }
     }
 
