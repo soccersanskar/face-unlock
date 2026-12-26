@@ -1,178 +1,1742 @@
 {
- "from": "https://raw.githubusercontent.com/soccersanskar/face-unlock/8890706d7366bb6d54352b57cb398d0175b02efb/",
+ "from": "https://raw.githubusercontent.com/soccersanskar/face-unlock/a2f705e09e2bd257ef3633717403bd348855801c/",
  "sections": [
-  "Gradients",
-  "Dreams",
-  "Calm",
+  "Live",
   "Anime",
-  "Nature",
-  "Library",
+  "Calm",
   "Space",
   "Cars",
-  "Retro"
+  "Gradients"
  ],
  "pictures": [
   {
-   "id": "gradients-lagoon",
-   "section": "Gradients",
-   "name": "Lagoon",
-   "file": "gradients-lagoon.webp",
-   "bytes": 973346,
-   "sha256": "c36653b75261027979b1c45370cc2d4ba7b8de50d27280048913314b2a334afd",
-   "credit": "FaceNotch"
+   "id": "anime-lantern-lake",
+   "section": "Live",
+   "name": "Lantern lake",
+   "file": "anime-lantern-lake.webp",
+   "bytes": 501906,
+   "sha256": "0eee87c4445eb139feaf66a6648dbc9184f8601c9c29a1c59938f48f35545838",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "water",
+     "strength": 0.0013,
+     "speed": 0.8,
+     "horizon": 0.6
+    },
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.8703,
+       0.065,
+       0.0065,
+       0
+      ],
+      [
+       0.2781,
+       0.0642,
+       0.0065,
+       2
+      ],
+      [
+       0.9193,
+       0.0558,
+       0.0065,
+       0
+      ],
+      [
+       0.3979,
+       0.0942,
+       0.0065,
+       2
+      ],
+      [
+       0.5599,
+       0.1483,
+       0.012,
+       0
+      ],
+      [
+       0.5271,
+       0.0633,
+       0.0043,
+       2
+      ],
+      [
+       0.2198,
+       0.0867,
+       0.0065,
+       0
+      ],
+      [
+       0.7708,
+       0.0592,
+       0.0065,
+       2
+      ],
+      [
+       0.5906,
+       0.0617,
+       0.0043,
+       2
+      ],
+      [
+       0.3323,
+       0.13,
+       0.0043,
+       2
+      ],
+      [
+       0.5042,
+       0.1158,
+       0.0043,
+       2
+      ],
+      [
+       0.4547,
+       0.1033,
+       0.0043,
+       2
+      ],
+      [
+       0.1719,
+       0.0642,
+       0.0043,
+       2
+      ],
+      [
+       0.6094,
+       0.1167,
+       0.0043,
+       2
+      ],
+      [
+       0.3182,
+       0.0692,
+       0.0043,
+       2
+      ],
+      [
+       0.3214,
+       0.1942,
+       0.0065,
+       0
+      ],
+      [
+       0.2833,
+       0.1475,
+       0.0065,
+       2
+      ],
+      [
+       0.7052,
+       0.1092,
+       0.0065,
+       2
+      ],
+      [
+       0.7302,
+       0.0517,
+       0.0043,
+       2
+      ],
+      [
+       0.499,
+       0.1733,
+       0.0065,
+       2
+      ],
+      [
+       0.7276,
+       0.17,
+       0.0065,
+       0
+      ],
+      [
+       0.6417,
+       0.1883,
+       0.0108,
+       0
+      ],
+      [
+       0.6552,
+       0.0642,
+       0.0043,
+       2
+      ],
+      [
+       0.6432,
+       0.1375,
+       0.0043,
+       2
+      ],
+      [
+       0.1885,
+       0.1083,
+       0.0065,
+       2
+      ],
+      [
+       0.3646,
+       0.1908,
+       0.0043,
+       2
+      ],
+      [
+       0.7609,
+       0.1842,
+       0.0087,
+       0
+      ],
+      [
+       0.4458,
+       0.2133,
+       0.0043,
+       2
+      ],
+      [
+       0.6932,
+       0.1592,
+       0.0065,
+       2
+      ],
+      [
+       0.7906,
+       0.1083,
+       0.0043,
+       2
+      ],
+      [
+       0.262,
+       0.1883,
+       0.0043,
+       0
+      ],
+      [
+       0.2193,
+       0.1442,
+       0.0065,
+       2
+      ],
+      [
+       0.9583,
+       0.0775,
+       0.0043,
+       2
+      ],
+      [
+       0.4141,
+       0.2025,
+       0.0043,
+       2
+      ]
+     ],
+     "amount": 0.75
+    },
+    {
+     "kind": "lanterns",
+     "amount": 9,
+     "colors": [
+      "#FFB45E",
+      "#FFCF8A"
+     ],
+     "area": [
+      0.16,
+      0.02,
+      0.84,
+      0.66
+     ],
+     "size": [
+      0.012,
+      0.034
+     ],
+     "speed": 0.011,
+     "wind": 0.12,
+     "seed": 7
+    }
+   ],
+   "colors": [
+    "#5D4F9D",
+    "#25234D"
+   ]
   },
   {
-   "id": "gradients-horizon",
-   "section": "Gradients",
-   "name": "Horizon",
-   "file": "gradients-horizon.webp",
-   "bytes": 949642,
-   "sha256": "40eba4097df354dc101bbff8c98dab81a931dbd7a386169d9f771d23a6304ed5",
-   "credit": "FaceNotch"
+   "id": "anime-petals",
+   "section": "Live",
+   "name": "Petals",
+   "file": "anime-petals.webp",
+   "bytes": 1318938,
+   "sha256": "20090d48d23f2e82716fa27b0eca0aa1c13fc3602049613123bae66dfcad9a5f",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "water",
+     "strength": 0.0024,
+     "speed": 1,
+     "horizon": 0.52
+    },
+    {
+     "kind": "petals",
+     "amount": 20,
+     "colors": [
+      "#FFD9E6",
+      "#FBB9D0",
+      "#FFEFF4"
+     ],
+     "size": [
+      0.009,
+      0.034
+     ],
+     "speed": 0.05,
+     "wind": 0.5,
+     "seed": 11
+    }
+   ],
+   "colors": [
+    "#C38196",
+    "#ECAFAD"
+   ]
   },
   {
-   "id": "gradients-aurora",
-   "section": "Gradients",
-   "name": "Aurora",
-   "file": "gradients-aurora.webp",
-   "bytes": 936692,
-   "sha256": "70dbf4c8870bb54848bc3887505a6f963d7837e999e4ad54fcbb0815baa15ce4",
-   "credit": "FaceNotch"
+   "id": "anime-full-moon",
+   "section": "Live",
+   "name": "Full moon",
+   "file": "anime-full-moon.webp",
+   "bytes": 811742,
+   "sha256": "4ca5d3a834df54c6a426a4fa32066d2f8d32e7ab4c027457e7cbba641779df2d",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "sway",
+     "strength": 0.009,
+     "period": 30
+    },
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.2818,
+       0.0567,
+       0.0043,
+       2
+      ],
+      [
+       0.2443,
+       0.1008,
+       0.0043,
+       2
+      ],
+      [
+       0.6797,
+       0.1208,
+       0.0043,
+       2
+      ],
+      [
+       0.7281,
+       0.1758,
+       0.0043,
+       2
+      ],
+      [
+       0.3479,
+       0.1117,
+       0.0043,
+       2
+      ],
+      [
+       0.3281,
+       0.2792,
+       0.0043,
+       2
+      ],
+      [
+       0.7375,
+       0.1092,
+       0.0043,
+       2
+      ],
+      [
+       0.6417,
+       0.1892,
+       0.0043,
+       2
+      ],
+      [
+       0.7177,
+       0.2342,
+       0.0108,
+       2
+      ],
+      [
+       0.6505,
+       0.2833,
+       0.012,
+       2
+      ],
+      [
+       0.2151,
+       0.1483,
+       0.0043,
+       2
+      ],
+      [
+       0.7865,
+       0.195,
+       0.012,
+       2
+      ]
+     ],
+     "amount": 0.9
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#9CC4FF"
+     ],
+     "amount": 0.16,
+     "at": [
+      [
+       0.499,
+       0.245,
+       0.36,
+       0
+      ]
+     ],
+     "speed": 0.25,
+     "seed": 2
+    },
+    {
+     "kind": "meteor",
+     "colors": [
+      "#E4EEFF"
+     ],
+     "area": [
+      0.1,
+      0.06,
+      0.36,
+      0.16
+     ],
+     "size": [
+      0.16,
+      0.22
+     ],
+     "period": 48,
+     "way": [
+      0.9,
+      0.42
+     ],
+     "seed": 4
+    }
+   ],
+   "colors": [
+    "#2956B3",
+    "#132D78"
+   ]
   },
   {
-   "id": "gradients-violet",
-   "section": "Gradients",
-   "name": "Violet",
-   "file": "gradients-violet.webp",
-   "bytes": 983400,
-   "sha256": "42b179f43f6928c3afe0bac4487a95bc207d5a014b770dc18cad10514756bf97",
-   "credit": "FaceNotch"
+   "id": "anime-rain-street",
+   "section": "Live",
+   "name": "Rain street",
+   "file": "anime-rain-street.webp",
+   "bytes": 1379302,
+   "sha256": "60a1743b28d5eb8d7348dcd1e5ddc1a12a6036801f000f95968954218ff4aba6",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "ripples",
+     "amount": 16,
+     "colors": [
+      "#D8ECFF"
+     ],
+     "area": [
+      0.36,
+      0.68,
+      0.66,
+      0.98
+     ],
+     "size": [
+      0.008,
+      0.03
+     ],
+     "period": 1.5,
+     "horizon": 0.55,
+     "seed": 2
+    },
+    {
+     "kind": "rain",
+     "amount": 52,
+     "colors": [
+      "#D3E4F5"
+     ],
+     "size": [
+      0.0011,
+      0.0024
+     ],
+     "speed": 1.7,
+     "wind": 0.06,
+     "strength": 0.3,
+     "seed": 3
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#FFB765",
+      "#FF6A4A"
+     ],
+     "amount": 0.16,
+     "at": [
+      [
+       0.195,
+       0.1,
+       0.16,
+       0
+      ],
+      [
+       0.78,
+       0.345,
+       0.15,
+       0
+      ],
+      [
+       0.93,
+       0.195,
+       0.14,
+       1
+      ],
+      [
+       0.157,
+       0.2,
+       0.13,
+       1
+      ],
+      [
+       0.327,
+       0.22,
+       0.1,
+       0
+      ]
+     ],
+     "speed": 0.5,
+     "seed": 5
+    }
+   ],
+   "colors": [
+    "#5B6B82",
+    "#8F706A"
+   ]
   },
   {
-   "id": "gradients-ember",
-   "section": "Gradients",
-   "name": "Ember",
-   "file": "gradients-ember.webp",
-   "bytes": 963884,
-   "sha256": "b28f409791e9c924a8e5dced242019d533c562eac1edcfd0b826da19b626ad71",
-   "credit": "FaceNotch"
+   "id": "anime-fireflies",
+   "section": "Live",
+   "name": "Fireflies",
+   "file": "anime-fireflies.webp",
+   "bytes": 638818,
+   "sha256": "8c4d49be95e5519a62940bd30e533a645a073c48dbb44b5667102a77aedbb8de",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "mist",
+     "amount": 0.1,
+     "colors": [
+      "#8FD8C4"
+     ],
+     "area": [
+      -0.1,
+      0.35,
+      1.1,
+      0.85
+     ],
+     "size": [
+      0.6,
+      0.2
+     ],
+     "speed": 0.006,
+     "seed": 9
+    },
+    {
+     "kind": "fireflies",
+     "amount": 17,
+     "colors": [
+      "#C9FF9A",
+      "#B8FFC8",
+      "#E9FFB0"
+     ],
+     "area": [
+      0.05,
+      0.25,
+      0.95,
+      0.95
+     ],
+     "size": [
+      0.007,
+      0.019
+     ],
+     "speed": 0.03,
+     "seed": 4
+    }
+   ],
+   "colors": [
+    "#30565B",
+    "#0D1A24"
+   ]
   },
   {
-   "id": "gradients-dawn",
-   "section": "Gradients",
-   "name": "Dawn",
-   "file": "gradients-dawn.webp",
-   "bytes": 888210,
-   "sha256": "fa674533efc638fb5061a1f4122a5dfe7d451134a080824511bcfe9b4321d7cc",
-   "credit": "FaceNotch"
+   "id": "anime-above-the-clouds",
+   "section": "Live",
+   "name": "Above the clouds",
+   "file": "anime-above-the-clouds.webp",
+   "bytes": 533052,
+   "sha256": "acef567562e1dfa9836f26240f6685787384610b199f1e8d2c3c5f480863a2a0",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "sway",
+     "strength": 0.011,
+     "period": 26
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#FFC97A"
+     ],
+     "amount": 0.35,
+     "at": [
+      [
+       0.502,
+       0.455,
+       0.11,
+       0
+      ]
+     ],
+     "speed": 0.55,
+     "seed": 3
+    }
+   ],
+   "colors": [
+    "#FAB57F",
+    "#7358A3"
+   ]
   },
   {
-   "id": "gradients-peach",
-   "section": "Gradients",
-   "name": "Peach",
-   "file": "gradients-peach.webp",
-   "bytes": 911512,
-   "sha256": "4c404064495f8a393c4399335b07a0f763ea0af5349d068e24abe6b33523ba8e",
-   "credit": "FaceNotch"
+   "id": "anime-last-train",
+   "section": "Live",
+   "name": "Last train",
+   "file": "anime-last-train.webp",
+   "bytes": 945158,
+   "sha256": "879830303f02db5d15d138a47d89263929a8ce7a3a125cfbcce8a2ccac6a9dd6",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "sway",
+     "strength": 0.01,
+     "period": 28
+    },
+    {
+     "kind": "leaves",
+     "shape": "maple",
+     "amount": 18,
+     "colors": [
+      "#E8452C",
+      "#C22A34",
+      "#F07A3A"
+     ],
+     "size": [
+      0.014,
+      0.042
+     ],
+     "speed": 0.055,
+     "wind": 0.4,
+     "seed": 2
+    }
+   ],
+   "colors": [
+    "#983242",
+    "#B1AAD1"
+   ]
   },
   {
-   "id": "gradients-sorbet",
-   "section": "Gradients",
-   "name": "Sorbet",
-   "file": "gradients-sorbet.webp",
-   "bytes": 494592,
-   "sha256": "b565328f5dd5fbe23c407ef00f423dbf9a967c0a9665e9defc478022df9310a4",
-   "credit": "FaceNotch"
+   "id": "anime-snow-town",
+   "section": "Live",
+   "name": "Snow town",
+   "file": "anime-snow-town.webp",
+   "bytes": 789554,
+   "sha256": "abcb8609aad43a45a9dbf9db646524ac9d38862850dc96469c6675781a112782",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "flow",
+     "speed": 0.0075,
+     "period": 6
+    },
+    {
+     "kind": "snow",
+     "amount": 62,
+     "colors": [
+      "#F4F9FF"
+     ],
+     "size": [
+      0.003,
+      0.015
+     ],
+     "speed": 0.045,
+     "wind": 0.12,
+     "seed": 6
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#FFC861"
+     ],
+     "amount": 0.2,
+     "at": [
+      [
+       0.443,
+       0.665,
+       0.1,
+       0
+      ],
+      [
+       0.617,
+       0.725,
+       0.08,
+       0
+      ]
+     ],
+     "speed": 0.6,
+     "seed": 2
+    }
+   ],
+   "colors": [
+    "#3578CC",
+    "#283B64"
+   ]
   },
   {
-   "id": "gradients-graphite",
-   "section": "Gradients",
-   "name": "Graphite",
-   "file": "gradients-graphite.webp",
-   "bytes": 907712,
-   "sha256": "f2cc9d3d1ec1bc2818c3518e82419b3193662b155a4394703655d94cb3137f1f",
-   "credit": "FaceNotch"
+   "id": "anime-late-night",
+   "section": "Live",
+   "name": "Late night",
+   "file": "anime-late-night.webp",
+   "bytes": 584026,
+   "sha256": "f71bb9d6bf55c3ecacb4d97aad609967cd5c93faf081673c99aa88066e4b1541",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "rain",
+     "amount": 44,
+     "colors": [
+      "#CFE2FF"
+     ],
+     "size": [
+      0.001,
+      0.0022
+     ],
+     "speed": 1.5,
+     "wind": 0.05,
+     "strength": 0.34,
+     "seed": 5,
+     "clip": [
+      [
+       [
+        0.517,
+        -0.01
+       ],
+       [
+        0.755,
+        -0.01
+       ],
+       [
+        0.755,
+        0.655
+       ],
+       [
+        0.517,
+        0.625
+       ]
+      ],
+      [
+       [
+        0.79,
+        -0.01
+       ],
+       [
+        0.995,
+        -0.01
+       ],
+       [
+        0.995,
+        0.69
+       ],
+       [
+        0.96,
+        0.685
+       ],
+       [
+        0.93,
+        0.67
+       ],
+       [
+        0.79,
+        0.66
+       ]
+      ]
+     ]
+    }
+   ],
+   "colors": [
+    "#476EAF",
+    "#817082"
+   ]
   },
   {
-   "id": "dreams-open-door",
-   "section": "Dreams",
-   "name": "Open door",
-   "file": "dreams-open-door.webp",
-   "bytes": 132796,
-   "sha256": "80e62892ebd2329c9aa5fe71a17452dcea3bd193b421c24b7cc5fc14143ed21e",
-   "credit": "FaceNotch"
+   "id": "anime-moonlight",
+   "section": "Anime",
+   "name": "Moonlight",
+   "file": "anime-moonlight.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.2068,
+       0.135,
+       0.0065,
+       0
+      ],
+      [
+       0.8005,
+       0.0842,
+       0.0065,
+       2
+      ],
+      [
+       0.8906,
+       0.0675,
+       0.0043,
+       2
+      ],
+      [
+       0.7604,
+       0.1992,
+       0.0065,
+       2
+      ],
+      [
+       0.7375,
+       0.05,
+       0.0043,
+       2
+      ],
+      [
+       0.2562,
+       0.0592,
+       0.0065,
+       2
+      ],
+      [
+       0.9771,
+       0.5158,
+       0.0065,
+       2
+      ],
+      [
+       0.15,
+       0.4958,
+       0.0065,
+       2
+      ],
+      [
+       0.7339,
+       0.5342,
+       0.0087,
+       2
+      ],
+      [
+       0.0729,
+       0.0942,
+       0.0043,
+       2
+      ],
+      [
+       0.2917,
+       0.4642,
+       0.0065,
+       2
+      ],
+      [
+       0.6917,
+       0.3792,
+       0.0065,
+       2
+      ],
+      [
+       0.7495,
+       0.4292,
+       0.0087,
+       2
+      ],
+      [
+       0.924,
+       0.0808,
+       0.0043,
+       2
+      ],
+      [
+       0.9359,
+       0.5408,
+       0.0065,
+       2
+      ],
+      [
+       0.1443,
+       0.5492,
+       0.0043,
+       2
+      ],
+      [
+       0.7839,
+       0.315,
+       0.0108,
+       2
+      ],
+      [
+       0.6974,
+       0.51,
+       0.0065,
+       2
+      ],
+      [
+       0.8568,
+       0.5358,
+       0.0065,
+       2
+      ],
+      [
+       0.0135,
+       0.5425,
+       0.0087,
+       2
+      ],
+      [
+       0.0479,
+       0.5292,
+       0.0065,
+       2
+      ],
+      [
+       0.901,
+       0.5442,
+       0.0065,
+       2
+      ],
+      [
+       0.2562,
+       0.4967,
+       0.0043,
+       0
+      ],
+      [
+       0.1479,
+       0.3267,
+       0.0043,
+       2
+      ],
+      [
+       0.7849,
+       0.4683,
+       0.0043,
+       2
+      ],
+      [
+       0.1969,
+       0.5408,
+       0.0043,
+       2
+      ],
+      [
+       0.0865,
+       0.535,
+       0.0043,
+       2
+      ],
+      [
+       0.7995,
+       0.545,
+       0.0043,
+       2
+      ],
+      [
+       0.2016,
+       0.0617,
+       0.0043,
+       2
+      ],
+      [
+       0.2328,
+       0.2642,
+       0.0087,
+       2
+      ],
+      [
+       0.6937,
+       0.4533,
+       0.0043,
+       2
+      ],
+      [
+       0.8141,
+       0.14,
+       0.0043,
+       2
+      ],
+      [
+       0.2604,
+       0.3192,
+       0.0108,
+       2
+      ],
+      [
+       0.3286,
+       0.5475,
+       0.012,
+       2
+      ]
+     ],
+     "amount": 0.85
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#9CC4FF"
+     ],
+     "amount": 0.15,
+     "at": [
+      [
+       0.5,
+       0.22,
+       0.34,
+       0
+      ]
+     ],
+     "speed": 0.25,
+     "seed": 2
+    }
+   ],
+   "colors": [
+    "#1B5393",
+    "#0A2148"
+   ],
+   "bytes": 759828,
+   "sha256": "9bbc87d2bf383f1b8d1768accd7c6c02e4f56fd6c19c70fb6d35d15df3db5e7f"
   },
   {
-   "id": "dreams-moon-stairs",
-   "section": "Dreams",
-   "name": "Moon stairs",
-   "file": "dreams-moon-stairs.webp",
-   "bytes": 317724,
-   "sha256": "4a15f2b0c9de7ba9a30e54f4eaf60c5da1a6091096efc7bc4d1db2196ceede55",
-   "credit": "FaceNotch"
+   "id": "anime-stargazer",
+   "section": "Anime",
+   "name": "Stargazer",
+   "file": "anime-stargazer.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.0318,
+       0.1358,
+       0.0087,
+       0
+      ],
+      [
+       0.924,
+       0.0842,
+       0.0087,
+       0
+      ],
+      [
+       0.087,
+       0.6025,
+       0.0065,
+       2
+      ],
+      [
+       0.062,
+       0.09,
+       0.0065,
+       0
+      ],
+      [
+       0.2568,
+       0.0592,
+       0.0065,
+       0
+      ],
+      [
+       0.9734,
+       0.5875,
+       0.012,
+       2
+      ],
+      [
+       0.7359,
+       0.05,
+       0.0065,
+       0
+      ],
+      [
+       0.6964,
+       0.1375,
+       0.012,
+       0
+      ],
+      [
+       0.0312,
+       0.5375,
+       0.0087,
+       2
+      ],
+      [
+       0.9802,
+       0.3217,
+       0.0087,
+       0
+      ],
+      [
+       0.2948,
+       0.0742,
+       0.0065,
+       2
+      ],
+      [
+       0.7604,
+       0.2,
+       0.0065,
+       0
+      ],
+      [
+       0.6427,
+       0.0908,
+       0.0065,
+       0
+      ],
+      [
+       0.126,
+       0.325,
+       0.0108,
+       0
+      ],
+      [
+       0.5901,
+       0.0858,
+       0.0065,
+       2
+      ],
+      [
+       0.5698,
+       0.1217,
+       0.0065,
+       0
+      ],
+      [
+       0.1745,
+       0.075,
+       0.0065,
+       2
+      ],
+      [
+       0.0609,
+       0.1608,
+       0.0043,
+       2
+      ],
+      [
+       0.1432,
+       0.2242,
+       0.0065,
+       0
+      ],
+      [
+       0.1109,
+       0.1167,
+       0.0065,
+       2
+      ],
+      [
+       0.9651,
+       0.1083,
+       0.0043,
+       2
+      ],
+      [
+       0.5062,
+       0.2367,
+       0.0108,
+       0
+      ],
+      [
+       0.3469,
+       0.1833,
+       0.0065,
+       2
+      ],
+      [
+       0.8594,
+       0.2792,
+       0.0043,
+       2
+      ],
+      [
+       0.0641,
+       0.5608,
+       0.0065,
+       2
+      ],
+      [
+       0.6635,
+       0.16,
+       0.0065,
+       0
+      ],
+      [
+       0.8901,
+       0.0617,
+       0.0043,
+       0
+      ],
+      [
+       0.9156,
+       0.4325,
+       0.0065,
+       0
+      ],
+      [
+       0.7984,
+       0.1983,
+       0.0043,
+       2
+      ],
+      [
+       0.9771,
+       0.1617,
+       0.0043,
+       2
+      ],
+      [
+       0.5016,
+       0.0983,
+       0.0065,
+       0
+      ],
+      [
+       0.3979,
+       0.1592,
+       0.0065,
+       2
+      ],
+      [
+       0.4828,
+       0.1717,
+       0.0065,
+       2
+      ],
+      [
+       0.4797,
+       0.285,
+       0.012,
+       0
+      ],
+      [
+       0.2495,
+       0.1333,
+       0.0065,
+       2
+      ],
+      [
+       0.913,
+       0.155,
+       0.0065,
+       2
+      ],
+      [
+       0.2042,
+       0.0567,
+       0.0043,
+       2
+      ],
+      [
+       0.725,
+       0.1025,
+       0.0043,
+       2
+      ],
+      [
+       0.2073,
+       0.1367,
+       0.0087,
+       0
+      ],
+      [
+       0.0755,
+       0.3842,
+       0.0065,
+       0
+      ],
+      [
+       0.35,
+       0.2283,
+       0.0065,
+       2
+      ],
+      [
+       0.3245,
+       0.1425,
+       0.0043,
+       2
+      ],
+      [
+       0.9609,
+       0.2883,
+       0.0043,
+       2
+      ],
+      [
+       0.2302,
+       0.0825,
+       0.0065,
+       2
+      ],
+      [
+       0.7599,
+       0.2683,
+       0.0043,
+       2
+      ],
+      [
+       0.9417,
+       0.6125,
+       0.0043,
+       2
+      ],
+      [
+       0.6906,
+       0.4183,
+       0.0087,
+       0
+      ],
+      [
+       0.3708,
+       0.1458,
+       0.0043,
+       2
+      ],
+      [
+       0.5365,
+       0.25,
+       0.0065,
+       0
+      ],
+      [
+       0.5292,
+       0.1942,
+       0.0087,
+       0
+      ]
+     ],
+     "amount": 0.9
+    },
+    {
+     "kind": "meteor",
+     "colors": [
+      "#EAF2FF"
+     ],
+     "area": [
+      0.12,
+      0.06,
+      0.4,
+      0.22
+     ],
+     "size": [
+      0.16,
+      0.24
+     ],
+     "period": 38,
+     "way": [
+      0.9,
+      0.45
+     ],
+     "seed": 4
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#FFC861"
+     ],
+     "amount": 0.28,
+     "at": [
+      [
+       0.64,
+       0.86,
+       0.1,
+       0
+      ]
+     ],
+     "speed": 0.9,
+     "seed": 2
+    }
+   ],
+   "colors": [
+    "#2C4D89",
+    "#7E8BC3"
+   ],
+   "bytes": 853154,
+   "sha256": "d1fd792e69d28f3d67af578f2abdbd3202ce491227e55a16bf1dadcdf61b5d78"
   },
   {
-   "id": "dreams-sky-whale",
-   "section": "Dreams",
-   "name": "Sky whale",
-   "file": "dreams-sky-whale.webp",
-   "bytes": 499502,
-   "sha256": "244377f46510e7021e880f4d2b879c046128af01d46f9563cf8dca0a6bc93e67",
-   "credit": "FaceNotch"
+   "id": "anime-butterflies",
+   "section": "Anime",
+   "name": "Butterflies",
+   "file": "anime-butterflies.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "fireflies",
+     "amount": 14,
+     "colors": [
+      "#7FD4FF",
+      "#A8E4FF"
+     ],
+     "area": [
+      0.05,
+      0.08,
+      0.95,
+      0.92
+     ],
+     "size": [
+      0.006,
+      0.016
+     ],
+     "speed": 0.028,
+     "seed": 7
+    }
+   ],
+   "colors": [
+    "#1D2947",
+    "#507090"
+   ],
+   "bytes": 393108,
+   "sha256": "f1dd9f6f0bda814d9ce1746f5c8887e39d5ba37f197b29477cbaf6f379a73717"
   },
   {
-   "id": "dreams-quiet-dunes",
-   "section": "Dreams",
-   "name": "Quiet dunes",
-   "file": "dreams-quiet-dunes.webp",
-   "bytes": 253826,
-   "sha256": "094d60b89bbfbed0b5acf1b825515eaf97e28e21a05c299e88de9fb69fe92bf1",
-   "credit": "FaceNotch"
+   "id": "anime-snowfall",
+   "section": "Anime",
+   "name": "Snowfall",
+   "file": "anime-snowfall.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "snow",
+     "amount": 80,
+     "colors": [
+      "#FFFFFF"
+     ],
+     "size": [
+      0.004,
+      0.018
+     ],
+     "speed": 0.05,
+     "wind": 0.15,
+     "seed": 3
+    }
+   ],
+   "colors": [
+    "#455265",
+    "#5B323B"
+   ],
+   "bytes": 619250,
+   "sha256": "1a380c49f9327d0c9b65f7d02248cc16a54f12ccd3385252eca71148d287c4d0"
   },
   {
-   "id": "dreams-arch",
-   "section": "Dreams",
-   "name": "Arch",
-   "file": "dreams-arch.webp",
-   "bytes": 212890,
-   "sha256": "3c7705d5ea3fd91188e6047639b684aee24a263143a09080767137348fa3ed8c",
-   "credit": "FaceNotch"
+   "id": "anime-headphones",
+   "section": "Anime",
+   "name": "Headphones",
+   "file": "anime-headphones.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "rain",
+     "amount": 40,
+     "colors": [
+      "#D3E4F5"
+     ],
+     "size": [
+      0.001,
+      0.0022
+     ],
+     "speed": 1.6,
+     "wind": 0.05,
+     "strength": 0.36,
+     "seed": 5,
+     "clip": [
+      [
+       [
+        0.14,
+        -0.01
+       ],
+       [
+        0.33,
+        -0.01
+       ],
+       [
+        0.33,
+        0.97
+       ],
+       [
+        0.14,
+        0.97
+       ]
+      ],
+      [
+       [
+        -0.01,
+        -0.01
+       ],
+       [
+        0.065,
+        -0.01
+       ],
+       [
+        0.065,
+        0.97
+       ],
+       [
+        -0.01,
+        0.97
+       ]
+      ]
+     ]
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#FFCB80"
+     ],
+     "amount": 0.14,
+     "at": [
+      [
+       0.905,
+       0.38,
+       0.2,
+       0
+      ]
+     ],
+     "speed": 0.5,
+     "seed": 2
+    }
+   ],
+   "colors": [
+    "#4C698C",
+    "#CFC1B0"
+   ],
+   "bytes": 779248,
+   "sha256": "9256a6b0e5993c4cba6498ea9d0431355faa7c60c972796a4135a5e76e74b094"
   },
   {
-   "id": "dreams-cloud-room",
-   "section": "Dreams",
-   "name": "Cloud room",
-   "file": "dreams-cloud-room.webp",
-   "bytes": 146786,
-   "sha256": "5795d05c0fd422a6373e5523429fec34421e561083bb5c408e6f6e8a1cb366e9",
-   "credit": "FaceNotch"
+   "id": "anime-red-moon",
+   "section": "Anime",
+   "name": "Red moon",
+   "file": "anime-red-moon.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "fireflies",
+     "amount": 16,
+     "colors": [
+      "#FF9A3C",
+      "#FFB45E",
+      "#FF6A2A"
+     ],
+     "area": [
+      0.02,
+      0.1,
+      0.98,
+      0.95
+     ],
+     "size": [
+      0.004,
+      0.011
+     ],
+     "speed": 0.04,
+     "seed": 9
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#FF5A3A"
+     ],
+     "amount": 0.14,
+     "at": [
+      [
+       0.5,
+       0.16,
+       0.34,
+       0
+      ]
+     ],
+     "speed": 0.3,
+     "seed": 2
+    }
+   ],
+   "colors": [
+    "#B55F5F",
+    "#6F1E27"
+   ],
+   "bytes": 622188,
+   "sha256": "6573e3fbb78b971a31403b5efe6928f402a4943fb95967bede01f42b1fe7e220"
   },
   {
-   "id": "dreams-island-tree",
-   "section": "Dreams",
-   "name": "Island tree",
-   "file": "dreams-island-tree.webp",
-   "bytes": 454584,
-   "sha256": "1a2726376c6abb097a1721d3075036873aa67ffc8e9919703eac37c66b9d2194",
-   "credit": "FaceNotch"
+   "id": "anime-kimono",
+   "section": "Anime",
+   "name": "Kimono",
+   "file": "anime-kimono.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "petals",
+     "amount": 22,
+     "colors": [
+      "#FFD9E6",
+      "#FBB9D0",
+      "#FFEFF4"
+     ],
+     "size": [
+      0.009,
+      0.034
+     ],
+     "speed": 0.05,
+     "wind": 0.45,
+     "seed": 13
+    }
+   ],
+   "colors": [
+    "#8D6CA3",
+    "#B871A4"
+   ],
+   "bytes": 700818,
+   "sha256": "f2cb56d9455b446cbe1387ef1498875dedb88394f8e318ced260d870d40e28a1"
   },
   {
-   "id": "dreams-night-poppies",
-   "section": "Dreams",
-   "name": "Night poppies",
-   "file": "dreams-night-poppies.webp",
-   "bytes": 287816,
-   "sha256": "993bae6b852c90b7df188504ec080cbdfdc3a23e3b6fe8fe928d86d55e9125c1",
-   "credit": "FaceNotch"
+   "id": "anime-seaside",
+   "section": "Anime",
+   "name": "Seaside",
+   "file": "anime-seaside.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "water",
+     "strength": 0.0026,
+     "speed": 1,
+     "horizon": 0.5
+    },
+    {
+     "kind": "dust",
+     "amount": 10,
+     "colors": [
+      "#FFFFFF"
+     ],
+     "area": [
+      0,
+      0.1,
+      1,
+      0.7
+     ],
+     "size": [
+      0.0018,
+      0.005
+     ],
+     "speed": 0.008,
+     "seed": 2
+    }
+   ],
+   "colors": [
+    "#49B6F4",
+    "#476B81"
+   ],
+   "bytes": 794962,
+   "sha256": "5d3fcbb7d6aa4fe38782c654777e678044fe87b7d4938f2847a6eb7637348a21"
   },
   {
-   "id": "dreams-glass-hills",
-   "section": "Dreams",
-   "name": "Glass hills",
-   "file": "dreams-glass-hills.webp",
-   "bytes": 180530,
-   "sha256": "529e47ee37ce355498d8da4029d798972b813840f9fc96e339e39e1f1571fdd1",
-   "credit": "FaceNotch"
+   "id": "anime-neon-city",
+   "section": "Anime",
+   "name": "Neon city",
+   "file": "anime-neon-city.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "rain",
+     "amount": 55,
+     "colors": [
+      "#D3E4F5"
+     ],
+     "size": [
+      0.001,
+      0.0022
+     ],
+     "speed": 1.6,
+     "wind": 0.05,
+     "strength": 0.3,
+     "seed": 8
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#6FE8E0",
+      "#C98CFF"
+     ],
+     "amount": 0.12,
+     "at": [
+      [
+       0.12,
+       0.62,
+       0.16,
+       0
+      ],
+      [
+       0.88,
+       0.5,
+       0.14,
+       1
+      ]
+     ],
+     "speed": 0.5,
+     "seed": 2
+    }
+   ],
+   "colors": [
+    "#70A1B6",
+    "#747DAE"
+   ],
+   "bytes": 735540,
+   "sha256": "7bd56734d2560e3558f7202b75c9fc27dc60af90b30f0273b7481832dcde1f9a"
   },
   {
    "id": "calm-sakura",
@@ -181,25 +1745,35 @@
    "file": "calm-sakura.webp",
    "bytes": 1561014,
    "sha256": "53833d4be9c1b4c7fdb87eab4f4625c5a8bd55215c9efb9a710d66563e1d2764",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "calm-blossom",
-   "section": "Calm",
-   "name": "Blossom",
-   "file": "calm-blossom.webp",
-   "bytes": 301826,
-   "sha256": "6693eb633d989f774df3fd8e11b235d604b561e7a28ccb84061c519253fe9ae9",
-   "credit": "Mona Magnussen"
-  },
-  {
-   "id": "calm-water-gate",
-   "section": "Calm",
-   "name": "Water gate",
-   "file": "calm-water-gate.webp",
-   "bytes": 766902,
-   "sha256": "6e219de326cbecfb2ce760dbaaa8db7554745f68ec06dcf8aedd4b260ce9df34",
-   "credit": "Tianshu Liu"
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "water",
+     "strength": 0.0035,
+     "speed": 1,
+     "horizon": 0.62
+    },
+    {
+     "kind": "petals",
+     "amount": 30,
+     "colors": [
+      "#FFD3E2",
+      "#F9B4CB",
+      "#FFE6EE"
+     ],
+     "size": [
+      0.007,
+      0.03
+     ],
+     "speed": 0.045,
+     "wind": 0.35,
+     "seed": 3
+    }
+   ],
+   "colors": [
+    "#00357C",
+    "#A28588"
+   ]
   },
   {
    "id": "calm-fuji",
@@ -208,34 +1782,50 @@
    "file": "calm-fuji.webp",
    "bytes": 680424,
    "sha256": "523326d3ee065f2a9798871c6d6c76956cd2af7e59ad2239a6509c8999bf7c48",
-   "credit": "Marion & Christoph Aistleitner"
+   "credit": "Marion & Christoph Aistleitner",
+   "moves": [
+    {
+     "kind": "flow",
+     "speed": 0.0018,
+     "period": 14
+    },
+    {
+     "kind": "water",
+     "strength": 0.003,
+     "speed": 0.7,
+     "horizon": 0.44
+    }
+   ],
+   "colors": [
+    "#9EADB5",
+    "#202A32"
+   ]
   },
   {
-   "id": "calm-bamboo",
+   "id": "calm-water-gate",
    "section": "Calm",
-   "name": "Bamboo",
-   "file": "calm-bamboo.webp",
-   "bytes": 2948704,
-   "sha256": "14dcaf885f15d15b6ec9d477c26399098b66960e28a0df0423c5b63a37861790",
-   "credit": "Kim Dae Jeung"
-  },
-  {
-   "id": "calm-lanterns",
-   "section": "Calm",
-   "name": "Lanterns",
-   "file": "calm-lanterns.webp",
-   "bytes": 1278158,
-   "sha256": "5896d663e1a0b803b38151906b9c89012ad7beff9abfbf71ae7f62e195652041",
-   "credit": "Yiannis Theologos Michellis"
-  },
-  {
-   "id": "calm-first-snow",
-   "section": "Calm",
-   "name": "First snow",
-   "file": "calm-first-snow.webp",
-   "bytes": 2325342,
-   "sha256": "c780fca37016a16e0fc4dc3e17af3e802e0d3644788e1cd2323dedd34be19cd1",
-   "credit": "Balon Greyjoy"
+   "name": "Water gate",
+   "file": "calm-water-gate.webp",
+   "bytes": 766902,
+   "sha256": "6e219de326cbecfb2ce760dbaaa8db7554745f68ec06dcf8aedd4b260ce9df34",
+   "credit": "Tianshu Liu",
+   "moves": [
+    {
+     "kind": "flow",
+     "speed": 0.0035,
+     "period": 12
+    },
+    {
+     "kind": "water",
+     "strength": 0.0022,
+     "speed": 0.7,
+     "horizon": 0.6
+    }
+   ],
+   "colors": [
+    "#B8988A",
+    "#7E493E"
+   ]
   },
   {
    "id": "calm-evening-temple",
@@ -244,7 +1834,18 @@
    "file": "calm-evening-temple.webp",
    "bytes": 1539348,
    "sha256": "0f727fbf17ff259807de2f49106e5e190fb0a8d579254376048e010eee2ce5f2",
-   "credit": "Andre Benz"
+   "credit": "Andre Benz",
+   "moves": [
+    {
+     "kind": "flow",
+     "speed": 0.0032,
+     "period": 12
+    }
+   ],
+   "colors": [
+    "#A85461",
+    "#4C3B49"
+   ]
   },
   {
    "id": "calm-bonsai",
@@ -253,250 +1854,151 @@
    "file": "calm-bonsai.webp",
    "bytes": 449990,
    "sha256": "67617e092cc7185cbd514639fa886422be965ba1fdc8c57886470df1f268a2da",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "anime-lantern-lake",
-   "section": "Anime",
-   "name": "Lantern lake",
-   "file": "anime-lantern-lake.webp",
-   "bytes": 501906,
-   "sha256": "0eee87c4445eb139feaf66a6648dbc9184f8601c9c29a1c59938f48f35545838",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "anime-petals",
-   "section": "Anime",
-   "name": "Petals",
-   "file": "anime-petals.webp",
-   "bytes": 1318938,
-   "sha256": "20090d48d23f2e82716fa27b0eca0aa1c13fc3602049613123bae66dfcad9a5f",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "anime-full-moon",
-   "section": "Anime",
-   "name": "Full moon",
-   "file": "anime-full-moon.webp",
-   "bytes": 811742,
-   "sha256": "4ca5d3a834df54c6a426a4fa32066d2f8d32e7ab4c027457e7cbba641779df2d",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "anime-rain-street",
-   "section": "Anime",
-   "name": "Rain street",
-   "file": "anime-rain-street.webp",
-   "bytes": 1379302,
-   "sha256": "60a1743b28d5eb8d7348dcd1e5ddc1a12a6036801f000f95968954218ff4aba6",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "anime-fireflies",
-   "section": "Anime",
-   "name": "Fireflies",
-   "file": "anime-fireflies.webp",
-   "bytes": 638818,
-   "sha256": "8c4d49be95e5519a62940bd30e533a645a073c48dbb44b5667102a77aedbb8de",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "anime-above-the-clouds",
-   "section": "Anime",
-   "name": "Above the clouds",
-   "file": "anime-above-the-clouds.webp",
-   "bytes": 533052,
-   "sha256": "acef567562e1dfa9836f26240f6685787384610b199f1e8d2c3c5f480863a2a0",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "anime-last-train",
-   "section": "Anime",
-   "name": "Last train",
-   "file": "anime-last-train.webp",
-   "bytes": 945158,
-   "sha256": "879830303f02db5d15d138a47d89263929a8ce7a3a125cfbcce8a2ccac6a9dd6",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "anime-snow-town",
-   "section": "Anime",
-   "name": "Snow town",
-   "file": "anime-snow-town.webp",
-   "bytes": 789554,
-   "sha256": "abcb8609aad43a45a9dbf9db646524ac9d38862850dc96469c6675781a112782",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "anime-late-night",
-   "section": "Anime",
-   "name": "Late night",
-   "file": "anime-late-night.webp",
-   "bytes": 584026,
-   "sha256": "f71bb9d6bf55c3ecacb4d97aad609967cd5c93faf081673c99aa88066e4b1541",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "nature-fern",
-   "section": "Nature",
-   "name": "Fern",
-   "file": "nature-fern.webp",
-   "bytes": 265132,
-   "sha256": "2b4bd8412ef82fc575cdf5c01bab6c719a9fb416c77adceb4a662a8a55314253",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "nature-dew",
-   "section": "Nature",
-   "name": "Dew",
-   "file": "nature-dew.webp",
-   "bytes": 158782,
-   "sha256": "b861b4abe62e5db531ef52797e5a3d8d493863b4b61893a11980fcf3972d72c5",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "nature-moss",
-   "section": "Nature",
-   "name": "Moss",
-   "file": "nature-moss.webp",
-   "bytes": 368640,
-   "sha256": "b3eeed9f409e4e9c81e584f4ec554b9cc97bf42cb66e515defe0a335da656927",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "nature-mushrooms",
-   "section": "Nature",
-   "name": "Mushrooms",
-   "file": "nature-mushrooms.webp",
-   "bytes": 289166,
-   "sha256": "acc1a6ea5cda152a458c851ca8f7a27e548d4de734f5b5b58ebdd94ea5b32816",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "nature-leaf",
-   "section": "Nature",
-   "name": "Leaf",
-   "file": "nature-leaf.webp",
-   "bytes": 339630,
-   "sha256": "436a2b71be98ef0965d990f8e1b491e22f5316e0036057a5d23115772669f87a",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "nature-dandelion",
-   "section": "Nature",
-   "name": "Dandelion",
-   "file": "nature-dandelion.webp",
-   "bytes": 369746,
-   "sha256": "a8c44f6222cd4e4f1dc96f3c70850a0d1e25554d3f3811c782c2c0daa8fc2a8c",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "nature-butterfly",
-   "section": "Nature",
-   "name": "Butterfly",
-   "file": "nature-butterfly.webp",
-   "bytes": 408602,
-   "sha256": "4acb129b945759c13cab84fd718ed77c9c6640673427c49571612f1aa91a5707",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "nature-lotus",
-   "section": "Nature",
-   "name": "Lotus",
-   "file": "nature-lotus.webp",
-   "bytes": 182340,
-   "sha256": "bb267ed1661ab398533af7764ff6f08704d1c161752ba86159128652659a5c37",
-   "credit": "FaceNotch"
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "dust",
+     "amount": 26,
+     "colors": [
+      "#FFDDAE",
+      "#FFF0D8"
+     ],
+     "area": [
+      -0.05,
+      0,
+      0.62,
+      0.85
+     ],
+     "size": [
+      0.0018,
+      0.0065
+     ],
+     "speed": 0.007,
+     "seed": 6
+    }
+   ],
+   "colors": [
+    "#383429",
+    "#0E0E10"
+   ]
   },
   {
    "id": "nature-ice",
-   "section": "Nature",
+   "section": "Calm",
    "name": "Ice",
    "file": "nature-ice.webp",
    "bytes": 389786,
    "sha256": "43e6de1fe2e3a7da31629788d794ec44ff235124174d9b5cf157853390e3d08b",
-   "credit": "FaceNotch"
+   "credit": "FaceNotch",
+   "colors": [
+    "#112B43",
+    "#718EB5"
+   ]
   },
   {
-   "id": "library-rainy-window",
-   "section": "Library",
-   "name": "Rainy window",
-   "file": "library-rainy-window.webp",
-   "bytes": 995032,
-   "sha256": "990ddeb9d076aab660abceb665e702a92e99384491c70992de02b5a0c76000d4",
-   "credit": "FaceNotch"
+   "id": "nature-mushrooms",
+   "section": "Calm",
+   "name": "Mushrooms",
+   "file": "nature-mushrooms.webp",
+   "bytes": 289166,
+   "sha256": "acc1a6ea5cda152a458c851ca8f7a27e548d4de734f5b5b58ebdd94ea5b32816",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "dust",
+     "amount": 18,
+     "colors": [
+      "#E9F6D8",
+      "#FFF4D6"
+     ],
+     "area": [
+      0.12,
+      0.1,
+      0.9,
+      0.72
+     ],
+     "size": [
+      0.0018,
+      0.006
+     ],
+     "speed": 0.007,
+     "seed": 4
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#FFF0CC"
+     ],
+     "amount": 0.1,
+     "at": [
+      [
+       0.5,
+       0.47,
+       0.24,
+       0
+      ]
+     ],
+     "speed": 0.45,
+     "seed": 2
+    }
+   ],
+   "colors": [
+    "#8A8564",
+    "#111717"
+   ]
   },
   {
-   "id": "library-round-library",
-   "section": "Library",
-   "name": "Round library",
-   "file": "library-round-library.webp",
-   "bytes": 703130,
-   "sha256": "7cb24b398f750c1868d9a03f5422ce20029aeabf4b5e4ea09a9b914e83911b12",
-   "credit": "FaceNotch"
+   "id": "nature-dew",
+   "section": "Calm",
+   "name": "Dew",
+   "file": "nature-dew.webp",
+   "bytes": 158782,
+   "sha256": "b861b4abe62e5db531ef52797e5a3d8d493863b4b61893a11980fcf3972d72c5",
+   "credit": "FaceNotch",
+   "colors": [
+    "#0F1C12",
+    "#89938F"
+   ]
   },
   {
-   "id": "library-fireside",
-   "section": "Library",
-   "name": "Fireside",
-   "file": "library-fireside.webp",
-   "bytes": 656446,
-   "sha256": "e43a92ba39e257c0c14c4807fda20c8a44dd54839c20ea872a8b7e2dd4afb9de",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "library-candles",
-   "section": "Library",
-   "name": "Candles",
-   "file": "library-candles.webp",
-   "bytes": 408930,
-   "sha256": "9053d6d11ff4dc721a9a1eaedaa0dc4316627993177bceaba49d412a371d7146",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "library-reading-hall",
-   "section": "Library",
-   "name": "Reading hall",
-   "file": "library-reading-hall.webp",
-   "bytes": 738280,
-   "sha256": "78fccef52657b2235ce0de771ec3231cbf13eef1c66b3f6660bedae7a3b381c9",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "library-snowed-in",
-   "section": "Library",
-   "name": "Snowed in",
-   "file": "library-snowed-in.webp",
-   "bytes": 884752,
-   "sha256": "577153af61a0b12bbbd6251c56c6e03f74b807a0ec2d7b2aa782aee9629a402f",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "library-globe",
-   "section": "Library",
-   "name": "Globe",
-   "file": "library-globe.webp",
-   "bytes": 390650,
-   "sha256": "984b21e3a33873f53dfb08ba1d0e0b5825f7a08a76f8a4e5c0b61753311f9c9f",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "library-overgrown",
-   "section": "Library",
-   "name": "Overgrown",
-   "file": "library-overgrown.webp",
-   "bytes": 912816,
-   "sha256": "d3eb43a40e17c21aed50ddac53bf5ffb1d4eb10c71db16811e677f25d81a009f",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "library-old-college",
-   "section": "Library",
-   "name": "Old college",
-   "file": "library-old-college.webp",
-   "bytes": 1020432,
-   "sha256": "614b46b27df259f3cee27018c2956e5ca9da04e04cb585f6357d9dd2127db488",
-   "credit": "FaceNotch"
+   "id": "calm-red-sun",
+   "section": "Calm",
+   "name": "Red sun",
+   "file": "calm-red-sun.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "water",
+     "strength": 0.0016,
+     "speed": 0.6,
+     "horizon": 0.45
+    },
+    {
+     "kind": "mist",
+     "amount": 0.11,
+     "colors": [
+      "#9AA6B8"
+     ],
+     "area": [
+      -0.1,
+      0.36,
+      1.1,
+      0.62
+     ],
+     "size": [
+      0.6,
+      0.12
+     ],
+     "speed": 0.006,
+     "seed": 5
+    }
+   ],
+   "colors": [
+    "#232931",
+    "#6A5F67"
+   ],
+   "bytes": 107914,
+   "sha256": "fc978fb4c2d74f01fd640dff9a0c4a3b2d839cbcd3401cc98bcd874548de05fa"
   },
   {
    "id": "space-black-hole",
@@ -505,7 +2007,305 @@
    "file": "space-black-hole.webp",
    "bytes": 601672,
    "sha256": "155f51b325b935864ac70a4bfc445f5632423ba5c97ac0029c150adf021afa2b",
-   "credit": "FaceNotch"
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "flow",
+     "speed": 0.012,
+     "period": 7
+    },
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.0875,
+       0.6708,
+       0.0065,
+       0
+      ],
+      [
+       0.2396,
+       0.8442,
+       0.0065,
+       0
+      ],
+      [
+       0.1807,
+       0.5008,
+       0.0065,
+       0
+      ],
+      [
+       0.099,
+       0.58,
+       0.0065,
+       0
+      ],
+      [
+       0.2474,
+       0.625,
+       0.0087,
+       0
+      ],
+      [
+       0.2568,
+       0.5208,
+       0.0087,
+       0
+      ],
+      [
+       0.9719,
+       0.3058,
+       0.0087,
+       0
+      ],
+      [
+       0.1568,
+       0.3767,
+       0.0065,
+       0
+      ],
+      [
+       0.0078,
+       0.2033,
+       0.0065,
+       2
+      ],
+      [
+       0.0307,
+       0.4683,
+       0.0065,
+       0
+      ],
+      [
+       0.1453,
+       0.6925,
+       0.0065,
+       0
+      ],
+      [
+       0.8375,
+       0.925,
+       0.0065,
+       0
+      ],
+      [
+       0.9146,
+       0.8617,
+       0.0065,
+       0
+      ],
+      [
+       0.9927,
+       0.1167,
+       0.0065,
+       0
+      ],
+      [
+       0.2276,
+       0.4542,
+       0.0087,
+       0
+      ],
+      [
+       0.1026,
+       0.8175,
+       0.0065,
+       0
+      ],
+      [
+       0.9891,
+       0.4875,
+       0.0065,
+       0
+      ],
+      [
+       0.0458,
+       0.4075,
+       0.0065,
+       0
+      ],
+      [
+       0.0229,
+       0.0683,
+       0.0065,
+       0
+      ],
+      [
+       0.0474,
+       0.61,
+       0.0065,
+       0
+      ],
+      [
+       0.1516,
+       0.86,
+       0.0065,
+       2
+      ],
+      [
+       0.1917,
+       0.1717,
+       0.0065,
+       0
+      ],
+      [
+       0.2469,
+       0.6942,
+       0.0065,
+       2
+      ],
+      [
+       0.1151,
+       0.3083,
+       0.0065,
+       0
+      ],
+      [
+       0.0307,
+       0.9242,
+       0.0065,
+       0
+      ],
+      [
+       0.2146,
+       0.8983,
+       0.0065,
+       0
+      ],
+      [
+       0.1896,
+       0.5783,
+       0.0065,
+       0
+      ],
+      [
+       0.2318,
+       0.365,
+       0.0065,
+       1
+      ],
+      [
+       0.8172,
+       0.1042,
+       0.0065,
+       0
+      ],
+      [
+       0.0651,
+       0.8867,
+       0.0065,
+       0
+      ],
+      [
+       0.1641,
+       0.2733,
+       0.0065,
+       0
+      ],
+      [
+       0.151,
+       0.7567,
+       0.0065,
+       0
+      ],
+      [
+       0.0984,
+       0.2283,
+       0.0065,
+       0
+      ],
+      [
+       0.312,
+       0.7058,
+       0.0065,
+       0
+      ],
+      [
+       0.2661,
+       0.2342,
+       0.0065,
+       0
+      ],
+      [
+       0.4547,
+       0.9258,
+       0.0065,
+       0
+      ],
+      [
+       0.0479,
+       0.3117,
+       0.0065,
+       0
+      ],
+      [
+       0.7922,
+       0.9183,
+       0.0065,
+       0
+      ],
+      [
+       0.0214,
+       0.7908,
+       0.0065,
+       0
+      ],
+      [
+       0.8667,
+       0.8467,
+       0.0065,
+       0
+      ],
+      [
+       0.2714,
+       0.7542,
+       0.0065,
+       0
+      ],
+      [
+       0.9865,
+       0.6867,
+       0.0065,
+       0
+      ],
+      [
+       0.3099,
+       0.055,
+       0.0065,
+       0
+      ],
+      [
+       0.0875,
+       0.4033,
+       0.0065,
+       0
+      ],
+      [
+       0.9766,
+       0.8375,
+       0.0065,
+       0
+      ],
+      [
+       0.4125,
+       0.87,
+       0.0065,
+       0
+      ]
+     ],
+     "amount": 0.9
+    }
+   ],
+   "colors": [
+    "#9A7350",
+    "#372318"
+   ]
   },
   {
    "id": "space-blue-hole",
@@ -514,52 +2314,950 @@
    "file": "space-blue-hole.webp",
    "bytes": 594134,
    "sha256": "e5ec774208eff2e4121575b1762440ab9210bd2bbc9db9c822780b56c938b46d",
-   "credit": "FaceNotch"
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "flow",
+     "speed": 0.012,
+     "period": 7
+    },
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.1073,
+       0.08,
+       0.0065,
+       0
+      ],
+      [
+       0.9667,
+       0.7717,
+       0.0065,
+       2
+      ],
+      [
+       0.9536,
+       0.1117,
+       0.0087,
+       0
+      ],
+      [
+       0.9036,
+       0.3233,
+       0.0087,
+       0
+      ],
+      [
+       0.9344,
+       0.5383,
+       0.0087,
+       0
+      ],
+      [
+       0.9042,
+       0.1017,
+       0.0065,
+       0
+      ],
+      [
+       0.7182,
+       0.0667,
+       0.0065,
+       0
+      ],
+      [
+       0.7615,
+       0.0833,
+       0.0065,
+       0
+      ],
+      [
+       0.9151,
+       0.45,
+       0.0065,
+       0
+      ],
+      [
+       0.7521,
+       0.9258,
+       0.0065,
+       0
+      ],
+      [
+       0.6177,
+       0.815,
+       0.0043,
+       0
+      ],
+      [
+       0.9078,
+       0.77,
+       0.0065,
+       1
+      ],
+      [
+       0.8021,
+       0.7067,
+       0.0065,
+       0
+      ],
+      [
+       0.9885,
+       0.66,
+       0.0065,
+       0
+      ],
+      [
+       0.8526,
+       0.9133,
+       0.0065,
+       0
+      ],
+      [
+       0.0255,
+       0.3925,
+       0.0087,
+       0
+      ],
+      [
+       0.9714,
+       0.2217,
+       0.0065,
+       0
+      ],
+      [
+       0.8984,
+       0.1633,
+       0.0065,
+       0
+      ],
+      [
+       0.9849,
+       0.8367,
+       0.0065,
+       0
+      ],
+      [
+       0.9432,
+       0.905,
+       0.0065,
+       0
+      ],
+      [
+       0.8219,
+       0.0825,
+       0.0065,
+       2
+      ],
+      [
+       0.6901,
+       0.8783,
+       0.0065,
+       0
+      ],
+      [
+       0.8573,
+       0.3758,
+       0.0087,
+       2
+      ],
+      [
+       0.8547,
+       0.31,
+       0.0065,
+       0
+      ],
+      [
+       0.5417,
+       0.9475,
+       0.0065,
+       0
+      ],
+      [
+       0.9859,
+       0.9217,
+       0.0065,
+       0
+      ],
+      [
+       0.0323,
+       0.1125,
+       0.0065,
+       0
+      ],
+      [
+       0.8766,
+       0.5742,
+       0.0065,
+       0
+      ],
+      [
+       0.7536,
+       0.2008,
+       0.0065,
+       0
+      ],
+      [
+       0.888,
+       0.2325,
+       0.0065,
+       1
+      ],
+      [
+       0.9844,
+       0.3,
+       0.0065,
+       0
+      ],
+      [
+       0.9266,
+       0.2392,
+       0.0065,
+       0
+      ],
+      [
+       0.9568,
+       0.5883,
+       0.0065,
+       0
+      ],
+      [
+       0.0385,
+       0.9442,
+       0.0065,
+       2
+      ],
+      [
+       0.9927,
+       0.535,
+       0.0065,
+       2
+      ],
+      [
+       0.8818,
+       0.6467,
+       0.0065,
+       0
+      ],
+      [
+       0.0073,
+       0.3108,
+       0.0065,
+       2
+      ],
+      [
+       0.8661,
+       0.1292,
+       0.0065,
+       2
+      ],
+      [
+       0.9594,
+       0.4042,
+       0.0065,
+       0
+      ],
+      [
+       0.7323,
+       0.8717,
+       0.0065,
+       0
+      ],
+      [
+       0.9771,
+       0.475,
+       0.0065,
+       0
+      ],
+      [
+       0.0672,
+       0.1492,
+       0.0065,
+       0
+      ],
+      [
+       0.7781,
+       0.7942,
+       0.0065,
+       0
+      ],
+      [
+       0.4667,
+       0.9442,
+       0.0065,
+       0
+      ],
+      [
+       0.8234,
+       0.1842,
+       0.0065,
+       2
+      ],
+      [
+       0.9437,
+       0.8217,
+       0.0065,
+       0
+      ]
+     ],
+     "amount": 0.9
+    }
+   ],
+   "colors": [
+    "#3D4C65",
+    "#8EA5C1"
+   ]
   },
   {
-   "id": "space-nebula",
+   "id": "space-astronaut",
    "section": "Space",
-   "name": "Nebula",
-   "file": "space-nebula.webp",
-   "bytes": 2088572,
-   "sha256": "57b472c8b4e2fe345438ba591d2b61762cd0913f562d822c7b4955b33bd7091a",
-   "credit": "Dylan O'Donnell, deography.com"
+   "name": "Astronaut",
+   "file": "space-astronaut.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "amount": 0.8,
+     "at": [
+      [
+       0.6133,
+       0.204,
+       0.0045,
+       1
+      ],
+      [
+       0.2466,
+       0.3779,
+       0.0045,
+       2
+      ],
+      [
+       0.8399,
+       0.1319,
+       0.0045,
+       0
+      ],
+      [
+       0.4733,
+       0.3059,
+       0.0045,
+       1
+      ],
+      [
+       0.1066,
+       0.0598,
+       0.007,
+       2
+      ],
+      [
+       0.6999,
+       0.2338,
+       0.0045,
+       0
+      ],
+      [
+       0.3332,
+       0.4078,
+       0.0045,
+       1
+      ],
+      [
+       0.9265,
+       0.1618,
+       0.0045,
+       2
+      ],
+      [
+       0.5598,
+       0.3357,
+       0.0045,
+       0
+      ],
+      [
+       0.1931,
+       0.0897,
+       0.007,
+       1
+      ],
+      [
+       0.7864,
+       0.2637,
+       0.0045,
+       2
+      ],
+      [
+       0.4198,
+       0.4376,
+       0.0045,
+       0
+      ],
+      [
+       0.0531,
+       0.1916,
+       0.0045,
+       1
+      ],
+      [
+       0.6464,
+       0.3656,
+       0.0045,
+       2
+      ],
+      [
+       0.2797,
+       0.1195,
+       0.007,
+       0
+      ],
+      [
+       0.873,
+       0.2935,
+       0.0045,
+       1
+      ],
+      [
+       0.5063,
+       0.0475,
+       0.0045,
+       2
+      ],
+      [
+       0.1396,
+       0.2215,
+       0.0045,
+       0
+      ],
+      [
+       0.7329,
+       0.3954,
+       0.0045,
+       1
+      ],
+      [
+       0.3663,
+       0.1494,
+       0.007,
+       2
+      ],
+      [
+       0.9596,
+       0.3234,
+       0.0045,
+       0
+      ],
+      [
+       0.5929,
+       0.0773,
+       0.0045,
+       1
+      ],
+      [
+       0.2262,
+       0.2513,
+       0.0045,
+       2
+      ],
+      [
+       0.8195,
+       0.4253,
+       0.0045,
+       0
+      ],
+      [
+       0.4528,
+       0.1792,
+       0.007,
+       1
+      ],
+      [
+       0.0861,
+       0.3532,
+       0.0045,
+       2
+      ],
+      [
+       0.6794,
+       0.1072,
+       0.0045,
+       0
+      ],
+      [
+       0.3128,
+       0.2812,
+       0.0045,
+       1
+      ],
+      [
+       0.9061,
+       0.0351,
+       0.0045,
+       2
+      ],
+      [
+       0.5394,
+       0.2091,
+       0.007,
+       0
+      ],
+      [
+       0.1727,
+       0.3831,
+       0.0045,
+       1
+      ],
+      [
+       0.766,
+       0.137,
+       0.0045,
+       2
+      ],
+      [
+       0.3993,
+       0.311,
+       0.0045,
+       0
+      ]
+     ]
+    },
+    {
+     "kind": "dust",
+     "amount": 12,
+     "colors": [
+      "#CFE0FF"
+     ],
+     "area": [
+      0,
+      0,
+      1,
+      0.55
+     ],
+     "size": [
+      0.0015,
+      0.0045
+     ],
+     "speed": 0.006,
+     "seed": 3
+    }
+   ],
+   "colors": [
+    "#000000",
+    "#2C4E6B"
+   ],
+   "bytes": 191524,
+   "sha256": "59c13637441b941cbc863b15d21714aca6fbbd5768098be240c708b9dc636bda"
   },
   {
-   "id": "space-andromeda",
+   "id": "space-ringed-planet",
    "section": "Space",
-   "name": "Andromeda",
-   "file": "space-andromeda.webp",
-   "bytes": 2352182,
-   "sha256": "6ffe5cdd81c9704d6cb9cb68c9d4f2bfa5cb783108ce18bb83b873a722a997c2",
-   "credit": "Taavi Niittee"
+   "name": "Ringed planet",
+   "file": "space-ringed-planet.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "dust",
+     "amount": 22,
+     "colors": [
+      "#FFB890",
+      "#E88A6A"
+     ],
+     "area": [
+      0,
+      0.35,
+      1,
+      0.95
+     ],
+     "size": [
+      0.0018,
+      0.006
+     ],
+     "speed": 0.007,
+     "seed": 4
+    },
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.9151,
+       0.4283,
+       0.0043,
+       1
+      ],
+      [
+       0.9802,
+       0.3217,
+       0.0043,
+       1
+      ],
+      [
+       0.8901,
+       0.0675,
+       0.0043,
+       1
+      ],
+      [
+       0.1333,
+       0.4283,
+       0.0043,
+       0
+      ],
+      [
+       0.0755,
+       0.3842,
+       0.0043,
+       0
+      ],
+      [
+       0.062,
+       0.0908,
+       0.0043,
+       0
+      ],
+      [
+       0.1,
+       0.2217,
+       0.0043,
+       0
+      ],
+      [
+       0.0219,
+       0.3933,
+       0.0043,
+       1
+      ]
+     ],
+     "amount": 0.8
+    }
+   ],
+   "colors": [
+    "#7B4F48",
+    "#C99C87"
+   ],
+   "bytes": 308338,
+   "sha256": "6161747ddedf6b9a5904a19db37a8fc82aa8fb4ad185b8614a6c82c223769073"
   },
   {
-   "id": "space-city-lights",
+   "id": "space-twin-planets",
    "section": "Space",
-   "name": "City lights",
-   "file": "space-city-lights.webp",
-   "bytes": 735072,
-   "sha256": "72a6255c498cea9f7c6460c9ef188b40eb95063f958418b64db9a6c7ca32036d",
-   "credit": "NASA"
-  },
-  {
-   "id": "space-eclipse",
-   "section": "Space",
-   "name": "Eclipse",
-   "file": "space-eclipse.webp",
-   "bytes": 2197434,
-   "sha256": "f394739aa43ab617becb740b017bd4004c9102a2edcc3bce2f8053395b0dc816",
-   "credit": "Stephen Rahn"
-  },
-  {
-   "id": "space-orion",
-   "section": "Space",
-   "name": "Orion",
-   "file": "space-orion.webp",
-   "bytes": 1060528,
-   "sha256": "7c42d7002a950db193442764c42e5591aff500d9aee0346178a1bb27647c8b41",
-   "credit": "Romain Guy"
+   "name": "Twin planets",
+   "file": "space-twin-planets.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "water",
+     "strength": 0.0018,
+     "speed": 0.6,
+     "horizon": 0.5
+    },
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.4286,
+       0.0908,
+       0.0087,
+       0
+      ],
+      [
+       0.863,
+       0.1033,
+       0.0087,
+       0
+      ],
+      [
+       0.0276,
+       0.3942,
+       0.0065,
+       1
+      ],
+      [
+       0.1203,
+       0.1875,
+       0.0087,
+       0
+      ],
+      [
+       0.4469,
+       0.1342,
+       0.0065,
+       0
+      ],
+      [
+       0.6635,
+       0.1583,
+       0.0065,
+       0
+      ],
+      [
+       0.2219,
+       0.06,
+       0.0065,
+       2
+      ],
+      [
+       0.8635,
+       0.2658,
+       0.0087,
+       0
+      ],
+      [
+       0.7964,
+       0.275,
+       0.0065,
+       0
+      ],
+      [
+       0.4151,
+       0.2692,
+       0.0065,
+       2
+      ],
+      [
+       0.075,
+       0.1633,
+       0.0043,
+       2
+      ],
+      [
+       0.3479,
+       0.0567,
+       0.0065,
+       2
+      ],
+      [
+       0.9276,
+       0.2292,
+       0.0065,
+       0
+      ],
+      [
+       0.8807,
+       0.23,
+       0.0065,
+       0
+      ],
+      [
+       0.3542,
+       0.1408,
+       0.0087,
+       2
+      ],
+      [
+       0.101,
+       0.3225,
+       0.0065,
+       2
+      ],
+      [
+       0.8964,
+       0.0892,
+       0.0043,
+       2
+      ],
+      [
+       0.4182,
+       0.1525,
+       0.0065,
+       2
+      ],
+      [
+       0.8109,
+       0.1592,
+       0.0065,
+       2
+      ],
+      [
+       0.9698,
+       0.065,
+       0.0043,
+       2
+      ],
+      [
+       0.0208,
+       0.1108,
+       0.0043,
+       2
+      ],
+      [
+       0.9802,
+       0.3117,
+       0.0065,
+       0
+      ],
+      [
+       0.1458,
+       0.1067,
+       0.0065,
+       2
+      ],
+      [
+       0.3932,
+       0.2375,
+       0.0043,
+       2
+      ],
+      [
+       0.3859,
+       0.0867,
+       0.0043,
+       2
+      ],
+      [
+       0.7453,
+       0.1967,
+       0.0043,
+       2
+      ],
+      [
+       0.851,
+       0.1892,
+       0.0043,
+       2
+      ],
+      [
+       0.5573,
+       0.3775,
+       0.0043,
+       2
+      ],
+      [
+       0.688,
+       0.3033,
+       0.0043,
+       2
+      ],
+      [
+       0.05,
+       0.0833,
+       0.0043,
+       2
+      ],
+      [
+       0.1995,
+       0.1675,
+       0.0043,
+       2
+      ],
+      [
+       0.8193,
+       0.1,
+       0.0043,
+       2
+      ],
+      [
+       0.0922,
+       0.3867,
+       0.0043,
+       2
+      ],
+      [
+       0.8453,
+       0.3292,
+       0.0043,
+       2
+      ],
+      [
+       0.5917,
+       0.2758,
+       0.0043,
+       2
+      ],
+      [
+       0.1474,
+       0.2425,
+       0.0043,
+       2
+      ],
+      [
+       0.5026,
+       0.2308,
+       0.0043,
+       2
+      ],
+      [
+       0.1161,
+       0.4225,
+       0.0043,
+       2
+      ],
+      [
+       0.7135,
+       0.1442,
+       0.0043,
+       2
+      ],
+      [
+       0.4427,
+       0.2825,
+       0.0043,
+       2
+      ],
+      [
+       0.6057,
+       0.3233,
+       0.0043,
+       2
+      ],
+      [
+       0.1042,
+       0.125,
+       0.0065,
+       2
+      ],
+      [
+       0.5474,
+       0.1892,
+       0.0043,
+       2
+      ],
+      [
+       0.7151,
+       0.0625,
+       0.0043,
+       2
+      ],
+      [
+       0.0271,
+       0.2558,
+       0.0043,
+       2
+      ],
+      [
+       0.5781,
+       0.0758,
+       0.0043,
+       2
+      ]
+     ],
+     "amount": 0.85
+    }
+   ],
+   "colors": [
+    "#051F47",
+    "#8B6C5B"
+   ],
+   "bytes": 272308,
+   "sha256": "55e6a66a4c8a98732e0c2cd04ca3cff508dcb938a62c697b4eff0e3e255509c2"
   },
   {
    "id": "space-northern-lights",
@@ -568,7 +3266,191 @@
    "file": "space-northern-lights.webp",
    "bytes": 2546268,
    "sha256": "618aa6b7e721e22fd3f397168336ca244ecccffcc5a75889e76965dbcc84e3bd",
-   "credit": "Jonatan Pie"
+   "credit": "Jonatan Pie",
+   "moves": [
+    {
+     "kind": "flow",
+     "speed": 0.0036,
+     "period": 13
+    },
+    {
+     "kind": "water",
+     "strength": 0.0026,
+     "speed": 0.8,
+     "horizon": 0.78
+    },
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.4359,
+       0.0992,
+       0.0065,
+       2
+      ],
+      [
+       0.9172,
+       0.0925,
+       0.0065,
+       2
+      ],
+      [
+       0.0177,
+       0.1567,
+       0.0065,
+       2
+      ],
+      [
+       0.5776,
+       0.1625,
+       0.0065,
+       2
+      ],
+      [
+       0.8745,
+       0.2975,
+       0.0065,
+       2
+      ],
+      [
+       0.4198,
+       0.3225,
+       0.0065,
+       2
+      ],
+      [
+       0.1422,
+       0.1633,
+       0.0043,
+       2
+      ],
+      [
+       0.3839,
+       0.1058,
+       0.0043,
+       2
+      ],
+      [
+       0.4417,
+       0.4975,
+       0.0043,
+       2
+      ],
+      [
+       0.9672,
+       0.1617,
+       0.0065,
+       2
+      ],
+      [
+       0.1151,
+       0.0825,
+       0.0043,
+       2
+      ],
+      [
+       0.4104,
+       0.1883,
+       0.0043,
+       2
+      ],
+      [
+       0.1917,
+       0.2858,
+       0.0065,
+       2
+      ],
+      [
+       0.3589,
+       0.3275,
+       0.0043,
+       2
+      ],
+      [
+       0.0464,
+       0.4658,
+       0.0065,
+       2
+      ],
+      [
+       0.5927,
+       0.0725,
+       0.0043,
+       2
+      ],
+      [
+       0.987,
+       0.345,
+       0.0087,
+       2
+      ],
+      [
+       0.5302,
+       0.175,
+       0.0043,
+       2
+      ],
+      [
+       0.2094,
+       0.1233,
+       0.0043,
+       2
+      ],
+      [
+       0.3594,
+       0.4467,
+       0.0043,
+       2
+      ],
+      [
+       0.3281,
+       0.395,
+       0.0043,
+       2
+      ],
+      [
+       0.3276,
+       0.2158,
+       0.0043,
+       2
+      ],
+      [
+       0.5214,
+       0.2683,
+       0.0043,
+       2
+      ],
+      [
+       0.0766,
+       0.125,
+       0.0043,
+       2
+      ],
+      [
+       0.3385,
+       0.0858,
+       0.0043,
+       2
+      ],
+      [
+       0.7031,
+       0.26,
+       0.0043,
+       2
+      ]
+     ],
+     "amount": 0.8
+    }
+   ],
+   "colors": [
+    "#165E4E",
+    "#3E9256"
+   ]
   },
   {
    "id": "space-milky-way",
@@ -577,7 +3459,778 @@
    "file": "space-milky-way.webp",
    "bytes": 3135948,
    "sha256": "d88b8192dca36bf5d441038f7ac45b1b4197b5b7b19ef3e4b5f1489a16e505e7",
-   "credit": "Jeremy Thomas"
+   "credit": "Jeremy Thomas",
+   "moves": [
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.9854,
+       0.1758,
+       0.0087,
+       2
+      ],
+      [
+       0.9193,
+       0.0833,
+       0.0087,
+       2
+      ],
+      [
+       0.9812,
+       0.1125,
+       0.0065,
+       2
+      ],
+      [
+       0.0568,
+       0.055,
+       0.0087,
+       2
+      ],
+      [
+       0.8578,
+       0.13,
+       0.0108,
+       0
+      ],
+      [
+       0.9156,
+       0.6958,
+       0.0108,
+       0
+      ],
+      [
+       0.9854,
+       0.2708,
+       0.0065,
+       2
+      ],
+      [
+       0.938,
+       0.4908,
+       0.012,
+       0
+      ],
+      [
+       0.938,
+       0.5892,
+       0.012,
+       0
+      ],
+      [
+       0.9906,
+       0.5375,
+       0.0087,
+       2
+      ],
+      [
+       0.7958,
+       0.1092,
+       0.0087,
+       2
+      ],
+      [
+       0.0563,
+       0.1175,
+       0.0108,
+       0
+      ],
+      [
+       0.0359,
+       0.3342,
+       0.0087,
+       2
+      ],
+      [
+       0.9891,
+       0.4075,
+       0.0065,
+       2
+      ],
+      [
+       0.962,
+       0.2267,
+       0.0065,
+       2
+      ],
+      [
+       0.8438,
+       0.7092,
+       0.0065,
+       2
+      ],
+      [
+       0.9109,
+       0.4625,
+       0.0108,
+       0
+      ],
+      [
+       0.9286,
+       0.3142,
+       0.0065,
+       2
+      ],
+      [
+       0.0083,
+       0.2275,
+       0.0087,
+       2
+      ],
+      [
+       0.85,
+       0.3933,
+       0.0087,
+       2
+      ],
+      [
+       0.8443,
+       0.3283,
+       0.0087,
+       0
+      ],
+      [
+       0.0391,
+       0.4425,
+       0.0087,
+       2
+      ],
+      [
+       0.0594,
+       0.2675,
+       0.0087,
+       2
+      ],
+      [
+       0.8651,
+       0.27,
+       0.0065,
+       2
+      ],
+      [
+       0.9552,
+       0.6483,
+       0.0065,
+       2
+      ],
+      [
+       0.0276,
+       0.5025,
+       0.0065,
+       2
+      ],
+      [
+       0.7896,
+       0.5808,
+       0.0087,
+       2
+      ],
+      [
+       0.7453,
+       0.6575,
+       0.0108,
+       0
+      ],
+      [
+       0.9521,
+       0.7092,
+       0.0065,
+       2
+      ],
+      [
+       0.0823,
+       0.3608,
+       0.0087,
+       2
+      ],
+      [
+       0.8521,
+       0.4475,
+       0.0065,
+       2
+      ],
+      [
+       0.824,
+       0.6175,
+       0.0108,
+       0
+      ],
+      [
+       0.0766,
+       0.1567,
+       0.0087,
+       2
+      ],
+      [
+       0.7042,
+       0.0608,
+       0.0065,
+       2
+      ],
+      [
+       0.8729,
+       0.0783,
+       0.0065,
+       2
+      ],
+      [
+       0.8068,
+       0.47,
+       0.0087,
+       2
+      ],
+      [
+       0.0594,
+       0.685,
+       0.0065,
+       2
+      ],
+      [
+       0.1396,
+       0.0575,
+       0.0087,
+       2
+      ],
+      [
+       0.8891,
+       0.165,
+       0.0065,
+       2
+      ],
+      [
+       0.7766,
+       0.2383,
+       0.0065,
+       2
+      ],
+      [
+       0.1938,
+       0.0658,
+       0.0087,
+       0
+      ],
+      [
+       0.8214,
+       0.5442,
+       0.0087,
+       0
+      ],
+      [
+       0.6406,
+       0.1108,
+       0.0087,
+       0
+      ],
+      [
+       0.9214,
+       0.2433,
+       0.0065,
+       2
+      ],
+      [
+       0.7594,
+       0.0992,
+       0.0065,
+       2
+      ],
+      [
+       0.1224,
+       0.1733,
+       0.0087,
+       2
+      ],
+      [
+       0.1198,
+       0.44,
+       0.0108,
+       0
+      ],
+      [
+       0.113,
+       0.2292,
+       0.0108,
+       0
+      ],
+      [
+       0.5458,
+       0.0758,
+       0.0087,
+       0
+      ],
+      [
+       0.5286,
+       0.4908,
+       0.0065,
+       2
+      ],
+      [
+       0.7896,
+       0.3383,
+       0.0065,
+       2
+      ],
+      [
+       0.9042,
+       0.6008,
+       0.0065,
+       2
+      ],
+      [
+       0.7464,
+       0.535,
+       0.0065,
+       2
+      ],
+      [
+       0.099,
+       0.4967,
+       0.0065,
+       2
+      ],
+      [
+       0.2057,
+       0.6975,
+       0.0087,
+       2
+      ],
+      [
+       0.137,
+       0.5108,
+       0.0108,
+       0
+      ],
+      [
+       0.774,
+       0.4017,
+       0.0065,
+       2
+      ],
+      [
+       0.6875,
+       0.1258,
+       0.0065,
+       2
+      ],
+      [
+       0.1172,
+       0.345,
+       0.0065,
+       2
+      ],
+      [
+       0.6177,
+       0.7142,
+       0.0065,
+       2
+      ],
+      [
+       0.1703,
+       0.2383,
+       0.0087,
+       0
+      ],
+      [
+       0.013,
+       0.5792,
+       0.0065,
+       2
+      ],
+      [
+       0.6724,
+       0.2167,
+       0.0108,
+       0
+      ],
+      [
+       0.7302,
+       0.215,
+       0.0065,
+       2
+      ]
+     ],
+     "amount": 0.85
+    },
+    {
+     "kind": "meteor",
+     "colors": [
+      "#EAF2FF"
+     ],
+     "area": [
+      0.45,
+      0.08,
+      0.8,
+      0.3
+     ],
+     "size": [
+      0.16,
+      0.26
+     ],
+     "period": 42,
+     "way": [
+      -0.85,
+      0.5
+     ],
+     "seed": 2
+    }
+   ],
+   "colors": [
+    "#103863",
+    "#6C77A0"
+   ]
+  },
+  {
+   "id": "space-nebula",
+   "section": "Space",
+   "name": "Nebula",
+   "file": "space-nebula.webp",
+   "bytes": 2088572,
+   "sha256": "57b472c8b4e2fe345438ba591d2b61762cd0913f562d822c7b4955b33bd7091a",
+   "credit": "Dylan O'Donnell, deography.com",
+   "moves": [
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.3349,
+       0.8717,
+       0.012,
+       0
+      ],
+      [
+       0.8458,
+       0.6367,
+       0.012,
+       0
+      ],
+      [
+       0.9047,
+       0.9225,
+       0.0065,
+       1
+      ],
+      [
+       0.1234,
+       0.8383,
+       0.0065,
+       0
+      ],
+      [
+       0.8568,
+       0.9483,
+       0.0087,
+       0
+      ],
+      [
+       0.424,
+       0.9342,
+       0.0065,
+       0
+      ],
+      [
+       0.0875,
+       0.7442,
+       0.0065,
+       2
+      ],
+      [
+       0.85,
+       0.7433,
+       0.0087,
+       0
+      ],
+      [
+       0.9344,
+       0.6367,
+       0.0065,
+       0
+      ],
+      [
+       0.9109,
+       0.7367,
+       0.0065,
+       1
+      ],
+      [
+       0.8885,
+       0.8608,
+       0.0065,
+       0
+      ],
+      [
+       0.3844,
+       0.8333,
+       0.0087,
+       0
+      ],
+      [
+       0.2922,
+       0.7883,
+       0.0065,
+       0
+      ],
+      [
+       0.9766,
+       0.815,
+       0.0065,
+       0
+      ],
+      [
+       0.8401,
+       0.8317,
+       0.0065,
+       0
+      ],
+      [
+       0.1474,
+       0.765,
+       0.0065,
+       1
+      ],
+      [
+       0.7208,
+       0.8825,
+       0.0087,
+       0
+      ],
+      [
+       0.0354,
+       0.8025,
+       0.0065,
+       2
+      ],
+      [
+       0.4661,
+       0.7633,
+       0.0087,
+       2
+      ],
+      [
+       0.9922,
+       0.5167,
+       0.0065,
+       0
+      ],
+      [
+       0.1651,
+       0.84,
+       0.0065,
+       0
+      ],
+      [
+       0.2141,
+       0.0858,
+       0.0065,
+       2
+      ],
+      [
+       0.4932,
+       0.8658,
+       0.0087,
+       2
+      ],
+      [
+       0.4297,
+       0.8125,
+       0.0065,
+       1
+      ],
+      [
+       0.7422,
+       0.4083,
+       0.0087,
+       0
+      ],
+      [
+       0.0578,
+       0.8633,
+       0.0065,
+       1
+      ],
+      [
+       0.925,
+       0.18,
+       0.0065,
+       0
+      ],
+      [
+       0.9469,
+       0.0542,
+       0.0065,
+       1
+      ],
+      [
+       0.0786,
+       0.4717,
+       0.0065,
+       1
+      ],
+      [
+       0.3714,
+       0.1925,
+       0.0065,
+       1
+      ],
+      [
+       0.1281,
+       0.6683,
+       0.0065,
+       0
+      ],
+      [
+       0.762,
+       0.1,
+       0.0065,
+       1
+      ],
+      [
+       0.676,
+       0.9483,
+       0.0065,
+       0
+      ],
+      [
+       0.2682,
+       0.2517,
+       0.0065,
+       0
+      ],
+      [
+       0.3,
+       0.3242,
+       0.012,
+       0
+      ],
+      [
+       0.1021,
+       0.9058,
+       0.0065,
+       1
+      ],
+      [
+       0.937,
+       0.8417,
+       0.0065,
+       1
+      ],
+      [
+       0.6932,
+       0.8167,
+       0.0087,
+       0
+      ],
+      [
+       0.0823,
+       0.5683,
+       0.0065,
+       2
+      ],
+      [
+       0.5031,
+       0.8017,
+       0.0065,
+       1
+      ],
+      [
+       0.7964,
+       0.9008,
+       0.0065,
+       1
+      ],
+      [
+       0.3802,
+       0.9283,
+       0.0065,
+       0
+      ],
+      [
+       0.0401,
+       0.67,
+       0.0065,
+       2
+      ],
+      [
+       0.0792,
+       0.2933,
+       0.0065,
+       2
+      ],
+      [
+       0.9755,
+       0.3358,
+       0.0065,
+       0
+      ],
+      [
+       0.0469,
+       0.1758,
+       0.0065,
+       2
+      ],
+      [
+       0.4703,
+       0.93,
+       0.0065,
+       0
+      ],
+      [
+       0.7891,
+       0.3658,
+       0.0065,
+       1
+      ]
+     ],
+     "amount": 0.8
+    },
+    {
+     "kind": "dust",
+     "amount": 16,
+     "colors": [
+      "#CFE0FF",
+      "#FFE3F2"
+     ],
+     "size": [
+      0.0015,
+      0.005
+     ],
+     "speed": 0.006,
+     "seed": 3
+    }
+   ],
+   "colors": [
+    "#7E91B1",
+    "#5B6E72"
+   ]
+  },
+  {
+   "id": "space-eclipse",
+   "section": "Space",
+   "name": "Eclipse",
+   "file": "space-eclipse.webp",
+   "bytes": 2197434,
+   "sha256": "f394739aa43ab617becb740b017bd4004c9102a2edcc3bce2f8053395b0dc816",
+   "credit": "Stephen Rahn",
+   "moves": [
+    {
+     "kind": "flow",
+     "speed": 0.014,
+     "period": 8
+    }
+   ],
+   "colors": [
+    "#07070B",
+    "#121517"
+   ]
   },
   {
    "id": "cars-tunnel",
@@ -586,7 +4239,117 @@
    "file": "cars-tunnel.webp",
    "bytes": 640254,
    "sha256": "f209dd2fd1a18004bc41c445d5c79bd919900e737e8635c552168e0d3c54adb4",
-   "credit": "FaceNotch"
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "water",
+     "strength": 0.0022,
+     "speed": 0.9,
+     "horizon": 0.55
+    }
+   ],
+   "colors": [
+    "#18404F",
+    "#14081E"
+   ]
+  },
+  {
+   "id": "cars-night-drive",
+   "section": "Cars",
+   "name": "Night drive",
+   "file": "cars-night-drive.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "rain",
+     "amount": 52,
+     "colors": [
+      "#D3E4F5"
+     ],
+     "size": [
+      0.001,
+      0.0022
+     ],
+     "speed": 1.6,
+     "wind": 0.05,
+     "strength": 0.4,
+     "seed": 9
+    },
+    {
+     "kind": "ripples",
+     "amount": 14,
+     "colors": [
+      "#BFD3E4"
+     ],
+     "area": [
+      -0.02,
+      0.7,
+      1.02,
+      0.99
+     ],
+     "size": [
+      0.007,
+      0.024
+     ],
+     "period": 1.4,
+     "horizon": 0.45,
+     "seed": 3
+    }
+   ],
+   "colors": [
+    "#405063",
+    "#7E7E90"
+   ],
+   "bytes": 1078534,
+   "sha256": "bafd214ea9655d5a942e42e57222a5e0754fb0c7fba9410eeb3768b02f81f78e"
+  },
+  {
+   "id": "cars-full-moon",
+   "section": "Cars",
+   "name": "Full moon",
+   "file": "cars-full-moon.webp",
+   "credit": "FaceNotch",
+   "moves": [
+    {
+     "kind": "water",
+     "strength": 0.002,
+     "speed": 0.6,
+     "horizon": 0.5
+    },
+    {
+     "kind": "glow",
+     "colors": [
+      "#BFD4FF"
+     ],
+     "amount": 0.13,
+     "at": [
+      [
+       0.557,
+       0.23,
+       0.3,
+       0
+      ]
+     ],
+     "speed": 0.25,
+     "seed": 2
+    },
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [],
+     "amount": 0.75
+    }
+   ],
+   "colors": [
+    "#1F4163",
+    "#0B121D"
+   ],
+   "bytes": 379540,
+   "sha256": "7905090a2f7defe11f37b08f7bcd315bb6058cd709982777e85425d05fbf29fd"
   },
   {
    "id": "cars-rainy-night",
@@ -595,7 +4358,48 @@
    "file": "cars-rainy-night.webp",
    "bytes": 786670,
    "sha256": "8ccdc518cf3b94d9f2139d44c62d64a662ea0c6b578f67813a64b8e6e6d2e5b0",
-   "credit": "Gabriel Gurrola"
+   "credit": "Gabriel Gurrola",
+   "moves": [
+    {
+     "kind": "rain",
+     "amount": 46,
+     "colors": [
+      "#C9D9E6"
+     ],
+     "size": [
+      0.001,
+      0.0022
+     ],
+     "speed": 1.7,
+     "wind": 0.05,
+     "strength": 0.4,
+     "seed": 9
+    },
+    {
+     "kind": "ripples",
+     "amount": 14,
+     "colors": [
+      "#BFD3E4"
+     ],
+     "area": [
+      -0.02,
+      0.6,
+      1.02,
+      0.98
+     ],
+     "size": [
+      0.007,
+      0.024
+     ],
+     "period": 1.4,
+     "horizon": 0.35,
+     "seed": 3
+    }
+   ],
+   "colors": [
+    "#253D49",
+    "#572B2A"
+   ]
   },
   {
    "id": "cars-silhouette",
@@ -604,25 +4408,36 @@
    "file": "cars-silhouette.webp",
    "bytes": 405602,
    "sha256": "855b58038d467ca7a923933fa1326b47e637a89e29bbb87eb1aeedbca0cd11f7",
-   "credit": "Samuele Errico Piccarini"
-  },
-  {
-   "id": "cars-white",
-   "section": "Cars",
-   "name": "White",
-   "file": "cars-white.webp",
-   "bytes": 340204,
-   "sha256": "eb9b826bb6442a71530a268b27597e5d622b28b6a01e8e9d8123bcca5aca0817",
-   "credit": "Peter Broomfield"
-  },
-  {
-   "id": "cars-garage",
-   "section": "Cars",
-   "name": "Garage",
-   "file": "cars-garage.webp",
-   "bytes": 1224120,
-   "sha256": "6ac743d632b8eba832e3ce75e39c22bb9508fd4f5017a505e7dbc3493737545d",
-   "credit": "Serge Kutuzov"
+   "credit": "Samuele Errico Piccarini",
+   "moves": [
+    {
+     "kind": "gleam",
+     "amount": 0.8,
+     "colors": [
+      "#FFFFFF"
+     ],
+     "area": [
+      0.08,
+      0.36,
+      0.92,
+      0.85
+     ],
+     "size": [
+      0.42,
+      0
+     ],
+     "period": 22,
+     "way": [
+      1,
+      0.35
+     ],
+     "seed": 1
+    }
+   ],
+   "colors": [
+    "#000000",
+    "#585858"
+   ]
   },
   {
    "id": "cars-tail-light",
@@ -631,7 +4446,74 @@
    "file": "cars-tail-light.webp",
    "bytes": 661694,
    "sha256": "db66e11bcc449e8555627883201337589d98caa814e28ee3dbc0a31634ede866",
-   "credit": "Jesse Collins"
+   "credit": "Jesse Collins",
+   "moves": [
+    {
+     "kind": "glow",
+     "colors": [
+      "#FF2A1C"
+     ],
+     "amount": 0.2,
+     "at": [
+      [
+       0.4,
+       0.52,
+       0.5,
+       0
+      ],
+      [
+       0.62,
+       0.45,
+       0.45,
+       0
+      ]
+     ],
+     "speed": 0.35,
+     "seed": 1
+    }
+   ],
+   "colors": [
+    "#440B06",
+    "#A2110C"
+   ]
+  },
+  {
+   "id": "cars-garage",
+   "section": "Cars",
+   "name": "Garage",
+   "file": "cars-garage.webp",
+   "bytes": 1224120,
+   "sha256": "6ac743d632b8eba832e3ce75e39c22bb9508fd4f5017a505e7dbc3493737545d",
+   "credit": "Serge Kutuzov",
+   "moves": [
+    {
+     "kind": "gleam",
+     "amount": 0.55,
+     "colors": [
+      "#FFFFFF"
+     ],
+     "area": [
+      0.1,
+      0.3,
+      0.88,
+      0.88
+     ],
+     "size": [
+      0.42,
+      0
+     ],
+     "period": 22,
+     "way": [
+      1,
+      0.5
+     ],
+     "seed": 1
+    }
+   ],
+   "colors": [
+    "#0E1212",
+    "#151518"
+   ]
   },
   {
    "id": "cars-hairpin",
@@ -640,7 +4522,264 @@
    "file": "cars-hairpin.webp",
    "bytes": 1135704,
    "sha256": "7d74b5e701283cb2482d2df95496c2fce5f836b618274ba70999b0a6bc4afa12",
-   "credit": "Shiro Hatori"
+   "credit": "Shiro Hatori",
+   "moves": [
+    {
+     "kind": "stars",
+     "colors": [
+      "#FFFFFF",
+      "#FFD9A8",
+      "#BCD4FF"
+     ],
+     "at": [
+      [
+       0.8932,
+       0.6967,
+       0.0108,
+       1
+      ],
+      [
+       0.9734,
+       0.73,
+       0.012,
+       1
+      ],
+      [
+       0.9396,
+       0.7692,
+       0.0087,
+       1
+      ],
+      [
+       0.924,
+       0.6842,
+       0.0087,
+       1
+      ],
+      [
+       0.8854,
+       0.7508,
+       0.0108,
+       0
+      ],
+      [
+       0.9073,
+       0.7825,
+       0.0065,
+       0
+      ],
+      [
+       0.8635,
+       0.6992,
+       0.012,
+       0
+      ],
+      [
+       0.9917,
+       0.7733,
+       0.0108,
+       1
+      ],
+      [
+       0.9714,
+       0.6675,
+       0.012,
+       1
+      ],
+      [
+       0.5828,
+       0.7017,
+       0.0087,
+       0
+      ],
+      [
+       0.6536,
+       0.7275,
+       0.0087,
+       0
+      ],
+      [
+       0.8484,
+       0.7733,
+       0.0108,
+       0
+      ],
+      [
+       0.7354,
+       0.705,
+       0.0108,
+       1
+      ],
+      [
+       0.9083,
+       0.4467,
+       0.0065,
+       2
+      ],
+      [
+       0.6901,
+       0.7017,
+       0.0108,
+       0
+      ],
+      [
+       0.8135,
+       0.6833,
+       0.0087,
+       1
+      ],
+      [
+       0.95,
+       0.7033,
+       0.0065,
+       1
+      ],
+      [
+       0.6234,
+       0.7017,
+       0.012,
+       0
+      ],
+      [
+       0.8073,
+       0.7283,
+       0.012,
+       0
+      ],
+      [
+       0.7766,
+       0.7225,
+       0.012,
+       0
+      ],
+      [
+       0.9141,
+       0.7333,
+       0.0065,
+       1
+      ],
+      [
+       0.3844,
+       0.1875,
+       0.0043,
+       2
+      ],
+      [
+       0.4323,
+       0.235,
+       0.0043,
+       2
+      ],
+      [
+       0.8802,
+       0.7975,
+       0.0087,
+       0
+      ],
+      [
+       0.5818,
+       0.7658,
+       0.0108,
+       0
+      ],
+      [
+       0.1073,
+       0.195,
+       0.0065,
+       2
+      ],
+      [
+       0.6813,
+       0.7475,
+       0.0087,
+       1
+      ],
+      [
+       0.4094,
+       0.355,
+       0.0043,
+       2
+      ],
+      [
+       0.7109,
+       0.7342,
+       0.0108,
+       0
+      ],
+      [
+       0.8052,
+       0.2642,
+       0.0043,
+       2
+      ],
+      [
+       0.8359,
+       0.725,
+       0.0065,
+       0
+      ],
+      [
+       0.7984,
+       0.4217,
+       0.0043,
+       2
+      ],
+      [
+       0.8146,
+       0.775,
+       0.0065,
+       0
+      ],
+      [
+       0.6635,
+       0.6758,
+       0.0065,
+       0
+      ],
+      [
+       0.9896,
+       0.3475,
+       0.0065,
+       2
+      ],
+      [
+       0.7167,
+       0.1075,
+       0.0043,
+       2
+      ],
+      [
+       0.5302,
+       0.0625,
+       0.0043,
+       2
+      ],
+      [
+       0.8521,
+       0.4008,
+       0.0043,
+       2
+      ],
+      [
+       0.7839,
+       0.6733,
+       0.012,
+       1
+      ],
+      [
+       0.0807,
+       0.2417,
+       0.0043,
+       2
+      ]
+     ],
+     "amount": 0.8
+    }
+   ],
+   "colors": [
+    "#242F38",
+    "#565156"
+   ]
   },
   {
    "id": "cars-yellow",
@@ -649,97 +4788,153 @@
    "file": "cars-yellow.webp",
    "bytes": 394092,
    "sha256": "bca1776764ce16bf17484cf37737595b11aa04433c61baa6f985c286880dbe59",
-   "credit": "Julian Friedle"
+   "credit": "Julian Friedle",
+   "moves": [
+    {
+     "kind": "gleam",
+     "amount": 0.5,
+     "colors": [
+      "#FFFFFF"
+     ],
+     "area": [
+      0.12,
+      0.38,
+      0.88,
+      0.8
+     ],
+     "size": [
+      0.42,
+      0
+     ],
+     "period": 22,
+     "way": [
+      1,
+      0.35
+     ],
+     "seed": 1
+    }
+   ],
+   "colors": [
+    "#6F5A1C",
+    "#0B0D0F"
+   ]
   },
   {
-   "id": "cars-side-street",
-   "section": "Cars",
-   "name": "Side street",
-   "file": "cars-side-street.webp",
-   "bytes": 2439894,
-   "sha256": "2306a320c97b557cb4a27e9d9a689f6b0da433de721feee802cdded3cc54bec8",
-   "credit": "Romain Guy"
+   "id": "gradients-lagoon",
+   "section": "Gradients",
+   "name": "Lagoon",
+   "file": "gradients-lagoon.webp",
+   "bytes": 973346,
+   "sha256": "c36653b75261027979b1c45370cc2d4ba7b8de50d27280048913314b2a334afd",
+   "credit": "FaceNotch",
+   "colors": [
+    "#1D6DBD",
+    "#0F4286"
+   ]
   },
   {
-   "id": "retro-green-hill",
-   "section": "Retro",
-   "name": "Green hill",
-   "file": "retro-green-hill.webp",
-   "bytes": 348646,
-   "sha256": "173008c4f199eebb43509893b59855c55f8e64387adb7abcdd33eeb2ccf4606c",
-   "credit": "FaceNotch"
+   "id": "gradients-horizon",
+   "section": "Gradients",
+   "name": "Horizon",
+   "file": "gradients-horizon.webp",
+   "bytes": 949642,
+   "sha256": "40eba4097df354dc101bbff8c98dab81a931dbd7a386169d9f771d23a6304ed5",
+   "credit": "FaceNotch",
+   "colors": [
+    "#4782DA",
+    "#0B2663"
+   ]
   },
   {
-   "id": "retro-chrome",
-   "section": "Retro",
-   "name": "Chrome",
-   "file": "retro-chrome.webp",
-   "bytes": 507562,
-   "sha256": "4fbfc54d3528edca8cbb6fa130179be30ff6efb9c5ebadaa52f9a9f66b604f97",
-   "credit": "FaceNotch"
+   "id": "gradients-aurora",
+   "section": "Gradients",
+   "name": "Aurora",
+   "file": "gradients-aurora.webp",
+   "bytes": 936692,
+   "sha256": "70dbf4c8870bb54848bc3887505a6f963d7837e999e4ad54fcbb0815baa15ce4",
+   "credit": "FaceNotch",
+   "colors": [
+    "#50BF9E",
+    "#3D839F"
+   ]
   },
   {
-   "id": "retro-bubbles",
-   "section": "Retro",
-   "name": "Bubbles",
-   "file": "retro-bubbles.webp",
-   "bytes": 229994,
-   "sha256": "72021c982384180770b3b5fc48ed73be0d218d42febaf43bf28a1a308aa49973",
-   "credit": "FaceNotch"
+   "id": "gradients-violet",
+   "section": "Gradients",
+   "name": "Violet",
+   "file": "gradients-violet.webp",
+   "bytes": 983400,
+   "sha256": "42b179f43f6928c3afe0bac4487a95bc207d5a014b770dc18cad10514756bf97",
+   "credit": "FaceNotch",
+   "colors": [
+    "#6D3BCE",
+    "#361978"
+   ]
   },
   {
-   "id": "retro-night-grid",
-   "section": "Retro",
-   "name": "Night grid",
-   "file": "retro-night-grid.webp",
-   "bytes": 736428,
-   "sha256": "a1cca7cf2d5fc307f4db3b236760d38d9e851530cc20984a85a3c508ac5e0ebf",
-   "credit": "FaceNotch"
+   "id": "gradients-ember",
+   "section": "Gradients",
+   "name": "Ember",
+   "file": "gradients-ember.webp",
+   "bytes": 963884,
+   "sha256": "b28f409791e9c924a8e5dced242019d533c562eac1edcfd0b826da19b626ad71",
+   "credit": "FaceNotch",
+   "colors": [
+    "#F47331",
+    "#BB341B"
+   ]
   },
   {
-   "id": "retro-old-screen",
-   "section": "Retro",
-   "name": "Old screen",
-   "file": "retro-old-screen.webp",
-   "bytes": 248966,
-   "sha256": "3842678d0dd44194a2c9f01b927714cbdcdba3a216f10ce3d5a342ce8b690d24",
-   "credit": "FaceNotch"
+   "id": "gradients-dawn",
+   "section": "Gradients",
+   "name": "Dawn",
+   "file": "gradients-dawn.webp",
+   "bytes": 888210,
+   "sha256": "fa674533efc638fb5061a1f4122a5dfe7d451134a080824511bcfe9b4321d7cc",
+   "credit": "FaceNotch",
+   "colors": [
+    "#5E6BB9",
+    "#E2AE95"
+   ]
   },
   {
-   "id": "retro-candy",
-   "section": "Retro",
-   "name": "Candy",
-   "file": "retro-candy.webp",
-   "bytes": 207916,
-   "sha256": "c5688c366f08e40174f08c1204e4d8e57cd987323c88d1a8004a01a2c21d6e60",
-   "credit": "FaceNotch"
+   "id": "gradients-peach",
+   "section": "Gradients",
+   "name": "Peach",
+   "file": "gradients-peach.webp",
+   "bytes": 911512,
+   "sha256": "4c404064495f8a393c4399335b07a0f763ea0af5349d068e24abe6b33523ba8e",
+   "credit": "FaceNotch",
+   "colors": [
+    "#EE6C86",
+    "#F99380"
+   ]
   },
   {
-   "id": "retro-aquarium",
-   "section": "Retro",
-   "name": "Aquarium",
-   "file": "retro-aquarium.webp",
-   "bytes": 652736,
-   "sha256": "03089ad721209f72f372a06981dfebdea4dee98eec86d4e37b4111fa7f2c08a9",
-   "credit": "FaceNotch"
+   "id": "gradients-sorbet",
+   "section": "Gradients",
+   "name": "Sorbet",
+   "file": "gradients-sorbet.webp",
+   "bytes": 494592,
+   "sha256": "b565328f5dd5fbe23c407ef00f423dbf9a967c0a9665e9defc478022df9310a4",
+   "credit": "FaceNotch",
+   "colors": [
+    "#BD58B8",
+    "#F58392"
+   ]
   },
   {
-   "id": "retro-arcade",
-   "section": "Retro",
-   "name": "Arcade",
-   "file": "retro-arcade.webp",
-   "bytes": 972310,
-   "sha256": "8b5bff1d86d24651becf10f3c75b121f40c92e01b8c7731d14610a8f11f8b035",
-   "credit": "FaceNotch"
-  },
-  {
-   "id": "retro-city-drive",
-   "section": "Retro",
-   "name": "City drive",
-   "file": "retro-city-drive.webp",
-   "bytes": 660522,
-   "sha256": "66309fc16fdcf06fcddeb3ad46402a3d28f5065618475b149cf73dcc7eb60578",
-   "credit": "FaceNotch"
+   "id": "gradients-graphite",
+   "section": "Gradients",
+   "name": "Graphite",
+   "file": "gradients-graphite.webp",
+   "bytes": 907712,
+   "sha256": "f2cc9d3d1ec1bc2818c3518e82419b3193662b155a4394703655d94cb3137f1f",
+   "credit": "FaceNotch",
+   "colors": [
+    "#3E434B",
+    "#07090B"
+   ]
   }
  ]
 }

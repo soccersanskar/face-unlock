@@ -6,134 +6,43 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 // Wallpapers that move. The picture under it is always the real wallpaper as well, so the lock screen, the other desktops and the glass
-// see it, and when the movement rests nothing jumps. Everything is moved by macOS' own window server, this app only sets it up.
+// see it, and when the movement rests nothing jumps. What floats and shines is moved by macOS' own window server, this app only sets it up.
+// Only water, flowing clouds and glints are drawn by the app, see Water.swift. What moves in which picture is written in walls.json.
 
-/// Something that moves over a picture, with its numbers.
-struct Drift: Equatable {
-    enum Kind { case petals, sparks, lights, stars, rain, snow }
-    var kind: Kind
-    /// How many there are on 1600 by 1000 points. Rain needs no number, it's the strength from 0 to 1.
-    var many: Double
-    var size: ClosedRange<CGFloat> = 0...0
-    /// Seconds for one way, or for one breath.
-    var time: ClosedRange<Double> = 1...1
-    var tints: [Int] = [0xFFFFFF]
-    /// Where on the screen, as parts of it, from the upper left.
-    var area = CGRect(x: 0, y: 0, width: 1, height: 1)
-    /// Where the lights and stars of the picture itself are. Then there are as many as these, and no others.
-    var spots: [Glint] = []
+/// One thing that moves over a picture, as walls.json says it. Places and sizes are parts of the picture from its upper left,
+/// sizes of its width. Windows reads the same.
+struct Movement: Decodable, Equatable {
+    var kind: String
+    var colors: [String]?, amount: Double?, strength: Double?, speed: Double?, horizon: Double?, period: Double?, wind: Double?, seed: Int?, shape: String?
+    /// Left, top, right, bottom.
+    var area: [Double]?
+    /// From the smallest to the largest.
+    var size: [Double]?
+    var way: [Double]?
+    /// Where the stars and lights are: left, top, how large, and which of the colors.
+    var at: [[Double]]?
     /// Window panes. What falls is only seen behind them.
-    var panes: [[CGPoint]] = []
-}
+    var clip: [[[Double]]]?
 
-/// A light or a star in one of our pictures, found in it once. Parts of the picture from its upper left, how strong, and its colour.
-struct Glint: Decodable, Equatable {
-    var x: CGFloat, y: CGFloat, strong: CGFloat, tint: Int
-    init(from d: Decoder) throws {
-        var l = try d.unkeyedContainer()
-        x = try l.decode(CGFloat.self); y = try l.decode(CGFloat.self); strong = try l.decode(CGFloat.self)
-        tint = Int(try l.decode(String.self).dropFirst(), radix: 16) ?? 0xFFFFFF
-    }
-}
-
-/// What's known of our pictures, the same file as on Windows.
-struct Known: Decodable {
-    struct Lights: Decodable { var size: CGFloat?; var points: [Glint] }
-    /// "inside", "inside2" and so on are the panes. What else is written there is for Windows.
-    struct Fall: Decodable {
-        struct Key: CodingKey { var stringValue: String; var intValue: Int? { nil }; init(stringValue: String) { self.stringValue = stringValue }; init?(intValue: Int) { nil } }
-        var panes: [[[CGFloat]]] = []
-        init(from d: Decoder) throws {
-            let c = try d.container(keyedBy: Key.self)
-            for k in c.allKeys.filter({ $0.stringValue.hasPrefix("inside") }).sorted(by: { $0.stringValue < $1.stringValue }) { panes.append(try c.decode([[CGFloat]].self, forKey: k)) }
-        }
-    }
-    var glow: Lights?, twinkle: Lights?, snow: Fall?, rain: Fall?
-    static let all: [String: Known] = {
-        guard let u = Bundle.main.url(forResource: "motion", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u) else { return [:] }
-        return (try? JSONDecoder().decode([String: Known].self, from: d)) ?? [:]
-    }()
-    /// Its lights. Lanterns take their time, flames don't.
-    static func lights(_ id: String, _ time: ClosedRange<Double> = 4...8) -> Drift {
-        let l = all[id]?.glow, r = (l?.size ?? 0.03) * 1600
-        return Drift(kind: .lights, many: 0, size: r...r, time: time, spots: l?.points ?? [])
-    }
-    static func stars(_ id: String) -> Drift { Drift(kind: .stars, many: 0, time: 3...8, spots: all[id]?.twinkle?.points ?? []) }
-    static func panes(_ id: String) -> [[CGPoint]] {
-        let f = all[id]?.snow ?? all[id]?.rain
-        return (f?.panes ?? []).map { $0.filter { $0.count == 2 }.map { CGPoint(x: $0[0], y: $0[1]) } }
-    }
+    static let kinds: Set<String> = ["water", "flow", "gleam", "sway", "stars", "glow", "meteor", "petals", "leaves", "snow", "rain", "ripples", "fireflies", "dust", "lanterns", "mist"]
 }
 
 /// One of our pictures and what moves over it. It has the name and the id of its picture.
 struct MovingScene: Identifiable, Equatable {
-    var id: String, parts: [Drift]
-    /// How much larger the picture gets on its way, very slowly.
-    var grows: CGFloat = 1.05
+    var id: String, moves: [Movement]
     var picture: Scenery? { Scenery.all.first { $0.id == id } }
     var name: String { picture?.name ?? "" }
     static func == (a: MovingScene, b: MovingScene) -> Bool { a.id == b.id }
+    /// How much larger the picture gets while it sways.
+    var grows: CGFloat { 1 + 2.2 * CGFloat(moves.first { $0.kind == "sway" }?.strength ?? 0) }
 
-    /// Only those whose picture is still in the gallery, and first the ones that are made for it.
-    /// Ours are written here, and a picture that the list says moves gets one made from what's said there.
-    static let all: [MovingScene] = {
-        let written = every.filter { $0.picture != nil }
-        let l = written + Scenery.all.compactMap { p in written.contains { $0.id == p.id } ? nil : made(p) }
-        return l.filter { $0.picture?.section == "Live" } + l.filter { $0.picture?.section != "Live" }
-    }()
-    /// Nil for a still one. A kind that isn't known here gets slow sparks in the picture's colors.
+    /// Every picture that the list says moves, in the order of the list.
+    static let all: [MovingScene] = Scenery.all.compactMap(made)
+    /// Nil for a still one.
     static func made(_ p: Scenery) -> MovingScene? {
-        guard let kinds = p.moves?.kinds else { return nil }
-        let tints = p.colors.flatMap { $0.tints.isEmpty ? nil : $0.tints } ?? [0xFFFFFF, 0xDCE8FF]
-        let sparks = Drift(kind: .sparks, many: 16, size: 4...10, time: 20...36, tints: tints)
-        let parts: [Drift] = (kinds.isEmpty ? [""] : kinds).map {
-            switch $0.lowercased() {
-            case "petals", "leaves": return petals(18, tints)
-            case "snow": return snow
-            case "rain": return Drift(kind: .rain, many: 0.8)
-            case "stars": return Drift(kind: .stars, many: 46, size: 6...17, time: 3...8, tints: tints, area: CGRect(x: 0, y: 0, width: 1, height: 0.5))
-            case "lights", "fireflies": return Drift(kind: .lights, many: 14, size: 12...30, time: 3...7, tints: tints, area: CGRect(x: 0.02, y: 0.3, width: 0.96, height: 0.6))
-            default: return sparks
-            }
-        }
-        return MovingScene(id: p.id, parts: parts, grows: kinds.contains { $0.lowercased() == "rain" } ? 1.03 : 1.05)
+        guard let l = p.moves?.list, !l.isEmpty else { return nil }
+        return MovingScene(id: p.id, moves: l)
     }
-    /// Written one by one, so the compiler has little to think about.
-    static let every: [MovingScene] = {
-        var l: [MovingScene] = []
-        func add(_ id: String, _ parts: [Drift], grows: CGFloat = 1.05) { l.append(MovingScene(id: id, parts: parts, grows: grows)) }
-        add("calm-sakura", [petals(26, [0xFFD3E2, 0xF9B4CE, 0xFFE8F0]), stars(22, 0.4)])
-        add("anime-petals", [petals(40, [0xFFC4DA, 0xFF9FC3, 0xFFE3EE])])
-        let rising = Drift(kind: .sparks, many: 22, size: 5...11, time: 14...26, tints: [0xFFC879, 0xFFE0A8], area: CGRect(x: 0.05, y: 0.25, width: 0.9, height: 0.6))
-        add("anime-lantern-lake", [Known.lights("anime-lantern-lake"), rising, Known.stars("anime-lantern-lake")])
-        add("anime-fireflies", [Known.lights("anime-fireflies", 3...7), Drift(kind: .lights, many: 14, size: 12...30, time: 3...7, tints: [0xD8FF9A, 0xB6FFCB, 0xF3FFB8], area: CGRect(x: 0.02, y: 0.3, width: 0.96, height: 0.6))])
-        add("calm-first-snow", [snow])
-        let windows = Drift(kind: .lights, many: 5, size: 90...170, time: 5...9, tints: [0xFFB45A], area: CGRect(x: 0.12, y: 0.68, width: 0.76, height: 0.12))
-        add("anime-snow-town", [snow, windows])
-        add("anime-rain-street", [Drift(kind: .rain, many: 0.8), Known.lights("anime-rain-street")], grows: 1.03)
-        add("anime-late-night", [Drift(kind: .rain, many: 0.7, panes: Known.panes("anime-late-night"))], grows: 1.03)
-        add("cars-rainy-night", [Drift(kind: .rain, many: 1)], grows: 1.03)
-        add("space-milky-way", [Known.stars("space-milky-way")], grows: 1.08)
-        add("space-northern-lights", [stars(60, 0.45)], grows: 1.08)
-        add("anime-above-the-clouds", [Drift(kind: .sparks, many: 14, size: 4...9, time: 22...40, tints: [0xFFF1D0, 0xFFD9B8])], grows: 1.1)
-        add("dreams-island-tree", [Known.stars("dreams-island-tree")])
-        add("library-candles", [Known.lights("library-candles", 1.6...3.4)], grows: 1.03)
-        add("library-fireside", [Known.lights("library-fireside", 1.4...3)], grows: 1.03)
-        add("library-reading-hall", [Known.lights("library-reading-hall")])
-        add("library-snowed-in", [Drift(kind: .snow, many: 34, size: 3...9, time: 13...24, panes: Known.panes("library-snowed-in"))], grows: 1.03)
-        add("library-rainy-window", [Known.lights("library-rainy-window")], grows: 1.03)
-        add("anime-full-moon", [stars(40, 0.5), Drift(kind: .sparks, many: 12, size: 4...9, time: 20...36, tints: [0xDCE8FF, 0xFFFFFF])], grows: 1.05)
-        add("anime-last-train", [Drift(kind: .sparks, many: 18, size: 4...10, time: 16...30, tints: [0xFFE0A8, 0xFFC879])], grows: 1.04)
-        add("calm-fuji", [petals(18, [0xFFD3E2, 0xF9B4CE, 0xFFE8F0])], grows: 1.04)
-        add("calm-water-gate", [petals(12, [0xFFD3E2, 0xFFE8F0])], grows: 1.04)
-        add("calm-evening-temple", [petals(14, [0xFFB57A, 0xE8763C, 0xFFD08A])], grows: 1.04)
-        for id in ["orion", "nebula", "andromeda", "eclipse", "black-hole"] { add("space-" + id, [stars(46, 1)], grows: 1.08) }
-        for g in ["aurora", "lagoon", "violet"] { add("gradients-" + g, [Drift(kind: .sparks, many: 16, size: 4...10, time: 20...36, tints: [0xFFFFFF, 0xDCE8FF])], grows: 1.12) }
-        return l
-    }()
-    private static let snow = Drift(kind: .snow, many: 46, size: 5...15, time: 13...24)
-    private static func petals(_ n: Double, _ tints: [Int]) -> Drift { Drift(kind: .petals, many: n, size: 11...27, time: 13...24, tints: tints) }
-    private static func stars(_ n: Double, _ down: CGFloat) -> Drift { Drift(kind: .stars, many: n, size: 6...17, time: 3...8, tints: [0xFFFFFF, 0xDCE8FF, 0xFFF0DC], area: CGRect(x: 0, y: 0, width: 1, height: down)) }
 }
 
 /// Throws the same numbers every time, so a scene looks the same on every screen.
@@ -175,14 +84,23 @@ private enum Sprite {
             p.addCurve(to: CGPoint(x: 48, y: 6), control1: CGPoint(x: 84, y: 66), control2: CGPoint(x: 86, y: 26))
             p.closeSubpath()
             g.addPath(p); g.clip()
-            guard let f = CGGradient(colorsSpace: space, colors: [colour(0xE884A8), colour(n), colour(n)] as CFArray, locations: [0, 0.45, 1]) else { return }
+            guard let f = CGGradient(colorsSpace: space, colors: [colour(n, 0.75), colour(n), colour(n)] as CFArray, locations: [0, 0.45, 1]) else { return }
             g.drawLinearGradient(f, start: CGPoint(x: 48, y: 0), end: CGPoint(x: 48, y: 96), options: [])
+        }
+    }
+    static func maple(_ n: Int) -> CGImage? {
+        make("maple\(n)", 96, 96) { g in
+            // Half of the leaf, from the tip down to the stalk. The other half is its mirror image.
+            let half: [(CGFloat, CGFloat)] = [(48, 94), (56, 72), (68, 76), (65, 62), (90, 64), (82, 54), (92, 40), (70, 38), (73, 26), (52, 32), (50, 6)]
+            let l = half.map { CGPoint(x: $0.0, y: $0.1) }
+            g.addLines(between: l + l.reversed().map { CGPoint(x: 96 - $0.x, y: $0.y) })
+            g.setFillColor(colour(n)); g.fillPath()
         }
     }
     static func glow(_ n: Int) -> CGImage? {
         make("glow\(n)", 128, 128) { g in round(g, CGPoint(x: 64, y: 64), 64, [(colour(0xFFFFFF, 0.95), 0), (colour(n, 0.8), 0.12), (colour(n, 0.24), 0.4), (colour(n, 0), 1)]) }
     }
-    /// Light without a middle, for lanterns that are in the picture already.
+    /// Light without a middle, for what shines in the picture already.
     static func halo(_ n: Int) -> CGImage? {
         make("halo\(n)", 128, 128) { g in round(g, CGPoint(x: 64, y: 64), 64, [(colour(n, 0.5), 0), (colour(n, 0.2), 0.4), (colour(n, 0), 1)]) }
     }
@@ -198,32 +116,33 @@ private enum Sprite {
             }
         }
     }
-    static var flake: CGImage? { make("flake", 64, 64) { g in round(g, CGPoint(x: 32, y: 32), 32, [(colour(0xFFFFFF), 0), (colour(0xFFFFFF, 0.85), 0.45), (colour(0xFFFFFF, 0), 1)]) } }
-    static var trail: CGImage? {
-        make("trail", 256, 6) { g in
-            guard let f = CGGradient(colorsSpace: space, colors: [colour(0xFFFFFF, 0), colour(0xFFFFFF, 0.9)] as CFArray, locations: [0, 1]) else { return }
-            g.addPath(CGPath(roundedRect: CGRect(x: 0, y: 1, width: 256, height: 4), cornerWidth: 2, cornerHeight: 2, transform: nil)); g.clip()
-            g.drawLinearGradient(f, start: .zero, end: CGPoint(x: 256, y: 0), options: [])
+    /// A lantern of paper, lit from inside, with its light around it.
+    static func lantern(_ n: Int) -> CGImage? {
+        make("lantern\(n)", 128, 128) { g in
+            round(g, CGPoint(x: 64, y: 64), 64, [(colour(n, 0.55), 0), (colour(n, 0.16), 0.45), (colour(n, 0), 1)])
+            g.addPath(CGPath(roundedRect: CGRect(x: 50, y: 44, width: 28, height: 40), cornerWidth: 9, cornerHeight: 9, transform: nil)); g.setFillColor(colour(n, 0.95)); g.fillPath()
+            round(g, CGPoint(x: 64, y: 56), 15, [(colour(0xFFF6DC, 0.95), 0), (colour(0xFFF6DC, 0), 1)])
         }
     }
-    /// A square of drops or flakes that goes on without a seam on all sides. It's 512 points wide.
-    static func sheet(rain: Bool, _ n: Int) -> CGImage? {
-        make("sheet\(rain)\(n)", 1024, 1024) { g in
-            var d = Dice(at: UInt64(n + 1)); let far = CGFloat(n)
-            for _ in 0..<(rain ? 34 + n * 22 : 40 + n * 60) {
-                let x = CGFloat.random(in: 0..<1024, using: &d), y = CGFloat.random(in: 0..<1024, using: &d), o = CGFloat.random(in: 0.35...1, using: &d)
-                let r = CGFloat.random(in: 2.5...5, using: &d) / (1 + far * 0.4), long = CGFloat.random(in: 70...130, using: &d) / (1 + far * 0.5), wide = 2.6 / (1 + far * 0.45)
-                // What reaches over an edge comes in again on the other side.
-                for dx in [-1024, 0, 1024] as [CGFloat] { for dy in [-1024, 0, 1024] as [CGFloat] {
-                    let at = CGPoint(x: x + dx, y: y + dy)
-                    guard at.x > -40, at.x < 1064, at.y > -140, at.y < 1164 else { continue }
-                    if rain {
-                        guard let f = CGGradient(colorsSpace: space, colors: [colour(0xDCE9FF, 0.55 * o), colour(0xDCE9FF, 0)] as CFArray, locations: [0, 1]) else { continue }
-                        g.saveGState(); g.clip(to: CGRect(x: at.x - wide / 2, y: at.y, width: wide, height: long))
-                        g.drawLinearGradient(f, start: at, end: CGPoint(x: at.x, y: at.y + long), options: []); g.restoreGState()
-                    } else { round(g, at, r, [(colour(0xFFFFFF, 0.9 * o), 0), (colour(0xFFFFFF, 0.7 * o), 0.4), (colour(0xFFFFFF, 0), 1)]) }
-                } }
-            }
+    static func ring(_ n: Int) -> CGImage? {
+        make("ring\(n)", 128, 128) { g in
+            g.setStrokeColor(colour(n)); g.setLineWidth(5); g.strokeEllipse(in: CGRect(x: 4, y: 4, width: 120, height: 120))
+        }
+    }
+    static func flake(_ n: Int) -> CGImage? { make("flake\(n)", 64, 64) { g in round(g, CGPoint(x: 32, y: 32), 32, [(colour(n), 0), (colour(n, 0.85), 0.45), (colour(n, 0), 1)]) } }
+    /// A drop on its way down: clear at its upper end.
+    static func drop(_ n: Int) -> CGImage? {
+        make("drop\(n)", 8, 128) { g in
+            guard let f = CGGradient(colorsSpace: space, colors: [colour(n), colour(n, 0)] as CFArray, locations: [0, 1]) else { return }
+            g.addPath(CGPath(roundedRect: CGRect(x: 1, y: 0, width: 6, height: 128), cornerWidth: 3, cornerHeight: 3, transform: nil)); g.clip()
+            g.drawLinearGradient(f, start: .zero, end: CGPoint(x: 0, y: 128), options: [])
+        }
+    }
+    static func trail(_ n: Int) -> CGImage? {
+        make("trail\(n)", 256, 6) { g in
+            guard let f = CGGradient(colorsSpace: space, colors: [colour(n, 0), colour(n)] as CFArray, locations: [0, 1]) else { return }
+            g.addPath(CGPath(roundedRect: CGRect(x: 0, y: 1, width: 256, height: 4), cornerWidth: 2, cornerHeight: 2, transform: nil)); g.clip()
+            g.drawLinearGradient(f, start: .zero, end: CGPoint(x: 256, y: 0), options: [])
         }
     }
 }
@@ -232,44 +151,47 @@ private enum Sprite {
 /// Without the window server, in the pictures for a check, everything stands somewhere on its way.
 final class MovingStage {
     let root = CALayer(), size: CGSize
-    private let ground = CALayer()
-    /// Where the next things that fall go: in front of everything, or behind the panes of a window.
-    private var front = CALayer()
+    private let ground = CALayer(), front = CALayer()
+    /// The picture bent by the graphics chip, if this scene has anything that needs that.
+    private(set) var water: Water?
     private var dice = Dice(at: 7)
     private static let calm = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30), slow = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 15)
 
-    init(_ s: MovingScene?, size: CGSize, picture: CGImage?) {
+    init(_ s: MovingScene?, size: CGSize, picture: CGImage?, scale: CGFloat = 1) {
         self.size = size
-        root.bounds = CGRect(origin: .zero, size: size); root.masksToBounds = true
-        ground.frame = root.bounds; ground.contents = picture; ground.contentsGravity = .resizeAspectFill; ground.masksToBounds = true
-        root.addSublayer(ground)
+        for l in [root, ground, front] { l.anchorPoint = CGPoint(x: 0.5, y: 0.5); l.bounds = CGRect(origin: .zero, size: size); l.position = CGPoint(x: size.width / 2, y: size.height / 2) }
+        root.masksToBounds = true
+        ground.contents = picture; ground.contentsGravity = .resizeAspectFill
+        root.addSublayer(ground); root.addSublayer(front)
         guard let s else { return }
-        for p in s.parts {
-            front = root
-            if !p.panes.isEmpty {
-                // They belong to the picture, so they grow with it.
-                let pane = CALayer(), shape = CAShapeLayer(), path = CGMutablePath()
-                for l in p.panes { path.addLines(between: l.map { spot($0.x, $0.y) }); path.closeSubpath() }
-                shape.frame = root.bounds; shape.path = path; pane.frame = root.bounds; pane.mask = shape
-                ground.addSublayer(pane); front = pane
-            }
-            switch p.kind {
-            case .petals, .sparks: float(p)
-            case .lights: glow(p)
-            case .stars: twinkle(p)
-            case .rain: sheets(p, rain: true)
-            case .snow: sheets(p, rain: false); float(p)
+        bend(s, picture, scale)
+        for m in s.moves {
+            dice = Dice(at: UInt64(max(0, m.seed ?? 7)))
+            switch m.kind {
+            case "sway": sway(m)
+            case "stars": twinkle(m)
+            case "glow": glow(m)
+            case "meteor": meteor(m)
+            case "petals", "leaves", "snow": fall(m)
+            case "rain": rain(m)
+            case "ripples": ripples(m)
+            case "fireflies", "dust": wander(m)
+            case "lanterns": lanterns(m)
+            case "mist": mist(m)
+            default: break
             }
         }
-        breathe(s.grows)
+        water?.run()
     }
     /// Stops where it is, and costs nothing until it goes on from there.
     func hold() {
+        water?.hold()
         guard root.speed != 0 else { return }
         let t = root.convertTime(CACurrentMediaTime(), from: nil)
         Alive.now { root.speed = 0; root.timeOffset = t }
     }
     func run() {
+        water?.run()
         guard root.speed == 0 else { return }
         Alive.now {
             let was = root.timeOffset
@@ -278,18 +200,57 @@ final class MovingStage {
         }
     }
 
-    private func roll(_ r: ClosedRange<CGFloat>) -> CGFloat { CGFloat.random(in: r, using: &dice) }
-    private func time(_ r: ClosedRange<Double>) -> Double { Double.random(in: r, using: &dice) }
-    /// A small frame has fewer of them, but not as few as its size would say.
-    private func count(_ p: Drift) -> Int { max(3, Int((p.many * Double(size.width * size.height / 1_600_000).squareRoot()).rounded())) }
-    /// Its place on the stage, from below.
-    private func place(_ a: CGRect) -> CGRect { CGRect(x: a.minX * size.width, y: (1 - a.maxY) * size.height, width: a.width * size.width, height: a.height * size.height) }
-    /// A place in the picture. It's 16 by 10 and covers the stage, cut the same on both sides.
-    private func spot(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-        let high = max(size.width / 1.6, size.height), wide = high * 1.6
-        return CGPoint(x: (size.width - wide) / 2 + x * wide, y: size.height - (size.height - high) / 2 - y * high)
+    /// Water, what flows and the glint on paint are all done in one go.
+    private func bend(_ s: MovingScene, _ picture: CGImage?, _ scale: CGFloat) {
+        var w = Water.Settings()
+        let water = s.moves.first { $0.kind == "water" }, flow = s.moves.first { $0.kind == "flow" }, gleam = s.moves.first { $0.kind == "gleam" }
+        guard let picture, water != nil || flow != nil || gleam != nil else { return }
+        if let m = water { w.strength = Float(m.strength ?? 0.002); w.speed = Float(m.speed ?? 1); w.horizon = Float(m.horizon ?? 0.5) }
+        if let m = flow { w.flow = Float(m.speed ?? 0.005); w.period = Float(max(1, m.period ?? 8)) }
+        if let m = gleam {
+            w.gleam = Float(m.amount ?? 0.5); w.every = Float(max(4, m.period ?? 22)); w.band = Float(max(0.05, m.size?.first ?? 0.42))
+            if let a = m.area, a.count == 4 { w.area = SIMD4(Float(a[0]), Float(a[1]), Float(a[2]), Float(a[3])) }
+            if let v = m.way, v.count == 2 { w.way = SIMD2(Float(v[0]), Float(v[1])) }
+        }
+        // Without its map the water and the flow would not know where they are.
+        let map = water != nil || flow != nil ? s.picture?.map() : nil
+        guard map != nil || gleam != nil, let bent = Water(picture: picture, map: map, settings: w, frame: whole, scale: scale) else { return }
+        self.water = bent; ground.addSublayer(bent.layer)
     }
-    private func dot(_ i: CGImage?, _ side: CGFloat) -> CALayer { let l = CALayer(); l.bounds = CGRect(x: 0, y: 0, width: side, height: side); l.contents = i; return l }
+
+    // MARK: Places
+
+    /// Where the whole picture is. It's 16 by 10 and covers the stage, cut the same on both sides.
+    private var whole: CGRect {
+        let high = max(size.width / 1.6, size.height), wide = high * 1.6
+        return CGRect(x: (size.width - wide) / 2, y: (size.height - high) / 2, width: wide, height: high)
+    }
+    /// A place in the picture.
+    private func spot(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: whole.minX + CGFloat(x) * whole.width, y: whole.maxY - CGFloat(y) * whole.height) }
+    private func area(_ m: Movement) -> CGRect {
+        let a = m.area.flatMap { $0.count == 4 ? $0 : nil } ?? [0, 0, 1, 1], low = spot(a[0], a[3]), high = spot(a[2], a[1])
+        return CGRect(x: low.x, y: low.y, width: high.x - low.x, height: high.y - low.y)
+    }
+    private func long(_ part: Double) -> CGFloat { CGFloat(part) * whole.width }
+
+    // MARK: Numbers
+
+    private func roll(_ a: CGFloat, _ b: CGFloat) -> CGFloat { CGFloat.random(in: min(a, b)...max(a, b), using: &dice) }
+    private func time(_ a: Double, _ b: Double) -> Double { Double.random(in: min(a, b)...max(a, b), using: &dice) }
+    /// Between the smallest and the largest.
+    private func side(_ m: Movement, _ low: Double, _ high: Double, _ near: CGFloat) -> CGFloat {
+        let a = m.size?.first ?? low, b = m.size?.last ?? high
+        return max(1, long(a + (b - a) * Double(near)))
+    }
+    private func count(_ m: Movement, _ usual: Double) -> Int { max(0, min(200, Int((m.amount ?? usual).rounded()))) }
+    private func tints(_ m: Movement, _ usual: [Int]) -> [Int] {
+        let l = (m.colors ?? []).compactMap(Scenery.tint)
+        return l.isEmpty ? usual : l
+    }
+
+    // MARK: Layers
+
+    private func dot(_ i: CGImage?, _ wide: CGFloat, _ high: CGFloat? = nil) -> CALayer { let l = CALayer(); l.bounds = CGRect(x: 0, y: 0, width: wide, height: high ?? wide); l.contents = i; return l }
     /// Goes on for ever, and is already somewhere in the middle of it.
     private func forever(_ a: CAPropertyAnimation, _ seconds: Double, _ since: Double, _ rate: CAFrameRateRange = MovingStage.calm) -> CAPropertyAnimation {
         a.duration = seconds; a.repeatCount = .infinity; a.timeOffset = since * seconds; a.isRemovedOnCompletion = false; a.preferredFrameRateRange = rate
@@ -300,111 +261,159 @@ final class MovingStage {
         a.values = values; a.calculationMode = smooth ? .cubic : .linear
         return a
     }
+    private func points(_ l: [CGPoint], smooth: Bool = true) -> CAKeyframeAnimation { keys("position", l.map { NSValue(point: $0) }, smooth: smooth) }
 
-    /// The picture comes closer and goes back again, starting from exactly where the still one is.
-    private func breathe(_ grows: CGFloat) {
-        let a = CABasicAnimation(keyPath: "transform"), aside = (grows - 1) * 0.4
+    // MARK: What moves
+
+    /// The picture leans a little to one side and back, starting from exactly where the still one is.
+    private func sway(_ m: Movement) {
+        let k = CGFloat(m.strength ?? 0.01), grows = 1 + 2.2 * k, a = CABasicAnimation(keyPath: "transform")
         a.fromValue = NSValue(caTransform3D: CATransform3DIdentity)
-        a.toValue = NSValue(caTransform3D: CATransform3DScale(CATransform3DMakeTranslation(size.width * aside, size.height * aside * 0.5, 0), grows, grows, 1))
+        a.toValue = NSValue(caTransform3D: CATransform3DScale(CATransform3DMakeTranslation(size.width * k, size.height * k * 0.4, 0), grows, grows, 1))
         a.autoreverses = true; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        ground.add(forever(a, 55, 0, Self.slow), forKey: "breathe")
+        ground.add(forever(a, max(4, m.period ?? 28) / 2, 0, Self.slow), forKey: "sway")
     }
-    /// Petals and flakes come down from above the screen, sparks rise and fade.
-    private func float(_ p: Drift) {
-        let a = place(p.area), up = p.kind == .sparks, petal = p.kind == .petals
-        for i in 0..<count(p) {
-            let near = roll(0...1), side = p.size.lowerBound + (p.size.upperBound - p.size.lowerBound) * near
-            let tint = p.tints[i % p.tints.count], l = dot(petal ? Sprite.petal(tint) : up ? Sprite.glow(tint) : Sprite.flake, side)
+    private func twinkle(_ m: Movement) {
+        let tint = tints(m, [0xFFFFFF]), most = CGFloat(m.amount ?? 0.85)
+        for s in m.at ?? [] where s.count == 4 {
+            let l = dot(Sprite.star(tint[max(0, Int(s[3])) % tint.count]), max(3, long(s[2]) * 1.8))
+            l.position = spot(s[0], s[1]); l.opacity = Float(roll(0.1, most))
+            l.add(forever(keys("opacity", [0.05, most, 0.25, most * 0.7, 0.05], smooth: true), time(5, 13), time(0, 1), Self.slow), forKey: "light")
+            ground.addSublayer(l)
+        }
+    }
+    /// Lights that are in the picture breathe.
+    private func glow(_ m: Movement) {
+        let tint = tints(m, [0xFFC861]), most = min(1, CGFloat(m.amount ?? 0.2) * 2), seconds = 3 / max(0.05, m.speed ?? 0.4)
+        for s in m.at ?? [] where s.count == 4 {
+            let l = dot(Sprite.halo(tint[max(0, Int(s[3])) % tint.count]), long(s[2]) * 2)
+            l.position = spot(s[0], s[1]); l.opacity = Float(most * 0.7)
+            l.add(forever(keys("opacity", [most * 0.35, most, most * 0.6, most * 0.85, most * 0.35], smooth: true), seconds * time(0.8, 1.3), time(0, 1), Self.slow), forKey: "light")
+            ground.addSublayer(l)
+        }
+    }
+    /// Now and then a star falls. It can only be seen for a moment of a long time.
+    private func meteor(_ m: Movement) {
+        let a = area(m), far = side(m, 0.16, 0.24, roll(0, 1)), v = m.way.flatMap { $0.count == 2 ? $0 : nil } ?? [0.9, 0.4]
+        let n = CGFloat(max(0.01, hypot(v[0], v[1]))), dx = CGFloat(v[0]) / n, dy = -CGFloat(v[1]) / n, seconds = max(6, m.period ?? 40)
+        let from = CGPoint(x: a.minX + roll(0, 1) * a.width, y: a.minY + roll(0, 1) * a.height), to = CGPoint(x: from.x + dx * far * 2.2, y: from.y + dy * far * 2.2)
+        let l = dot(Sprite.trail(tints(m, [0xFFFFFF])[0]), far, max(2, long(0.0014)))
+        l.position = from; l.opacity = 0; l.transform = CATransform3DMakeRotation(atan2(dy, dx), 0, 0, 1)
+        // A second and a bit of each round.
+        let part = 1.1 / seconds
+        let way = points([from, from, to, to], smooth: false), light = keys("opacity", [0, 0, 0.9, 0, 0])
+        way.keyTimes = [0, 0.6, NSNumber(value: 0.6 + part), 1]; light.keyTimes = [0, 0.6, NSNumber(value: 0.6 + part * 0.35), NSNumber(value: 0.6 + part), 1]
+        l.add(forever(way, seconds, 0), forKey: "way"); l.add(forever(light, seconds, 0), forKey: "light")
+        ground.addSublayer(l)
+    }
+    /// Petals, leaves and flakes come down from above the screen.
+    private func fall(_ m: Movement) {
+        let snow = m.kind == "snow", leaf = m.kind == "leaves"
+        let tint = tints(m, snow ? [0xFFFFFF] : [0xFFD3E2]), wind = CGFloat(m.wind ?? 0.2), usual = max(0.005, m.speed ?? 0.05)
+        for i in 0..<count(m, 20) {
+            let near = roll(0, 1), d = side(m, snow ? 0.004 : 0.009, snow ? 0.015 : 0.034, near), n = tint[i % tint.count]
+            let l = dot(snow ? Sprite.flake(n) : leaf || m.shape == "maple" ? Sprite.maple(n) : Sprite.petal(n), d)
             // What's near is faster.
-            let seconds = p.time.upperBound - (p.time.upperBound - p.time.lowerBound) * Double(near) * 0.8 - time(0...1), since = time(0...1)
-            let wind = petal ? roll(0.12...0.34) * size.width : roll(-0.03...0.05) * size.width, x = a.minX + roll(0...1) * (a.width + abs(wind))
-            let sway = roll(0.008...0.03) * size.width, swings: CGFloat = (petal ? 2 : 1.5) * 2 * .pi, phase = roll(0...6.28)
+            let high = size.height + d * 2, seconds = Double(high / size.height) / (usual * (0.65 + 0.7 * Double(near))), since = time(0, 1)
+            let drift = wind * size.height * roll(0.5, 1.1), x = roll(0, size.width + drift)
+            let sway = roll(0.006, 0.025) * size.width, swings: CGFloat = (snow ? 3 : 2) * 2 * .pi, phase = roll(0, 6.28)
             func at(_ part: Double) -> CGPoint {
-                let t = CGFloat(part), y = up ? a.minY + a.height * t : a.maxY + side - (a.height + side * 2) * t
-                return CGPoint(x: x - wind * t + sway * sin(t * swings + phase), y: y)
+                let t = CGFloat(part)
+                return CGPoint(x: x - drift * t + sway * sin(t * swings + phase), y: size.height + d - high * t)
             }
-            l.position = at(since); l.opacity = Float(up ? 0.5 : 0.55 + 0.45 * near)
-            l.add(forever(keys("position", (0...12).map { NSValue(point: at(Double($0) / 12)) }, smooth: true), seconds, since), forKey: "way")
-            if up { l.add(forever(keys("opacity", [0, 0.8, 0.5, 0.8, 0]), seconds, since), forKey: "light") }
-            if petal {
-                let z = roll(0...6.28), full: CGFloat = i % 2 == 0 ? 6.2832 : -6.2832
+            l.position = at(since); l.opacity = Float(0.55 + 0.45 * near)
+            l.add(forever(points((0...16).map { at(Double($0) / 16) }), seconds, since), forKey: "way")
+            if !snow {
+                let z = roll(0, 6.28), full: CGFloat = i % 2 == 0 ? 6.2832 : -6.2832
                 l.transform = CATransform3DRotate(CATransform3DMakeRotation(z, 0, 0, 1), z, 1, 0, 0)
-                l.add(forever(keys("transform.rotation.z", [z, z + full]), time(9...16), time(0...1)), forKey: "turn")
-                l.add(forever(keys("transform.rotation.x", [CGFloat(0), abs(full)]), time(4...9), time(0...1)), forKey: "tumble")
+                l.add(forever(keys("transform.rotation.z", [z, z + full]), time(9, 16), time(0, 1)), forKey: "turn")
+                l.add(forever(keys("transform.rotation.x", [CGFloat(0), abs(full)]), time(4, 9), time(0, 1)), forKey: "tumble")
             }
             front.addSublayer(l)
         }
     }
-    /// Lights breathe, and small ones wander about. They stay with the picture.
-    private func glow(_ p: Drift) {
-        let a = place(p.area), large = p.size.upperBound > 60, k = large ? size.width / 1600 : 1
-        for s in p.spots {
-            // Two breaths over each other, so no two are alike and none is regular.
-            let l = dot(Sprite.halo(s.tint), p.size.upperBound * max(size.width / 1600, size.height / 1000) * (1.2 + 1.2 * s.strong))
-            l.position = spot(s.x, s.y); l.opacity = Float(time(0.3...0.9))
-            l.add(forever(keys("opacity", [0.3, 0.9, 0.5, 1, 0.2, 0.7, 0.3], smooth: true), time(p.time) * 3, time(0...1), Self.slow), forKey: "light")
+    private func rain(_ m: Movement) {
+        let tint = tints(m, [0xD3E4F5]), lean = CGFloat(m.wind ?? 0.05), usual = max(0.2, m.speed ?? 1.6), strength = CGFloat(m.strength ?? 0.35)
+        var holder = front
+        // Behind window panes it stays with the picture.
+        if let panes = m.clip, !panes.isEmpty {
+            let inside = CAShapeLayer(), path = CGMutablePath()
+            for pane in panes { path.addLines(between: pane.filter { $0.count == 2 }.map { spot($0[0], $0[1]) }); path.closeSubpath() }
+            inside.path = path
+            holder = CALayer(); holder.frame = CGRect(origin: .zero, size: size); holder.mask = inside; ground.addSublayer(holder)
+        }
+        let a = holder === front ? CGRect(origin: .zero, size: size) : whole
+        for i in 0..<count(m, 45) {
+            let near = roll(0, 1), wide = side(m, 0.001, 0.0022, near), high = size.height * (0.045 + 0.055 * near)
+            let l = dot(Sprite.drop(tint[i % tint.count]), wide, high)
+            let far = a.height + high * 2, seconds = Double(far / size.height) / (usual * (0.75 + 0.5 * Double(near))), since = time(0, 1)
+            let x = a.minX + roll(0, a.width + lean * far)
+            func at(_ t: CGFloat) -> CGPoint { CGPoint(x: x - lean * far * t, y: a.maxY + high - far * t) }
+            l.position = at(CGFloat(since)); l.opacity = Float(min(1, strength * (0.8 + 1.2 * near)))
+            l.transform = CATransform3DMakeRotation(-atan(lean), 0, 0, 1)
+            l.add(forever(points([at(0), at(1)], smooth: false), seconds, since), forKey: "way")
+            holder.addSublayer(l)
+        }
+    }
+    /// Rings that drops make where they land.
+    private func ripples(_ m: Movement) {
+        let a = area(m), tint = tints(m, [0xD8ECFF]), flat = CGFloat(max(0.15, min(1, m.horizon ?? 0.45))), seconds = max(0.4, m.period ?? 1.4)
+        for i in 0..<count(m, 14) {
+            let r = side(m, 0.007, 0.026, roll(0, 1))
+            let l = dot(Sprite.ring(tint[i % tint.count]), r * 2, r * 2 * flat)
+            l.position = CGPoint(x: a.minX + roll(0, 1) * a.width, y: a.minY + roll(0, 1) * a.height); l.opacity = 0
+            let since = time(0, 1), long = seconds * time(0.85, 1.25)
+            l.add(forever(keys("transform.scale", [0.08, 0.75, 1]), long, since), forKey: "wide")
+            l.add(forever(keys("opacity", [0, 0.55, 0]), long, since), forKey: "light")
             ground.addSublayer(l)
         }
-        guard p.spots.isEmpty else { return }
-        for i in 0..<count(p) {
-            let side = roll(p.size) * k, tint = p.tints[i % p.tints.count], l = dot(large ? Sprite.halo(tint) : Sprite.glow(tint), side)
-            let home = CGPoint(x: a.minX + roll(0...1) * a.width, y: a.minY + roll(0...1) * a.height), least = large ? 0.35 : 0.05
-            l.position = home; l.opacity = Float(time(least...1))
-            l.add(forever(keys("opacity", [least, 1, least], smooth: true), time(p.time), time(0...1), Self.slow), forKey: "light")
-            if !large {
-                let r = roll(0.02...0.06) * size.width
-                var way = (0..<5).map { _ in CGPoint(x: home.x + roll(-r...r), y: home.y + roll(-r...r)) }
-                way.append(way[0])
-                l.add(forever(keys("position", way.map { NSValue(point: $0) }, smooth: true), time(14...26), time(0...1)), forKey: "way")
+    }
+    /// Fireflies blink as they go, dust only drifts.
+    private func wander(_ m: Movement) {
+        let a = area(m), fly = m.kind == "fireflies", tint = tints(m, [0xFFF4D6]), speed = m.speed ?? 0.01
+        for i in 0..<count(m, 16) {
+            let d = side(m, fly ? 0.006 : 0.0018, fly ? 0.018 : 0.006, roll(0, 1)) * (fly ? 2.6 : 2.2)
+            let l = dot(Sprite.glow(tint[i % tint.count]), d)
+            let home = CGPoint(x: a.minX + roll(0, 1) * a.width, y: a.minY + roll(0, 1) * a.height), seconds = time(16, 30)
+            // As far as it gets between two turns.
+            let r = max(2, long(speed) * CGFloat(seconds) / 5)
+            var way = (0..<5).map { _ in CGPoint(x: home.x + roll(-r, r), y: home.y + roll(-r, r)) }
+            way.append(way[0])
+            let least: CGFloat = fly ? 0.05 : 0.15, most: CGFloat = fly ? 1 : 0.75
+            l.position = home; l.opacity = Float(roll(least, most))
+            l.add(forever(points(way), seconds, time(0, 1)), forKey: "way")
+            l.add(forever(keys("opacity", [least, most, least], smooth: true), fly ? time(2.5, 6) : time(6, 12), time(0, 1), Self.slow), forKey: "light")
+            ground.addSublayer(l)
+        }
+    }
+    /// Lanterns rise, and fade before they leave their place.
+    private func lanterns(_ m: Movement) {
+        let a = area(m), tint = tints(m, [0xFFB45E]), speed = max(0.002, m.speed ?? 0.011), wind = CGFloat(m.wind ?? 0.1)
+        for i in 0..<count(m, 9) {
+            let near = roll(0, 1), d = side(m, 0.012, 0.034, near) * 2.6, l = dot(Sprite.lantern(tint[i % tint.count]), d)
+            let far = a.height * roll(0.6, 1), seconds = Double(far / whole.height) / (speed * (0.7 + 0.6 * Double(near))), since = time(0, 1)
+            let x = a.minX + roll(0, 1) * a.width, y = a.minY + roll(0, max(0, a.height - far)), sway = long(0.006), phase = roll(0, 6.28)
+            func at(_ part: Double) -> CGPoint {
+                let t = CGFloat(part)
+                return CGPoint(x: x + wind * far * t + sway * sin(t * 4 * .pi + phase), y: y + far * t)
             }
+            l.position = at(since); l.opacity = 0.8
+            l.add(forever(points((0...12).map { at(Double($0) / 12) }), seconds, since), forKey: "way")
+            l.add(forever(keys("opacity", [0, 0.95, 0.85, 0.95, 0]), seconds, since, Self.slow), forKey: "light")
             ground.addSublayer(l)
         }
     }
-    private func twinkle(_ p: Drift) {
-        let a = p.spots.isEmpty ? place(p.area) : place(CGRect(x: 0, y: 0, width: 1, height: 0.4))
-        for s in p.spots {
-            let l = dot(Sprite.star(s.tint), max(size.width / 1600, size.height / 1000) * (9 + 11 * s.strong * roll(0.5...1)))
-            l.position = spot(s.x, s.y); l.opacity = Float(time(0...0.9))
-            // Dark most of the time, and then a short sparkle.
-            l.add(forever(keys("opacity", [0, 0.15, 1, 0.1, 0, 0], smooth: false), time(p.time), time(0...1), Self.slow), forKey: "light")
+    /// A few long soft banks that drift to and fro.
+    private func mist(_ m: Movement) {
+        let a = area(m), tint = tints(m, [0xC8D4E0])[0], speed = max(0.001, m.speed ?? 0.006), most = min(1, CGFloat(m.amount ?? 0.1) * 2)
+        let wide = long(m.size?.first ?? 0.6), high = CGFloat(m.size?.last ?? 0.15) * whole.height
+        for i in 0..<3 {
+            let l = dot(Sprite.halo(tint), wide * roll(0.8, 1.2), high * roll(0.8, 1.2))
+            let x = a.minX + a.width * (CGFloat(i) + 0.5) / 3, y = a.minY + roll(0.2, 0.8) * a.height, far = a.width * roll(0.1, 0.2)
+            let seconds = Double(far / whole.width) * 4 / speed
+            l.position = CGPoint(x: x, y: y); l.opacity = Float(most)
+            l.add(forever(points([CGPoint(x: x - far, y: y), CGPoint(x: x + far, y: y), CGPoint(x: x - far, y: y)]), seconds, time(0, 1), Self.slow), forKey: "way")
             ground.addSublayer(l)
-        }
-        for i in 0..<(p.spots.isEmpty ? count(p) : 0) {
-            // Most of them are small.
-            let few = roll(0...1), l = dot(Sprite.star(p.tints[i % p.tints.count]), p.size.lowerBound + (p.size.upperBound - p.size.lowerBound) * few * few * few)
-            l.position = CGPoint(x: a.minX + roll(0...1) * a.width, y: a.minY + roll(0...1) * a.height); l.opacity = Float(time(0.1...0.9))
-            l.add(forever(keys("opacity", [0.08, 0.9, 0.3, 0.7, 0.08], smooth: true), time(p.time) * 2, time(0...1), Self.slow), forKey: "light")
-            ground.addSublayer(l)
-        }
-        // Now and then one falls. It can only be seen for a moment of a long time.
-        let l = CALayer(), long = size.width * 0.09, from = CGPoint(x: a.minX + a.width * 0.72, y: a.minY + a.height * 0.9), to = CGPoint(x: from.x - size.width * 0.3, y: from.y - size.width * 0.13)
-        l.bounds = CGRect(x: 0, y: 0, width: long, height: 2); l.contents = Sprite.trail; l.position = from; l.opacity = 0
-        l.transform = CATransform3DMakeRotation(atan2(to.y - from.y, to.x - from.x), 0, 0, 1)
-        let way = keys("position", [from, from, to, to].map { NSValue(point: $0) }), light = keys("opacity", [0, 0, 0.9, 0, 0])
-        way.keyTimes = [0, 0.6, 0.632, 1]; light.keyTimes = [0, 0.6, 0.612, 0.632, 1]
-        l.add(forever(way, 34, 0), forKey: "way"); l.add(forever(light, 34, 0), forKey: "light")
-        ground.addSublayer(l)
-    }
-    /// Rain, and snow far away: a few large sheets that move down by exactly one square, over and over.
-    private func sheets(_ p: Drift, rain: Bool) {
-        let tile: CGFloat = 512, lean: CGFloat = rain ? 0.09 : 0
-        let wide = size.width * cos(lean) + size.height * sin(lean) + 40, high = size.height * cos(lean) + size.width * sin(lean) + 40
-        let across = Int(((wide + 40) / tile).rounded(.up)), down = Int((high / tile).rounded(.up)) + 1
-        // From near to far: how strong, and seconds for one square.
-        let near: [(Double, Double)] = rain ? [(0.8, 0.5), (0.62, 0.68), (0.5, 0.9)] : [(0.75, 19), (0.6, 30)]
-        for n in near.indices.reversed() {
-            let holder = CALayer(), sheet = CALayer(), i = Sprite.sheet(rain: rain, n)
-            holder.bounds = CGRect(x: 0, y: 0, width: wide, height: high); holder.position = CGPoint(x: size.width / 2, y: size.height / 2)
-            // From the upper right to the lower left, as the wind of the petals.
-            holder.transform = CATransform3DMakeRotation(-lean, 0, 0, 1)
-            holder.opacity = Float(near[n].0 * (rain ? p.many : 1))
-            sheet.anchorPoint = .zero; sheet.bounds = CGRect(x: 0, y: 0, width: CGFloat(across) * tile, height: CGFloat(down) * tile)
-            for x in 0..<across { for y in 0..<down {
-                let l = CALayer(); l.frame = CGRect(x: CGFloat(x) * tile, y: CGFloat(y) * tile, width: tile, height: tile); l.contents = i; l.edgeAntialiasingMask = []; sheet.addSublayer(l)
-            } }
-            sheet.add(forever(keys("position.y", [CGFloat(0), -tile]), near[n].1, 0), forKey: "fall")
-            if !rain { sheet.add(forever(keys("position.x", [CGFloat(-30), CGFloat(-4), CGFloat(-30)], smooth: true), 9 + 6 * Double(n), 0), forKey: "sway") }
-            holder.addSublayer(sheet); front.addSublayer(holder)
         }
     }
 }
@@ -417,7 +426,7 @@ final class StageView: NSView {
     init() { super.init(frame: .zero); layer = CALayer(); wantsLayer = true; layer?.masksToBounds = true }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
     override func hitTest(_ p: NSPoint) -> NSView? { nil }
-    func show(_ s: MovingStage) { Alive.now { stage?.root.removeFromSuperlayer(); stage = s; layer?.insertSublayer(s.root, at: 0) }; fit() }
+    func show(_ s: MovingStage) { Alive.now { stage?.hold(); stage?.root.removeFromSuperlayer(); stage = s; layer?.insertSublayer(s.root, at: 0) }; fit() }
     func show(_ p: AVPlayer?) {
         Alive.now {
             film?.player = nil; film?.removeFromSuperlayer(); film = nil
@@ -731,13 +740,13 @@ final class MovingWindow: NSPanel {
         round += 1; let mine = round, z = made, side = Int(max(z.width, z.height) * scale * (what.scene?.grows ?? 1)), u = what.still
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let i = CGImageSourceCreateWithURL(u as CFURL, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: side] as CFDictionary) }
-            DispatchQueue.main.async { self?.build(i, z, mine) }
+            DispatchQueue.main.async { self?.build(i, z, scale, mine) }
         }
     }
-    private func build(_ i: CGImage?, _ z: CGSize, _ mine: Int) {
+    private func build(_ i: CGImage?, _ z: CGSize, _ scale: CGFloat, _ mine: Int) {
         // Without its picture the still wallpaper stays.
         guard !gone, round == mine, let i else { return }
-        let s = MovingStage(what.scene, size: z, picture: i)
+        let s = MovingStage(what.scene, size: z, picture: i, scale: scale)
         if !running { s.hold() }
         view.show(s)
         if let f = what.film, player == nil { play(f) }
@@ -783,7 +792,7 @@ final class MovingWindow: NSPanel {
 /// A scene that moves in a small frame, for as long as the pointer is on it.
 struct MovingPreview: NSViewRepresentable {
     var scene: MovingScene, picture: CGImage?
-    func makeNSView(context: Context) -> StageView { let v = StageView(); v.show(MovingStage(scene, size: CGSize(width: 480, height: 300), picture: picture)); return v }
+    func makeNSView(context: Context) -> StageView { let v = StageView(); v.show(MovingStage(scene, size: CGSize(width: 480, height: 300), picture: picture, scale: 2)); return v }
     func updateNSView(_ v: StageView, context: Context) {}
 }
 

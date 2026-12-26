@@ -1,35 +1,28 @@
 # The wallpapers
 
+54 pictures in six sections. The list is walls.json, the small pictures lie beside it, and a .move.webp says where a picture has water and which way things flow.
+
 ## Photos
 
-22 photos under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Each file was matched by its checksum on Wikimedia Commons on 2026-12-26 and is marked CC0 there. The ones from Unsplash were published before June 2017, when its photos were CC0. They were cropped and made smaller. CC0 asks for no credit, but here it is, with thanks:
+13 photos under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/). Each file was matched by its checksum on Wikimedia Commons on 2026-12-26 and is marked CC0 there. The ones from Unsplash were published before June 2017, when its photos were CC0. They were cropped and made smaller. CC0 asks for no credit, but here it is, with thanks:
 
-- Blossom (calm-blossom): Mona Magnussen, CC0 1.0, https://commons.wikimedia.org/wiki/File:S%C3%BClldorf,_Hamburg,_Germany_(Unsplash).jpg
 - Water gate (calm-water-gate): Tianshu Liu, CC0 1.0, https://commons.wikimedia.org/wiki/File:Tianshu-liu-242331-unsplash.jpg
 - Fuji (calm-fuji): Marion & Christoph Aistleitner, CC0 1.0, https://commons.wikimedia.org/wiki/File:Fuji_Kawaguchi_457.JPG
-- Bamboo (calm-bamboo): Kim Dae Jeung, CC0 1.0, https://commons.wikimedia.org/wiki/File:Soswaewon_2.jpg
-- Lanterns (calm-lanterns): Yiannis Theologos Michellis, CC0 1.0, https://commons.wikimedia.org/wiki/File:Forested_path_in_unknown_location_in_Japan_20140414092217_(27005424660).jpg
-- First snow (calm-first-snow): Balon Greyjoy, CC0 1.0, https://commons.wikimedia.org/wiki/File:20200120_Sapporo_Fushimi_Inari-7.jpg
 - Evening temple (calm-evening-temple): Andre Benz, CC0 1.0, https://commons.wikimedia.org/wiki/File:Epic_Sunset._(Unsplash).jpg
 - Nebula (space-nebula): Dylan O'Donnell, deography.com, CC0 1.0, https://commons.wikimedia.org/wiki/File:Carina_Nebula_in_Hubble_Palette_Rasa_8_ORIGINAL_unsharpened.jpg
-- Andromeda (space-andromeda): Taavi Niittee, CC0 1.0, https://commons.wikimedia.org/wiki/File:Andromeda_T%C3%B5rva.jpg
-- City lights (space-city-lights): NASA, CC0 1.0, https://commons.wikimedia.org/wiki/File:Gulf_of_Mexico,_United_States_(Unsplash_Q1p7bh3SHj8).jpg
 - Eclipse (space-eclipse): Stephen Rahn, CC0 1.0, https://commons.wikimedia.org/wiki/File:Corona_from_Solar_Eclipse_on_8-21-17_(36676780476).jpg
-- Orion (space-orion): Romain Guy, CC0 1.0, https://commons.wikimedia.org/wiki/File:Orion_Nebula_(M42)_(50670934262).jpg
 - Northern lights (space-northern-lights): Jonatan Pie, CC0 1.0, https://commons.wikimedia.org/wiki/File:On_the_edge_of_reflection_(Unsplash).jpg
 - Milky Way (space-milky-way): Jeremy Thomas, CC0 1.0, https://commons.wikimedia.org/wiki/File:Rocky_Mountain_National_Park,_United_States_(Unsplash_pq2DJBntZW0).jpg
 - Rainy night (cars-rainy-night): Gabriel Gurrola, CC0 1.0, https://commons.wikimedia.org/wiki/File:Porsche_911_on_a_rainy_evening_(Unsplash).jpg (number plate and lettering painted over)
 - Silhouette (cars-silhouette): Samuele Errico Piccarini, CC0 1.0, https://commons.wikimedia.org/wiki/File:Mercedes_minimal_silhouette_(Unsplash).jpg
-- White (cars-white): Peter Broomfield, CC0 1.0, https://commons.wikimedia.org/wiki/File:Luxury_Vehicle_Resort_(Unsplash).jpg
 - Garage (cars-garage): Serge Kutuzov, CC0 1.0, https://commons.wikimedia.org/wiki/File:Moscow,_Russia_(Unsplash_1K9-TbJWs2U).jpg (number plate and badge painted over)
 - Tail light (cars-tail-light): Jesse Collins, CC0 1.0, https://commons.wikimedia.org/wiki/File:Nashville,_United_States_(Unsplash_JY1yE4KuE4w).jpg
 - Hairpin (cars-hairpin): Shiro Hatori, CC0 1.0, https://commons.wikimedia.org/wiki/File:Tokyo_Drift_(Unsplash).jpg
 - Yellow (cars-yellow): Julian Friedle, CC0 1.0, https://commons.wikimedia.org/wiki/File:Porsche_(Unsplash).jpg
-- Side street (cars-side-street): Romain Guy, CC0 1.0, https://commons.wikimedia.org/wiki/File:Follow_the_Light_(46217553745).jpg (number plate painted over)
 
 ## Our own
 
-14 pictures made for FaceNotch, free to use under CC0 1.0 as well. The places and cars in them don't exist. FLUX.2 [klein] 4B is under Apache 2.0, Real-ESRGAN under BSD 3-Clause; neither is part of the app.
+The other pictures were made for FaceNotch and are free to use under CC0 1.0 as well. The people, places and cars in them don't exist. FLUX.2 [klein] 4B is under Apache 2.0, Real-ESRGAN under BSD 3-Clause; neither is part of the app.
 
 - Sakura (calm-sakura): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
 - Bonsai (calm-bonsai): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
@@ -45,7 +38,30 @@
 - Black hole (space-black-hole): calculated by our own program
 - Blue hole (space-blue-hole): calculated by our own program
 - Tunnel (cars-tunnel): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-
-## New in 4.0
-
-45 pictures made for FaceNotch, free to use under CC0 1.0. The places in them don't exist. Nine each of Gradients, Dreams, Nature, Library and Retro. Gradients were calculated by our own program, the others were made with FLUX.2 [klein] 4B (Apache 2.0) and enlarged with Real-ESRGAN (BSD 3-Clause). Neither is part of the app.
+- Ice (nature-ice): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Mushrooms (nature-mushrooms): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Dew (nature-dew): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Lagoon (gradients-lagoon): calculated by our own program
+- Horizon (gradients-horizon): calculated by our own program
+- Aurora (gradients-aurora): calculated by our own program
+- Violet (gradients-violet): calculated by our own program
+- Ember (gradients-ember): calculated by our own program
+- Dawn (gradients-dawn): calculated by our own program
+- Peach (gradients-peach): calculated by our own program
+- Sorbet (gradients-sorbet): calculated by our own program
+- Graphite (gradients-graphite): calculated by our own program
+- Moonlight (anime-moonlight): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Stargazer (anime-stargazer): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Butterflies (anime-butterflies): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Snowfall (anime-snowfall): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Headphones (anime-headphones): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Red moon (anime-red-moon): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Kimono (anime-kimono): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Seaside (anime-seaside): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Neon city (anime-neon-city): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Red sun (calm-red-sun): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Astronaut (space-astronaut): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Ringed planet (space-ringed-planet): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Twin planets (space-twin-planets): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Night drive (cars-night-drive): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Full moon (cars-full-moon): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN

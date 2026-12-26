@@ -128,6 +128,7 @@ enum SettingsChecks {
         check(Looks.ready.allSatisfy { o in Scenery.all.contains { $0.kept == o.wall } }, "with wallpapers that are there")
         var s = Style(); s.accent = 3; s.font = 2; s.row = ["home"]
         let n = Looks.ready[1].on(s)
+        check(Style.weatherIn(["home", "music", "controls", "timer", "calendar"]) == ["home", "music", "controls", "weather", "calendar"] && Style.weatherIn(["home", "weather", "timer"]) == ["home", "weather"], "the weather takes the timer's place in the row")
         check(n.surface == .liquid && n.accent == 7 && n.font == 2 && n.row == ["home"], "a look changes nothing else")
         var d = Desk(); d.screen = 2; d.weather = 1
         let e = Looks.ready[1].on(d)

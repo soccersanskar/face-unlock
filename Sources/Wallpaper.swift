@@ -6,28 +6,24 @@ import UniformTypeIdentifiers
 /// One of the pictures to choose from. The app has a small one of each, the large one comes from the internet when it's chosen. Windows has the same.
 struct Scenery: Decodable, Equatable {
     var id: String, section: String, name: String, file: String, bytes: Int, sha256: String
-    /// What moves over it, and two colors of it for that. Nothing, and it's a still one.
+    /// What moves over it, and its two main colors. Nothing that moves, and it's a still one.
     var moves: Moves?, colors: Colors?
-    /// The kinds of movement by their names. Read loosely, one odd entry mustn't cost the whole list.
+    /// Read loosely: one odd entry mustn't cost the whole list.
     struct Moves: Decodable, Equatable {
-        var kinds: [String]?
+        var list: [Movement]
         init(from d: Decoder) throws {
-            struct One: Decodable { var kind: String }
-            let c = try d.singleValueContainer()
-            if let b = try? c.decode(Bool.self) { kinds = b ? [] : nil }
-            else if let s = try? c.decode(String.self) { kinds = [s] }
-            else if let l = try? c.decode([String].self) { kinds = l }
-            else if let l = try? c.decode([One].self) { kinds = l.map(\.kind) }
-            else { kinds = (try? c.decode(One.self)).map { [$0.kind] } ?? [] }
+            struct Try: Decodable { var move: Movement?; init(from d: Decoder) throws { move = try? Movement(from: d) } }
+            list = ((try? d.singleValueContainer().decode([Try].self)) ?? []).compactMap(\.move)
         }
     }
     struct Colors: Decodable, Equatable {
         var tints: [Int]
-        init(from d: Decoder) throws {
-            let l = (try? d.singleValueContainer().decode([String].self)) ?? []
-            tints = l.compactMap { Int($0.drop { $0 == "#" }, radix: 16) }
-        }
+        init(from d: Decoder) throws { tints = ((try? d.singleValueContainer().decode([String].self)) ?? []).compactMap(Scenery.tint) }
     }
+    /// "#RRGGBB" as a number.
+    static func tint(_ s: String) -> Int? { Int(s.drop { $0 == "#" }, radix: 16) }
+    /// Says where its water is and which way things flow.
+    func map() -> CGImage? { Bundle.main.url(forResource: id + ".move", withExtension: "webp", subdirectory: "walls").flatMap { Self.small($0) } }
     private struct List: Decodable { var from: String, sections: [String], pictures: [Scenery] }
     private static let list: List = {
         guard let u = Bundle.main.url(forResource: "walls", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u), let l = try? JSONDecoder().decode(List.self, from: d) else { return List(from: "", sections: [], pictures: []) }

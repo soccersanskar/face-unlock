@@ -6,7 +6,7 @@ import SwiftUI
 /// Ideas and bugs. They go into a form that needs no account, or onto our page at GitHub. Nothing about the person is added, only which version it is.
 enum Feedback {
     /// The form, and the names its three lines have there.
-    static let form = "", kindLine = "", textLine = "", versionLine = ""
+    static let form = "https://docs.google.com/forms/d/e/1FAIpQLSeKVoia6uUM2bEgO2hOqOLSoLnMDiznwZ-Z5Dh0yzxiy1QVrg", kindLine = "entry.2128530576", textLine = "entry.1922047751", versionLine = "entry.1911354060"
     static let kinds = ["Suggestion", "Bug"]
     static var version: String {
         let v = ProcessInfo.processInfo.operatingSystemVersion

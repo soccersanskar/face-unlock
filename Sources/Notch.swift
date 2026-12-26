@@ -274,9 +274,9 @@ final class NotchState: ObservableObject {
         l.append(.controls)
         if style.search { l.append(.search) }
         if !tray.isEmpty { l.append(.tray) }
-        if style.timer { l.append(.timer) }
         if style.calendar { l.append(.calendar) }
         if style.weather { l.append(.weather) }
+        if style.timer { l.append(.timer) }
         if Edition.ai, style.claude { l.append(.claude) }
         return l
     }
