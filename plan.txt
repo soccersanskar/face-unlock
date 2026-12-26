@@ -1,2 +1,2 @@
-jobs=check build
-run=0
+jobs=old
+tag=mac-v3.3
