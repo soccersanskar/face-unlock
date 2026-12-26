@@ -25,64 +25,6 @@ extension View {
     func turns<V: Hashable>(_ v: V) -> some View { id(v).transition(.blurReplace) }
 }
 
-/// The face that belongs to the app: two eyes and a mouth that change with what's going on.
-struct Eyes: View, Animatable {
-    /// 1 is wide awake, 0 has its eyes closed.
-    var open = 1.0
-    /// 1 smiles, 0 is neutral, below that it's sad.
-    var smile = 1.0
-    var lookX = 0.0
-    var colour = Color.white
-
-    var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
-        get { .init(open, .init(smile, lookX)) }
-        set { open = newValue.first; smile = newValue.second.first; lookX = newValue.second.second }
-    }
-
-    var body: some View {
-        Canvas { g, size in
-            let u = min(size.width, size.height) / 50, cx = size.width / 2 + lookX * 6 * u, ey = size.height / 2 - 5 * u
-            for s in [-1.0, 1.0] {
-                let x = cx + s * 11 * u
-                var p = Path()
-                if open < 0.12 {
-                    p.move(to: CGPoint(x: x - 4.5 * u, y: ey)); p.addQuadCurve(to: CGPoint(x: x + 4.5 * u, y: ey), control: CGPoint(x: x, y: ey + 5 * u))
-                    g.stroke(p, with: .color(colour), style: StrokeStyle(lineWidth: 3.2 * u, lineCap: .round))
-                } else {
-                    p.move(to: CGPoint(x: x, y: ey - 5.5 * u * open)); p.addLine(to: CGPoint(x: x, y: ey + 5.5 * u * open))
-                    g.stroke(p, with: .color(colour), style: StrokeStyle(lineWidth: 5.6 * u, lineCap: .round))
-                }
-            }
-            let my = size.height / 2 + 11 * u, w = 8 * u, b = smile * 6.5 * u, mx = cx - lookX * 1.5 * u
-            var m = Path()
-            m.move(to: CGPoint(x: mx - w, y: my - b * 0.35)); m.addQuadCurve(to: CGPoint(x: mx + w, y: my - b * 0.35), control: CGPoint(x: mx, y: my + b))
-            g.stroke(m, with: .color(colour), style: StrokeStyle(lineWidth: 3.6 * u, lineCap: .round))
-        }
-    }
-}
-
-/// Blinks now and then, and looks around when asked to.
-struct LivingEyes: View {
-    var open = 1.0, smile = 1.0, searching = false, colour = Color.white
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    private static let places = [0, -0.85, -0.85, 0.7, 0.95, 0, 0.5, -0.6]
-    /// Eyes don't swing like a pendulum. They rest somewhere, then go on to the next place quickly.
-    static func glance(_ t: Double) -> Double {
-        let n = t / 0.75, i = Int(n.rounded(.down)), p = min(1, (n - n.rounded(.down)) / 0.36), ease = p * p * (3 - 2 * p)
-        func at(_ k: Int) -> Double { places[((k % places.count) + places.count) % places.count] }
-        return at(i - 1) + (at(i) - at(i - 1)) * ease
-    }
-    var body: some View {
-        let still = reduced && !Glide.always
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: open < 0.12 || still)) { t in
-            let now = t.date.timeIntervalSinceReferenceDate, beat = now.truncatingRemainder(dividingBy: 3.7)
-            let blink = !still && beat < 0.16 ? sin(beat / 0.16 * .pi) : 0
-            let look = searching && !still ? Self.glance(now) : 0
-            Eyes(open: max(open < 0.12 ? 0 : 0.13, open * (1 - 0.9 * blink)), smile: smile, lookX: look, colour: colour)
-        }
-    }
-}
-
 struct Tick: Shape {
     var part = 1.0
     var animatableData: Double { get { part } set { part = newValue } }
@@ -92,59 +34,6 @@ struct Tick: Shape {
         p.addLine(to: CGPoint(x: r.minX + r.width * 0.43, y: r.minY + r.height * 0.68))
         p.addLine(to: CGPoint(x: r.minX + r.width * 0.74, y: r.minY + r.height * 0.34))
         return p.trimmedPath(from: 0, to: part)
-    }
-}
-
-/// The face with a ring around it. A light runs round the ring while the face is being checked, and when it's you the ring
-/// closes, fills up and gets its tick. Windows moves the same way. Unlocking never waits for any of this.
-struct FaceMark: View {
-    var look: Unlocker.Look
-    var size = 64.0
-    @State private var awake = 0.0
-    @State private var closed = 0.0
-    @State private var white = 0.0
-    @State private var tick = 0.0
-    @State private var gap = 0.0
-    @State private var shake = 0.0
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
-    private var isNo: Bool { if case .no = look { return true }; if case .paused = look { return true }; return false }
-    private var rests: Bool { look == .resting || look == .off }
-    private var line: Double { size * 0.055 }
-    private var colour: Color { isNo ? Color(red: 1, green: 0.27, blue: 0.23) : .white }
-
-    var body: some View {
-        let still = reduced && !Glide.always
-        ZStack {
-            LivingEyes(open: awake, smile: isNo ? -0.8 : look == .checking ? 0.7 : look == .yes ? 1 : 0.2, searching: look == .looking, colour: colour).scaleEffect(0.84).opacity(1 - white)
-            TimelineView(.animation(paused: still || rests || isNo)) { t in
-                let now = t.date.timeIntervalSinceReferenceDate, runs = look == .checking || look == .yes, long = 0.3 + 0.7 * closed
-                ZStack {
-                    Circle().inset(by: line / 2).trim(from: gap / 2, to: 1 - gap / 2).stroke(colour.opacity(isNo ? 0.9 : rests ? 0 : 0.2 + (still ? 0 : 0.06 * sin(now * 2.1))), style: StrokeStyle(lineWidth: line, lineCap: .round)).rotationEffect(.degrees(90))
-                    Circle().inset(by: line / 2).trim(from: 0, to: still ? 1 : long)
-                        .stroke(AngularGradient(colors: [.white.opacity(still ? 0.6 : closed), .white], center: .center, startAngle: .zero, endAngle: .degrees(360 * long)), style: StrokeStyle(lineWidth: line, lineCap: .round))
-                        .rotationEffect(.degrees(still ? 0 : now.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360)).opacity(runs ? 1 : 0)
-                }
-            }
-            // It fills from the ring inwards.
-            Circle().strokeBorder(.white, lineWidth: max(0, line + (size / 2 - line) * white)).opacity(white > 0 ? 1 : 0).shadow(color: .white.opacity(0.45 * white), radius: size * 0.2)
-            Tick(part: tick).stroke(.black, style: StrokeStyle(lineWidth: size * 0.085, lineCap: .round, lineJoin: .round)).scaleEffect(0.86)
-        }
-        .frame(width: size, height: size)
-        .modifier(Shake(amount: shake, wide: size * 0.14))
-        .animation(.small, value: look)
-        .onChange(of: look, initial: true) { _, now in
-            withAnimation(.spring(response: 0.46, dampingFraction: 0.58).delay(0.08)) { awake = rests ? 0 : 1 }
-            withAnimation(.small) { gap = isNo ? 0.24 : 0 }
-            if now == .yes {
-                withAnimation(.easeOut(duration: 0.18)) { closed = 1 }
-                withAnimation(.spring(response: 0.34, dampingFraction: 0.72).delay(0.12)) { white = 1 }
-                withAnimation(.easeOut(duration: 0.24).delay(0.24)) { tick = 1 }
-            } else {
-                withAnimation(.small) { closed = 0; white = 0; tick = 0 }
-            }
-            if case .no = now, !still { shake = 0; withAnimation(.linear(duration: 0.45)) { shake = 1 } }
-        }
     }
 }
 

@@ -1,0 +1,572 @@
+import AppKit
+import Combine
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// What a widget on the desktop can show.
+enum WidgetKind: String, Codable, CaseIterable, Identifiable {
+    case clock, weather, calendar, batteries, music, mac, photo, note, reminders, timer
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .clock: return "Clock"
+        case .weather: return "Weather"
+        case .calendar: return "Calendar"
+        case .batteries: return "Batteries"
+        case .music: return "Music"
+        case .mac: return "This Mac"
+        case .photo: return "Photo"
+        case .note: return "Note"
+        case .reminders: return "To do"
+        case .timer: return "Timer"
+        }
+    }
+    /// The sizes that make sense for it. A new one has the first.
+    var sizes: [WidgetSize] {
+        switch self {
+        case .clock, .photo: return [.small, .wide]
+        case .weather: return [.wide, .small]
+        case .calendar: return [.small, .wide, .flat]
+        case .batteries, .music, .mac, .timer: return [.small, .flat]
+        case .note: return [.small, .wide, .flat]
+        case .reminders: return [.flat, .wide, .small]
+        }
+    }
+    /// Whether what it says changes with the time.
+    var ages: Bool { self == .clock || self == .calendar || self == .reminders }
+    /// The page of the notch that knows more about it.
+    var page: Page? {
+        switch self {
+        case .weather: return .weather
+        case .calendar: return .calendar
+        case .mac: return .health
+        case .note: return .note
+        case .reminders, .timer: return .timer
+        case .music: return .home
+        default: return nil
+        }
+    }
+}
+
+enum WidgetSize: String, Codable, CaseIterable, Identifiable {
+    case small, wide, flat
+    var id: String { rawValue }
+    var name: String { self == .small ? "Small" : self == .wide ? "Wide" : "Flat" }
+    var points: CGSize { self == .small ? CGSize(width: 160, height: 176) : CGSize(width: 336, height: self == .wide ? 160 : 128) }
+}
+
+/// One widget, and where it belongs. Its place is measured from the nearest corner of its screen, so it keeps its distance when the screen gets another size.
+struct DeskWidget: Codable, Equatable, Identifiable {
+    var id = UUID()
+    var kind: WidgetKind, size: WidgetSize
+    /// Nil is the same as the others.
+    var surface: Surface?
+    /// The screen it belongs to, by a name that stays the same when it's plugged in again.
+    var screen = ""
+    /// Measured from the right, and from below.
+    var right = false, low = false
+    var x = 0.0, y = 0.0
+    /// The file of its picture, in our own folder.
+    var photo: String?
+
+    init(_ kind: WidgetKind, _ size: WidgetSize? = nil) { self.kind = kind; self.size = size ?? kind.sizes[0] }
+
+    /// Where it wants to be on an area of this size. Everything here is measured from the upper left.
+    func wish(_ area: CGSize) -> CGRect {
+        let z = size.points; var at = CGPoint(x: x, y: y)
+        if right { at.x = area.width - z.width - at.x }
+        if low { at.y = area.height - z.height - at.y }
+        return WidgetGrid.keep(CGRect(origin: at, size: z), area)
+    }
+    mutating func sit(_ r: CGRect, _ area: CGSize) {
+        right = r.midX > area.width / 2; low = r.midY > area.height / 2
+        x = Double(right ? area.width - r.maxX : r.minX); y = Double(low ? area.height - r.maxY : r.minY)
+    }
+    /// Something from another version or another Mac may say anything.
+    var sound: DeskWidget {
+        var w = self
+        if !kind.sizes.contains(size) { w.size = kind.sizes[0] }
+        if !x.isFinite || abs(x) > 20_000 { w.x = 0 }
+        if !y.isFinite || abs(y) > 20_000 { w.y = 0 }
+        if let p = photo, p.range(of: "^[A-Za-z0-9-]+\\.jpg$", options: .regularExpression) == nil { w.photo = nil }
+        return w
+    }
+}
+
+/// Where one of them sits right now.
+struct WidgetSeat: Equatable { var screen: String, rect: CGRect }
+
+/// The places on the desktop, 16 points apart. All sizes and the gap are a multiple of that, so everything lines up.
+enum WidgetGrid {
+    static let step: CGFloat = 16, gap: CGFloat = 16
+    /// So near to a neighbor's edge it goes there instead of to the next step.
+    private static let pull: CGFloat = 14
+
+    static func keep(_ r: CGRect, _ area: CGSize) -> CGRect {
+        CGRect(x: max(0, min(area.width - r.width, r.minX)), y: max(0, min(area.height - r.height, r.minY)), width: r.width, height: r.height)
+    }
+    /// Whether two are nearer than the gap.
+    static func clash(_ a: CGRect, _ b: CGRect) -> Bool { let g = gap - 0.5; return a.insetBy(dx: -g, dy: -g).intersects(b) }
+
+    /// One direction of it: along a neighbor, or a step counted from the nearer edge.
+    private static func snap(_ v: CGFloat, _ long: CGFloat, _ room: CGFloat, _ others: [(CGFloat, CGFloat)]) -> CGFloat {
+        var spots: [CGFloat] = [0, room - long]
+        for (a, b) in others { spots += [a, b - long, b + gap, a - gap - long] }
+        if let near = spots.min(by: { abs($0 - v) < abs($1 - v) }), abs(near - v) <= pull { return near }
+        let last = room - long
+        if v > last / 2 { return last - ((last - v) / step).rounded() * step }
+        return (v / step).rounded() * step
+    }
+    /// Where something that's held there would go, or nil if there's no room left.
+    static func land(_ r: CGRect, _ others: [CGRect], _ area: CGSize) -> CGRect? {
+        let k = keep(r, area)
+        let x = snap(k.minX, r.width, area.width, others.map { ($0.minX, $0.maxX) }), y = snap(k.minY, r.height, area.height, others.map { ($0.minY, $0.maxY) })
+        return free(CGRect(x: x, y: y, width: r.width, height: r.height), others, area)
+    }
+    /// The nearest place that isn't taken. It always touches the edge of a neighbor or of the screen, or it's free as it is.
+    static func free(_ r: CGRect, _ others: [CGRect], _ area: CGSize) -> CGRect? {
+        guard r.width <= area.width, r.height <= area.height else { return nil }
+        let k = keep(r, area)
+        if !others.contains(where: { clash(k, $0) }) { return k }
+        let right = area.width - r.width, low = area.height - r.height
+        var xs: [CGFloat] = [k.minX, 0, right], ys: [CGFloat] = [k.minY, 0, low]
+        for o in others { xs += [o.maxX + gap, o.minX - gap - r.width]; ys += [o.maxY + gap, o.minY - gap - r.height] }
+        xs = Array(Set(xs)).filter { $0 >= 0 && $0 <= right }.sorted(); ys = Array(Set(ys)).filter { $0 >= 0 && $0 <= low }.sorted()
+        var best: CGRect?, far = CGFloat.infinity
+        for x in xs {
+            for y in ys {
+                let d = hypot(x - k.minX, y - k.minY)
+                guard d < far else { continue }
+                let c = CGRect(x: x, y: y, width: r.width, height: r.height)
+                if !others.contains(where: { clash(c, $0) }) { best = c; far = d }
+            }
+        }
+        return best
+    }
+
+    /// Where all of them sit. The first screen is the main one, where those are guests whose own screen is gone.
+    static func lay(_ list: [DeskWidget], _ screens: [(id: String, area: CGSize)]) -> [UUID: WidgetSeat] {
+        guard let main = screens.first else { return [:] }
+        var seats: [UUID: WidgetSeat] = [:], taken: [String: [CGRect]] = [:]
+        func seat(_ w: DeskWidget, _ s: (id: String, area: CGSize)) {
+            let wish = w.wish(s.area), r = free(wish, taken[s.id] ?? [], s.area) ?? wish
+            seats[w.id] = WidgetSeat(screen: s.id, rect: r); taken[s.id, default: []].append(r)
+        }
+        var guests: [DeskWidget] = []
+        for w in list { if let s = screens.first(where: { $0.id == w.screen }) { seat(w, s) } else { guests.append(w) } }
+        for w in guests { seat(w, main) }
+        return seats
+    }
+}
+
+/// The time for the widgets that show it. One for all, and it moves once a minute while someone can see it.
+final class WidgetMinute: ObservableObject { @Published var now = Date() }
+
+/// How busy the Mac is, for the widget, which looks far less often than the page in the notch.
+final class WidgetHealth: ObservableObject {
+    @Published private(set) var health = Health()
+    private var timer: Timer?, last: (busy: UInt64, all: UInt64)?
+    private let queue = DispatchQueue(label: "widget-health", qos: .utility)
+    deinit { timer?.invalidate() }
+
+    func follow(_ on: Bool) {
+        guard on != (timer != nil) else { return }
+        timer?.invalidate(); timer = nil
+        guard on else { return }
+        last = Health.ticks()
+        // The processor needs two looks, so the first number comes after a second.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in if self?.timer != nil { self?.look() } }
+        let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in self?.look() }
+        t.tolerance = 1; RunLoop.main.add(t, forMode: .common); timer = t
+    }
+    private func look() {
+        queue.async { [weak self] in
+            let t = Health.ticks(), d = Health.drive(), g = Health.graphics(), m = Health.memoryUsed()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                // The free space changes all the time by a little that nobody would see.
+                let part: Int64 = 100_000_000
+                var h = Health(cpu: self.health.cpu, gpu: g, memory: m, disk: d?.used, free: (d?.free ?? 0) / part * part)
+                if let t, let l = self.last, t.all > l.all, t.busy >= l.busy { h.cpu = Health.share(busy: t.busy - l.busy, all: t.all - l.all) }
+                self.last = t
+                if h != self.health { withAnimation(.small) { self.health = h } }
+            }
+        }
+    }
+    /// For the pictures.
+    func pretend(_ h: Health) { health = h }
+}
+
+/// What the widgets know, taken from the notch, which has it all anyway.
+final class WidgetFeed {
+    let music: Music, battery: Battery, monitor: Monitor, reminders: Reminders, timer: Countdown, note: Note
+    let minute = WidgetMinute(), health = WidgetHealth()
+    init(_ s: NotchState) { (music, battery, monitor, reminders, timer, note) = (s.music, s.battery, s.monitor, s.reminders, s.timer, s.note) }
+}
+
+/// The pictures of the photo widgets. They're copied, so the first one may be moved or deleted.
+enum WidgetPhotos {
+    static let folder: URL = { let u = Store.folder.appendingPathComponent("Widgets"); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }()
+    private static let seen = NSCache<NSString, NSImage>()
+
+    static func image(_ name: String) -> NSImage? {
+        if let i = seen.object(forKey: name as NSString) { return i }
+        guard let i = NSImage(contentsOf: folder.appendingPathComponent(name)) else { return nil }
+        seen.setObject(i, forKey: name as NSString)
+        return i
+    }
+    /// Keeps a copy that's sharp enough for the largest widget, and returns its name.
+    static func take(_ u: URL) -> String? {
+        guard let i = Scenery.small(u, 1344), let d = NSBitmapImageRep(cgImage: i).representation(using: .jpeg, properties: [.compressionFactor: 0.9]) else { return nil }
+        let n = UUID().uuidString + ".jpg"
+        return (try? d.write(to: folder.appendingPathComponent(n), options: .atomic)) == nil ? nil : n
+    }
+    /// A few that aren't shown any more are kept, because a saved look may still want them.
+    static func tidy(_ used: Set<String>) {
+        let all = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        func born(_ u: URL) -> Date { (try? u.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast }
+        for u in all.filter({ !used.contains($0.lastPathComponent) }).sorted(by: { born($0) > born($1) }).dropFirst(12) { try? FileManager.default.removeItem(at: u) }
+    }
+}
+
+/// Keeps the widgets on the desktop: above the picture and the icons, under every window.
+final class WidgetKeeper: ObservableObject {
+    static let shared = WidgetKeeper()
+    static let most = 24
+
+    /// What's saved, and what a look remembers.
+    private struct Kept: Codable {
+        var list: [DeskWidget] = [], surface: Surface?, locked = false
+        /// One that this version doesn't know doesn't take the others with it.
+        private struct Loose: Decodable { var widget: DeskWidget?; init(from d: Decoder) throws { widget = try? DeskWidget(from: d) } }
+        init(list: [DeskWidget], surface: Surface?, locked: Bool) { (self.list, self.surface, self.locked) = (list, surface, locked) }
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            var known: Set<UUID> = []
+            list = Array((try c.decodeIfPresent([Loose].self, forKey: .list) ?? []).compactMap { $0.widget?.sound }.filter { known.insert($0.id).inserted }.prefix(WidgetKeeper.most))
+            surface = (try? c.decodeIfPresent(Surface.self, forKey: .surface)) ?? nil
+            locked = (try? c.decodeIfPresent(Bool.self, forKey: .locked)) ?? false
+        }
+    }
+    @Published private(set) var list: [DeskWidget] = []
+    /// What all of them lie on, unless one has its own. Nil is the same as the notch.
+    @Published private(set) var surface: Surface?
+    @Published private(set) var locked = false
+    /// Opens a page of the notch, when a widget is clicked. For the timer page, which part of it.
+    var open: ((Page, Int?) -> Void)?
+    /// Room that something else needs at the edges of every screen, such as our own dock.
+    var margins = NSEdgeInsets() { didSet { if running, oldValue.top != margins.top || oldValue.left != margins.left || oldValue.bottom != margins.bottom || oldValue.right != margins.right { put() } } }
+
+    private(set) var feed: WidgetFeed?
+    private(set) var running = false
+    private var panels: [UUID: WidgetPanel] = [:], watching: [(NotificationCenter, NSObjectProtocol)] = []
+    private var clock: Timer?, power: Timer?, asked = Date.distantPast
+    private let store: UserDefaults?
+
+    init(_ store: UserDefaults? = .standard) {
+        self.store = store
+        if let d = store?.data(forKey: "widgets"), let k = try? JSONDecoder().decode(Kept.self, from: d) { (list, surface, locked) = (k.list, k.surface, k.locked) }
+    }
+    private var kept: Data? { try? JSONEncoder().encode(Kept(list: list, surface: surface, locked: locked)) }
+    private func save() { store?.set(kept, forKey: "widgets") }
+
+    /// Everything for a look: which widgets there are, where, and on what. Nil is an empty desktop.
+    var data: Data? {
+        get { list.isEmpty ? nil : kept }
+        set {
+            let k = newValue.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept(list: [], surface: nil, locked: locked)
+            stopTrip()
+            withAnimation(.open) { (list, surface, locked) = (k.list, k.surface, k.locked) }
+            save(); put()
+        }
+    }
+
+    // MARK: Start and stop
+
+    /// Tells where everything comes from. Has to come before `start`.
+    func connect(_ s: NotchState) { feed = WidgetFeed(s) }
+    func start() {
+        guard Edition.notch, feed != nil, !running else { return }
+        running = true
+        func on(_ c: NotificationCenter, _ n: Notification.Name, _ go: @escaping (WidgetKeeper, Notification) -> Void) {
+            watching.append((c, c.addObserver(forName: n, object: nil, queue: .main) { [weak self] e in if let self { go(self, e) } }))
+        }
+        let c = NotificationCenter.default, w = NSWorkspace.shared.notificationCenter
+        on(c, NSApplication.didChangeScreenParametersNotification) { k, _ in k.stopTrip(); k.put() }
+        on(c, NSWindow.didChangeOcclusionStateNotification) { k, e in if let p = e.object as? WidgetPanel { p.look(); k.watch() } }
+        for n in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange, NSLocale.currentLocaleDidChangeNotification] { on(c, n) { k, _ in k.tick() } }
+        on(w, NSWorkspace.didWakeNotification) { k, _ in k.tick() }
+        // Another desktop may have another wallpaper, and the glass gets as dark as that needs.
+        on(w, NSWorkspace.activeSpaceDidChangeNotification) { k, _ in if !k.panels.isEmpty { Backdrop.shared.look() } }
+        put()
+    }
+    func stop() {
+        guard running else { return }
+        running = false; stopTrip()
+        for (c, o) in watching { c.removeObserver(o) }
+        watching = []; put()
+    }
+
+    // MARK: Changes
+
+    /// Puts a new one at the next free place. False if there's none.
+    @discardableResult func add(_ kind: WidgetKind) -> Bool {
+        guard list.count < Self.most, let s = Place.screen ?? NSScreen.main, let id = Self.name(s) else { return false }
+        var w = DeskWidget(kind)
+        let room = area(s).size
+        guard let r = WidgetGrid.free(CGRect(origin: .zero, size: w.size.points), taken(id), room) else { return false }
+        w.screen = id; w.sit(r, room)
+        withAnimation(.open) { list.append(w) }
+        save(); put()
+        return true
+    }
+    func change(_ id: UUID, _ f: (inout DeskWidget) -> Void) {
+        guard let i = list.firstIndex(where: { $0.id == id }) else { return }
+        var w = list[i]; f(&w)
+        guard w != list[i] else { return }
+        list[i] = w; save(); put()
+    }
+    func remove(_ id: UUID) { withAnimation(.open) { list.removeAll { $0.id == id } }; save(); put() }
+    func removeAll() { withAnimation(.open) { list = [] }; save(); put() }
+    func lock(_ on: Bool) { guard on != locked else { return }; stopTrip(); withAnimation(.small) { locked = on }; save() }
+    /// For all of them, also those that had their own.
+    func lay(on s: Surface?) {
+        withAnimation(.small) { surface = s; for i in list.indices { list[i].surface = nil } }
+        save(); put()
+    }
+    func ground(_ w: DeskWidget) -> Surface { w.surface ?? surface ?? Modes.shared.style.surface }
+    /// Lets the person look for the picture of one of them.
+    func pick(_ id: UUID) {
+        let p = NSOpenPanel(); p.allowedContentTypes = [.image]; p.allowsMultipleSelection = false; p.canChooseDirectories = false; p.message = "Choose a picture for your desktop"; p.prompt = "Use it"
+        NSApp.activate(ignoringOtherApps: true)
+        p.begin { [weak self] r in
+            guard let self, r == .OK, let u = p.url, let n = WidgetPhotos.take(u) else { return }
+            self.change(id) { $0.photo = n }
+            WidgetPhotos.tidy(Set(self.list.compactMap(\.photo)))
+        }
+    }
+
+    // MARK: Screens and places
+
+    /// A name that a screen keeps, whichever socket it's in and however many others there are.
+    static func name(_ s: NSScreen) -> String? {
+        guard let n = Wallpaper.number(s) else { return nil }
+        let u: Unmanaged<CFUUID>? = CGDisplayCreateUUIDFromDisplayID(n)
+        guard let id = u?.takeRetainedValue(), let t = CFUUIDCreateString(nil, id) else { return "screen \(n)" }
+        return t as String
+    }
+    /// The part of a screen for widgets: below the menu bar, also when that hides, and above the Dock.
+    static func area(_ s: NSScreen, _ m: NSEdgeInsets = NSEdgeInsets()) -> CGRect { room(s.frame, s.visibleFrame, notch: s.safeAreaInsets.top, m) }
+    static func room(_ f: CGRect, _ v: CGRect, notch: CGFloat, _ m: NSEdgeInsets) -> CGRect {
+        let left = max(v.minX, f.minX + m.left) + 24, right = min(v.maxX, f.maxX - m.right) - 24
+        let top = min(v.maxY, f.maxY - max(m.top, notch, 30)) - 16, low = max(v.minY, f.minY + m.bottom) + 16
+        return CGRect(x: left, y: low, width: max(0, right - left), height: max(0, top - low))
+    }
+    private func area(_ s: NSScreen) -> CGRect { Self.area(s, margins) }
+    /// Our places are counted from the upper left, those of macOS from the lower left.
+    private static func flip(_ r: CGRect, _ area: CGRect) -> CGRect { CGRect(x: area.minX + r.minX, y: area.maxY - r.maxY, width: r.width, height: r.height) }
+    private var screens: [(id: String, screen: NSScreen)] {
+        var l: [(id: String, screen: NSScreen)] = []
+        for s in NSScreen.screens { if let n = Self.name(s), !l.contains(where: { $0.id == n }) { l.append((id: n, screen: s)) } }
+        return l
+    }
+    private var seats: [UUID: WidgetSeat] { WidgetGrid.lay(list, screens.map { (id: $0.id, area: area($0.screen).size) }) }
+    private func taken(_ screen: String, but id: UUID? = nil) -> [CGRect] { seats.filter { $0.key != id && $0.value.screen == screen }.map(\.value.rect) }
+
+    /// Makes the desktop look like the list.
+    private func put() {
+        guard running, let feed else { panels.values.forEach { $0.leave() }; panels = [:]; watch(); return }
+        let all = screens
+        // For a moment, while screens change, there may be none at all.
+        if all.isEmpty { return }
+        let places = seats; var left = panels
+        for w in list {
+            guard let seat = places[w.id], let s = all.first(where: { $0.id == seat.screen })?.screen else { continue }
+            let f = Self.flip(seat.rect, area(s))
+            if let p = panels[w.id] {
+                left[w.id] = nil; p.show(w)
+                if trip?.widget.id != w.id { p.glide(f) }
+            } else {
+                let p = WidgetPanel(w, self, feed, f); panels[w.id] = p; p.come()
+                // In case macOS doesn't tell that a new window can be seen.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak p] in p?.look(); self?.watch() }
+            }
+        }
+        for (id, p) in left { p.leave(); panels[id] = nil }
+        if list.contains(where: { $0.kind == .note }) { feed.note.load() }
+        watch()
+    }
+
+    // MARK: What can be seen
+
+    /// Only what someone can see costs anything.
+    private func watch() {
+        let kinds = Set(list.filter { panels[$0.id]?.spot.seen == true }.map(\.kind))
+        feed?.health.follow(kinds.contains(.mac))
+        if kinds.contains(where: \.ages) { if clock == nil { tick() } } else { clock?.invalidate(); clock = nil }
+        if kinds.contains(.batteries) {
+            if power == nil {
+                let t = Timer(timeInterval: 900, repeats: true) { [weak self] _ in self?.devices() }
+                t.tolerance = 120; RunLoop.main.add(t, forMode: .common); power = t
+                devices()
+            }
+        } else { power?.invalidate(); power = nil }
+    }
+    /// macOS doesn't tell when the battery of a mouse gets lower, so it's asked now and then.
+    private func devices() { if Date().timeIntervalSince(asked) > 600 { asked = Date(); feed?.monitor.refresh() } }
+    private func tick() {
+        clock?.invalidate(); clock = nil
+        guard running, let feed, list.contains(where: { $0.kind.ages && panels[$0.id]?.spot.seen == true }) else { return }
+        let now = Date()
+        withAnimation(.easeInOut(duration: 0.4)) { feed.minute.now = now }
+        // At the start of the next minute.
+        let t = Timer(fire: Date(timeIntervalSinceReferenceDate: (now.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60 + 60.02), interval: 0, repeats: false) { [weak self] _ in self?.tick() }
+        t.tolerance = 0.3; RunLoop.main.add(t, forMode: .common); clock = t
+    }
+
+    // MARK: Dragging
+
+    /// One that's being dragged: from the desktop, or a new one out of the notch.
+    private final class Trip {
+        let widget: DeskWidget, panel: WidgetPanel, fresh: Bool, grip: CGPoint
+        /// Letting go in here puts nothing on the desktop.
+        let home: CGRect
+        var to: (screen: String, rect: CGRect, area: CGSize)?
+        init(_ w: DeskWidget, _ p: WidgetPanel, fresh: Bool, grip: CGPoint, home: CGRect) { (widget, panel, self.fresh, self.grip, self.home) = (w, p, fresh, grip, home) }
+    }
+    private var trip: Trip?, hands: [Any] = [], shade: WidgetShade?
+    private static var pressed: Bool { NSEvent.pressedMouseButtons & 1 == 1 }
+
+    /// The pointer has begun to pull at one on the desktop.
+    func pull(_ id: UUID) {
+        guard trip == nil, !locked, Self.pressed, let w = list.first(where: { $0.id == id }), let p = panels[id] else { return }
+        let m = NSEvent.mouseLocation
+        go(Trip(w, p, fresh: false, grip: CGPoint(x: m.x - p.frame.minX, y: m.y - p.frame.minY), home: .null))
+    }
+    /// A new one comes out of the notch and hangs at the pointer by its middle. `home` is where it came from, on the screen.
+    func pull(_ kind: WidgetKind, from home: CGRect) {
+        guard trip == nil, running, let feed, list.count < Self.most, Self.pressed else { return }
+        let w = DeskWidget(kind), z = w.size.points, m = NSEvent.mouseLocation
+        let p = WidgetPanel(w, self, feed, CGRect(x: m.x - z.width / 2, y: m.y - z.height / 2, width: z.width, height: z.height))
+        p.lift(true); p.come(0.15)
+        go(Trip(w, p, fresh: true, grip: CGPoint(x: z.width / 2, y: z.height / 2), home: home))
+    }
+    private func go(_ t: Trip) {
+        trip = t; t.panel.held(true)
+        // The page in the notch may be gone before the button is up, so the events themselves are followed.
+        let kinds: NSEvent.EventTypeMask = [.leftMouseDragged, .leftMouseUp]
+        if let h = NSEvent.addLocalMonitorForEvents(matching: kinds, handler: { [weak self] e in self?.follow(e.type == .leftMouseUp); return e }) { hands.append(h) }
+        if let h = NSEvent.addGlobalMonitorForEvents(matching: kinds, handler: { [weak self] e in self?.follow(e.type == .leftMouseUp) }) { hands.append(h) }
+        follow(false)
+    }
+    private func follow(_ up: Bool) {
+        guard let t = trip else { return }
+        if up || !Self.pressed { return land() }
+        let m = NSEvent.mouseLocation
+        t.panel.setFrameOrigin(CGPoint(x: m.x - t.grip.x, y: m.y - t.grip.y))
+        guard !t.home.contains(m), let s = screens.first(where: { NSMouseInRect(m, $0.screen.frame, false) }) else { t.to = nil; shade?.leave(); return }
+        let a = area(s.screen), f = t.panel.frame
+        guard let r = WidgetGrid.land(CGRect(x: f.minX - a.minX, y: a.maxY - f.maxY, width: f.width, height: f.height), taken(s.id, but: t.widget.id), a.size) else { t.to = nil; shade?.leave(); return }
+        t.to = (s.id, r, a.size)
+        if shade == nil { shade = WidgetShade() }
+        shade?.show(Self.flip(r, a), under: t.panel)
+    }
+    private func land() {
+        guard let t = trip else { return }
+        let to = t.to
+        letGo(t)
+        guard let to else { if t.fresh { t.panel.leave() } else { put() }; return }
+        var w = list.first { $0.id == t.widget.id } ?? t.widget
+        w.screen = to.screen; w.sit(to.rect, to.area)
+        if t.fresh { panels[w.id] = t.panel; withAnimation(.open) { list.append(w) } } else if let i = list.firstIndex(where: { $0.id == w.id }) { list[i] = w }
+        save(); put()
+        if t.fresh { DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self, weak p = t.panel] in if self?.trip?.panel !== p { p?.lift(false) } } }
+    }
+    private func letGo(_ t: Trip) {
+        trip = nil; hands.forEach { NSEvent.removeMonitor($0) }; hands = []
+        shade?.leave(); t.panel.held(false)
+    }
+    /// Something else came in between, so it goes back to where it was.
+    private func stopTrip() { if let t = trip { letGo(t); if t.fresh { t.panel.leave() } } }
+}
+
+/// What a widget's window shows, and whether anyone can see it.
+final class WidgetSpot: ObservableObject {
+    @Published var widget: DeskWidget
+    @Published var seen = false
+    init(_ w: DeskWidget) { widget = w }
+}
+
+/// The window of one widget, exactly as large as it, so every click beside it goes to what's behind.
+final class WidgetPanel: NSPanel {
+    let spot: WidgetSpot
+    private var goal: CGRect
+    init(_ w: DeskWidget, _ k: WidgetKeeper, _ feed: WidgetFeed, _ f: CGRect) {
+        spot = WidgetSpot(w); goal = f
+        super.init(contentRect: f, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false; backgroundColor = .clear; hasShadow = true; isMovable = false; isReleasedWhenClosed = false; hidesOnDeactivate = false; animationBehavior = .none
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        appearance = NSAppearance(named: .darkAqua)
+        let id = w.id
+        // The size comes from here and not from what's in it, so the window can never end up empty.
+        contentView = HostView(rootView: WidgetFace(spot: spot, keeper: k, feed: feed) { [weak k] in k?.pull(id) })
+        setFrame(f, display: false); lift(false)
+    }
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
+
+    /// Under all windows. The clock lies deeper, but Finder's icons fill the whole screen there and would take every click. While a new one comes out of the notch it's above that.
+    func lift(_ up: Bool) { level = up ? NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 5) : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1) }
+    func show(_ w: DeskWidget) { if w != spot.widget { withAnimation(.open) { spot.widget = w }; settle() } }
+    func held(_ on: Bool) { orderFrontRegardless(); NSAnimationContext.runAnimationGroup { $0.duration = 0.15; animator().alphaValue = on ? 0.88 : 1 } }
+    func look() { let v = occlusionState.contains(.visible); if v != spot.seen { spot.seen = v }; if v { Backdrop.shared.look(); settle() } }
+
+    func come(_ takes: Double = 0.4) { alphaValue = 0; orderFrontRegardless(); NSAnimationContext.runAnimationGroup { $0.duration = takes; animator().alphaValue = 1 }; settle() }
+    func leave() { ignoresMouseEvents = true; NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; animator().alphaValue = 0 }) { self.orderOut(nil) } }
+    func glide(_ f: CGRect) {
+        guard f != goal || f != frame else { return }
+        goal = f
+        guard Animation.flows else { setFrame(f, display: true); return settle() }
+        NSAnimationContext.runAnimationGroup({
+            $0.duration = 0.28; $0.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1); animator().setFrame(f, display: true)
+        }) { [weak self] in self?.settle() }
+    }
+    /// macOS makes the shadow from what's drawn, which is there a moment later.
+    private func settle() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in self?.invalidateShadow() } }
+}
+
+/// Shows where a widget will land.
+final class WidgetShade: NSPanel {
+    private struct Mark: View {
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+            shape.fill(.white.opacity(0.14)).overlay { shape.strokeBorder(.white.opacity(0.6), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])) }
+        }
+    }
+    private var goal = CGRect.zero, out = true
+    init() {
+        super.init(contentRect: CGRect(x: 0, y: 0, width: 160, height: 176), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false; backgroundColor = .clear; hasShadow = false; isReleasedWhenClosed = false; hidesOnDeactivate = false; animationBehavior = .none; ignoresMouseEvents = true; alphaValue = 0
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
+        contentView = HostView(rootView: Mark())
+    }
+    override var canBecomeKey: Bool { false }
+    override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
+    /// On the desktop it's right under the widget, and for a new one under the notch that it comes out of.
+    func show(_ f: CGRect, under p: NSWindow) {
+        guard out || f != goal else { return }
+        goal = f
+        if out {
+            out = false; level = p.level.rawValue > 0 ? NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2) : p.level; setFrame(f, display: true); order(.below, relativeTo: p.windowNumber)
+            NSAnimationContext.runAnimationGroup { $0.duration = 0.15; animator().alphaValue = 1 }
+        } else if Animation.flows {
+            NSAnimationContext.runAnimationGroup { $0.duration = 0.14; $0.timingFunction = CAMediaTimingFunction(name: .easeOut); animator().setFrame(f, display: true) }
+        } else { setFrame(f, display: true) }
+    }
+    func leave() {
+        guard !out else { return }
+        out = true
+        NSAnimationContext.runAnimationGroup({ $0.duration = 0.15; animator().alphaValue = 0 }) { [weak self] in if self?.out == true { self?.orderOut(nil) } }
+    }
+}

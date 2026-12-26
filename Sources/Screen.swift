@@ -254,7 +254,7 @@ final class Tools {
 
     private func mayLook() -> Bool {
         if Permission.screen { return true }
-        clear { Permission.askForScreen(); self.notch?.state.did("Allow it, then try again", bad: true) }
+        clear { Permits.shared.ask(.screen); self.notch?.state.did("Allow it, then try again", bad: true) }
         return false
     }
 

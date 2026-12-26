@@ -75,7 +75,11 @@ struct MirrorPage: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.05))
                 switch mirror.state {
                 case .on: Mirror.Glass(session: mirror.session).transition(.opacity)
-                case .refused: Empty(symbol: "video.slash", title: "macOS doesn't allow it yet", detail: "Switch on FaceNotch under Privacy & Security, Camera.")
+                case .refused:
+                    VStack(spacing: 6) {
+                        Empty(symbol: "video.slash", title: "macOS doesn't allow it yet", detail: "Nothing of what the mirror shows is kept.")
+                        PermitHint(.camera) { mirror.follow(true) }.padding(.bottom, 14)
+                    }
                 case .none: Empty(symbol: "video.slash", title: "No camera found", detail: "Or another app doesn't let go of it.")
                 case .asking: Empty(symbol: "person.crop.square", title: "macOS asks once", detail: "Allow the camera to see yourself here. Nothing is kept.")
                 case .off: ProgressView().controlSize(.small)

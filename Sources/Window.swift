@@ -1,8 +1,7 @@
-import AVFoundation
 import ServiceManagement
 import SwiftUI
 
-enum Step: Equatable { case welcome, camera, face, test, password, typing, done, main, visitors, tour
+enum Step: Equatable { case welcome, permits, face, test, password, done, main, visitors, tour
     /// The setup has its landscape. The window's own pages are plain, so that nothing distracts from them.
     var isPlain: Bool { self == .main || self == .visitors }
 }
@@ -20,15 +19,18 @@ final class Setup: ObservableObject {
     @Published var problem: String? { didSet { if problem != nil { scene.shake() } } }
     @Published var faces = Vault.shared.faces
     @Published var checking = false
-    @Published var allowed = Typist.allowed
-    @Published var asked = false
     /// The settings of the notch are in the notch.
     var settings: () -> Void = {}
-    var changed: () -> Void = {}, say: (String, Bool) -> Void = { _, _ in }
+    var changed: () -> Void = {}
+    /// The page of permissions is wider than the others.
+    var resize: (CGSize) -> Void = { _ in }, close: () -> Void = {}
+    /// What comes after the page of permissions, and what's said on it when something is still missing.
+    private(set) var place = Permits.Place.setup, why: String?
+    var say: (String, Bool) -> Void = { _, _ in }
 
     let scene = Landscape()
     private let camera = Camera()
-    private var turnNumber = 0, watch: Timer?, single = false
+    private var turnNumber = 0, single = false
     /// Trying it from the settings, not during the setup.
     private(set) var trying = false
 
@@ -48,47 +50,75 @@ final class Setup: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) { [weak self] in if self?.note == m { withAnimation(.close) { self?.note = nil } } }
     }
 
-    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint(); if s == .main, Edition.notch, !Prefs.toured { walk() } }
+    func go(_ s: Step) { problem = nil; wrong = false; withAnimation(.open) { step = s == .main && !Self.toured ? .tour : s }; paint(); resize(Self.size(step)); if s == .main, Edition.notch, !Prefs.toured { walk() } }
+    static func size(_ s: Step) -> CGSize { s == .permits ? PermitsView.size(rows: PermitsView.rows, room: PermitsView.room) : Landscape.size }
 
     /// What the landscape shows on each step. It's day while face unlock is on.
     func paint() {
         let on = !Edition.face || Unlocker.missing == nil, day = on ? 1.0 : 0
-        (scene.open, scene.smile, scene.eyes, scene.follows) = (1, 0.5, .zero, step == .main)
+        (scene.awake, scene.eyes, scene.follows) = (true, .zero, step == .main)
         switch step {
         case .welcome: if Edition.face { scene.show(.demo, sun: 0) } else { scene.show(.plain, sun: 1, bright: true) }
-        case .camera: scene.show(.small, sun: 0, bright: true)
+        case .permits: scene.show(.plain, sun: Edition.face ? 0 : 1, bright: true)
         case .face, .test: scene.forget(); scene.show(.waiting, sun: 0)
         case .password: scene.eyes = CGVector(dx: 0, dy: 0.9); scene.show(.key, sun: 0)
-        case .typing: scene.show(.key, sun: 0)
-        case .done: scene.smile = 1; scene.show(.small, sun: 1, bright: true); scene.jump()
-        case .main: scene.forget(); (scene.open, scene.smile) = on ? (1, 1) : (0, 0.25); scene.show(.small, sun: day)
-        case .tour: scene.forget(); scene.smile = 1; scene.show(.small, sun: 1, bright: true)
+        case .done: scene.show(.small, sun: 1, bright: true); scene.jump()
+        case .main: scene.forget(); scene.awake = on; scene.show(.small, sun: day)
+        case .tour: scene.forget(); scene.show(.small, sun: 1, bright: true)
         case .visitors: scene.floor = 104; scene.show(.plain, sun: day)
         }
     }
 
-    /// After the welcome, only what's still missing is asked for.
+    /// The first thing that face unlock still needs, or nil when it can begin.
+    private var ahead: Step? {
+        if !Camera.allowed { return .permits }
+        if Vault.shared.faces.isEmpty { return .face }
+        if !Vault.shared.hasPassword { return .password }
+        return Typist.allowed ? nil : .permits
+    }
+    private var wants: Bool { Edition.face && Prefs.face }
+
+    /// After the welcome, everything is asked for on one page.
+    func begin() { Permits.shared.look(); if Permits.shared.allGiven { next() } else { permits(.setup) } }
+    /// Then only what's still missing.
     func next() {
         if single { single = false; go(.main); changed(); return }
-        if !Camera.allowed { go(.camera) }
-        else if Vault.shared.faces.isEmpty { go(.face); learn() }
-        else if !Vault.shared.hasPassword { go(.password) }
-        else if !Typist.allowed { go(.typing); waitForPermission() }
-        else { Prefs.finish(); go(.done); changed() }
+        guard wants else { Prefs.finish(); go(.main); changed(); return }
+        switch ahead {
+        case .permits?: permits(.setup)
+        case .face?: go(.face); learn()
+        case .password?: go(.password)
+        default: Prefs.finish(); go(.done); changed()
+        }
     }
 
-    func askCamera() {
-        if Camera.refused {
-            if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") { NSWorkspace.shared.open(u) }
-            problem = "Switch on FaceNotch in the list, then come back"
-            return
+    // MARK: Permissions
+
+    func permits(_ p: Permits.Place) {
+        (place, why) = (p, nil)
+        // The first time everything is new, and there's nothing to point at.
+        if p == .setup, wants, Prefs.setUp || !Vault.shared.faces.isEmpty {
+            if !Camera.allowed { why = "FaceNotch needs the camera to see you. Pictures never leave this Mac." }
+            else if !Typist.allowed { why = "One thing is missing: Accessibility. FaceNotch types your password at the lock screen with it, and nowhere else." }
         }
-        AVCaptureDevice.requestAccess(for: .video) { ok in DispatchQueue.main.async { if ok { self.next() } else { self.problem = "FaceNotch needs the camera to see you" } } }
+        go(.permits)
+    }
+    /// Skipped or done, it goes on with what's possible.
+    func leavePermits() {
+        Prefs.permits = Permit.edition; Prefs.permitPlace = nil
+        switch place {
+        case .once where Edition.notch: close()
+        case .once, .main, .settings: go(.main); changed()
+        case .setup:
+            if single { if Camera.allowed { go(.face); learn() } else { single = false; go(.main) } }
+            else if wants, ahead == .permits { Prefs.finish(); go(.main); changed() }
+            else { next() }
+        }
     }
 
     // MARK: Learning a face
 
-    func addFace() { single = true; if Camera.allowed { go(.face); learn() } else { single = false; go(.camera) } }
+    func addFace() { single = true; if Camera.allowed { go(.face); learn() } else { permits(.setup) } }
 
     /// Shows the camera in the mirror, and how the face sits in it.
     private func begin(_ me: Int, _ frame: @escaping (Observation) -> Void) {
@@ -134,7 +164,7 @@ final class Setup: ObservableObject {
     func test(home: Bool) {
         let faces = Vault.shared.faces
         if faces.isEmpty { return next() }
-        if !Camera.allowed { return go(.camera) }
+        if !Camera.allowed { return permits(.setup) }
         trying = home; turnNumber += 1
         let me = turnNumber, careful = Prefs.careful
         (captured, wrong, stuck, title, hint) = (false, false, false, "Now let's try it", "Just look at the camera.")
@@ -201,9 +231,9 @@ final class Setup: ObservableObject {
     }
     func skipTest() { turnNumber += 1; camera.stop(); next() }
     func leaveCamera() { turnNumber += 1; camera.stop(); single = false; go(Prefs.setUp ? .main : .welcome) }
-    func closed() { turnNumber += 1; camera.stop(); scene.photo = nil; watch?.invalidate(); watch = nil }
+    func closed() { turnNumber += 1; camera.stop(); scene.photo = nil }
 
-    // MARK: Password and permission
+    // MARK: Password
 
     func changePassword() { single = true; go(.password) }
 
@@ -219,23 +249,13 @@ final class Setup: ObservableObject {
         }
     }
 
-    func askTyping() { asked = true; Typist.ask(); Typist.openSettings() }
-    func waitForPermission() {
-        watch?.invalidate()
-        watch = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] t in
-            guard let self else { t.invalidate(); return }
-            self.allowed = Typist.allowed
-            if self.allowed, self.step == .typing { t.invalidate(); NSApp.activate(ignoringOtherApps: true); self.next() }
-        }
-    }
-
     func remove(_ f: Templates) { try? Vault.shared.setFaces(Vault.shared.faces.filter { $0.id != f.id }); faces = Vault.shared.faces; paint(); changed(); say("Face removed", false) }
     func rename(_ f: Templates, _ n: String) {
         var l = Vault.shared.faces
         if let i = l.firstIndex(where: { $0.id == f.id }) { l[i].name = n; try? Vault.shared.setFaces(l); faces = l; say("Name saved", false) }
     }
     func deleteAll() {
-        if Edition.notch { Sender.shared.stop(); Wallpaper.shared.putBack() }
+        if Edition.notch { Sender.shared.stop(); Moving.shared.forget(); Wallpaper.shared.putBack() }
         // The calendar is kept with the same key, so it has to go too.
         Agenda.shared.forget(); DiscordCall.shared.forget()
         if !Edition.face { Vault.shared.deleteAll(); AskState.shared.removeKey(); say("API key deleted", false); objectWillChange.send(); return }
@@ -307,17 +327,20 @@ struct MainWindow: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             if s.step.isPlain { Plain() } else { LandscapeView(scene: s.scene, live: s.step == .face || s.step == .test) }
+            // The list of permissions lies on a dark sheet, through which the landscape can just be seen.
+            Surface.rgb(0x141418).opacity(s.step == .permits ? 0.76 : 0).allowsHitTesting(false)
             Group {
                 switch s.step {
                 case .main: MainPage(s: s)
                 case .visitors: VisitorsPage(s: s)
                 case .tour: Tour(s: s)
+                case .permits: PermitsView(place: s.place, why: s.why, high: PermitsView.high(rows: PermitsView.rows, room: PermitsView.room), leave: s.leavePermits).padding(.horizontal, 34)
                 default: words
                 }
             }
             .id(String(describing: s.step)).transition(.asymmetric(insertion: s.step.isPlain ? .opacity : .identity, removal: .opacity.combined(with: .offset(y: -8)).animation(.easeOut(duration: 0.15))))
         }
-        .frame(width: Landscape.size.width, height: Landscape.size.height).coordinateSpace(name: "window")
+        .frame(idealWidth: Setup.size(s.step).width, maxWidth: .infinity, idealHeight: Setup.size(s.step).height, maxHeight: .infinity).coordinateSpace(name: "window")
         .onPreferenceChange(Floor.self) { [scene = s.scene] y in if y != 0 { scene.floor = Double(y) } }
         // The eyes follow the pointer, and the landscape shifts a little with it.
         .onContinuousHover { p in
@@ -336,9 +359,7 @@ struct MainWindow: View {
         switch s.step {
         case .welcome where !Edition.face: return ("Meet your notch", "Music, controls, copies, files and a timer, at the top of your screen. Point at the notch to open it.")
         case .welcome: return ("Your face opens this Mac", "It takes about a minute to set up. What your camera learns stays on this Mac.")
-        case .camera: return ("Let it see you", "macOS asks once whether FaceNotch may use the camera.")
         case .password: return ("Your password, just once", s.checking ? "Checking with macOS" : "FaceNotch types it at the lock screen for you. It's stored encrypted, with a key that only this Mac has.")
-        case .typing: return ("Let it unlock your Mac", s.asked ? permissionHelp : "To type your password at the lock screen, macOS has to allow FaceNotch to control this Mac. It uses this only for the lock screen.")
         case .done: return ("You're all set", "Lock your Mac and look at the camera. It's a convenience: a good photo or video of you could still fool it.")
         default: return (s.title, s.hint)
         }
@@ -357,20 +378,13 @@ struct MainWindow: View {
     }
     static let red = Color(red: 1, green: 122 / 255, blue: 114 / 255)
 
-    private var permissionHelp: String {
-        Typist.newPage
-            ? "Open System & App Protection Override and click +. Choose FaceNotch, then Override System Protections, not Choose Apps. Click OK on each item, then Allow."
-            : "Switch on FaceNotch in the list. If it isn't there, click + and choose it in Applications."
-    }
-
     @ViewBuilder private var buttons: some View {
         switch s.step {
         case .welcome where !Edition.face:
-            Button("Start") { Prefs.finish(); s.go(.main); s.changed() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
+            Button("Start") { s.begin() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
         case .welcome:
-            Button("Start") { s.next() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
-            if Edition.notch { Button("Only use the notch") { Prefs.finish(); Prefs.face = false; s.go(.main); s.changed() }.buttonStyle(Quiet()).arrives(2) }
-        case .camera: Button("Continue") { s.askCamera() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
+            Button("Start") { Prefs.face = true; s.begin() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
+            if Edition.notch { Button("Only use the notch") { Prefs.face = false; s.begin() }.buttonStyle(Quiet()).arrives(2) }
         case .face, .test:
             if s.problem != nil { Button("Try again") { if s.step == .face { s.learn() } else { s.test(home: s.trying) } }.buttonStyle(Big()).keyboardShortcut(.defaultAction) }
             HStack(spacing: 22) {
@@ -381,19 +395,13 @@ struct MainWindow: View {
             SecureField("", text: $password, prompt: Text("Mac password").foregroundColor(.white.opacity(0.4))).textFieldStyle(.plain).font(.system(size: 15.5)).padding(.horizontal, 16).frame(width: 388, height: 52).modifier(Sheet(lift: 0.13))
                 .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.white, lineWidth: 1.5).opacity(typing ? 1 : 0)).focused($typing).onAppear { typing = true }.onSubmit(send)
                 // It closes its eyes while the password is typed.
-                .onChange(of: password) { _, p in s.scene.open = p.isEmpty ? 1 : 0 }.arrives(1)
+                .onChange(of: password) { _, p in s.scene.awake = p.isEmpty }.arrives(1)
             Button("Continue", action: send).buttonStyle(Big()).disabled(password.isEmpty || s.checking).arrives(2)
             Button(Prefs.setUp ? "Cancel" : "Not now") { password = ""; s.leaveCamera() }.buttonStyle(Quiet()).arrives(3)
-        case .typing:
-            Button(s.asked ? "Open the settings again" : "Open the settings") { s.askTyping() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
-            HStack(spacing: 22) {
-                if s.asked { Button("I've allowed it, start again") { App.restart() }.buttonStyle(Quiet()) }
-                Button("Later") { Prefs.finish(); s.go(.main); s.changed() }.buttonStyle(Quiet())
-            }.arrives(2)
         case .done:
             Button("Lock now and try it") { s.go(.main); Unlocker.lockNow() }.buttonStyle(Big()).keyboardShortcut(.defaultAction).arrives(1)
             Button("Done") { s.go(.main) }.buttonStyle(Quiet()).arrives(2)
-        case .main, .visitors, .tour: EmptyView()
+        case .main, .visitors, .tour, .permits: EmptyView()
         }
     }
     private func send() { guard !password.isEmpty, !s.checking else { return }; let p = password; password = ""; s.save(p) }
@@ -410,13 +418,14 @@ struct MainPage: View, Rows {
     @State private var looking = false
     @State private var later = false
     @ObservedObject private var newest = Updates.shared
+    @ObservedObject private var permits = Permits.shared
 
-    private var missing: String? { _ = s.allowed; return face ? Unlocker.missing : "Switched off" }
+    private var missing: String? { _ = permits.states; return face ? Unlocker.missing : "Switched off" }
 
     /// The face, and what there is to know in one line.
     private func head(_ t: String, _ d: String, awake: Bool) -> some View {
         VStack(spacing: 0) {
-            LivingEyes(open: awake ? 1 : 0, smile: 1, colour: .white.opacity(0.92)).frame(width: 62, height: 62).frame(width: 84, height: 84).modifier(Slab(corner: 26)).padding(.top, 44)
+            LensView(state: awake ? .looking : .asleep, size: 76).frame(width: 84, height: 84).modifier(Slab(corner: 26)).padding(.top, 44)
             Text(t).font(.system(size: 24, weight: .semibold)).tracking(-0.4).turns(t).padding(.top, 16)
             Text(d).font(.system(size: 13.5)).foregroundStyle(Color.dim).multilineTextAlignment(.center).turns(d).padding(.top, 5)
         }.frame(width: 388)
@@ -438,6 +447,8 @@ struct MainPage: View, Rows {
                     toggle("Open when I sign in", nil, $login) { on in
                         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch { login = SMAppService.mainApp.status == .enabled; s.say("macOS didn't allow it", true) }
                     }
+                    line
+                    row("Permissions", "chevron.right") { s.permits(.main) }
                     line
                     HStack {
                         Text("Version \(Updates.mine)"); BetaTag(); Spacer()
@@ -461,7 +472,7 @@ struct MainPage: View, Rows {
             }.frame(maxWidth: .infinity)
             .animation(.open, value: missing).animation(.open, value: s.faces.map(\.id)).animation(.open, value: newest.found == nil).animation(.small, value: looking).animation(.small, value: newest.part == nil)
         }
-        .scrollIndicators(.never)
+        .scrollIndicators(.never).onAppear { permits.look() }
         .confirmationDialog(Edition.face ? "Delete your face and the stored password?" : "Delete your API key?", isPresented: $sure) { Button("Delete", role: .destructive) { s.deleteAll() } } message: { Text(!Edition.face ? "It's the only secret kept here. Your settings stay." : Edition.ai ? "The pictures of who tried to get in and your API key go too." : "The pictures of who tried to get in go too.") }
     }
 

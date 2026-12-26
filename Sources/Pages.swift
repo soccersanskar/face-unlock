@@ -245,7 +245,7 @@ struct Air: ViewModifier {
 enum Knob: String, CaseIterable, Identifiable {
     case mic, shot, record, awake, lock, dark, text, color, mirror, mixer, health, desktop
     var id: String { rawValue }
-    static let first = ["mic", "shot", "record", "awake", "lock"]
+    static let first = ["mic", "dark", "shot", "record", "awake", "lock", "text", "color", "mirror", "health"]
     static func shown(_ s: NotchState) -> [Knob] { s.style.knobs.compactMap(Knob.init).filter { $0.able(s) } }
     static func spare(_ s: NotchState) -> [Knob] { allCases.filter { $0.able(s) && !s.style.knobs.contains($0.rawValue) } }
     private func able(_ s: NotchState) -> Bool { self == .mic ? s.controls.micMuted != nil : self == .mixer ? Mixer.able : true }
@@ -492,7 +492,7 @@ struct Pillar: View {
                 }
                 guard moved || abs(d.translation.height) > 2 else { return }
                 if !moved { moved = true; shown = true; wait?.cancel() }
-                change(max(0, min(1, (from ?? v) - d.translation.height / h)))
+                change(max(0, min(1, (from ?? v) - Double(d.translation.height / h))))
             }.onEnded { d in
                 let still = !moved && from != nil
                 wait?.cancel(); from = nil; shown = false

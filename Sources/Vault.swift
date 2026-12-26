@@ -251,6 +251,13 @@ enum Prefs {
     /// The version that ran last, and the one that was there before the last update.
     static var known: String? { get { d.string(forKey: "known") } set { d.set(newValue, forKey: "known") } }
     static var since: String { get { d.string(forKey: "since") ?? "1.5" } set { d.set(newValue, forKey: "since") } }
+    /// The last edition of the page of permissions that was seen, and where it was when the app had to start again for one of them.
+    static var permits: Int { get { d.integer(forKey: "permits") } set { d.set(newValue, forKey: "permits") } }
+    static var permitPlace: String? { get { d.string(forKey: "permitPlace") } set { d.set(newValue, forKey: "permitPlace") } }
+    static var permitAt: Date { get { d.object(forKey: "permitAt") as? Date ?? .distantPast } set { d.set(newValue, forKey: "permitAt") } }
+    /// macOS was asked for these before. It doesn't say so itself.
+    static var askedTyping: Bool { get { d.bool(forKey: "askedTyping") } set { d.set(newValue, forKey: "askedTyping") } }
+    static var askedScreen: Bool { get { d.bool(forKey: "askedScreen") } set { d.set(newValue, forKey: "askedScreen") } }
     static var toured: Bool { get { d.bool(forKey: "toured") } set { d.set(newValue, forKey: "toured") } }
     /// How a picked color is copied: HEX, RGB or HSL.
     static var colorAs: Int { get { d.integer(forKey: "colorAs") } set { d.set(newValue, forKey: "colorAs") } }

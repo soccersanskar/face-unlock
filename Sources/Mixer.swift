@@ -213,7 +213,7 @@ enum Sound {
     }
 }
 
-/// The permissions for the tools. Each is asked for when it's first needed, never before.
+/// The permissions for the sound and the screen. See Permits.swift for the page that asks for all of them.
 enum Permission {
     enum Answer { case yes, no, unknown }
     private static let library = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW)
@@ -224,6 +224,8 @@ enum Permission {
         guard let library, let s = dlsym(library, "TCCAccessPreflight") else { return .unknown }
         switch unsafeBitCast(s, to: (@convention(c) (CFString, CFDictionary?) -> Int32).self)(service, nil) { case 0: return .yes; case 1: return .no; default: return .unknown }
     }
+    /// Without these, nobody could be asked.
+    static let knows = library.map { dlsym($0, "TCCAccessPreflight") != nil && dlsym($0, "TCCAccessRequest") != nil } ?? false
     /// Answers on the main queue.
     static func askForSound(_ then: @escaping (Bool) -> Void) {
         switch sound {
@@ -236,10 +238,6 @@ enum Permission {
     }
 
     static var screen: Bool { CGPreflightScreenCaptureAccess() }
-    /// Asks for looking at the screen. macOS shows its question only once, so after that the settings open.
-    static func askForScreen() {
-        if UserDefaults.standard.bool(forKey: "askedScreen") { openSettings() } else { UserDefaults.standard.set(true, forKey: "askedScreen"); CGRequestScreenCaptureAccess() }
-    }
     static func openSettings() {
         if let u = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") { NSWorkspace.shared.open(u) }
     }

@@ -75,7 +75,9 @@ final class Wallpaper: ObservableObject {
 
     static func number(_ s: NSScreen) -> CGDirectDisplayID? { (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value }
     private static func id(_ s: NSScreen) -> String { "\(number(s) ?? 0)" }
-    private static func ours(_ u: URL?) -> Bool { u?.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path) == true }
+    /// The file that's on the desktop, if it's one of ours.
+    var shown: URL? { (kept.own ?? kept.name.map { $0 + ".jpg" }).map { Self.folder.appendingPathComponent($0) } }
+    static func ours(_ u: URL?) -> Bool { u?.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path) == true }
     /// What was there before ours.
     private func note() {
         for s in NSScreen.screens { if let u = NSWorkspace.shared.desktopImageURL(for: s), !Self.ours(u) { kept.before[Self.id(s)] = u.path } }
@@ -139,7 +141,9 @@ final class Wallpaper: ObservableObject {
         let kind = u.pathExtension.lowercased(), same = ["jpg", "jpeg", "png", "heic"].contains(kind), n = "Own-\(UUID().uuidString.prefix(8)).\(same ? kind : "jpg")", to = Self.folder.appendingPathComponent(n)
         note()
         guard let i = NSImage(contentsOf: u), same ? (try? FileManager.default.copyItem(at: u, to: to)) != nil : (try? Data(contentsOf: u)).map { Self.jpeg($0, to) } == true, NSScreen.screens.map({ Self.set(to, $0) }).allSatisfy({ $0 }) else { try? FileManager.default.removeItem(at: to); return false }
-        withAnimation(.small) { name = nil; own = Self.shrunk(i) }
+        // One that's still loading would come over it.
+        load?.cancel(); load = nil; following = nil; turn += 1
+        withAnimation(.small) { name = nil; own = Self.shrunk(i); busy = nil }
         kept.name = nil; kept.own = n; tidy(); return true
     }
     private static func shrunk(_ i: NSImage) -> NSImage {
@@ -207,20 +211,53 @@ struct DesktopPage: View {
     @ObservedObject var state: NotchState
     @ObservedObject var keeper = DeskKeeper.shared
     @ObservedObject var paper = Wallpaper.shared
+    @ObservedObject var worn = Looks.shared
     @Environment(\.style) private var style
     @Namespace private var grow
     var back: () -> Void
-    static func height(_ part: Int, _ screens: Int) -> CGFloat { part == 0 ? 296 + (screens > 1 ? 40 : 0) : 354 }
+    static let parts = ["Widgets", "Clock", "Wallpaper", "Moving", "Looks"]
+    static func height(_ part: Int, _ screens: Int) -> CGFloat { 72 + body(part, screens) }
+    private static func body(_ part: Int, _ screens: Int) -> CGFloat {
+        switch part {
+        case 0: return WidgetStrip.height
+        case 1: return screens > 1 ? 264 : 224
+        case 2: return 282
+        case 3: return MovingPicks.height(screens)
+        // Three rows at the most, then it scrolls.
+        default: return 92 * CGFloat(min(3, (Looks.ready.count + Looks.shared.own.count + 4) / 4)) + 34
+        }
+    }
     private var desk: Desk { keeper.desk }
 
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                Parts(names: ["Clock", "Wallpaper"], at: state.deskPart) { state.deskPart = $0 }
+                Parts(names: Self.parts, at: state.deskPart) { state.deskPart = $0 }
                 if !style.desktop { Button(action: back) { Text("Done").font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).padding(.horizontal, 6).frame(height: 26) }.buttonStyle(Press()) }
             }.frame(height: 32)
-            Group { if state.deskPart == 0 { clock } else { pictures } }.frame(height: state.deskPart == 0 ? (keeper.screens > 1 ? 264 : 224) : 278).transition(.blurReplace)
+            Group {
+                switch state.deskPart {
+                case 0: WidgetStrip(state: state)
+                case 1: clock
+                case 2: pictures
+                case 3: MovingPicks { state.did($0, bad: $1) }
+                default: looks
+                }
+            }.frame(height: Self.body(state.deskPart, keeper.screens), alignment: .top).transition(.blurReplace)
         }.onAppear { paper.draw() }
+    }
+
+    // MARK: Looks
+
+    private var looks: some View {
+        VStack(spacing: 8) {
+            ScrollView { LookPictures(looks: worn, style: style, behind: paper.small[paper.name ?? Scenery.all.first?.kept ?? ""], across: 4, high: 58) { state.did($0, bad: true) }.padding(4) }.scrollIndicators(.never).padding(-4)
+            HStack {
+                Text("A look changes the notch, the clock and the wallpaper").font(Letters.face(11.5)).foregroundStyle(Color.dim).lineLimit(1).minimumScaleFactor(0.85)
+                Spacer(minLength: 8)
+                if worn.before != nil { Button { worn.back { if let w = $0 { state.did(w, bad: true) } } } label: { Text("Undo").font(Letters.face(12, .semibold)).padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(Color.tile)) }.buttonStyle(Press()).transition(.blurReplace) }
+            }.frame(height: 26)
+        }
     }
 
     // MARK: The clock
@@ -353,7 +390,7 @@ private struct FanOut: ViewModifier {
 }
 
 /// One picture. Its name shows while the pointer is on it, and a small ring fills while it loads.
-private struct WallTile: View {
+struct WallTile: View {
     var s: Scenery
     var state: NotchState
     @ObservedObject var paper: Wallpaper

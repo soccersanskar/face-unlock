@@ -12,6 +12,7 @@ final class Weight {
     init(_ value: Double, _ response: Double = 0.45, _ damping: Double = 0.86, fades: Bool = false) {
         (self.value, target, self.response, self.damping, self.fades) = (value, value, response, damping, fades)
     }
+    var moves: Bool { abs(target - value) >= 0.0005 || abs(speed) >= 0.005 }
     func snap(_ v: Double) { (value, target, speed) = (v, v, 0) }
     func kick(_ s: Double) { speed += s }
     func step(_ dt: Double, still: Bool) {
@@ -28,8 +29,8 @@ final class Weight {
 }
 
 /// The picture that fills the window, behind the words and buttons. A landscape lies in the night while the Mac is
-/// locked, and the sun comes up over it when a face opens it. The small face that watches at the lock screen sits in
-/// it too. When the camera starts, that face opens up until the whole window is a mirror. A row of fine marks curves
+/// locked, and the sun comes up over it when a face opens it. The lens that watches at the lock screen sits in it
+/// too (see Lens). When the camera starts, it opens up until the whole window is a mirror. A row of fine marks curves
 /// under the chin: they lengthen where the head points, and stay lit where it has been. When it worked, the mirror
 /// closes again to a small portrait. Windows draws the same with the same numbers.
 final class Landscape: ObservableObject {
@@ -60,27 +61,29 @@ final class Landscape: ObservableObject {
     var sun = 0.0
     /// A screen with few words can stay light.
     var bright = false
-    var open = 1.0, smile = 0.5
+    /// The lens looks at the pointer, or rests.
+    var awake = true { didSet { if awake != oldValue { wake() } } }
     var eyes = CGVector.zero { didSet { if eyes != oldValue { wake() } } }
     /// Where the words begin. It gets darker there, so that they can be read.
     var floor = 520.0 { didSet { if floor != oldValue { wake() } } }
-    /// On a page that scrolls, the face sticks to the words.
+    /// On a page that scrolls, the lens sticks to the words.
     var follows = false
     var still = false
 
     private(set) var mode = Mode.demo
-    /// Everything has settled, so it's drawn less often, or not at all if there's no face that blinks.
+    /// Everything has settled, so nothing is drawn again until something changes.
     @Published private(set) var rest = false
     private var movedAt = 0.0
     private func wake() { movedAt = Self.now; if rest { rest = false } }
     private var last = 0.0, changedAt = 0.0, doneAt = -10.0, demoAt = 0.0, redUntil = -10.0, ran = 0.0, begun = false
-    // The door: the shape that is the small face, the mirror and the portrait in turn.
+    // The door: the shape that is the lens, the mirror and the portrait in turn.
     private let x = Weight(230, 0.55, 0.9), y = Weight(74, 0.55, 0.9), w = Weight(54, 0.55, 0.9), h = Weight(54, 0.55, 0.9), round = Weight(1, 0.5, 1, fades: true)
     private let appear = Weight(0, 0.8, 1, fades: true), light = Weight(0, 1.7, 1, fades: true), shade = Weight(0.4, 0.6, 1, fades: true), ground = Weight(520, 0.6, 1)
-    private let filled = Weight(0, 0.4, 1, fades: true), face = Weight(1, 0.3, 1, fades: true), dial = Weight(0, 0.4, 1, fades: true), check = Weight(0, 0.3, 1, fades: true), clock = Weight(0, 0.5, 1, fades: true)
+    private let filled = Weight(0, 0.4, 1, fades: true), glass = Weight(1, 0.3, 1, fades: true), dial = Weight(0, 0.4, 1, fades: true), check = Weight(0, 0.3, 1, fades: true), clock = Weight(0, 0.5, 1, fades: true)
     private let gone = Weight(0, 0.3, 1, fades: true), come = Weight(0, 0.3, 1, fades: true), points = Weight(0, 0.28, 0.8), middle = Weight(0, 0.4, 1, fades: true)
     private let panX = Weight(0.5, 0.9, 1), panY = Weight(0.5, 0.9, 1), zoom = Weight(1, 1.1, 1)
-    private let awake = Weight(1, 0.28, 0.8), mouth = Weight(0.5, 0.45, 0.65), lookX = Weight(0, 0.4, 0.85), lookY = Weight(0, 0.4, 0.85), driftX = Weight(0, 0.9, 1), driftY = Weight(0, 0.9, 1)
+    private let lens = Lens()
+    private let driftX = Weight(0, 0.9, 1), driftY = Weight(0, 0.9, 1)
     private let wrong = Weight(0, 0.3, 1, fades: true), shaking = Weight(0, 0.15, 0.2), hop = Weight(1, 0.4, 0.5)
 
     static var now: Double { ProcessInfo.processInfo.systemUptime }
@@ -109,15 +112,6 @@ final class Landscape: ObservableObject {
     private func demoTime(_ now: Double) -> Double { max(0, now - demoAt).truncatingRemainder(dividingBy: Self.turnTime) }
     static func between(_ t: Double, _ a: Double, _ b: Double) -> Double { let x = min(1, max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x) }
     private static func mix(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
-    /// How closed the eyes are. Blinks come unevenly, and sometimes twice.
-    private static func blink(_ t: Double) -> Double {
-        let t = t.truncatingRemainder(dividingBy: 11.3)
-        return [1.6, 5.2, 5.48, 9.1].map { max(0, 1 - abs(t - $0) / 0.09) }.max()!
-    }
-    /// Where calm eyes look: a glance to one side, a stop, the other side, then straight ahead for a while.
-    private static func glance(_ t: Double) -> Double {
-        switch t.truncatingRemainder(dividingBy: 7.4) { case ..<1.1: return 0; case ..<2: return -0.85; case ..<2.5: return -0.3; case ..<3.6: return 0.85; default: return 0 }
-    }
 
     private func advance(_ now: Double, _ all: CGSize) {
         let dt = begun ? min(now - last, 0.1) : 0, since = now - doneAt, demo = demoTime(now), W = Double(all.width), H = Double(all.height)
@@ -150,19 +144,22 @@ final class Landscape: ObservableObject {
         to(shade, (mode == .small || mode == .plain) && !bright || mode == .key ? 1 : 0)
         to(clock, mode == .demo && !(demo > Self.yesAt + 0.25 && demo < Self.shutAt + 0.5) ? 1 : 0)
         to(filled, live || done || key ? 1 : 0)
-        to(face, live || done || key || mode == .plain ? 0 : 1)
+        to(glass, live || done || key || mode == .plain ? 0 : 1)
         to(dial, live || done && since < 0.12 ? 1 : 0)
-        to(check, live && checking && !isRed || mode == .waiting || mode == .demo && demo > Self.checksAt && demo < Self.yesAt ? 1 : 0)
+        to(check, live && checking && !isRed ? 1 : 0)
         if !still { ran += dt / 0.9 }
         to(gone, done ? 1 : live && !checking ? left : 0)
         to(come, done ? 1 : live && !checking ? right : 0)
         to(middle, live && !checking ? centre : 0)
         to(points, live ? min(1, max(-1, turn)) : 0)
         to(wrong, isRed ? 1 : 0)
-        to(awake, mode == .demo && (demo < Self.seesAt || demo > Self.shutAt) ? 0 : open)
-        to(mouth, isRed ? -0.6 : mode == .demo && demo > Self.yesAt ? 1 : smile)
+        // It looks around only while it's meant to look for someone. Otherwise it follows the pointer and rests with it.
         let calm = mode == .demo || mode == .waiting
-        to(lookX, calm || eyes == .zero ? still ? 0 : 0.5 * Self.glance(now) : eyes.dx); to(lookY, calm ? 0 : eyes.dy)
+        lens.look = calm ? CGVector(dx: still ? 0 : 0.7 * Lens.glance(mode == .demo ? max(0, demo - Self.seesAt) : now - changedAt), dy: 0) : eyes
+        if isRed { lens.state = .no }
+        else if mode == .demo { lens.state = demo < Self.seesAt || demo > Self.shutAt ? .asleep : demo < Self.checksAt ? .looking : demo < Self.yesAt ? .checking : .yes }
+        else { lens.state = mode == .waiting ? .checking : awake ? .looking : .asleep }
+        lens.step(dt, still: still)
         to(driftX, eyes.dx); to(driftY, eyes.dy)
 
         if let photo, live || done && since < 0.2 {
@@ -188,7 +185,7 @@ final class Landscape: ObservableObject {
         let door = CGRect(x: self.x.value + shaking.value - w / 2, y: self.y.value - h / 2, width: w, height: h)
         if !(filled.part * (1 - round.part) > 0.995 && door.contains(area)) { landscape(g, area); time(g) }
 
-        let shape = Path(roundedRect: door, cornerRadius: min(w, h) / 2 * round.part, style: .circular), shows = max(face.part, filled.part)
+        let shape = Path(roundedRect: door, cornerRadius: min(w, h) / 2 * round.part, style: .circular), shows = max(glass.part, filled.part)
         if shows > 0.01 {
             g.drawLayer { l in
                 l.opacity = shows
@@ -197,10 +194,14 @@ final class Landscape: ObservableObject {
             }
         }
         if let photo, filled.part > 0.01 { g.drawLayer { l in l.clip(to: shape); l.opacity = filled.part; mirror(l, photo, door, all) } }
-        if face.part > 0.01 { watcher(g, door, now) }
+        if glass.part > 0.01 {
+            let c = CGPoint(x: door.midX, y: door.midY)
+            ring(g, c, w / 2, .white, 0.16 * glass.part, 1)
+            lens.draw(g, c, min(w, 90) / 76, glass.part)
+        }
         if dial.part > 0.01 { scale(g, all) }
         if mode == .done { portrait(g, door, now - doneAt) }
-        if wrong.part > 0.01, round.part > 0.5, shows > 0.01 { ring(g, CGPoint(x: door.midX, y: door.midY), w / 2 - 4, Self.red, wrong.part, 2) }
+        if wrong.part > 0.01, round.part > 0.5, glass.part < 0.99, shows > 0.01 { ring(g, CGPoint(x: door.midX, y: door.midY), w / 2 - 4, Self.red, wrong.part * (1 - glass.part), 2) }
     }
 
     private func ring(_ g: GraphicsContext, _ c: CGPoint, _ r: Double, _ colour: Color, _ alpha: Double, _ width: Double) {
@@ -285,37 +286,6 @@ final class Landscape: ObservableObject {
         }
     }
 
-    /// The face that watches at the lock screen: asleep, awake, checking, and the tick.
-    private func watcher(_ g: GraphicsContext, _ door: CGRect, _ now: Double) {
-        let show = face.part, half = Double(door.width) / 2, k: Double = min(2 * half, 90) / 54, demo = demoTime(now), cx = Double(door.midX), cy = Double(door.midY), c = CGPoint(x: cx, y: cy), r: Double = half - 5 * k
-        let yes = mode == .demo ? Self.between(demo, Self.yesAt, Self.yesAt + 0.28) * (1 - Self.between(demo, Self.shutAt - 0.4, Self.shutAt)) : 0
-        ring(g, c, half, .white, 0.16 * show, 1)
-        if check.part > 0.01 {
-            ring(g, c, r, .white, 0.18 * show * check.part, 1.8 * k)
-            if !still { for i in 0..<22 {
-                let a: Double = 2 * Double.pi * (ran - 0.32 * (1 - Double(i) / 22)), b: Double = a + 2 * Double.pi * 0.32 / 21, alpha: Double = show * check.part * pow(Double(i + 1) / 22, 1.6)
-                pen(g, CGPoint(x: cx + r * sin(a), y: cy - r * cos(a)), CGPoint(x: cx + r * sin(b), y: cy - r * cos(b)), .white.opacity(alpha), 2.2 * k)
-            } }
-        }
-        if yes > 0.01 { disc(g, c, (r + 2 * k) * Self.mix(0.6, 1, yes), .white.opacity(show * yes)) }
-        let seen = show * (1 - min(1, yes * 2))
-        if seen > 0.01 {
-            let shut: Double = awake.value > 0.5 && !still ? Self.blink(now) : 0, open: Double = min(1.1, max(0, awake.value)) * (1 - 0.94 * shut)
-            let ex: Double = cx + lookX.value * 5 * k, ey: Double = cy - 4.5 * k + lookY.value * 3 * k
-            for (ink, much) in [(Color.white, 1 - wrong.part), (Self.red, wrong.part)] where much > 0.01 {
-                for s in [-1.0, 1] {
-                    let x: Double = ex + s * 7.5 * k, high: Double = 4.6 * open * k
-                    if open < 0.15 { pen(g, CGPoint(x: x - 2.6 * k, y: ey + k), CGPoint(x: x + 2.6 * k, y: ey + k), ink.opacity(0.6 * seen * much), 2.4 * k) }
-                    else { pen(g, CGPoint(x: x, y: ey - high), CGPoint(x: x, y: ey + high), ink.opacity(0.95 * seen * much), 4.4 * k) }
-                }
-                let bend: Double = 6 * mouth.value * k, mx: Double = cx + lookX.value * 3.5 * k, my: Double = cy + 9.5 * k + lookY.value * 2 * k, wide: Double = 5.5 * k, side: Double = my - bend * 0.35
-                g.stroke(Path { $0.move(to: CGPoint(x: mx - wide, y: side)); $0.addQuadCurve(to: CGPoint(x: mx + wide, y: side), control: CGPoint(x: mx, y: my + bend)) },
-                         with: .color(ink.opacity(Self.mix(0.5, 0.8, awake.part) * seen * much)), style: StrokeStyle(lineWidth: 2.5 * k, lineCap: .round))
-            }
-        }
-        if yes > 0.02 { tick(g, c, 0.36 * k, still ? yes : Self.between(demo, Self.yesAt + 0.16, Self.yesAt + 0.42), .black.opacity(show * yes)) }
-    }
-
     /// It worked: a ring closes round the portrait, and the tick lands on its edge.
     private func portrait(_ g: GraphicsContext, _ door: CGRect, _ since: Double) {
         let close = still ? 1 : Self.between(since, 0.42, 0.95), r = door.width / 2 + 9, c = CGPoint(x: door.midX, y: door.midY)
@@ -346,7 +316,7 @@ struct LandscapeView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: scene.rest && !live ? 1 / 30 : 1 / 60, paused: (resting || scene.rest && scene.mode == .plain) && !live)) { t in
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: (resting || scene.rest) && !live)) { t in
             Canvas(opaque: true, rendersAsynchronously: false) { g, size in
                 _ = t.date
                 scene.still = reduced && !Glide.always

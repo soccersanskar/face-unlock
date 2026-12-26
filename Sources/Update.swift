@@ -201,9 +201,7 @@ struct UpdatePage: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LinearGradient(colors: [Color(white: 0.26), Color(white: 0.08)], startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
-                .overlay { LivingEyes().frame(width: 52, height: 52) }.frame(width: 58, height: 58)
+            Badge()
             VStack(alignment: .leading, spacing: 4) {
                 Text(u.found.map { "FaceNotch \($0.version) is out" } ?? "You have the newest version").font(.system(size: 17, weight: .semibold))
                 if let n = u.found?.notes, !n.isEmpty { ForEach(n, id: \.self) { Text($0).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1) } }

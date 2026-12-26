@@ -115,6 +115,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with: { name: "${{ matrix.os == 'macos-26' && 'clocks' || matrix.os == 'macos-15' && 'clocks-15' || 'clocks-27' }}", path: out/clocks, retention-days: 7 }
+      - name: Our dock, on and off
+        if: success()
+        continue-on-error: true
+        timeout-minutes: 8
+        run: mkdir -p out; bash tools/dock.sh; mkdir -p out/dock; mv out/dock-*.png out/dock/
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with: { name: "${{ matrix.os == 'macos-26' && 'dock' || matrix.os == 'macos-15' && 'dock-15' || 'dock-27' }}", path: out/dock, retention-days: 7 }
       - name: Lock this machine and unlock it again
         if: success()
         continue-on-error: true

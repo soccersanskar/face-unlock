@@ -28,7 +28,8 @@ enum SelfTest {
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
         looksKept(); if Edition.notch { do { try desktop() } catch { check(false, "desktop: \(error)") } }
-        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check) }
+        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check) }
+        PermitsChecks.run(check)
         do { try agents() } catch { check(false, "agents: \(error)") }
         check((Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil) == Edition.notch, "music helper is there if there's a notch")
         let t = Music.track(from: ["title": "A", "artist": "B", "playing": true, "duration": 200.0, "elapsedTime": 10.0, "timestamp": "2026-12-24T04:00:00Z", "bundleIdentifier": "x"])
@@ -172,7 +173,7 @@ enum SelfTest {
             check(!Camera.allowed && Bundle.main.url(forResource: "Models", withExtension: nil) == nil, "has nothing to know a face with")
             check(Typist.type(Data("x".utf8)) == .notAllowed, "can't type a password")
             let s = NotchState()
-            guard Edition.chooses else { Prefs.ai = true; check(!s.tabs.contains(.claude) && !Part.shown.contains(.ai), "nothing of Claude, whatever another edition had on"); Prefs.ai = false; return }
+            guard Edition.chooses else { Prefs.ai = true; check(!s.tabs.contains(.claude) && Part.ai.name == "Apps", "nothing of Claude, whatever another edition had on"); Prefs.ai = false; return }
             Prefs.ai = false; check(!s.tabs.contains(.claude), "no Claude without the switch")
             Prefs.ai = true; check(s.tabs.contains(.claude), "and Claude with it"); Prefs.ai = false
         }
@@ -636,8 +637,6 @@ enum SelfTest {
             for p in s.tabs { states.append(("the tab \(p.name)", { s.isOpen = true; s.named = p }))
                 states.append(("the tab \(p.name) while taping", { s.isOpen = true; s.named = p; s.recorder.since = Date(); s.recorder.state = .on }))
                 states.append(("the tab \(p.name) with an update", { s.isOpen = true; s.named = p; Updates.shared.pretend(new) })) }
-            for p in Part.shown { states.append(("the settings, \(p.rawValue)", { s.isOpen = true; s.page = .settings; s.part = p })) }
-            states.append(("the settings with a mark", { s.isOpen = true; s.page = .settings; s.part = .general; s.mark = Mark(words: "That didn't work, try it again", bad: true) }))
             var drawn = 0
             for (m, mac) in macs.enumerated() {
                 var bad: [String] = []
@@ -1099,6 +1098,7 @@ enum Shots {
         shot("07u-call-bubble") { s.isOpen = false }
         s.isOpen = true
         call.pretend(here: false)
+        SettingsWindow.offer(s)
         shot("06f-controls-again") { s.page = .controls }
         shot("06g-controls-edit") { s.editing = true }
         shot("06h-this-mac") { s.editing = false; s.page = .health }
@@ -1108,11 +1108,14 @@ enum Shots {
         shot("06h-home-music") { s.page = .home }
         shot("06h-home-player") { s.style.player = true }
         s.style.player = false; s.music.track = nil; Wallpaper.shared.drawNow()
-        for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 0; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130; $0.tint = [0, 4, 9, 0][i] } } }
+        for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 1; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130; $0.tint = [0, 4, 9, 0][i] } } }
         shot("06j-screens-two") { DeskKeeper.shared.pretend(screens: 2) { $0.screen = 0 } }
         shot("06j-screens-four") { DeskKeeper.shared.pretend(screens: 4) { $0.screen = 3 } }
         shot("06j-screens-one") { DeskKeeper.shared.pretend(screens: 1) { $0.screen = 3 } }
-        shot("06k-wallpapers") { s.deskPart = 1 }
+        shot("06i-desktop-widgets") { s.page = .desktop; s.deskPart = 0 }
+        shot("06i-desktop-moving") { s.deskPart = 3 }
+        shot("06i-desktop-looks") { s.deskPart = 4 }
+        shot("06k-wallpapers") { s.deskPart = 2 }
         for k in Scenery.sections { shot("06k-wallpapers-\(k.lowercased())") { s.gallery = k } }
         s.gallery = nil; wait(1)
         // On its way into a section.
@@ -1210,8 +1213,8 @@ enum Shots {
             step("few-main", .main)
             Prefs.ai = true; n.state.agents.pretend([], [], claude: false)
             w.orderOut(nil)
-            shot("few-settings-ai") { s.settings(Edition.chooses ? .ai : .pages); s.isOpen = true }
-            shot("few-home-ai") { s.objectWillChange.send(); s.page = .home; s.isOpen = true }
+            shot("few-settings-ai") { SettingsWindow.shared.state = s; s.settings(Edition.chooses ? .ai : .pages) }
+            shot("few-home-ai") { SettingsWindow.shared.close(); s.objectWillChange.send(); s.page = .home; s.isOpen = true }
             Prefs.ai = false; n.state.music.stop(); exit(0)
         }
         if few, !Edition.notch {
@@ -1220,9 +1223,10 @@ enum Shots {
             step("few-main", .main); Updates.shared.pretend(new); step("few-update", .main); Updates.shared.pretend(nil)
             m.tell(note: "Password saved", false); wait(0.8); capture("\(out)/few-note.png"); exit(0)
         }
-        if few { step("few-main", .main); w.orderOut(nil); shot("few-settings") { s.settings(.pops); s.isOpen = true }; n.state.music.stop(); exit(0) }
+        if few { step("few-main", .main); w.orderOut(nil); shot("few-settings") { SettingsWindow.shared.state = s; s.settings(.pops) }; n.state.music.stop(); exit(0) }
         step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }
-        step("21-camera", .camera)
+        m.resize = { w.setContentSize($0); w.center() }
+        step("21-permits", .permits)
         /// Somebody who doesn't exist, drawn by a computer, for the pictures on the website.
         func person(_ n: String) -> CGImage? { NSImage(contentsOfFile: "tools/person/\(n).png")?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
         let me = person("front")
@@ -1236,8 +1240,6 @@ enum Shots {
         shot("23c-no") { m.title = "Face not recognised"; m.hint = "Let's try that again."; m.wrong = true; m.scene.checking = false; m.scene.shake() }
         shot("23d-you") { m.captured = true; m.wrong = false; m.title = "That's you"; m.hint = ""; m.scene.show(.done, sun: 1) }
         step("24-password", .password); shot("24b-wrong") { m.problem = "That isn't the password of this Mac" }
-        step("25-typing", .typing)
-        shot("26-typing-help") { m.asked = true }
         step("27-done", .done)
         var f = Templates(); f.name = "Face 1"
         Prefs.toured = true; step("28-main", .main) { m.faces = [f] }
@@ -1254,27 +1256,19 @@ enum Shots {
         low("30-settings-low", 330)
         w.contentView = NSHostingView(rootView: MainWindow(s: m))
         w.orderOut(nil)
-        // The settings, in the notch. One half of each subject has to be reached by scrolling.
-        s.place = real; s.style = plainStyle; s.page = .settings; s.isOpen = true
+        s.place = real; s.style = plainStyle; s.page = .home; s.isOpen = true
         shot("76b-strip") { s.isOpen = false; s.slim = true }
         shot("76c-strip-left") { s.style.spot = 1 }
         shot("76d-left") { s.slim = false }
-        s.style.spot = 0; s.isOpen = true; s.page = .settings
-        for p in Part.shown { shot("33-settings-\(p.rawValue)") { s.part = p } }
+        s.style.spot = 0; s.isOpen = false
+        SettingsChecks.draw(s, shot)
+        s.style = plainStyle; s.isOpen = true
         shot("36-news") { s.page = .news }
         let icon = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }
         icon.lockFocus(); App.mark(144).draw(in: NSRect(x: 0, y: 0, width: 144, height: 144)); icon.unlockFocus()
         if let t = icon.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/menu-icon.png")) }
-        for (i, l) in Lesson.all(s.tabs).enumerated() { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let d = l.deskPart { s.deskPart = d }; if let p = l.part { s.part = p } } }
-        s.guide = nil; s.page = .settings
-        for p in Part.shown {
-            let v = NSHostingView(rootView: SettingsPage(state: s, tall: true).frame(width: s.openWidth - 48, height: 900, alignment: .top).padding(24).background(.black).foregroundStyle(.white).environment(\.colorScheme, .dark))
-            w.contentView = v; w.setContentSize(NSSize(width: s.openWidth, height: 700)); w.orderFrontRegardless()
-            shot("34-all-\(p.rawValue)") { s.isOpen = false; s.part = p }
-        }
-        w.orderOut(nil)
-        shot("35-look-changed") { s.settings(.look); s.isOpen = true; Modes.shared.style.accent = 8; s.style.accent = 8; s.style.font = 1; s.style.ground = 2; s.style.size = 115; s.style.clockColour = true }
-        Modes.shared.style = plainStyle; s.style = plainStyle
+        for (i, l) in Lesson.all(s.tabs).enumerated() { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let d = l.deskPart { s.deskPart = d } } }
+        s.guide = nil; s.page = .home
         // Every place, beside a camera and without one.
         for (k, place) in [real, Place(width: 60, height: 24, real: false)].enumerated() {
             let tag = k == 0 ? "camera" : "plain"
@@ -1282,7 +1276,7 @@ enum Shots {
             for (i, side) in ["middle", "left", "right"].enumerated() {
                 shot("38-\(tag)-\(side)") { s.isOpen = false; s.style.spot = i }
                 shot("38-\(tag)-\(side)-music") { s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91); s.timer.start(600); s.agents.pretend([AgentSession(id: "a", project: "a", doing: .working, line: "", at: Date())], []) }
-                shot("38-\(tag)-\(side)-open") { s.music.track = nil; s.timer.stop(); s.agents.pretend([], []); s.page = .settings; s.part = .general; s.isOpen = true }
+                shot("38-\(tag)-\(side)-open") { s.music.track = nil; s.timer.stop(); s.agents.pretend([], []); s.page = .home; s.isOpen = true }
             }
             s.isOpen = false; s.style.spot = 1; wait(1.2)
             // On its way from the left to the right. The pictures are taken beside it, so that it keeps moving.
@@ -1308,23 +1302,31 @@ enum Shots {
         }
         s.pop = nil
         s.style = plainStyle
+        if Edition.notch { WidgetChecks.pictures(out, s); MovingChecks.pictures(out) }
+        MainActor.assumeIsolated { PermitsChecks.draw(out); if Edition.notch { DockChecks.shots(out) }; lens(out) }
         n.state.music.stop()
         exit(0)
     }
+    /// The lens in every state, and on its way from one to the next.
+    @MainActor private static func lens(_ out: String) {
+        let l = Lens(), order: [Lens.State] = [.asleep, .resting, .looking, .checking, .yes, .no], times = [0.05, 0.15, 0.3, 0.6, 1.2]
+        for _ in 0..<60 { l.step(1 / 60, still: false) }
+        guard let c = CGContext(data: nil, width: times.count * 200, height: order.count * 200, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        for (row, state) in order.enumerated() {
+            l.state = state; l.look = CGVector(dx: state == .looking ? 0.85 : 0, dy: 0)
+            var at = 0.0
+            for (n, t) in times.enumerated() {
+                while at < t { l.step(1 / 120, still: false); at += 1 / 120 }
+                let r = ImageRenderer(content: Canvas { g, z in l.draw(g, CGPoint(x: z.width / 2, y: z.height / 2), 2) }.frame(width: 200, height: 200).background(Circle().fill(.black).padding(24)).background(Color(white: 0.3)))
+                if let i = r.cgImage { c.draw(i, in: CGRect(x: n * 200, y: (order.count - 1 - row) * 200, width: 200, height: 200)) }
+            }
+        }
+        if let i = c.makeImage() { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/lens.png")) }
+    }
 }
 
-/// Draws the icon of the app, with --icon and a folder.
+/// Pictures for the disk image.
 enum Icon {
-    struct Art: View {
-        var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 185, style: .continuous)
-            ZStack {
-                shape.fill(LinearGradient(colors: [Color(white: 0.24), Color(white: 0.09), .black], startPoint: .top, endPoint: .bottom))
-                    .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 6))
-                Eyes().frame(width: 760, height: 760)
-            }.frame(width: 824, height: 824).shadow(color: .black.opacity(0.35), radius: 14, y: 12).frame(width: 1024, height: 1024)
-        }
-    }
     /// What's behind the app in the disk image. macOS doesn't know who made the app, so the way past that is on it.
     struct Cover: View {
         private func step(_ n: Int, _ t: Text) -> some View {
@@ -1357,19 +1359,6 @@ enum Icon {
             let r = ImageRenderer(content: Cover()); r.scale = Double(k)
             guard let c = r.cgImage else { exit(1) }
             try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/cover\(k == 2 ? "@2x" : "").png"))
-        }
-        exit(0)
-    }
-    @MainActor static func write() {
-        let a = CommandLine.arguments, out = a[a.firstIndex(of: "--icon")! + 1]
-        guard let art = ImageRenderer(content: Art()).cgImage else { exit(1) }
-        for n in [16, 32, 128, 256, 512] {
-            for k in [1, 2] {
-                let side = n * k, g = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-                g.interpolationQuality = .high
-                g.draw(art, in: CGRect(x: 0, y: 0, width: side, height: side))
-                try? NSBitmapImageRep(cgImage: g.makeImage()!).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/icon_\(n)x\(n)\(k == 2 ? "@2x" : "").png"))
-            }
         }
         exit(0)
     }

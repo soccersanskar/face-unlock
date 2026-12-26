@@ -220,7 +220,7 @@ final class DiscordCall: ObservableObject {
         guard !Typist.isLocked else { return }
         guard Typist.allowed else {
             if want != nil { return directly() }
-            Typist.ask(); Typist.openSettings(); return did("Allow FaceNotch under Accessibility", true)
+            Permits.shared.ask(.accessibility); return did("Allow FaceNotch under Accessibility", true)
         }
         pressed += 1
         let me = pressed

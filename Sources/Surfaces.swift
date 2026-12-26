@@ -107,9 +107,10 @@ struct Ground: View {
 private struct Pane: NSViewRepresentable {
     var liquid: Bool, corner: CGFloat
     final class Holder: NSView {
-        var liquid: Bool?, inner: NSView?
+        var liquid: Bool?, inner: NSView?, near = false
         override func hitTest(_ p: NSPoint) -> NSView? { nil }
-        func set(_ l: Bool, _ corner: CGFloat) {
+        func set(_ l: Bool, _ corner: CGFloat, _ n: Bool) {
+            near = n
             if l != liquid {
                 liquid = l; inner?.removeFromSuperview()
                 let v: NSView
@@ -125,6 +126,7 @@ private struct Pane: NSViewRepresentable {
             if #available(macOS 26, *), let g = inner as? NSGlassEffectView { g.cornerRadius = corner; return }
             #endif
             inner?.layer?.cornerRadius = corner
+            (inner as? NSVisualEffectView)?.blendingMode = near ? .withinWindow : .behindWindow
         }
         private static func blur(_ clear: Bool) -> NSView {
             let v = NSVisualEffectView()
@@ -133,8 +135,14 @@ private struct Pane: NSViewRepresentable {
             return v
         }
     }
-    func makeNSView(context: Context) -> Holder { let h = Holder(); h.wantsLayer = true; h.set(liquid, corner); return h }
-    func updateNSView(_ v: Holder, context: Context) { v.set(liquid, corner) }
+    func makeNSView(context: Context) -> Holder { let h = Holder(); h.wantsLayer = true; h.set(liquid, corner, context.environment.near); return h }
+    func updateNSView(_ v: Holder, context: Context) { v.set(liquid, corner, context.environment.near) }
+}
+
+private struct NearKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// The glass is in front of something in its own window, such as the small pictures in the settings, not in front of the desktop.
+    var near: Bool { get { self[NearKey.self] } set { self[NearKey.self] = newValue } }
 }
 
 extension Surface {

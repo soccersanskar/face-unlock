@@ -187,7 +187,7 @@ struct NotchView: View {
         let real = state.place.real
         if state.showsFace {
             HStack(spacing: 10) {
-                FaceMark(look: state.look, size: 32)
+                FaceMark(look: state.look)
                 if case .no(let s) = state.look { Text(s).font(Letters.face(12, .medium)).foregroundStyle(Color.dim).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.16))) }
                 if case .paused(let s) = state.look { Text(s).font(Letters.face(12, .medium)).foregroundStyle(Color.dim).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.16))) }
             }
@@ -460,6 +460,7 @@ struct OpenView: View {
     @Namespace private var space
     @ObservedObject private var updates = Updates.shared
     @State private var over: Page?
+    @State private var gear = false
 
     private func tab(_ p: Page) -> some View {
         let on = page.tab == p, named = on || state.named == p
@@ -520,11 +521,10 @@ struct OpenView: View {
             }
             if let m = state.mark { SignMark(bad: m.bad, swatch: m.swatch).id(m.id).frame(width: 30, height: 30).transition(.opacity) }
             else {
-                let on = page == .settings
-                Button { if on { state.go(.home) } else { state.settings(state.part) } } label: {
-                    Image(systemName: "gearshape").font(.system(size: 15, weight: .medium)).foregroundStyle(on || over == .settings ? .white : .white.opacity(0.66)).frame(width: 30, height: 30)
-                        .background { if on { Capsule().fill(.white.opacity(0.14)).matchedGeometryEffect(id: "tab", in: space) } else if over == .settings { Capsule().fill(.white.opacity(0.08)) } }.contentShape(Capsule())
-                }.buttonStyle(Press()).help("Settings").onHover { h in withAnimation(.small) { over = h ? .settings : over == .settings ? nil : over } }
+                Button { state.settings() } label: {
+                    Image(systemName: "gearshape").font(.system(size: 15, weight: .medium)).foregroundStyle(gear ? .white : .white.opacity(0.66)).frame(width: 30, height: 30)
+                        .background { if gear { Capsule().fill(.white.opacity(0.08)) } }.contentShape(Capsule())
+                }.buttonStyle(Press()).help("Settings").onHover { h in withAnimation(.small) { gear = h } }
             }
         }.padding(.horizontal, NotchState.inset).frame(height: 30).animation(.small, value: covers)
     }
@@ -554,7 +554,6 @@ struct OpenView: View {
                 case .ask: AskPage(state: state, ask: state.ask).fontDesign(nil).fontWidth(nil)
                 case .update: UpdatePage(u: updates, later: state.later)
                 case .news: NewsPage(lessons: state.news, show: { state.walk(state.news) }, later: state.later)
-                case .settings: SettingsPage(state: state).fontDesign(nil).fontWidth(nil)
                 }
             }
             .transition(.blurReplace)

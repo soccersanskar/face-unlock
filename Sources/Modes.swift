@@ -55,6 +55,7 @@ struct Style: Codable, Equatable {
         var s = self
         let n = Style()
         (s.accent, s.own, s.exact, s.ground, s.through, s.corners, s.size, s.motion, s.shape) = (n.accent, n.own, n.exact, n.ground, n.through, n.corners, n.size, n.motion, n.shape)
+        (s.surface, s.gradient, s.gradientOne, s.gradientTwo, s.shade) = (n.surface, n.gradient, n.gradientOne, n.gradientTwo, n.shade)
         (s.font, s.clockFont, s.dateFont, s.bold, s.hours, s.dateAs, s.seconds, s.clockColour) = (n.font, n.clockFont, n.dateFont, n.bold, n.hours, n.dateAs, n.seconds, n.clockColour)
         return s
     }

@@ -1,0 +1,592 @@
+import AppKit
+import Combine
+import SwiftUI
+
+/// The window with all settings. What's in it is in Options.swift.
+final class SettingsWindow {
+    static let shared = SettingsWindow()
+    /// What other files put into it: the pages Dock and Widgets, Permissions under General and the moving wallpapers under Wallpaper.
+    static var extra: [Part: () -> AnyView] = [:]
+    /// The words that the search finds those by.
+    static var words: [Part: [String]] = [:]
+
+    /// Fills them. Also for the tests, which have no app.
+    static func offer(_ s: NotchState) {
+        extra = [.general: { AnyView(PermitsView(inSettings: true)) }, .dock: { AnyView(DockOptions()) },
+                 .widgets: { AnyView(WidgetPicks(state: s)) },
+                 .wallpaper: { AnyView(MovingPicks { s.did($0, bad: $1); shared.model.say($0, bad: $1) }) }]
+        words = [.general: Permit.allCases.map(\.name) + ["permissions privacy allow"], .dock: ["taskbar icons apps folders left right hide preview badge"],
+                 .widgets: WidgetKind.allCases.map(\.name) + ["desktop"], .wallpaper: ["moving live video animated battery"]]
+        Looks.widgets = Looks.Hook(get: { WidgetKeeper.shared.data }, set: { WidgetKeeper.shared.data = $0 })
+        Looks.dock = Looks.Hook(get: { DockKeeper.shared.data }, set: { DockKeeper.shared.data = $0 })
+    }
+
+    lazy var state = NotchState()
+    /// Opens a page of the notch, walks through it, looks for an update, and hears that the window is gone.
+    var show: (Page) -> Void = { _ in }, walk: ([Lesson]) -> Void = { _ in }, update: () -> Void = {}, closed: () -> Void = {}
+    let model = SettingsModel()
+    private(set) var window: NSWindow?
+    private var ear: NSObjectProtocol?
+    var isOpen: Bool { window != nil }
+
+    static let size = CGSize(width: 1000, height: 720)
+    /// Never larger than the room between the menu bar and the Dock.
+    static func fit(_ room: CGSize) -> CGSize { CGSize(width: max(least.width, min(size.width, room.width - 24)), height: max(least.height, min(size.height, room.height - 24))) }
+    static let least = CGSize(width: 780, height: 460)
+
+    /// Without a subject it stays where it was.
+    func open(_ part: Part? = nil) {
+        guard Edition.notch else { return }
+        if let part { model.go(part) }
+        if window == nil {
+            let room = (Place.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(origin: .zero, size: Self.size), z = Self.fit(room.size)
+            let w = NSWindow(contentRect: NSRect(origin: .zero, size: z), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "Settings"; w.isReleasedWhenClosed = false; w.contentMinSize = Self.least
+            // The desktop shines through the glass at the left.
+            w.isOpaque = false; w.backgroundColor = .clear; w.appearance = NSAppearance(named: .darkAqua); w.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+            w.contentView = HostView(rootView: SettingsView(model: model, state: state))
+            w.setFrameOrigin(NSPoint(x: (room.midX - z.width / 2).rounded(), y: (room.midY - z.height / 2).rounded()))
+            ear = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: nil) { [weak self] _ in self?.gone() }
+            window = w; model.listen(state)
+        }
+        NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil); window?.orderFrontRegardless()
+    }
+    func close() { window?.close() }
+    /// Nothing of it stays, so it costs nothing until it's opened again.
+    private func gone() {
+        if let ear { NotificationCenter.default.removeObserver(ear) }
+        let w = window
+        ear = nil; window = nil; model.rest()
+        if NSColorPanel.sharedColorPanelExists { NSColorPanel.shared.orderOut(nil) }
+        DispatchQueue.main.async { w?.contentView = nil }
+        closed()
+    }
+}
+
+/// Where somebody is in the settings.
+final class SettingsModel: ObservableObject {
+    @Published var part = Part.general
+    /// What's being searched for, and the row that was found, which lights up for a moment.
+    @Published var typed = ""
+    @Published private(set) var lit: String?
+    /// The small notch on the page Look: closed, open or with a notification.
+    @Published var kind = 0
+    @Published var town = ""
+    /// What just happened, at the lower edge.
+    @Published private(set) var mark: Mark?
+    @Published private(set) var errand: NotchState.Errand?
+    var sampler: NSColorSampler?
+    private var turn = 0, ear: AnyCancellable?
+
+    func go(_ p: Part, to row: String? = nil) {
+        turn += 1
+        let mine = turn
+        withAnimation(.small) { if part != p { part = p }; lit = nil }
+        guard let row else { return }
+        // The page has to be there first.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in if self?.turn == mine { withAnimation(.small) { self?.lit = row } } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if self?.turn == mine { withAnimation(.easeOut(duration: 0.5)) { self?.lit = nil } } }
+    }
+    func say(_ words: String, bad: Bool = false) {
+        let m = Mark(words: words, bad: bad)
+        withAnimation(.small) { mark = m }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (bad ? 6 : 3)) { [weak self] in if self?.mark == m { withAnimation(.small) { self?.mark = nil } } }
+    }
+    /// Something changed that doesn't tell by itself.
+    func touch() { withAnimation(.small) { objectWillChange.send() } }
+    func listen(_ s: NotchState) { ear = s.$errand.removeDuplicates().sink { [weak self] e in withAnimation(.small) { self?.errand = e } } }
+    func rest() { turn += 1; typed = ""; town = ""; lit = nil; mark = nil; ear = nil; kind = 0 }
+}
+
+/// One row: its words, and what's at its right. The search knows the words.
+struct Setting: Identifiable {
+    var title: String, detail: String?, words: String, control: () -> AnyView
+    var id: String { title }
+    init<C: View>(_ title: String, _ detail: String? = nil, words: String = "", @ViewBuilder _ control: @escaping () -> C) {
+        (self.title, self.detail, self.words) = (title, detail, words)
+        self.control = { AnyView(HStack(spacing: 8) { control() }) }
+    }
+
+    private static func split(_ s: String) -> [String] { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split { !$0.isLetter && !$0.isNumber && $0 != "°" }.map(String.init) }
+    /// 2 when each typed word begins one of the title, 1 when it's one of the others, and 0 when something isn't there.
+    static func score(_ typed: String, _ title: String, _ others: String) -> Int {
+        let want = split(typed), first = split(title), rest = split(others)
+        func among(_ l: [String]) -> Bool { want.allSatisfy { w in l.contains { $0.hasPrefix(w) } } }
+        return want.isEmpty ? 0 : among(first) ? 2 : among(first + rest) ? 1 : 0
+    }
+}
+
+/// Rows that belong together. Bare ones have no ground of their own, like the pictures to choose from.
+struct SettingGroup: Identifiable {
+    var name: String, bare: Bool, rows: [Setting]
+    var id: String { name + "/" + (rows.first?.title ?? "") }
+    init(_ name: String, bare: Bool = false, @Listing _ rows: () -> [Setting]) { (self.name, self.bare, self.rows) = (name, bare, rows()) }
+
+    /// Lets rows be written below each other, some of them only sometimes.
+    @resultBuilder enum Listing {
+        static func buildExpression(_ s: Setting) -> [Setting] { [s] }
+        static func buildBlock(_ l: [Setting]...) -> [Setting] { l.flatMap { $0 } }
+        static func buildOptional(_ l: [Setting]?) -> [Setting] { l ?? [] }
+        static func buildEither(first l: [Setting]) -> [Setting] { l }
+        static func buildEither(second l: [Setting]) -> [Setting] { l }
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject var model: SettingsModel
+    let state: NotchState
+    @ObservedObject var modes = Modes.shared
+    @ObservedObject var agenda = Agenda.shared
+    @ObservedObject var weather = Weather.shared
+    @ObservedObject var agents = Agents.shared
+    @ObservedObject var ask = AskState.shared
+    @ObservedObject var updates = Updates.shared
+    @ObservedObject var paper = Wallpaper.shared
+    @ObservedObject var keeper = DeskKeeper.shared
+    @ObservedObject var looks = Looks.shared
+    @StateObject var behind = Behind()
+    @FocusState private var searching: Bool
+
+    var body: some View {
+        HStack(spacing: 0) {
+            side.frame(width: 228)
+            GeometryReader { g in page(g.size) }.background(Surface.rgb(0x141418))
+        }
+        .foregroundStyle(.white).environment(\.colorScheme, .dark).environment(\.style, modes.style).ignoresSafeArea()
+        .onAppear { paper.draw() }.onReceive(paper.$name) { _ in behind.look() }
+        // The window has the keyboard, but nothing should be typed into until somebody wants to.
+        .onAppear { DispatchQueue.main.async { searching = false } }
+    }
+
+    // MARK: The side
+
+    private var side: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            field
+            ScrollView {
+                VStack(spacing: 0) { if model.typed.isEmpty { ForEach(Part.shown) { item($0) } } else { results } }
+            }.scrollIndicators(.never)
+        }
+        .padding(.horizontal, 12).padding(.top, 44).padding(.bottom, 12).frame(maxHeight: .infinity, alignment: .top)
+        .background { Ground(surface: modes.style.surface, corner: 0).animation(.open, value: modes.style.surface) }
+        .overlay(alignment: .trailing) { Rectangle().fill(.white.opacity(0.07)).frame(width: 0.5) }
+    }
+    private var field: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+            TextField("", text: $model.typed, prompt: Text("Search").foregroundColor(.white.opacity(0.6))).textFieldStyle(.plain).font(.system(size: 13)).focused($searching).onSubmit { if let f = found.first { go(f) } }.onExitCommand { model.typed = ""; searching = false }
+            if !model.typed.isEmpty { Button { model.typed = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6)) }.buttonStyle(Press()).accessibilityLabel("Clear").transition(.opacity) }
+        }.padding(.horizontal, 11).frame(height: 34).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(0.09)))
+            .contentShape(Rectangle()).onTapGesture { searching = true }
+            .background { Button("") { searching = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
+    }
+    private func item(_ p: Part) -> some View {
+        let on = model.part == p
+        return Button { model.go(p) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: p.symbol).font(.system(size: 14.5, weight: .medium)).frame(width: 20)
+                Text(p.name).font(.system(size: 13.5, weight: on ? .semibold : .medium)); Spacer(minLength: 0)
+            }.foregroundStyle(.white.opacity(on ? 1 : 0.85)).padding(.horizontal, 11).frame(height: 38)
+                .background { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(on ? 0.14 : 0)) }.contentShape(Rectangle())
+        }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    struct Hit: Identifiable { var part: Part, title: String, best: Int; var id: String { part.rawValue + title } }
+    /// The rows that have what was typed. Those with it in their name come first.
+    var found: [Hit] {
+        var l: [Hit] = []
+        for p in Part.shown { for g in groups(p) { for r in g.rows {
+            let n = Setting.score(model.typed, r.title, [r.detail ?? "", r.words, g.name, p.name].joined(separator: " "))
+            if n > 0 { l.append(Hit(part: p, title: r.title, best: n)) }
+        } } }
+        return l.filter { $0.best == 2 } + l.filter { $0.best == 1 }
+    }
+    @ViewBuilder private var results: some View {
+        let l = found
+        if l.isEmpty { Text("Nothing found").font(.system(size: 13)).foregroundStyle(Color.dim).frame(maxWidth: .infinity).padding(.top, 20) }
+        ForEach(l) { f in
+            Button { go(f) } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(f.title).font(.system(size: 13, weight: .medium)); Text(f.part.name).font(.system(size: 11.5)).foregroundStyle(Color.dim)
+                }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 11).frame(height: 44)
+                    .background { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(model.part == f.part && model.lit == f.title ? 0.14 : 0)) }.contentShape(Rectangle())
+            }.buttonStyle(Press(grow: 1.01))
+        }
+    }
+    private func go(_ f: Hit) { model.go(f.part, to: f.title) }
+
+    // MARK: The page
+
+    private func page(_ z: CGSize) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text(model.part.name).font(.system(size: 24, weight: .bold)).tracking(-0.5).id(model.part).transition(.opacity)
+                Spacer()
+                BetaTag(); Text(Updates.mine).font(.system(size: 12.5)).foregroundStyle(Color.dim)
+            }.frame(height: 32).padding(.horizontal, 34).padding(.top, 24).padding(.bottom, 14)
+            pinned(z)
+            rows
+        }
+        .overlay(alignment: .bottom) { if let m = model.mark { said(m).padding(.bottom, 18).transition(.blurReplace) } }
+    }
+    /// What each row does is seen here right away, so it doesn't scroll away.
+    @ViewBuilder private func pinned(_ z: CGSize) -> some View {
+        switch model.part {
+        case .look:
+            SmallNotch(style: modes.style, kind: model.kind, image: behind.image, height: z.height < 620 ? 110 : 160)
+                .overlay(alignment: .bottom) { Segments(list: ["Closed", "Open", "Notification"], value: $model.kind).background(.ultraThinMaterial, in: Capsule()).padding(.bottom, 10) }
+                .padding(.horizontal, 34).padding(.bottom, 6).transition(.opacity)
+        case .fonts, .closed:
+            Sample(style: modes.style, clock: model.part == .fonts, width: max(300, z.width - 68)).padding(.bottom, 6).transition(.opacity)
+        default: EmptyView()
+        }
+    }
+    private var rows: some View {
+        ScrollViewReader { r in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) { ForEach(groups(model.part)) { group($0) } }.padding(.horizontal, 34).padding(.top, 12).padding(.bottom, 34)
+            }.id(model.part).transition(.opacity)
+            .mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10); Color.black } }
+            .onChange(of: model.lit) { _, t in if let t { withAnimation(.open) { r.scrollTo(t, anchor: .center) } } }
+        }
+    }
+    private func group(_ g: SettingGroup) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !g.name.isEmpty { Text(g.name).font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader) }
+            if g.bare { ForEach(g.rows) { r in r.control().frame(maxWidth: .infinity).background { glow(r, 18).padding(-10) }.id(r.id) } }
+            else {
+                VStack(spacing: 0) { ForEach(g.rows) { r in row(r, last: r.id == g.rows.last?.id).id(r.id).transition(.opacity) } }
+                    .background(Surface.rgb(0x1E1E23)).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            }
+        }
+    }
+    private func glow(_ r: Setting, _ corner: CGFloat) -> some View { RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.white.opacity(model.lit == r.title ? 0.12 : 0)) }
+    private func row(_ r: Setting, last: Bool) -> some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(r.title)
+                if let d = r.detail { Text(d).font(.system(size: 12, weight: .regular)).foregroundStyle(Color.dim).id(d).transition(.opacity) }
+            }.lineLimit(1).truncationMode(.tail)
+            Spacer(minLength: 0)
+            r.control().layoutPriority(1)
+        }
+        .font(.system(size: 14, weight: .medium)).padding(.horizontal, 18).frame(height: r.detail == nil ? 48 : 54)
+        .background { glow(r, 0) }
+        .overlay(alignment: .bottom) { if !last { Rectangle().fill(.white.opacity(0.09)).frame(height: 0.5).padding(.horizontal, 18) } }
+    }
+    private func said(_ m: Mark) -> some View {
+        HStack(spacing: 9) { SignMark(bad: m.bad); Text(m.words).font(.system(size: 13, weight: .semibold)).lineLimit(1) }
+            .padding(.leading, 10).padding(.trailing, 16).frame(height: 38).background(Capsule().fill(Surface.rgb(0x2C2C33)).shadow(color: .black.opacity(0.4), radius: 14, y: 6)).id(m.id)
+    }
+}
+
+// MARK: What's at the right of a row
+
+/// Green when it's on. Where the knob is says it too.
+struct GreenSwitch: ToggleStyle {
+    func makeBody(configuration c: Configuration) -> some View {
+        Button { withAnimation(.small) { c.isOn.toggle() } } label: {
+            Capsule().fill(c.isOn ? Surface.rgb(0x34C759) : .white.opacity(0.18)).frame(width: 42, height: 25)
+                .overlay(alignment: c.isOn ? .trailing : .leading) { Circle().fill(.white).shadow(color: .black.opacity(0.3), radius: 1.5, y: 1).padding(2) }
+        }.buttonStyle(Press()).accessibilityValue(c.isOn ? "On" : "Off")
+    }
+}
+
+/// A thin line with a knob, for what's set in percent.
+struct Dimmer: View {
+    var value: Double, live = true, change: (Double) -> Void
+    @State private var held: Double?
+    init(value: Double, live: Bool = true, change: @escaping (Double) -> Void) { (self.value, self.live, self.change) = (value, live, change) }
+    var body: some View {
+        GeometryReader { g in
+            let v = max(0, min(1, held ?? value)), way = max(1, g.size.width - 18)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.16)).frame(height: 4.5)
+                Capsule().fill(.white).frame(width: 9 + way * v, height: 4.5)
+                Circle().fill(.white).shadow(color: .black.opacity(0.35), radius: 2, y: 1).frame(width: 18, height: 18).scaleEffect(held == nil ? 1 : 1.12).offset(x: way * v)
+            }.frame(maxHeight: .infinity).contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { e in let n = max(0, min(1, (e.location.x - 9) / way)); held = n; if live { change(n) } }
+                .onEnded { e in change(max(0, min(1, (e.location.x - 9) / way))); held = nil })
+            .animation(.small, value: held == nil).animation(held == nil ? .small : nil, value: value)
+        }.frame(width: 196, height: 26)
+        .accessibilityElement().accessibilityValue("\(Int((value * 100).rounded()))%")
+        .accessibilityAdjustableAction { d in change(max(0, min(1, value + (d == .increment ? 0.05 : -0.05)))) }
+    }
+}
+
+/// One of many, with an arrow on each side. Fonts are written in themselves.
+struct Steps: View {
+    var list: [String]
+    @Binding var value: Int
+    /// The place of the first font in the list.
+    var written: Int?
+    private var at: Int { max(0, min(list.count - 1, value)) }
+    private func go(_ by: Int) { withAnimation(.small) { value = (at + by + list.count) % list.count } }
+    private func arrow(_ s: String, _ name: String, _ by: Int) -> some View {
+        Button { go(by) } label: { Image(systemName: s).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.dim).frame(width: 32, height: 30).contentShape(Rectangle()) }.buttonStyle(Press()).accessibilityLabel(name)
+    }
+    var body: some View {
+        let font = written.map { at - $0 } ?? -1
+        HStack(spacing: 0) {
+            arrow("chevron.left", "Previous", -1)
+            Text(list[at]).font(font >= 0 ? Letters.face(13, .semibold, font) : .system(size: 13, weight: .semibold)).letters(max(0, font)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity).id(at).transition(.blurReplace)
+                .contentShape(Rectangle()).onTapGesture { go(1) }
+            arrow("chevron.right", "Next", 1)
+        }.frame(width: 196, height: 30).background(Capsule().fill(.white.opacity(0.08))).clipShape(Capsule())
+    }
+}
+
+/// Round colors. One more than the usual ones is a person's own.
+struct Swatches: View {
+    var list: [Color]
+    @Binding var value: Int
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(list.indices, id: \.self) { i in
+                let on = value == i, own = list.count > Style.colours.count && i == list.count - 1
+                Button { value = i } label: {
+                    Circle().fill(list[i]).overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 0.8)).frame(width: 21, height: 21)
+                        .overlay { if own { Image(systemName: "eyedropper.halffull").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.black) } }
+                        .padding(3.5).overlay { if on { Circle().strokeBorder(.white, lineWidth: 1.8).transition(.scale(scale: 0.6).combined(with: .opacity)) } }
+                }.buttonStyle(Press()).accessibilityLabel(own ? "Your own color" : "Color \(i + 1)").accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
+// MARK: Small pictures to choose from
+
+/// A picture of the desktop with a small notch on a surface.
+struct Mini: View {
+    var style: Style, image: CGImage?, song: (Color, Color)?
+    var height: CGFloat = 64
+    var body: some View {
+        let shape = NotchShape(top: height * 0.05, bottom: height * 0.19)
+        Vista(image: image).frame(maxWidth: .infinity).frame(height: height)
+            .overlay(alignment: .top) {
+                Ground(surface: style.surface, corner: shape.bottom, hangs: true, ear: shape.top, song: song).clipShape(shape)
+                    .overlay { shape.stroke(LinearGradient(colors: [.clear, .white.opacity(style.surface.rim)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+                    .frame(width: height * 1.05, height: height * 0.53)
+            }
+            .environment(\.style, style).environment(\.near, true)
+    }
+}
+/// The ring around what's chosen, a little outside of it.
+private struct Chosen: ViewModifier {
+    var on: Bool, corner: CGFloat = 16
+    func body(content: Content) -> some View {
+        content.clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 0.8) }
+            .overlay { if on { RoundedRectangle(cornerRadius: corner + 4, style: .continuous).strokeBorder(.white, lineWidth: 1.8).padding(-4).transition(.scale(scale: 0.94).combined(with: .opacity)) } }
+    }
+}
+private func caption(_ t: String, _ on: Bool) -> some View { Text(t).font(.system(size: 12, weight: on ? .semibold : .medium)).foregroundStyle(.white.opacity(on ? 1 : 0.7)).lineLimit(1).minimumScaleFactor(0.85) }
+
+struct Surfaces: View {
+    var style: Style, image: CGImage?, song: (Color, Color)?
+    var choose: (Surface) -> Void
+    private static let names = ["Black", "Graphite", "Frosted", "Liquid glass", "Gradient", "From music"]
+    var body: some View {
+        HStack(spacing: 24) {
+            ForEach(Surface.allCases) { s in
+                let on = style.surface == s
+                Button { choose(s) } label: {
+                    VStack(spacing: 9) { Mini(style: with(s), image: image, song: song).modifier(Chosen(on: on)); caption(Self.names[s.rawValue], on) }
+                }.buttonStyle(Press()).help(s.name).accessibilityLabel(s.name).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }.padding(.top, 2)
+    }
+    private func with(_ s: Surface) -> Style { var n = style; n.surface = s; return n }
+}
+
+/// The colors of the gradient. The last one has two of one's own.
+struct Gradients: View {
+    var style: Style, choose: (Int) -> Void
+    var body: some View {
+        HStack(spacing: 24) {
+            ForEach(0...Surface.gradients.count, id: \.self) { i in
+                let on = min(style.gradient, Surface.gradients.count) == i, name = i < Surface.gradients.count ? Surface.gradients[i].name : "Your own"
+                Button { choose(i) } label: {
+                    VStack(spacing: 9) { Ground(surface: .gradient, corner: 0).environment(\.style, with(i)).frame(maxWidth: .infinity).frame(height: 46).modifier(Chosen(on: on, corner: 14)); caption(name, on) }
+                }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }.padding(.top, 2)
+    }
+    private func with(_ i: Int) -> Style { var n = style; n.gradient = i; return n }
+}
+
+/// The ready-made looks, the saved ones, and the button that saves one.
+struct LookPictures: View {
+    @ObservedObject var looks: Looks
+    var style: Style, behind: CGImage?
+    /// How many beside each other, and how high they are.
+    var across = 5, high: CGFloat = 78
+    var say: (String) -> Void
+    @State private var over: String?
+    @ObservedObject private var paper = Wallpaper.shared
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: across == 5 ? 18 : 14), count: across), spacing: across == 5 ? 18 : 12) {
+            ForEach(Looks.ready) { o in tile(o) { caption(o.name, looks.worn(o)) } }
+            ForEach(looks.own) { o in
+                tile(o) { Rename(name: o.name) { looks.rename(o, $0) } }
+                    .overlay(alignment: .topTrailing) {
+                        if over == o.id { Button { looks.remove(o) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black).frame(width: 20, height: 20).background(Circle().fill(.white)) }.buttonStyle(Press()).help("Remove this look").offset(x: 6, y: -6).transition(.scale.combined(with: .opacity)) }
+                    }
+                    .onHover { h in withAnimation(.small) { over = h ? o.id : over == o.id ? nil : over } }.transition(.scale(scale: 0.9).combined(with: .opacity))
+            }
+            Button { looks.keep() } label: {
+                VStack(spacing: 9) {
+                    Image(systemName: "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(Color.dim).frame(maxWidth: .infinity).frame(height: high).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.06)))
+                    caption("Save this look", false)
+                }
+            }.buttonStyle(Press())
+        }.padding(.top, 2)
+    }
+    private func tile<C: View>(_ o: Looks.One, @ViewBuilder _ name: () -> C) -> some View {
+        VStack(spacing: 9) {
+            Button { looks.wear(o) { if let w = $0 { say(w) } } } label: {
+                Mini(style: o.on(style), image: looks.picture(o) ?? behind, song: nil, height: high).overlay { clock(o) }.modifier(Chosen(on: looks.worn(o)))
+            }.buttonStyle(Press()).accessibilityLabel(o.name)
+            name()
+        }
+    }
+    /// The clock where it would be, in a small desktop of 124 x 78.
+    @ViewBuilder private func clock(_ o: Looks.One) -> some View {
+        if o.desk.on {
+            GeometryReader { g in
+                DeskClock(desk: { var d = o.desk; d.size = 100; return d }(), now: DeskKeeper.shared.now, hours: style.hours, extra: nil)
+                    .scaleEffect(0.085 * CGFloat(o.desk.size) / 100).frame(width: 1, height: 1)
+                    // Below the small notch, which is much larger than a real one would be here.
+                    .position(x: max(26, min(g.size.width - 26, g.size.width * o.desk.x)), y: g.size.height * 0.75)
+            }.allowsHitTesting(false)
+        }
+    }
+    /// A name that can be typed over.
+    private struct Rename: View {
+        var name: String, done: (String) -> Void
+        @State private var typed = ""
+        @FocusState private var on: Bool
+        var body: some View {
+            TextField("", text: $typed).textFieldStyle(.plain).multilineTextAlignment(.center).font(.system(size: 12, weight: .medium)).focused($on)
+                .onAppear { typed = name }.onSubmit { on = false }.onChange(of: on) { _, o in if !o { done(typed); if typed.trimmingCharacters(in: .whitespaces).isEmpty { typed = name } } }.help("Click to rename")
+        }
+    }
+}
+
+// MARK: Putting things in order
+
+extension Knob {
+    /// Its picture and its name while nothing is on.
+    var face: (String, String) {
+        switch self {
+        case .mic: return ("mic", "Mute mic")
+        case .shot: return ("camera.viewfinder", "Screenshot")
+        case .record: return ("record.circle", "Record")
+        case .awake: return ("cup.and.saucer", "Awake")
+        case .lock: return ("lock", "Lock")
+        case .dark: return ("moon", "Dark mode")
+        case .text: return ("text.viewfinder", "Copy text")
+        case .color: return ("eyedropper", "Pick color")
+        case .mirror: return ("person.crop.square", "Mirror")
+        case .mixer: return ("slider.vertical.3", "App volume")
+        case .health: return ("cpu", "This Mac")
+        case .desktop: return ("macwindow", "Desktop")
+        }
+    }
+}
+
+/// Things in the order they have, and below them those that aren't shown. They're dragged, or moved with the buttons.
+struct Arrange: View {
+    struct Item: Identifiable, Equatable { var id: String, symbol: String, name: String }
+    var inside: [Item], outside: [Item]
+    /// So many are always shown: one that comes in pushes another one out.
+    var most: Int?
+    var below: String
+    /// The new order of those that are shown.
+    var change: ([String]) -> Void
+    @State private var held: String?
+    @State private var finger = CGPoint.zero
+    @State private var chosen: String?
+    static let across = 5, gap: CGFloat = 10, tall: CGFloat = 66, middle: CGFloat = 38
+    private static func block(_ n: Int) -> CGFloat { CGFloat(max(1, (n + across - 1) / across)) * (tall + gap) - gap }
+
+    /// The shown ones after one of them went to another place.
+    static func moved(_ id: String, into: Bool, at: Int, _ inside: [String], _ outside: [String], most: Int?) -> [String] {
+        var l = inside.filter { $0 != id }
+        if into {
+            l.insert(id, at: max(0, min(at, l.count, (most ?? .max) - 1)))
+            if let most, l.count > most { l.removeLast(l.count - most) }
+            return l
+        }
+        guard let was = inside.firstIndex(of: id) else { return inside }
+        if most != nil {
+            guard !outside.isEmpty else { return inside }
+            l.insert(outside[max(0, min(at, outside.count - 1))], at: was)
+        }
+        return l
+    }
+    /// Which place a point is at.
+    static func place(_ p: CGPoint, wide: CGFloat, _ inside: Int, _ outside: Int) -> (into: Bool, at: Int) {
+        let top = block(inside), into = p.y < top + middle / 2, y = max(0, p.y - (into ? 0 : top + middle)), n = into ? inside : outside
+        let i = Int(y / (tall + gap)) * across + max(0, min(across - 1, Int(max(0, p.x) / (wide + gap))))
+        return (into, min(i, max(0, n)))
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            GeometryReader { g in
+                let wide = max(1, (g.size.width - Self.gap * CGFloat(Self.across - 1)) / CGFloat(Self.across))
+                ZStack(alignment: .topLeading) {
+                    Text(below).font(.system(size: 12, weight: .medium)).foregroundStyle(Color.dim).frame(height: Self.middle).offset(y: Self.block(inside.count))
+                    if outside.isEmpty { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.14), style: StrokeStyle(lineWidth: 1, dash: [6, 5])).frame(height: Self.tall).offset(y: Self.block(inside.count) + Self.middle) }
+                    ForEach(inside + outside) { tile($0, wide) }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).coordinateSpace(name: "arrange")
+            }.frame(height: Self.block(inside.count) + Self.middle + Self.block(outside.count))
+            buttons.frame(height: 30)
+        }.animation(.small, value: inside).animation(.small, value: outside)
+    }
+    private func spot(_ i: Item, _ wide: CGFloat) -> CGPoint {
+        let n = inside.firstIndex(of: i), k = n ?? outside.firstIndex(of: i) ?? 0
+        return CGPoint(x: CGFloat(k % Self.across) * (wide + Self.gap), y: CGFloat(k / Self.across) * (Self.tall + Self.gap) + (n == nil ? Self.block(inside.count) + Self.middle : 0))
+    }
+    private func tile(_ i: Item, _ wide: CGFloat) -> some View {
+        let up = held == i.id, at = spot(i, wide), shown = inside.contains(i)
+        return VStack(spacing: 6) {
+            Glyph(name: i.symbol, size: 18, weight: .medium).frame(height: 22)
+            Text(i.name).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(.white.opacity(shown || up ? 1 : 0.6)).padding(.horizontal, 6).frame(width: wide, height: Self.tall)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Surface.rgb(up ? 0x34343C : shown ? 0x2A2A31 : 0x1E1E23)))
+        .overlay { if chosen == i.id { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.82), lineWidth: 1.5) } }
+        .scaleEffect(up ? 1.05 : 1).shadow(color: .black.opacity(up ? 0.45 : 0), radius: 10, y: 5)
+        .contentShape(Rectangle())
+        .offset(x: up ? finger.x - wide / 2 : at.x, y: up ? finger.y - Self.tall / 2 : at.y).zIndex(up ? 1 : 0)
+        .onTapGesture { withAnimation(.small) { chosen = chosen == i.id ? nil : i.id } }
+        .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .named("arrange")).onChanged { d in
+            finger = d.location
+            if held != i.id { withAnimation(.small) { held = i.id; chosen = i.id } }
+            let to = Self.place(d.location, wide: wide, inside.count, outside.count)
+            move(i.id, to.into, to.at)
+        }.onEnded { _ in withAnimation(.small) { held = nil } })
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityAction { chosen = i.id }
+    }
+    private func move(_ id: String, _ into: Bool, _ at: Int) {
+        let was = inside.map(\.id), l = Self.moved(id, into: into, at: at, was, outside.map(\.id), most: most)
+        if l != was { change(l) }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        if let c = chosen {
+            let i = inside.firstIndex { $0.id == c }
+            HStack(spacing: 8) {
+                if let i {
+                    Chip("Move left", "chevron.left") { move(c, true, i - 1) }.disabled(i == 0).opacity(i == 0 ? 0.4 : 1)
+                    Chip("Move right", "chevron.right") { move(c, true, i + 1) }.disabled(i == inside.count - 1).opacity(i == inside.count - 1 ? 0.4 : 1)
+                    Chip("Take out", "minus") { move(c, false, 0) }.disabled(most != nil && outside.isEmpty)
+                } else { Chip("Put in", "plus") { move(c, true, inside.count) } }
+            }.transition(.opacity)
+        } else { Text("Drag them where you want them, or click one to move it with buttons").font(.system(size: 12)).foregroundStyle(Color.dim).transition(.opacity) }
+    }
+}

@@ -3,6 +3,7 @@ import SwiftUI
 /// One short step of the walkthrough: where it is, and what to know about it. The words are the same as on Windows.
 struct Lesson: Equatable {
     var title: String, words: String, symbol: String
+    /// The part is the subject of the settings it's about, which open from there.
     var page = Page.home, part: Part?, deskPart: Int?
     /// The version it came in, for what's new after an update.
     var since = "1.0"
@@ -14,7 +15,7 @@ struct Lesson: Equatable {
             Lesson(title: "This is your notch", words: "Point at the top of the screen and it opens. Move away and it closes.", symbol: "cursorarrow.rays"),
             Lesson(title: "Everything has a tab", words: "Point at a picture above to see its name. Click it to go there.", symbol: "hand.point.up.left"),
             Lesson(title: "Controls", words: "Click a round button to switch it, its name to open it. Edit chooses the buttons.", symbol: "slider.horizontal.3", page: .controls, since: "3.0"),
-            Lesson(title: "Calmer while nothing goes on", words: "Only the time now. The date and the battery can come back here.", symbol: "clock", page: .settings, part: .closed, since: "3.3"),
+            Lesson(title: "Calmer while nothing goes on", words: "Only the time now. The date and the battery can come back, in the settings.", symbol: "clock", part: .closed, since: "3.3"),
             Lesson(title: "Rain and the sun at a glance", words: "When rain comes, or when the sun rises or sets next.", symbol: "sunset", page: .home, since: "3.3"),
             Lesson(title: "Your Discord call, right here", words: "In a call it's beside the notch, and here with mute and deafen.", symbol: "headphones", page: .home, since: "3.2"),
             Lesson(title: "Discord, easier to find", words: "It has a row under Controls, and opens from there too.", symbol: "headphones", page: .controls, since: "3.4"),
@@ -24,30 +25,30 @@ struct Lesson: Equatable {
         l += [
             Lesson(title: "The tray", words: "What you copied, your files and a note, together in one tab.", symbol: "tray", page: .copies, since: "3.0"),
             Lesson(title: "Send to your phone", words: "Drop files on the notch, choose Phone and scan the code.", symbol: "iphone", page: .shelf, since: "3.0"),
-            Lesson(title: "A clock on your desktop", words: "Four styles. Choose its place, size and color.", symbol: "clock", page: .desktop, since: "3.0"),
-            Lesson(title: "Clock on the screens you choose", words: "With two or more: the main one, another one, or all of them.", symbol: "display.2", page: .desktop, deskPart: 0, since: "3.1"),
-            Lesson(title: "New wallpapers", words: "Four kinds with nine pictures each. Open a card and pick one.", symbol: "photo", page: .desktop, deskPart: 1, since: "3.4"),
+            Lesson(title: "A clock on your desktop", words: "Four styles. Choose its place, size and color.", symbol: "clock", page: .desktop, deskPart: 1, since: "3.0"),
+            Lesson(title: "Clock on the screens you choose", words: "With two or more: the main one, another one, or all of them.", symbol: "display.2", page: .desktop, deskPart: 1, since: "3.1"),
+            Lesson(title: "New wallpapers", words: "Four kinds with nine pictures each. Open a card and pick one.", symbol: "photo", page: .desktop, deskPart: 2, since: "3.4"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, since: Google.own == nil ? "2.0" : "2.3"),
             Lesson(title: "Reminded in time", words: "30 minutes before an event, and when your calendar says so.", symbol: "bell", page: .calendar, since: "3.3"),
-            Lesson(title: "Only in the notch", words: Typist.allowed ? "Notifications show here, not at the side. Switch it off here." : "Notifications can show here, not at the side. Switch it on here.", symbol: "bell.badge", page: .settings, part: .pops, since: "4.0"),
+            Lesson(title: "Only in the notch", words: Typist.allowed ? "Notifications show here, not at the side. You can change that." : "Notifications can show here, not at the side. Switch it on.", symbol: "bell.badge", part: .pops, since: "4.0"),
             Lesson(title: "Notifications that light up", words: "Bigger, livelier, and in the color of the app they're from.", symbol: "sparkles", since: "4.0"),
-            Lesson(title: "Before the sun sets", words: "A heads-up 30 minutes before. Dawn and dusk can be added.", symbol: "sunset", page: .settings, part: .pops, since: "3.3"),
+            Lesson(title: "Before the sun sets", words: "A heads-up 30 minutes before. Dawn and dusk can be added.", symbol: "sunset", part: .pops, since: "3.3"),
             Lesson(title: "Weather", words: "The next hours and days for your town.", symbol: "cloud.sun", page: .weather),
             Lesson(title: "Claude Code and Codex", words: "See what they're doing, and answer their requests here.", symbol: "sparkle", page: .claude),
             Lesson(title: "An orange dot", words: "It shows while an app uses your microphone or camera.", symbol: "circle.fill", since: "2.0"),
-            Lesson(title: "Make it yours", words: "Colors, fonts, what the closed notch shows and which tabs there are.", symbol: "paintpalette", page: .settings, part: .look),
-            Lesson(title: "Left, middle or right", words: "Put it where you like. At a side, it makes way when you use the menu bar.", symbol: "arrow.left.and.right", page: .settings, part: .general, since: "2.2"),
-            Lesson(title: "A slim strip", words: "Under Closed, the notch can shrink while a window fills the screen.", symbol: "minus", page: .settings, part: .closed, since: "2.2"),
-            Lesson(title: "More than one screen", words: "Choose the main one, the second, all of them, or the one with the pointer.", symbol: "display.2", page: .settings, part: .general, since: "2.0"),
-            Lesson(title: "From screen to screen", words: "With Follow pointer, the notch slides over to where you are.", symbol: "arrow.right", page: .settings, part: .general, since: "2.2"),
+            Lesson(title: "Make it yours", words: "Colors, fonts, what the closed notch shows and which tabs there are.", symbol: "paintpalette", part: .look),
+            Lesson(title: "Left, middle or right", words: "Put it where you like. At a side, it makes way when you use the menu bar.", symbol: "arrow.left.and.right", part: .general, since: "2.2"),
+            Lesson(title: "A slim strip", words: "The closed notch can shrink while a window fills the screen.", symbol: "minus", part: .closed, since: "2.2"),
+            Lesson(title: "More than one screen", words: "Choose the main one, the second, all of them, or the one with the pointer.", symbol: "display.2", part: .general, since: "2.0"),
+            Lesson(title: "From screen to screen", words: "With Follow pointer, the notch slides over to where you are.", symbol: "arrow.right", part: .general, since: "2.2"),
             Lesson(title: "Everything moves now", words: "What changes fades, rolls or slides into place, on every page.", symbol: "arrow.triangle.2.circlepath", since: "2.2"),
             Lesson(title: "Faster", words: "It opens right away, and needs far less power while music plays.", symbol: "bolt", since: "2.2"),
-            Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", page: .settings, part: .general, since: "2.4"),
+            Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", part: .general, since: "2.4"),
         ]
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens.", symbol: "face.smiling")) }
-        l.append(Lesson(title: "See this again", words: "Walkthrough and What's new are here, under General.", symbol: "arrow.counterclockwise", page: .settings, part: .general, since: "2.1"))
-        return l.filter { $0.page == .home || $0.page == .settings || tabs.contains($0.page.tab) }
+        l.append(Lesson(title: "See this again", words: "Walkthrough and What's new are in the settings, under General.", symbol: "arrow.counterclockwise", part: .general, since: "2.1"))
+        return l.filter { $0.page == .home || tabs.contains($0.page.tab) }
     }
     /// The edition without a notch shows these in its window.
     private static let face = [
@@ -90,7 +91,7 @@ extension NotchState {
 
     private func turn(_ g: Guide) {
         let l = g.lesson
-        withAnimation(.open) { named = nil; guide = g; if let p = l.part { part = p }; if let d = l.deskPart { deskPart = d }; page = l.page }
+        withAnimation(.open) { named = nil; guide = g; if let d = l.deskPart { deskPart = d }; page = l.page }
         // The names of the tabs slide out one after the other, as if somebody pointed at them.
         guard l.title == "Everything has a tab" else { return }
         for (i, p) in (tabs.map { Optional($0) } + [nil]).enumerated() {
@@ -118,6 +119,7 @@ struct GuideBar: View {
                     Text(l.words).font(.system(size: 12)).foregroundStyle(Color.dim).minimumScaleFactor(0.85)
                 }.lineLimit(1)
                 Spacer(minLength: 0)
+                if let p = l.part { Button { SettingsWindow.shared.open(p) } label: { Text("Show").font(.system(size: 12, weight: .semibold)).padding(.horizontal, 14).frame(height: 28).background(Capsule().fill(.white.opacity(0.13))) }.buttonStyle(Press()) }
             }.frame(height: 40).id(guide.at).transition(.blurReplace).padding(.top, 12)
             ZStack {
                 Dots(count: guide.lessons.count, at: guide.at)
@@ -147,9 +149,7 @@ struct NewsPage: View {
     static let height: CGFloat = 142
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LinearGradient(colors: [Color(white: 0.26), Color(white: 0.08)], startPoint: .top, endPoint: .bottom))
-                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
-                .overlay { LivingEyes().frame(width: 52, height: 52) }.frame(width: 58, height: 58)
+            Badge()
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) { Text("Updated to FaceNotch \(Updates.mine)").font(.system(size: 17, weight: .semibold)); BetaTag() }
                 Text((lessons.filter { $0.page == .desktop } + lessons.filter { $0.page != .desktop }).prefix(3).map(\.title).joined(separator: ", ")).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1)

@@ -41,7 +41,7 @@ struct Place: Equatable {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, discord, mirror, desktop, health, more, ask, update, news, settings
+    case home, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, discord, mirror, desktop, health, more, ask, update, news
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -60,7 +60,6 @@ enum Page: String, CaseIterable, Identifiable {
         case .mirror: return "person.crop.square"
         case .claude, .ask: return "sparkle"
         case .update, .news: return "arrow.down.circle.fill"
-        case .settings: return "gearshape"
         case .health: return "cpu"
         case .more: return "ellipsis"
         }
@@ -85,7 +84,6 @@ enum Page: String, CaseIterable, Identifiable {
         case .ask: return "Ask Claude"
         case .update: return "Update"
         case .news: return "What's new"
-        case .settings: return "Settings"
         case .health: return "This Mac"
         case .more: return "More"
         }
@@ -168,12 +166,11 @@ final class NotchState: ObservableObject {
     var scale: CGFloat { min(most, style.wished) }
     /// How wide the screen is.
     var screen: CGFloat = 1440
-    /// Which subject of the settings is open.
-    @Published var part = Part.look
-    func settings(_ p: Part) { withAnimation(.open) { part = p; page = .settings } }
-    /// Something outside of the notch belongs to its settings for a moment, or it's on its way to another place, so it doesn't close.
-    private(set) var stays = Date.distantPast
-    func stay(_ seconds: Double) { stays = Date().addingTimeInterval(seconds) }
+    /// The settings have a window of their own. The notch makes way for it.
+    func settings(_ p: Part? = nil) {
+        guard !locked else { return }
+        later(); SettingsWindow.shared.open(p)
+    }
     @Published var mark: Mark?
     /// Only for the pictures from the build machine, where nothing points at a tab.
     @Published var named: Page?
@@ -289,7 +286,7 @@ final class NotchState: ObservableObject {
         // During a call its buttons come first.
         if DiscordCall.shared.inCall { return .home }
         let i = style.opensOn
-        if i == 1 { return page == .settings || page == .more ? .home : page.tab }
+        if i == 1 { return page == .more ? .home : page.tab }
         let p = Page.landings.indices.contains(i - 2) ? Page.landings[i - 2] : .home
         return has(p) ? p : .home
     }
@@ -505,7 +502,6 @@ final class NotchState: ObservableObject {
             case .ask: body = AskPage.height(ask, openWidth - 40)
             case .update: body = UpdatePage.height(Updates.shared)
             case .news: body = NewsPage.height
-            case .settings: body = part.height
             }
             return CGSize(width: openWidth * scale, height: (above + body + (guide == nil ? 0 : Guide.height)) * scale)
         }
@@ -697,7 +693,7 @@ final class NotchController {
                     state.$page.combineLatest(state.$isOpen).map { $0 == .mixer && $1 }.removeDuplicates().sink { [weak self] on in self?.state.mixer.follow(on) },
                     state.$page.combineLatest(state.$isOpen).map { $0 == .discord && $1 }.removeDuplicates().receive(on: DispatchQueue.main).sink { DiscordCall.shared.follow($0) },
                     state.$page.combineLatest(state.$isOpen).map { ($0 == .controls || $0 == .health) && $1 }.removeDuplicates().sink { [weak self] on in self?.state.monitor.follow(on) },
-                    state.$page.combineLatest(state.$isOpen, state.ask.$hasKey).map { ($0 == .ask && $2 || $0 == .search || $0 == .note || $0 == .timer || $0 == .settings) && $1 }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.typing(on) }]
+                    state.$page.combineLatest(state.$isOpen, state.ask.$hasKey).map { ($0 == .ask && $2 || $0 == .search || $0 == .note || $0 == .timer) && $1 }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] on in self?.typing(on) }]
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] e in
             guard let self, e.window === self.panel else { return e }
             if e.keyCode == 53 { self.close(); return nil }
@@ -719,12 +715,12 @@ final class NotchController {
         Weather.shared.start(); Agenda.shared.start(); state.reminders.start(); state.watch.start(); state.monitor.refresh()
         watchMore()
         state.music.start(); state.battery.start(); state.copies.start(); state.controls.refresh()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.warm([.home, .controls, .settings, .weather, .calendar, .copies, .desktop, .more]) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.warm([.home, .controls, .weather, .calendar, .copies, .desktop, .more]) }
     }
     /// The first time a page is drawn takes several times as long as every time after. So each is drawn once where nobody sees it, one after the other.
     private func warm(_ l: [Page]) {
         guard let p = l.first else { return }
-        if !state.isOpen, !state.locked, p == .home || p == .settings || state.has(p) {
+        if !state.isOpen, !state.locked, p == .home || state.has(p) {
             MainActor.assumeIsolated {
                 let r = ImageRenderer(content: OpenView(page: p, state: state, music: state.music, battery: state.battery, timer: state.timer, recorder: state.recorder)
                     .frame(width: state.openWidth, height: 380).foregroundStyle(.white).environment(\.style, state.style).environment(\.colorScheme, .dark))
@@ -836,8 +832,6 @@ final class NotchController {
         open(); byKey = true
         if panel.types { panel.makeKey() }
     }
-    /// From the app's window or its menu.
-    func settings() { if state.hidden { hide(false) }; guard !state.locked else { return }; state.settings(state.part); open(); byKey = true; if panel.types { panel.makeKey() } }
     func hide(_ on: Bool? = nil) {
         let h = on ?? !state.hidden
         if h == state.hidden { return }
@@ -957,7 +951,7 @@ final class NotchController {
     func failed(_ why: String) { if state.isOpen, state.page == .update { offered = Date().addingTimeInterval(10) } else { state.did(why, bad: true) } }
 
     /// A request, a question or an answer stays, even if the mouse is somewhere else.
-    private var holds: Bool { state.guide != nil || (state.page == .update || state.page == .news) && Date() < offered || state.agents.ask != nil && state.page == .claude || state.page == .ask && (byKey || state.ask.holds) || state.page == .search && (byKey || !state.search.typed.isEmpty) || state.page == .settings && Date() < state.stays || (state.page == .note || state.page == .timer || state.page == .settings) && keyed && panel.isKeyWindow || byKey && !visited }
+    private var holds: Bool { state.guide != nil || (state.page == .update || state.page == .news) && Date() < offered || state.agents.ask != nil && state.page == .claude || state.page == .ask && (byKey || state.ask.holds) || state.page == .search && (byKey || !state.search.typed.isEmpty) || (state.page == .note || state.page == .timer) && keyed && panel.isKeyWindow || byKey && !visited }
     /// The mouse was in it since it opened by its keys, so from then on it closes like always.
     private var visited = false
 
