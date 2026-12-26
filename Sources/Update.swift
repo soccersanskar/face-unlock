@@ -41,6 +41,8 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
     private var told = "", timer: Timer?, busy = false
     private static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("FaceNotch update")
 
+    /// The version as people see it. The number alone is what updates compare.
+    static var named: String { mine + " Beta" }
     static var mine: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
     /// How the app introduces itself to the services it asks.
     static let name = "FaceNotch/\(mine) (+https://soccersanskar.github.io/face-unlock/)"
@@ -205,7 +207,7 @@ struct UpdatePage: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(u.found.map { "FaceNotch \($0.version) is out" } ?? "You have the newest version").font(.system(size: 17, weight: .semibold))
                 if let n = u.found?.notes, !n.isEmpty { ForEach(n, id: \.self) { Text($0).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1) } }
-                else { Text("You have \(Updates.mine).").font(.system(size: 12)).foregroundStyle(Color.dim) }
+                else { Text("You have \(Updates.named).").font(.system(size: 12)).foregroundStyle(Color.dim) }
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {
                     if let p = u.part {

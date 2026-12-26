@@ -277,7 +277,7 @@ enum SelfTest {
         check(s.closed == 1 && !s.copies && !s.songPop && s.claude, "a look from version 1.1 opens")
         // Until 3.4 it was off. It comes on once, and whoever switches it off again keeps it that way.
         var kept = try JSONDecoder().decode(Style.self, from: Data(#"{"alerts":false,"onlyHere":false}"#.utf8))
-        check(kept.alerts && kept.onlyHere, "notifications come to the notch with 3.5")
+        check(kept.alerts && kept.onlyHere, "notifications come to the notch with 4.0")
         kept.onlyHere = false; kept.alerts = false
         let again = try JSONDecoder().decode(Style.self, from: JSONEncoder().encode(kept))
         check(!again.alerts && !again.onlyHere, "and stay off once they're switched off")

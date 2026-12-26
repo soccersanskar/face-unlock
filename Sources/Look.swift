@@ -1,6 +1,14 @@
 import AppKit
 import SwiftUI
 
+/// Says that the app isn't finished yet.
+struct BetaTag: View {
+    var body: some View {
+        Text("Beta").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.85)).padding(.horizontal, 7).frame(height: 17)
+            .background(Capsule().fill(.white.opacity(0.16))).fixedSize()
+    }
+}
+
 /// The kinds of letters that can be chosen. All but the last two come with macOS.
 enum Letters {
     static let names = ["Standard", "Rounded", "Serif", "Mono", "Narrow", "Wide", "Digital", "Pixel"]

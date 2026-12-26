@@ -160,7 +160,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             for (i, n) in names.enumerated() { add(n, s, to: sub, tag: i, on: i == now) }
             x.submenu = sub; m.addItem(x)
         }
-        add("FaceNotch \(Updates.mine)", #selector(open), off: true); m.addItem(.separator())
+        add("FaceNotch \(Updates.named)", #selector(open), off: true); m.addItem(.separator())
         if Edition.notch {
             let s = notch.state
             add("Open the notch", #selector(openNotch), Prefs.openKeys ? "n" : "")

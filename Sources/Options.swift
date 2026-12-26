@@ -239,9 +239,9 @@ struct SettingsPage: View {
             withAnimation(.small) { turn += 1 }
         }))
         toggle("Icon in the menu bar", kept({ Prefs.menuIcon }, { Prefs.menuIcon = $0 }))
-        toggle("Look for new versions", kept({ Prefs.updates }, { Prefs.updates = $0 }))
+        toggle("Look for new versions", "you have \(Updates.named)", kept({ Prefs.updates }, { Prefs.updates = $0 }))
         row("Walkthrough", "everything this can do") { pill("Start") { state.walk(Lesson.all(state.tabs)) } }
-        if !state.news.isEmpty { row("What's new", "in \(Updates.mine)") { pill("Show") { state.walk(state.news) } } }
+        if !state.news.isEmpty { row("What's new", "in \(Updates.named)") { pill("Show") { state.walk(state.news) } } }
         toggle("Hide in full screen", kept({ Prefs.hideFull }, { Prefs.hideFull = $0 }))
         toggle("Tap on the trackpad when it opens", kept({ Prefs.haptics }, { Prefs.haptics = $0 }))
         keys("N opens, H hides, K searches", "openKeys")

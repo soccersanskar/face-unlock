@@ -30,8 +30,8 @@ struct Lesson: Equatable {
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, since: Google.own == nil ? "2.0" : "2.3"),
             Lesson(title: "Reminded in time", words: "30 minutes before an event, and when your calendar says so.", symbol: "bell", page: .calendar, since: "3.3"),
-            Lesson(title: "Notifications live here now", words: "Not at the side any more. Switch \u{201C}Only in the notch\u{201D} off to change that.", symbol: "bell.badge", page: .settings, part: .pops, since: "3.5"),
-            Lesson(title: "In the color of the app", words: "A notification is larger now, and lights up the notch as it comes.", symbol: "sparkles", since: "3.5"),
+            Lesson(title: "Notifications live here now", words: "Not at the side any more. Switch \u{201C}Only in the notch\u{201D} off to change that.", symbol: "bell.badge", page: .settings, part: .pops, since: "4.0"),
+            Lesson(title: "In the color of the app", words: "A notification is larger now, and lights up the notch as it comes.", symbol: "sparkles", since: "4.0"),
             Lesson(title: "Before the sun sets", words: "A heads-up 30 minutes before. Dawn and dusk can be added.", symbol: "sunset", page: .settings, part: .pops, since: "3.3"),
             Lesson(title: "Weather", words: "The next hours and days for your town.", symbol: "cloud.sun", page: .weather),
             Lesson(title: "Claude Code and Codex", words: "See what they're doing, and answer their requests here.", symbol: "sparkle", page: .claude),
@@ -151,7 +151,7 @@ struct NewsPage: View {
                 .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 0.8))
                 .overlay { LivingEyes().frame(width: 52, height: 52) }.frame(width: 58, height: 58)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Updated to FaceNotch \(Updates.mine)").font(.system(size: 17, weight: .semibold))
+                HStack(spacing: 8) { Text("Updated to FaceNotch \(Updates.mine)").font(.system(size: 17, weight: .semibold)); BetaTag() }
                 Text((lessons.filter { $0.page == .desktop } + lessons.filter { $0.page != .desktop }).prefix(3).map(\.title).joined(separator: ", ")).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1)
                 Spacer(minLength: 0)
                 HStack(spacing: 8) {

@@ -440,7 +440,7 @@ struct MainPage: View, Rows {
                     }
                     line
                     HStack {
-                        Text("Version \(Updates.mine)"); Spacer()
+                        Text("Version \(Updates.mine)"); BetaTag(); Spacer()
                         if looking || newest.part != nil { ProgressView().controlSize(.small) }
                         else if let n = newest.found { small("Update to \(n.version)") { newest.go(); s.say("Getting version \(n.version)", false) } }
                         else { small("Look now") { looking = true; newest.look { ok in looking = false; if newest.found == nil { s.say(ok ? "You have the newest" : "No connection right now", !ok) } } } }
