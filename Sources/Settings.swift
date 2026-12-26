@@ -471,7 +471,7 @@ struct LookPictures: View {
     /// The clock of a look as a picture, drawn once and made small smoothly.
     @MainActor private enum SmallClock {
         private static var kept: [String: CGImage] = [:]
-        static func forget() { kept = [:] }
+        static func letGo() { kept = [:] }
         static func of(_ d: Desk, _ hours: Int) -> CGImage? {
             let key = "\(d.kind) \(d.tint) \(d.own) \(hours)"
             if let i = kept[key] { return i }
@@ -480,7 +480,7 @@ struct LookPictures: View {
             r.scale = 1; let i = r.cgImage; kept[key] = i; return i
         }
     }
-    @MainActor static func forget() { SmallClock.forget() }
+    @MainActor static func letGo() { SmallClock.letGo() }
     @ObservedObject var looks: Looks
     var style: Style, behind: CGImage?
     /// How many beside each other, and how high they are.

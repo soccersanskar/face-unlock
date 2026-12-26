@@ -9,7 +9,7 @@ enum Memory {
         DispatchQueue.main.asyncAfter(deadline: .now() + s) { if mine == turn, !busy(), !SettingsWindow.shared.isOpen { MainActor.assumeIsolated { drop() } } }
     }
     @MainActor private static func drop() {
-        Wallpaper.shared.forget(); Moving.shared.forget(); Looks.shared.forget(); LookPictures.forget()
+        Wallpaper.shared.letGo(); Moving.shared.letGo(); Looks.shared.letGo(); LookPictures.letGo()
         URLCache.shared.removeAllCachedResponses()
         // What was freed is only the system's again when it's asked for.
         DispatchQueue.global(qos: .utility).async { malloc_zone_pressure_relief(nil, 0) }

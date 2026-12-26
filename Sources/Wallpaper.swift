@@ -64,7 +64,7 @@ final class Wallpaper: ObservableObject {
             DispatchQueue.main.async { withAnimation(.small) { self?.small = l } }
         }
     }
-    func forget() { if !small.isEmpty { small = [:] } }
+    func letGo() { if !small.isEmpty { small = [:] } }
     func drawNow() { small = Self.read(name) }
     private static func read(_ old: String?) -> [String: CGImage] {
         var l: [String: CGImage] = [:]
