@@ -5,6 +5,8 @@ import SwiftUI
 /// Our own dock, as it was chosen.
 struct DockBook: Codable, Equatable {
     var on = false
+    /// One of DockLook.all.
+    var design = 0
     /// The bottom, the left or the right edge.
     var side = 0
     /// Goes away by itself, and comes back when the pointer is at the edge.
@@ -25,10 +27,10 @@ extension DockBook {
         self.init()
         let c = try d.container(keyedBy: CodingKeys.self)
         func get<T: Decodable>(_ k: CodingKeys, _ v: inout T) throws { v = try c.decodeIfPresent(T.self, forKey: k) ?? v }
-        try get(.on, &on); try get(.side, &side); try get(.hides, &hides); try get(.screen, &screen); try get(.size, &size)
+        try get(.on, &on); try get(.design, &design); try get(.side, &side); try get(.hides, &hides); try get(.screen, &screen); try get(.size, &size)
         try get(.names, &names); try get(.previews, &previews); try get(.badges, &badges); try get(.song, &song); try get(.signs, &signs); try get(.time, &time); try get(.firm, &firm)
         apps = try c.decodeIfPresent([String].self, forKey: .apps); folders = try c.decodeIfPresent([String].self, forKey: .folders)
-        side = max(0, min(2, side)); size = max(70, min(140, size)); screen = max(0, screen)
+        side = max(0, min(2, side)); design = max(0, min(DockLook.all.count - 1, design)); size = max(70, min(140, size)); screen = max(0, screen)
     }
     static var kept: DockBook {
         get { UserDefaults.standard.data(forKey: "dock").flatMap { try? JSONDecoder().decode(DockBook.self, from: $0) } ?? DockBook() }
@@ -48,31 +50,99 @@ struct DockItem: Identifiable, Equatable {
     static let finder = "com.apple.finder", trash = "trash"
 }
 
+/// One of the designs, in points at 100 percent.
+struct DockLook: Equatable {
+    enum Kind { case one, bar, islands, classic }
+    var name: String, kind = Kind.one, tall: CGFloat = 74, icon: CGFloat = 50, gap: CGFloat = 10, corner: CGFloat = 26, edge: CGFloat = 18, air: CGFloat = 14
+    /// How much the icons grow under the pointer. Where they don't, a light ground shows what it's on.
+    var grow: CGFloat = 1
+    /// Whether the song, the signs and the time have a place, how large the cover is, and whether there's a ground.
+    var parts = true, cover: CGFloat = 40, ground = true
+    var pad: CGFloat { (tall - icon) / 2 }
+    var line: CGFloat { max(28, tall - 36) }
+    /// From one end of the screen to the other.
+    var full: Bool { kind != .one }
+    static let all = [
+        DockLook(name: "Dock"),
+        DockLook(name: "Bar", kind: .bar, tall: 50, icon: 36, gap: 8, corner: 0, edge: 0, air: 16, grow: 0, cover: 36),
+        DockLook(name: "Islands", kind: .islands, tall: 56, icon: 40, gap: 8, corner: 22, edge: 12, air: 12, grow: 0.7),
+        DockLook(name: "Classic", kind: .classic, tall: 48, icon: 30, gap: 8, corner: 0, edge: 0, air: 14, grow: 0, cover: 34),
+        DockLook(name: "Small", tall: 46, icon: 32, gap: 7, corner: 20, edge: 12, air: 9, grow: 0.7, parts: false),
+        DockLook(name: "Only icons", tall: 74, icon: 54, gap: 14, corner: 0, edge: 10, air: 10, parts: false, ground: false)]
+}
+
 /// Where everything is along the dock, and how it makes room for what's under the pointer. Only numbers, in points.
 struct DockRow: Equatable {
-    struct Cell: Equatable, Identifiable { var id: String, at: CGFloat, long: CGFloat, grows: Bool }
-    static let tall: CGFloat = 74, icon: CGFloat = 50, gap: CGFloat = 10, pad: CGFloat = 12, corner: CGFloat = 26, edge: CGFloat = 18, air: CGFloat = 14
+    /// `word` is the room for a name beside the icon.
+    struct Cell: Equatable, Identifiable { var id: String, at: CGFloat, long: CGFloat, grows: Bool, word: CGFloat = 0 }
     static let song = "|song", signs = "|signs", time = "|time"
-    private(set) var cells: [Cell] = [], total: CGFloat = 0, k: CGFloat = 1
+    private(set) var cells: [Cell] = [], total: CGFloat = 0, k: CGFloat = 1, look = DockLook.all[0]
+    /// The room it needs at least. More than there is means it has to be smaller.
+    private(set) var need: CGFloat = 0
+    /// Where each ground begins and ends, and which of them grows, with its cells.
+    private(set) var plates: [ClosedRange<CGFloat>] = [], main = 0, own = 0..<0
 
+    private typealias Piece = (id: String, long: CGFloat, gap: CGFloat, grows: Bool, word: CGFloat)
     /// The apps, the folders with the trash, and at the end the parts with a width of their own.
-    init(apps: [String] = [], folders: [String] = [], parts: [(String, CGFloat)] = [], k: CGFloat = 1) {
-        self.k = k
-        var x: CGFloat = 0, first = true
-        func add(_ id: String, _ long: CGFloat, _ gap: CGFloat, grows: Bool = false) { x += first ? Self.air * k : gap * k; cells.append(Cell(id: id, at: x, long: long, grows: grows)); x += long; first = false }
-        for a in apps { add(a, Self.icon * k, Self.gap, grows: true) }
+    /// - Parameters:
+    ///   - words: How wide the names beside the apps are, for the design that has them.
+    ///   - room: How long it is when it goes from one end to the other.
+    init(apps: [String] = [], folders: [String] = [], parts: [(String, CGFloat)] = [], words: [String: CGFloat] = [:], look m: DockLook = DockLook.all[0], room: CGFloat = 0, k: CGFloat = 1) {
+        self.k = k; look = m
+        var icons: [Piece] = [], song: [Piece] = [], rest: [Piece] = []
+        for a in apps {
+            let w = words[a] ?? 0, after = icons.last.map { $0.word > 0 } ?? false
+            icons.append((a, m.icon * k + (w > 0 ? 8 * k + w : 0), after ? m.gap + 10 : m.gap, true, w))
+        }
         for (i, f) in folders.enumerated() {
-            if i == 0, !first { add("|line", 1, Self.air) }
-            add(f, Self.icon * k, i == 0 ? Self.air : Self.gap, grows: true)
+            if i == 0, !icons.isEmpty, !m.full { icons.append(("|line", 1, m.air, false, 0)) }
+            let after = icons.last.map { $0.word > 0 } ?? false
+            icons.append((f, m.icon * k, i == 0 && !m.full ? m.air : after ? m.gap + 10 : m.gap, true, 0))
         }
-        for (i, p) in parts.enumerated() {
+        for (i, p) in parts.enumerated() where m.parts {
             // The time belongs to the signs beside it.
-            let own = !(i > 0 && p.0 == Self.time && parts[i - 1].0 == Self.signs)
-            if own, !first { add("|line" + p.0, 1, Self.air) }
-            add(p.0, p.1, Self.air)
+            let line = !(i > 0 && p.0 == Self.time && parts[i - 1].0 == Self.signs)
+            let apart = p.0 == Self.song && m.full && m.kind != .classic
+            if apart { song.append((p.0, p.1, m.air, false, 0)); continue }
+            if line, m.kind == .one || (m.kind == .classic && !rest.isEmpty) { rest.append(("|line" + p.0, 1, m.air, false, 0)) }
+            rest.append((p.0, p.1, m.air, false, 0))
         }
-        total = x + (first ? 0 : Self.air * k)
+        func long(_ l: [Piece]) -> CGFloat { l.isEmpty ? 0 : l.enumerated().reduce(2 * m.air * k) { $0 + $1.element.long + ($1.offset == 0 ? 0 : $1.element.gap * k) } }
+        func put(_ l: [Piece], _ from: CGFloat) {
+            var x = from + m.air * k
+            for (i, p) in l.enumerated() { if i > 0 { x += p.gap * k }; cells.append(Cell(id: p.id, at: x, long: p.long, grows: p.grows, word: p.word)); x += p.long }
+        }
+        guard m.full else {
+            // A line at the very beginning would separate nothing.
+            if icons.isEmpty, rest.first?.id.hasPrefix("|line") == true { rest.removeFirst() }
+            let l = icons + rest
+            put(l, 0); total = long(l); need = total; own = 0..<cells.count
+            if !l.isEmpty { plates = [0...total] }
+            return
+        }
+        let a = long(song), b = long(icons), c = long(rest), between: CGFloat = m.kind == .islands ? 8 * k : 0
+        need = a + b + c + (a > 0 ? between : 0) + (c > 0 ? between : 0); total = max(room, need)
+        // In the middle of the screen as long as nothing is in the way.
+        let from = m.kind == .classic ? 0 : max(a > 0 ? a + between : 0, min((total - b) / 2, total - b - (c > 0 ? c + between : 0)))
+        put(song, 0); own = cells.count..<(cells.count + icons.count); put(icons, from); put(rest, total - c)
+        guard m.kind == .islands else { plates = [0...total]; return }
+        if a > 0 { plates.append(0...a) }
+        if b > 0 { main = plates.count; plates.append(from...(from + b)) }
+        if c > 0 { plates.append((total - c)...total) }
     }
+    /// All of it for a screen, with the names only while there's room for them, and a little smaller when the screen isn't large enough.
+    static func of(_ b: DockBook, _ apps: [DockItem], _ folders: [DockItem], _ track: Track?, _ battery: Bool, _ style: Style, _ upright: Bool, _ side: CGFloat) -> DockRow {
+        let m = DockLook.all[b.design], room = m.full ? side - 2 * m.edge : side - 100, k = CGFloat(b.size) / 100
+        func make(_ k: CGFloat, _ named: Bool) -> DockRow {
+            var w: [String: CGFloat] = [:]
+            if named { for a in apps where a.open { w[a.id] = Self.wide(a.name) * k } }
+            return DockRow(apps: apps.map(\.id), folders: folders.map(\.id), parts: DockParts.sizes(b, track, battery, style, upright, k), words: w, look: m, room: room, k: k)
+        }
+        if m.kind == .classic, !upright, b.names { let r = make(k, true); if r.need <= room { return r } }
+        let r = make(k, false)
+        return r.need <= room ? r : make(max(0.4, k * room / r.need), false)
+    }
+    private static func wide(_ name: String) -> CGFloat { min(130, Letters.wide(name, 13, .medium) + 2) }
 
     /// 0.44 more right under the pointer, 0.16 one place further, and nothing from the second place on, without a corner anywhere.
     static func more(_ far: CGFloat) -> CGFloat {
@@ -81,23 +151,24 @@ struct DockRow: Equatable {
     }
     /// Where a cell begins, and how much larger it is.
     struct Spot: Equatable { var at: CGFloat, scale: CGFloat }
-    /// The point under the pointer stays under it, everything else makes room to both sides.
-    func spread(_ p: CGFloat?, _ much: CGFloat) -> (spots: [Spot], from: CGFloat, to: CGFloat) {
-        guard let p, much > 0 else { return (cells.map { Spot(at: $0.at, scale: 1) }, 0, total) }
-        let step = (Self.icon + Self.gap) * k, here = max(0, min(total, p))
-        let scales = cells.map { $0.grows ? 1 + Self.more((p - $0.at - $0.long / 2) / step) * much : 1 }
+    /// The point under the pointer stays under it, everything else on the same ground makes room to both sides.
+    func spread(_ p: CGFloat?, _ much: CGFloat) -> (spots: [Spot], plates: [ClosedRange<CGFloat>]) {
+        guard let p, much > 0, look.grow > 0, plates.indices.contains(main), !own.isEmpty else { return (cells.map { Spot(at: $0.at, scale: 1) }, plates) }
+        let step = (look.icon + look.gap) * k, whole = plates[main], here = max(whole.lowerBound, min(whole.upperBound, p))
+        let scales = cells.map { $0.grows ? 1 + Self.more((p - $0.at - $0.long / 2) / step) * much * look.grow : 1 }
         /// How much is added before a point.
         func added(_ x: CGFloat) -> CGFloat {
             var sum: CGFloat = 0
             for (c, s) in zip(cells, scales) where s > 1 { sum += max(0, min(c.long, x - c.at)) * (s - 1) }
             return sum
         }
-        let off = added(here)
-        return (zip(cells, scales).map { Spot(at: $0.at + added($0.at) - off, scale: $1) }, -off, total + added(total) - off)
+        let off = added(here); var l = plates
+        l[main] = (whole.lowerBound - off)...(whole.upperBound + added(whole.upperBound) - off)
+        return (cells.indices.map { own.contains($0) ? Spot(at: cells[$0].at + added(cells[$0].at) - off, scale: scales[$0]) : Spot(at: cells[$0].at, scale: 1) }, l)
     }
     /// What the pointer is on. The gaps belong to both sides.
     func hit(_ p: CGFloat) -> Cell? {
-        let half = Self.gap * k / 2
+        let half = look.gap * k / 2
         return cells.first { !$0.id.hasPrefix("|line") && p >= $0.at - half && p < $0.at + $0.long + half }
     }
 }
@@ -209,7 +280,7 @@ final class DockKeeper: ObservableObject {
         if b.on != was.on { if b.on { begin() } else { end(quiet: false) }; return }
         guard b.on else { return }
         if b.firm != was.firm { guardian.hide(firm: b.firm) }
-        if b.side != was.side || b.screen != was.screen { away() }
+        if b.side != was.side || b.screen != was.screen || b.design != was.design { away() }
         rebuild(); lay()
     }
     /// Called once at the start, in every edition. One without a notch has no dock, but may have to put Apple's back.
@@ -336,7 +407,7 @@ final class DockKeeper: ObservableObject {
 
     /// Takes the icons that are missing, beside the main thread.
     private func paint() {
-        let scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2, want = Int(ceil(DockRow.icon * (1 + DockRow.more(0)) * CGFloat(book.size) / 100 * scale))
+        let scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2, m = DockLook.all[book.design], want = Int(ceil(m.icon * (1 + DockRow.more(0) * m.grow) * CGFloat(book.size) / 100 * scale))
         let anew = want > px
         if anew { px = want }
         let l = (apps + folders).filter { (anew || icons[$0.id] == nil) && !$0.path.isEmpty }, n = px

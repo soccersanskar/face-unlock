@@ -22,7 +22,7 @@ enum DockChecks {
         let r = DockRow(apps: ["a", "b", "c", "d", "e"], folders: ["trash"], parts: [(DockRow.song, 100), (DockRow.signs, 84), (DockRow.time, 34)])
         check(r.cells.map(\.id) == ["a", "b", "c", "d", "e", "|line", "trash", "|line" + DockRow.song, DockRow.song, "|line" + DockRow.signs, DockRow.signs, DockRow.time], "what comes after what")
         check(r.cells[0].at == 14 && r.cells[1].at == 74 && r.cells[4].at == 254 && r.cells[5].at == 318 && r.cells[6].at == 333, "the gaps are as in the picture")
-        check(r.spread(nil, 1).to == r.total && r.spread(100, 0).from == 0, "at rest nothing is larger")
+        check(r.spread(nil, 1).plates == [0...r.total] && r.spread(100, 0).plates == [0...r.total], "at rest nothing is larger")
         let c = r.cells[2].at + 25, s = r.spread(c, 1)
         check(near(s.spots[2].scale, 1.44) && near(s.spots[1].scale, 1.16) && near(s.spots[3].scale, 1.16) && near(s.spots[0].scale, 1), "the middle one is the largest")
         check(near(s.spots[2].at + 25 * 1.44, c), "what's under the pointer stays there")
@@ -33,6 +33,25 @@ enum DockChecks {
         check(worst < 1, "nothing jumps while the pointer goes along: \(worst)")
         check(r.hit(20)?.id == "a" && r.hit(67)?.id == "a" && r.hit(70)?.id == "b" && r.hit(2) == nil && r.hit(318) == nil, "what a click means")
         check(DockRow(apps: ["a"], k: 0.5).total == 39, "a smaller dock is smaller in all parts")
+        let icons = ["a", "b", "c"], all: [(String, CGFloat)] = [(DockRow.song, 100), (DockRow.signs, 84), (DockRow.time, 34)]
+        func row(_ n: Int, _ words: [String: CGFloat] = [:], _ room: CGFloat = 1400) -> DockRow { DockRow(apps: icons, folders: ["trash"], parts: all, words: words, look: DockLook.all[n], room: room) }
+        for n in DockLook.all.indices {
+            let r = row(n), m = DockLook.all[n], real = r.cells.filter { !$0.id.hasPrefix("|line") }
+            check(zip(r.cells, r.cells.dropFirst()).allSatisfy { $1.at >= $0.at + $0.long } && r.cells.last.map { $0.at + $0.long <= r.total } == true, "\(m.name): one after the other")
+            var want: [String] = icons + ["trash"]
+            if m.parts { want.insert(DockRow.song, at: n == 1 || n == 2 ? 0 : 4); want.append(DockRow.signs); want.append(DockRow.time) }
+            check(real.map(\.id) == want, "\(m.name): what's in it")
+            check(m.full ? r.total == 1400 : r.total < 600, "\(m.name): how long it is")
+            check(real.allSatisfy { r.hit($0.at + $0.long / 2)?.id == $0.id }, "\(m.name): each one can be clicked")
+        }
+        let bar = row(1), first = bar.cells.first { $0.id == "a" }, end = bar.cells.first { $0.id == "trash" }
+        check(first != nil && end != nil && near((first!.at + end!.at + end!.long) / 2, 700), "the icons of the bar are in the middle")
+        let isles = row(2), mid = isles.cells.first { $0.id == "b" }!, grown = isles.spread(mid.at + 20, 1)
+        check(isles.plates.count == 3 && isles.main == 1 && grown.plates[0] == isles.plates[0] && grown.plates[2] == isles.plates[2] && grown.plates[1].upperBound > isles.plates[1].upperBound, "only the island with the icons grows")
+        check(DockRow(apps: icons, look: DockLook.all[2], room: 1400).plates.count == 1, "an island with nothing on it isn't there")
+        let named = row(3, ["b": 60])
+        check(named.cells[1].word == 60 && named.cells[1].long == 98 && named.cells[2].at == named.cells[1].at + 116, "the name of an open app has room beside it")
+        check(row(1, [:], 300).need > 300 && row(1, [:], 300).total == row(1, [:], 300).need, "and it says when there isn't enough room")
         check(DockRow().total == 0 && DockRow().hit(0) == nil, "an empty one is nothing")
     }
 
@@ -44,7 +63,7 @@ enum DockChecks {
         let l = DockKeeper.arrange([item("finder"), item("mail"), item("mail"), item("notes")], [item("web", 7), item("notes", 8), item("finder", 9), item("web", 10)])
         check(l.map(\.id) == ["finder", "mail", "notes", "web"] && l.map(\.open) == [true, false, true, true] && l[3].pids == [7, 10] && !l[3].kept && l[2].kept, "kept apps first, then what else is open, none twice")
         let b = try? JSONDecoder().decode(DockBook.self, from: Data(#"{"on":true,"side":7,"size":500}"#.utf8))
-        check(b?.on == true && b?.side == 2 && b?.size == 140 && b?.names == true && b?.apps == nil, "an older dock opens, and nonsense is put right")
+        check(b?.on == true && b?.side == 2 && b?.size == 140 && b?.names == true && b?.design == 0 && b?.apps == nil, "an older dock opens, and nonsense is put right")
         check(DockBook().on == false && DockBook().firm == false, "off until someone switches it on")
         let t = Track(title: "Paper Boats", artist: "Nora Lind"), all = DockParts.sizes(DockBook(), t, true, Style(), false, 1)
         check(all.map(\.0) == [DockRow.song, DockRow.signs, DockRow.time] && DockParts.sizes(DockBook(), nil, false, Style(), true, 1).map(\.0) == [DockRow.signs, DockRow.time], "the song is only there while there's one")
@@ -142,7 +161,7 @@ enum DockChecks {
         func shot(_ name: String, _ z: CGSize = CGSize(width: 1200, height: 220), opening: Set<String> = [], _ f: (DockHand) -> Void = { _ in }) {
             k.pretend(book, apps: apps, folders: [trash], front: "", badges: [mail: "3"], icons: icons); k.pretend(opening: opening)
             let h = DockHand(); h.side = book.side; h.out = true
-            h.row = DockRow(apps: apps.map(\.id), folders: [trash.id], parts: DockParts.sizes(book, s.music.track, true, Modes.shared.style, book.side != 0, CGFloat(book.size) / 100), k: CGFloat(book.size) / 100)
+            h.row = DockRow.of(book, apps, [trash], s.music.track, true, Modes.shared.style, book.side != 0, book.side != 0 ? z.height : z.width)
             f(h)
             save(DockFace(keeper: k, hand: h, music: s.music, battery: s.battery, controls: s.controls).frame(width: z.width, height: z.height).background { LinearGradient(colors: [.indigo, .pink.opacity(0.7), .black], startPoint: .top, endPoint: .bottom) }, name)
         }
@@ -156,7 +175,12 @@ enum DockChecks {
         shot("opening", opening: [mail])
         for side in [1, 2] { book.side = side; shot("side-\(side)", CGSize(width: 360, height: 1000)) { point($0, 3) } }
         book.side = 0; book.size = 70; shot("small"); book.size = 100
-        book.song = false; book.signs = false; book.time = false; shot("bare")
+        for (n, d) in DockLook.all.enumerated() {
+            book.design = n
+            shot("design-\(n)", CGSize(width: 1512, height: 190)) { h in point(h, h.row.cells.firstIndex { $0.id == mail } ?? 0) }
+            if d.full { book.side = 1; shot("design-\(n)-left", CGSize(width: 260, height: 900)); book.side = 0 }
+        }
+        book.design = 0; book.song = false; book.signs = false; book.time = false; shot("bare")
         let i = apps.first, peek = DockPeek.shared
         peek.pretend(i, [DockWindow(id: 1, title: ""), DockWindow(id: 2, title: "")]); save(DockCards(peek: peek).frame(width: 292, height: 222).background(.indigo), "windows-blind")
         peek.pretend(i, [DockWindow(id: 1, title: "Downloads"), DockWindow(id: 2, title: "A long name of a window that doesn't fit")]); save(DockCards(peek: peek).frame(width: 522, height: 222).background(.indigo), "windows-named")

@@ -26,39 +26,51 @@ final class DockHand: ObservableObject {
 final class DockScreen {
     var on: NSScreen
     let keeper: DockKeeper, hand = DockHand()
-    private let art = DockPanel(), ear = DockPanel()
-    private var listener: DockEar!, going: DispatchWorkItem?, gone = false
+    private let art = DockPanel()
+    /// One for each ground, so what's between them stays free too.
+    private var ears: [DockPanel] = []
+    private var going: DispatchWorkItem?, gone = false
     /// Something is open that belongs to it, so it doesn't go away.
     private var busy = false
 
     init(_ s: NSScreen, _ k: DockKeeper) {
         (on, keeper) = (s, k)
         art.ignoresMouseEvents = true
-        // Said out loud, macOS also hands over the clicks where there's nothing to see.
-        ear.ignoresMouseEvents = false; ear.backgroundColor = NSColor.black.withAlphaComponent(0.005)
-        ear.level = NSWindow.Level(rawValue: art.level.rawValue + 1)
-        listener = DockEar(self); ear.contentView = listener
         if let s = k.state { art.contentView = HostView(rootView: DockFace(keeper: k, hand: hand, music: s.music, battery: s.battery, controls: s.controls)) }
     }
+
+    private func ear() -> DockPanel {
+        let e = DockPanel()
+        // Said out loud, macOS also hands over the clicks where there's nothing to see.
+        e.ignoresMouseEvents = false; e.backgroundColor = NSColor.black.withAlphaComponent(0.005)
+        e.level = NSWindow.Level(rawValue: art.level.rawValue + 1)
+        e.contentView = DockEar(self)
+        return e
+    }
+    private func hears(_ grown: CGFloat = 0) -> Bool { let m = NSEvent.mouseLocation; return ears.contains { $0.frame.insetBy(dx: -grown, dy: -grown).contains(m) } }
 
     // MARK: Where it is
 
     private var k: CGFloat { hand.row.k }
+    private var m: DockLook { hand.row.look }
+    /// The middle of the screen. One at the side that goes from end to end leaves out the menu bar.
+    private var midY: CGFloat { upright && DockLook.all[keeper.book.design].full ? (on.frame.minY + on.visibleFrame.maxY) / 2 : on.frame.midY }
     private var upright: Bool { hand.side != 0 }
     /// How deep the window is, with room for a grown icon and its name.
-    private var deep: CGFloat { upright ? 360 : DockRow.edge + 74 * k + 110 }
+    private var deep: CGFloat { upright ? 360 : m.edge + 74 * k + 110 }
     private func band(_ from: CGFloat, _ to: CGFloat, _ long: CGFloat) -> NSRect {
         let f = on.frame
         switch hand.side {
-        case 1: return NSRect(x: f.minX + from, y: f.midY - long / 2, width: to - from, height: long)
-        case 2: return NSRect(x: f.maxX - to, y: f.midY - long / 2, width: to - from, height: long)
+        case 1: return NSRect(x: f.minX + from, y: midY - long / 2, width: to - from, height: long)
+        case 2: return NSRect(x: f.maxX - to, y: midY - long / 2, width: to - from, height: long)
         default: return NSRect(x: f.midX - long / 2, y: f.minY + from, width: long, height: to - from)
         }
     }
     func fit() {
         guard !gone else { return }
         hand.side = keeper.book.side
-        let r = Self.row(keeper, on, upright), first = hand.row.cells.isEmpty
+        let whole = DockLook.all[keeper.book.design].full, tall = whole ? on.visibleFrame.maxY - on.frame.minY : on.frame.height
+        let r = DockRow.of(keeper.book, keeper.apps, keeper.folders, keeper.state?.music.track, keeper.state?.battery.power != nil, Modes.shared.style, upright, upright ? tall : on.frame.width), first = hand.row.cells.isEmpty
         if r != hand.row { if first { hand.row = r } else { withAnimation(.open) { hand.row = r } } }
         let room = upright ? on.frame.height : on.frame.width
         // An even number, so that its middle is the screen's.
@@ -66,26 +78,27 @@ final class DockScreen {
         if art.frame != f { art.setFrame(f, display: true) }
         listen()
     }
-    /// Everything it has, a little smaller when the screen isn't large enough.
-    private static func row(_ keeper: DockKeeper, _ s: NSScreen, _ upright: Bool) -> DockRow {
-        let room = (upright ? s.frame.height : s.frame.width) - 100, k = CGFloat(keeper.book.size) / 100
-        func make(_ k: CGFloat) -> DockRow { DockRow(apps: keeper.apps.map(\.id), folders: keeper.folders.map(\.id), parts: DockParts.sizes(keeper, upright, k), k: k) }
-        let r = make(k)
-        return r.total <= room ? r : make(max(0.4, k * room / r.total))
-    }
     /// The part of the screen that listens: the dock down to the edge, taller while the icons are large, or only the edge while it's away.
     private func listen() {
-        let near = hand.at != nil || hand.held != nil
-        let f = band(0, !hand.out ? 2 : DockRow.edge + (near ? 88 : 74) * k, hand.row.total)
-        if ear.frame != f { ear.setFrame(f, display: false) }
+        let near = hand.at != nil || hand.held != nil, half = hand.row.total / 2
+        let l = !hand.out ? [0...hand.row.total] : hand.row.plates
+        while ears.count < l.count { ears.append(ear()) }
+        for (n, e) in ears.enumerated() {
+            guard n < l.count else { e.orderOut(nil); continue }
+            var f = band(0, !hand.out ? 2 : m.edge + (m.tall + (near && m.grow > 0 ? 14 : 0)) * k, l[n].upperBound - l[n].lowerBound)
+            let off = (l[n].lowerBound + l[n].upperBound) / 2 - half
+            if upright { f.origin.y -= off } else { f.origin.x += off }
+            if e.frame != f { e.setFrame(f, display: false) }
+            if !gone, !e.isVisible { e.orderFrontRegardless() }
+        }
     }
 
     func come() {
-        art.orderFrontRegardless(); ear.orderFrontRegardless()
-        if keeper.book.hides { listen(); art.orderOut(nil) } else { DispatchQueue.main.async { [weak self] in self?.show(true) } }
+        art.orderFrontRegardless(); listen()
+        if keeper.book.hides { art.orderOut(nil) } else { DispatchQueue.main.async { [weak self] in self?.show(true) } }
     }
     func leave(now: Bool) {
-        gone = true; going?.cancel(); ear.orderOut(nil)
+        gone = true; going?.cancel(); ears.forEach { $0.orderOut(nil) }
         withAnimation(.close) { hand.out = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + (now ? 0 : 0.4)) { [art] in art.orderOut(nil) }
     }
@@ -116,8 +129,8 @@ final class DockScreen {
     var place: CGPoint {
         let m = NSEvent.mouseLocation, f = on.frame
         switch hand.side {
-        case 1: return CGPoint(x: f.midY + hand.row.total / 2 - m.y, y: m.x - f.minX)
-        case 2: return CGPoint(x: f.midY + hand.row.total / 2 - m.y, y: f.maxX - m.x)
+        case 1: return CGPoint(x: midY + hand.row.total / 2 - m.y, y: m.x - f.minX)
+        case 2: return CGPoint(x: midY + hand.row.total / 2 - m.y, y: f.maxX - m.x)
         default: return CGPoint(x: m.x - f.midX + hand.row.total / 2, y: m.y - f.minY)
         }
     }
@@ -126,7 +139,7 @@ final class DockScreen {
         going?.cancel()
         if !hand.out {
             // Only brushing along the edge doesn't bring it.
-            let w = DispatchWorkItem { [weak self] in guard let self, self.ear.frame.insetBy(dx: -1, dy: -1).contains(NSEvent.mouseLocation) else { return }; self.show(true); self.move() }
+            let w = DispatchWorkItem { [weak self] in guard let self, self.hears(1) else { return }; self.show(true); self.move() }
             going = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: w)
             return
         }
@@ -142,7 +155,7 @@ final class DockScreen {
     }
     func left() {
         // Its own change of size isn't the pointer leaving.
-        if hand.held != nil || ear.frame.insetBy(dx: -1, dy: -1).contains(NSEvent.mouseLocation) { return }
+        if hand.held != nil || hears(1) { return }
         still()
     }
     private func still() {
@@ -153,10 +166,10 @@ final class DockScreen {
     /// The middle of an app on the screen, for its windows.
     func middle(_ id: String) -> CGPoint? {
         guard let c = hand.row.cells.first(where: { $0.id == id }) else { return nil }
-        let f = on.frame, a = c.at + c.long / 2 - hand.row.total / 2, over = DockRow.edge + 84 * k + 12
+        let f = on.frame, a = c.at + c.long / 2 - hand.row.total / 2, over = m.edge + (m.pad + m.icon * (1 + DockRow.more(0) * m.grow)) * k + 12
         switch hand.side {
-        case 1: return CGPoint(x: f.minX + over, y: f.midY - a)
-        case 2: return CGPoint(x: f.maxX - over, y: f.midY - a)
+        case 1: return CGPoint(x: f.minX + over, y: midY - a)
+        case 2: return CGPoint(x: f.maxX - over, y: midY - a)
         default: return CGPoint(x: f.midX + a, y: f.minY + over)
         }
     }
@@ -187,7 +200,7 @@ final class DockScreen {
             withAnimation(.small) { hand.held = id; hand.much = 0 }
         }
         hand.spot = p
-        let far = p.y > DockRow.edge + 74 * k + 40
+        let far = p.y > m.edge + m.tall * k + 40
         if far != hand.far { withAnimation(.small) { hand.far = far } }
         if !far, let id = hand.held, let c = hand.row.hit(p.x), c.id != id, keeper.item(c.id)?.kind == .app {
             // Only past its middle, or two of them would change places for ever.
@@ -198,7 +211,7 @@ final class DockScreen {
     private func drop() {
         if hand.far, let id = hand.held, let i = keeper.item(id) { keeper.keep(i, false) }
         withAnimation(.small) { hand.held = nil; hand.far = false }
-        if ear.frame.contains(NSEvent.mouseLocation) { move() } else { still() }
+        if hears() { move() } else { still() }
     }
 
     // MARK: Files
@@ -252,6 +265,8 @@ final class DockScreen {
             add("Hide by itself", on: k.book.hides) { k.change { $0.hides.toggle() } }
             for (n, t) in ["At the bottom", "At the left", "At the right"].enumerated() { add(t, on: k.book.side == n) { k.change { $0.side = n } } }
             m.addItem(.separator())
+            for (n, d) in DockLook.all.enumerated() { add(d.name, on: k.book.design == n) { k.change { $0.design = n } } }
+            m.addItem(.separator())
             add("Settings\u{2026}") { k.state?.openSettings() }
             add("Back to Apple's Dock") { k.on = false }
         }
@@ -262,7 +277,7 @@ final class DockScreen {
         let at: NSPoint = hand.side == 1 ? NSPoint(x: view.bounds.maxX + 6, y: p.y + z.height / 2) : hand.side == 2 ? NSPoint(x: view.bounds.minX - z.width - 6, y: p.y + z.height / 2) : NSPoint(x: p.x - z.width / 2, y: view.bounds.maxY + z.height + 6)
         m.popUp(positioning: nil, at: at, in: view)
         busy = false
-        if !gone { if ear.frame.contains(NSEvent.mouseLocation) { move() } else { still() } }
+        if !gone { if hears() { move() } else { still() } }
     }
 }
 
@@ -326,13 +341,9 @@ private final class DockEar: NSView {
 
 /// The parts at the right, and how much room they need.
 enum DockParts {
-    static func sizes(_ keeper: DockKeeper, _ upright: Bool, _ k: CGFloat) -> [(String, CGFloat)] {
-        guard let s = keeper.state else { return [] }
-        return sizes(keeper.book, s.music.track, s.battery.power != nil, s.style, upright, k)
-    }
     static func sizes(_ b: DockBook, _ track: Track?, _ battery: Bool, _ look: Style, _ upright: Bool, _ k: CGFloat) -> [(String, CGFloat)] {
-        var l: [(String, CGFloat)] = []
-        if b.song, let t = track { l.append((DockRow.song, upright ? 40 * k : (50 + words(t)) * k)) }
+        var l: [(String, CGFloat)] = []; let cover = DockLook.all[b.design].cover
+        if b.song, let t = track { l.append((DockRow.song, upright ? cover * k : (cover + 10 + words(t)) * k)) }
         if b.signs { l.append((DockRow.signs, (battery ? 84 : 54) * k)) }
         if b.time { l.append((DockRow.time, upright ? 34 * k : (max(Letters.wide("88:88", 13, .semibold), Letters.wide("88/88", 11.5, .regular)) + 2) * k)) }
         return l
@@ -372,10 +383,11 @@ private struct DockShelf: View, Animatable {
 
     private var side: Int { hand.side }
     private var k: CGFloat { hand.row.k }
+    private var m: DockLook { hand.row.look }
     private var dim: Color { .white.opacity(look.surface.drawn.isGlass ? 0.77 : 0.62) }
     /// From along the dock and away from the edge to a point in the window.
     private func point(_ along: CGFloat, _ away: CGFloat) -> CGPoint {
-        let a = along - hand.row.total / 2 + (side == 0 ? size.width : size.height) / 2, e = DockRow.edge + away
+        let a = along - hand.row.total / 2 + (side == 0 ? size.width : size.height) / 2, e = m.edge + away
         switch side { case 1: return CGPoint(x: e, y: a); case 2: return CGPoint(x: size.width - e, y: a); default: return CGPoint(x: a, y: size.height - e) }
     }
 
@@ -383,7 +395,7 @@ private struct DockShelf: View, Animatable {
         // The place of a pointer that has left stays until everything is small again.
         let s = hand.row.spread(hand.at ?? hand.last, much), ids = hand.row.cells.map(\.id)
         ZStack(alignment: .topLeading) {
-            ground(s.from, s.to)
+            ForEach(s.plates.indices, id: \.self) { ground(s.plates[$0].lowerBound, s.plates[$0].upperBound) }
             ForEach(Array(hand.row.cells.enumerated()), id: \.element.id) { n, c in cell(c, s.spots[n]) }
             label(s.spots)
         }
@@ -392,30 +404,43 @@ private struct DockShelf: View, Animatable {
         .offset(hidden).opacity(hand.out ? 1 : 0)
     }
     private var hidden: CGSize {
-        let d = hand.out ? 0 : DockRow.edge + 100 * k
+        let d = hand.out ? 0 : m.edge + 100 * k
         return side == 1 ? CGSize(width: -d, height: 0) : side == 2 ? CGSize(width: d, height: 0) : CGSize(width: 0, height: d)
     }
-    private func ground(_ from: CGFloat, _ to: CGFloat) -> some View {
-        let long = max(1, to - from), tall = DockRow.tall * k
-        return Color.clear.frame(width: side == 0 ? long : tall, height: side == 0 ? tall : long)
-            .ground(look.surface, corner: DockRow.corner * k, song: music.track != nil && music.cover != nil ? music.tints : nil)
-            .position(point((from + to) / 2, tall / 2))
+    @ViewBuilder private func ground(_ from: CGFloat, _ to: CGFloat) -> some View {
+        if m.ground {
+            let long = max(1, to - from), tall = m.tall * k
+            Color.clear.frame(width: side == 0 ? long : tall, height: side == 0 ? tall : long)
+                .ground(look.surface, corner: m.corner * k, song: music.track != nil && music.cover != nil ? music.tints : nil)
+                .position(point((from + to) / 2, tall / 2))
+        }
     }
 
     @ViewBuilder private func cell(_ c: DockRow.Cell, _ s: DockRow.Spot) -> some View {
-        let mid = s.at + c.long * s.scale / 2, half = DockRow.tall * k / 2
+        let mid = s.at + c.long * s.scale / 2, half = m.tall * k / 2
         if c.id.hasPrefix("|line") {
-            Rectangle().fill(.white.opacity(0.16)).frame(width: side == 0 ? 1 : 38 * k, height: side == 0 ? 38 * k : 1).position(point(mid, half)).transition(.opacity)
+            Rectangle().fill(.white.opacity(0.16)).frame(width: side == 0 ? 1 : m.line * k, height: side == 0 ? m.line * k : 1).position(point(mid, half)).transition(.opacity)
         } else if c.id == DockRow.song { if let t = music.track { song(t).position(point(mid, half)).transition(.opacity) } }
         else if c.id == DockRow.signs { signs.position(point(mid, half)).transition(.opacity) }
         else if c.id == DockRow.time { DockTime(look: look, k: k, upright: side != 0, dim: dim).frame(width: side == 0 ? c.long : nil, alignment: .trailing).position(point(mid, half)).transition(.opacity) }
-        else if let i = keeper.item(c.id) { icon(i, c, s, mid) }
+        else if let i = keeper.item(c.id) { icon(i, c, s) }
     }
 
-    @ViewBuilder private func icon(_ i: DockItem, _ c: DockRow.Cell, _ s: DockRow.Spot, _ mid: CGFloat) -> some View {
-        let held = hand.held == i.id, wide = c.long * (held ? 1.12 : s.scale), away = held ? hand.spot.y - DockRow.edge : DockRow.pad * k + wide / 2
+    @ViewBuilder private func icon(_ i: DockItem, _ c: DockRow.Cell, _ s: DockRow.Spot) -> some View {
+        let held = hand.held == i.id, wide = m.icon * k * (held ? 1.12 : s.scale), away = held ? hand.spot.y - m.edge : m.pad * k + wide / 2
+        let mid = s.at + wide / 2, lit = m.grow == 0 && !held && (hand.over == i.id || (c.word > 0 && keeper.front == i.id))
+        if m.grow == 0 {
+            // Around the icon, or around it and its name.
+            let long = c.long + (c.word > 0 ? 14 : 8) * k, deep = (m.icon + 8) * k
+            RoundedRectangle(cornerRadius: 9 * k, style: .continuous).fill(.white.opacity(lit ? 0.16 : 0)).frame(width: side == 0 ? long : deep, height: side == 0 ? deep : long)
+                .position(point(c.at + c.long / 2 + (c.word > 0 ? 3 * k : 0), m.tall * k / 2)).animation(.easeOut(duration: 0.12), value: lit).transition(.opacity)
+        }
+        if c.word > 0, !held {
+            Text(i.name).font(Letters.face(13 * k, .medium)).foregroundStyle(.white.opacity(lit ? 1 : 0.85)).lineLimit(1).frame(width: c.word, alignment: .leading)
+                .position(point(c.at + (m.icon + 8) * k + c.word / 2, m.tall * k / 2)).transition(.opacity).accessibilityHidden(true)
+        }
         let to = point(held ? hand.spot.x : mid, away)
-        if i.open, !held { Circle().fill(.white.opacity(0.9)).frame(width: 4 * k, height: 4 * k).position(point(mid, 5 * k)).transition(.opacity) }
+        if i.open, !held { Circle().fill(.white.opacity(0.9)).frame(width: 4 * k, height: 4 * k).position(point(mid, m.pad * k * 0.42)).shadow(color: .black.opacity(m.ground ? 0 : 0.6), radius: 1.5).transition(.opacity) }
         DockIcon(item: i, image: keeper.icons[i.kind == .trash && keeper.trashFull ? "trash full" : i.id], wide: wide, badge: keeper.book.badges ? keeper.badges[i.id] : nil,
                  down: hand.down == i.id && !held, hops: keeper.opening.contains(i.id), side: side, high: 22 * k) { keeper.press(i) }
             .opacity(held && hand.far ? 0.6 : 1).shadow(color: .black.opacity(held ? 0.45 : 0), radius: 10, y: 4)
@@ -425,9 +450,9 @@ private struct DockShelf: View, Animatable {
     /// The name above the icon, or what happens with the files there.
     @ViewBuilder private func label(_ spots: [DockRow.Spot]) -> some View {
         let id = hand.held ?? hand.over
-        if let id, let n = hand.row.cells.firstIndex(where: { $0.id == id }), let i = keeper.item(id), let t = words(i) {
-            let big: CGFloat = DockRow.icon * k * spots[n].scale, wide: CGFloat = min(230, Letters.wide(t, 12.5, .semibold) + 24)
-            let along: CGFloat = hand.held == nil ? spots[n].at + big / 2 : hand.spot.x, over: CGFloat = hand.held == nil ? DockRow.pad * k + big : hand.spot.y - DockRow.edge + 28 * k
+        if let id, let n = hand.row.cells.firstIndex(where: { $0.id == id }), let i = keeper.item(id), let t = words(i), hand.held != nil || hand.note != nil || hand.row.cells[n].word == 0 {
+            let big: CGFloat = m.icon * k * spots[n].scale, wide: CGFloat = min(230, Letters.wide(t, 12.5, .semibold) + 24)
+            let along: CGFloat = hand.held == nil ? spots[n].at + big / 2 : hand.spot.x, over: CGFloat = hand.held == nil ? m.pad * k + big : hand.spot.y - m.edge + 28 * k
             Text(t).font(Letters.face(12.5, .semibold)).foregroundStyle(.white).lineLimit(1).truncationMode(.middle).padding(.horizontal, 12).frame(width: wide, height: 26)
                 .background { Capsule().fill(Color(red: 0.09, green: 0.09, blue: 0.12).opacity(0.86)) }.overlay { Capsule().strokeBorder(.white.opacity(0.2), lineWidth: 0.5) }
                 .position(point(along, over + 12 + (side == 0 ? 13 : wide / 2)))
@@ -444,7 +469,7 @@ private struct DockShelf: View, Animatable {
 
     private func song(_ t: Track) -> some View {
         HStack(spacing: 10 * k) {
-            Cover(image: music.cover, size: 40 * k, corner: 11 * k).scaleEffect(t.playing ? 1 : 0.88).brightness(t.playing ? 0 : -0.15).animation(.small, value: t.playing)
+            Cover(image: music.cover, size: m.cover * k, corner: m.cover * 0.275 * k).scaleEffect(t.playing ? 1 : 0.88).brightness(t.playing ? 0 : -0.15).animation(.small, value: t.playing)
             if side == 0 {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(t.title).font(Letters.face(13 * k, .semibold)).foregroundStyle(.white)
