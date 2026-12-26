@@ -1,33 +1,15 @@
 import AppKit
-import CryptoKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// One of the pictures to choose from. The app has a small one of each, the large one comes from the internet when it's chosen. Windows has the same.
-struct Scenery: Decodable, Equatable {
-    var id: String, section: String, name: String, file: String, bytes: Int, sha256: String
-    private struct List: Decodable { var base: String, walls: [Scenery] }
-    private static let list: List = {
-        guard let u = Bundle.main.url(forResource: "walls", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u), let l = try? JSONDecoder().decode(List.self, from: d) else { return List(base: "", walls: []) }
-        return l
-    }()
-    static var all: [Scenery] { list.walls }
-    /// In the order of the list.
-    static let sections: [String] = all.reduce(into: []) { if !$0.contains($1.section) { $0.append($1.section) } }
-    static func of(_ s: String) -> [Scenery] { all.filter { $0.section == s } }
-
-    /// Its name in our folder. The pictures up to 3.2 had only their name there.
-    var kept: String { "w-" + id }
-    /// Nothing but one fixed state of our own pictures.
-    var web: URL? {
-        guard Self.list.base.hasPrefix("https://raw.githubusercontent.com/soccersanskar/face-unlock/"), file.range(of: "^[A-Za-z0-9_-]+\\.webp$", options: .regularExpression) != nil else { return nil }
-        return URL(string: Self.list.base + file)
-    }
-    func right(_ d: Data) -> Bool { d.count == bytes && SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() == sha256.lowercased() }
-    func small() -> CGImage? { Bundle.main.url(forResource: id, withExtension: "webp", subdirectory: "walls").flatMap { Self.small($0) } }
-    /// Read without opening the whole picture.
-    static func small(_ f: URL, _ side: Int = 480) -> CGImage? {
-        guard let s = CGImageSourceCreateWithURL(f as CFURL, nil) else { return nil }
+/// One of the pictures that come with the app. Windows has the same.
+struct Scenery: Equatable {
+    var name: String
+    static let all = ["Summits", "Aurora", "Dunes", "Canyon", "Mirror", "Storm", "Willow", "Galaxy", "Peak", "Glacier", "Sky"].map { Scenery(name: $0) }
+    var file: URL? { Bundle.main.url(forResource: name, withExtension: "webp", subdirectory: "walls") }
+    /// A small one, read without opening the whole picture.
+    func small(_ side: Int = 440) -> CGImage? {
+        guard let f = file, let s = CGImageSourceCreateWithURL(f as CFURL, nil) else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: side] as CFDictionary)
     }
 }
@@ -58,20 +40,13 @@ final class Wallpaper: ObservableObject {
     /// Small ones for the page, read once when it opens.
     func draw() {
         guard small.isEmpty else { return }
-        let old = name
         queue.async { [weak self] in
-            let l = Self.read(old)
+            var l: [String: CGImage] = [:]
+            for s in Scenery.all { l[s.name] = s.small() }
             DispatchQueue.main.async { withAnimation(.small) { self?.small = l } }
         }
     }
-    func drawNow() { small = Self.read(name) }
-    private static func read(_ old: String?) -> [String: CGImage] {
-        var l: [String: CGImage] = [:]
-        for s in Scenery.all { l[s.kept] = s.small() }
-        // One from before is only on the desktop any more.
-        if let old, l[old] == nil { l[old] = Scenery.small(folder.appendingPathComponent(old + ".jpg")) }
-        return l
-    }
+    func drawNow() { for s in Scenery.all { small[s.name] = s.small() } }
 
     static func number(_ s: NSScreen) -> CGDirectDisplayID? { (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value }
     private static func id(_ s: NSScreen) -> String { "\(number(s) ?? 0)" }
@@ -81,44 +56,30 @@ final class Wallpaper: ObservableObject {
         for s in NSScreen.screens { if let u = NSWorkspace.shared.desktopImageURL(for: s), !Self.ours(u) { kept.before[Self.id(s)] = u.path } }
     }
 
-    /// How much of it has come, from 0 to 1.
-    @Published private(set) var part = 0.0
-    private var load: URLSessionDataTask?, following: NSKeyValueObservation?
-    private static let web: URLSession = { let c = URLSessionConfiguration.ephemeral; c.timeoutIntervalForRequest = 15; c.httpAdditionalHeaders = ["User-Agent": Updates.name]; return URLSession(configuration: c) }()
-
-    /// - Parameter done: Says what went wrong, or nil. It isn't called when another one was chosen meanwhile.
-    func choose(_ s: Scenery, done: @escaping (String?) -> Void) {
-        guard busy != s.kept else { return }
-        load?.cancel(); load = nil; following = nil; turn += 1
-        let mine = turn, u = Self.folder.appendingPathComponent(s.kept + ".jpg")
-        func end(_ wrong: String?) { guard turn == mine else { return }; withAnimation(.small) { busy = nil }; load = nil; following = nil; done(wrong) }
-        func use() {
-            guard turn == mine else { return }
-            note()
-            guard NSScreen.screens.map({ Self.set(u, $0) }).allSatisfy({ $0 }) else { return end("macOS didn't take it") }
-            withAnimation(.small) { name = s.kept; own = nil }
-            kept.name = s.kept; kept.own = nil; tidy(); end(nil)
+    func choose(_ s: Scenery, done: @escaping (Bool) -> Void) {
+        guard busy == nil else { return }
+        busy = s.name; note()
+        put(s) { [weak self] ok in
+            guard let self else { return }
+            withAnimation(.small) { self.busy = nil; if ok { self.name = s.name; self.own = nil } }
+            if ok { self.kept.name = s.name; self.kept.own = nil; self.tidy() }
+            done(ok)
         }
-        if FileManager.default.fileExists(atPath: u.path) { return use() }
-        guard let web = s.web else { return end("Couldn't load it") }
-        withAnimation(.small) { busy = s.kept; part = 0 }
-        let t = Self.web.dataTask(with: web) { [weak self] d, a, _ in
-            let whole = (a as? HTTPURLResponse)?.statusCode == 200 ? d : nil
-            self?.queue.async {
-                let ok = whole.map { s.right($0) && Self.jpeg($0, u) } ?? false
-                DispatchQueue.main.async { if ok { use() } else { end(whole == nil ? "Couldn't load it. Check your internet." : "Couldn't load it") } }
-            }
-        }
-        following = t.progress.observe(\.fractionCompleted) { [weak self] p, _ in
-            let n = p.fractionCompleted
-            DispatchQueue.main.async { if self?.turn == mine { withAnimation(.small) { self?.part = n } } }
-        }
-        load = t; t.resume()
     }
-    /// The pictures travel small. macOS gets a kind that every version of it can show.
-    private static func jpeg(_ from: Data, _ to: URL) -> Bool {
+    /// It lies outside the app, so it stays when the app is moved or renewed.
+    private func put(_ s: Scenery, only: [NSScreen]? = nil, done: @escaping (Bool) -> Void) {
+        let l = only ?? NSScreen.screens
+        queue.async {
+            let u = Self.folder.appendingPathComponent(s.name + ".jpg"), f = FileManager.default
+            if !f.fileExists(atPath: u.path), let from = s.file { Self.jpeg(from, u) }
+            let there = f.fileExists(atPath: u.path)
+            DispatchQueue.main.async { done(there && l.map { Self.set(u, $0) }.allSatisfy { $0 }) }
+        }
+    }
+    /// The app keeps its pictures small. macOS gets a kind that every version of it can show.
+    @discardableResult private static func jpeg(_ from: URL, _ to: URL) -> Bool {
         let part = folder.appendingPathComponent("part")
-        guard let s = CGImageSourceCreateWithData(from as CFData, nil), CGImageSourceGetCount(s) > 0, let d = CGImageDestinationCreateWithURL(part as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return false }
+        guard let s = CGImageSourceCreateWithURL(from as CFURL, nil), CGImageSourceGetCount(s) > 0, let d = CGImageDestinationCreateWithURL(part as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return false }
         CGImageDestinationAddImageFromSource(d, s, 0, [kCGImageDestinationLossyCompressionQuality: 0.93] as CFDictionary)
         return CGImageDestinationFinalize(d) && (try? FileManager.default.moveItem(at: part, to: to)) != nil
     }
@@ -138,7 +99,7 @@ final class Wallpaper: ObservableObject {
     func take(_ u: URL) -> Bool {
         let kind = u.pathExtension.lowercased(), same = ["jpg", "jpeg", "png", "heic"].contains(kind), n = "Own-\(UUID().uuidString.prefix(8)).\(same ? kind : "jpg")", to = Self.folder.appendingPathComponent(n)
         note()
-        guard let i = NSImage(contentsOf: u), same ? (try? FileManager.default.copyItem(at: u, to: to)) != nil : (try? Data(contentsOf: u)).map { Self.jpeg($0, to) } == true, NSScreen.screens.map({ Self.set(to, $0) }).allSatisfy({ $0 }) else { try? FileManager.default.removeItem(at: to); return false }
+        guard let i = NSImage(contentsOf: u), same ? (try? FileManager.default.copyItem(at: u, to: to)) != nil : Self.jpeg(u, to), NSScreen.screens.map({ Self.set(to, $0) }).allSatisfy({ $0 }) else { try? FileManager.default.removeItem(at: to); return false }
         withAnimation(.small) { name = nil; own = Self.shrunk(i) }
         kept.name = nil; kept.own = n; tidy(); return true
     }
@@ -171,7 +132,7 @@ final class Wallpaper: ObservableObject {
             guard Self.ours(u) || was == nil || u.path == was else { continue }
             if was == nil, !Self.ours(u) { kept.before[Self.id(s)] = u.path }
             if let o = kept.own { let f = Self.folder.appendingPathComponent(o); if u.lastPathComponent != o { _ = Self.set(f, s) } }
-            else if let n = kept.name, u.lastPathComponent != n + ".jpg" { let f = Self.folder.appendingPathComponent(n + ".jpg"); if FileManager.default.fileExists(atPath: f.path) { _ = Self.set(f, s) } }
+            else if let n = kept.name, u.lastPathComponent != n + ".jpg", let v = Scenery.all.first(where: { $0.name == n }) { put(v, only: [s]) { _ in } }
         }
     }
     /// Older pictures of the person's own aren't needed any more. Other desktops may still show them until they come to the front, macOS keeps a copy.
@@ -208,7 +169,6 @@ struct DesktopPage: View {
     @ObservedObject var keeper = DeskKeeper.shared
     @ObservedObject var paper = Wallpaper.shared
     @Environment(\.style) private var style
-    @Namespace private var grow
     var back: () -> Void
     static func height(_ part: Int, _ screens: Int) -> CGFloat { part == 0 ? 252 + (screens > 1 ? 38 : 0) : 284 }
     private var desk: Desk { keeper.desk }
@@ -277,7 +237,7 @@ struct DesktopPage: View {
     private var preview: some View {
         let z = CGSize(width: 236, height: 152)
         return ZStack {
-            picture(paper.name).frame(width: z.width, height: z.height)
+            picture(paper.name ?? "Summits").frame(width: z.width, height: z.height)
             ForEach(Desk.spots.indices, id: \.self) { i in
                 Button { keeper.change { $0.x = Desk.spots[i].x; $0.y = Desk.spots[i].y } } label: { Circle().fill(.white.opacity(desk.spot == i ? 0 : 0.4)).frame(width: 5, height: 5).frame(width: 46, height: 38).contentShape(Rectangle()) }
                     .buttonStyle(Press()).position(x: z.width * Desk.spots[i].x, y: z.height * Desk.spots[i].y).help("Put the clock here")
@@ -290,88 +250,43 @@ struct DesktopPage: View {
 
     // MARK: The picture
 
-    /// Without a name it's what's on the desktop, or the first of ours.
-    @ViewBuilder private func picture(_ n: String?) -> some View {
-        if n == nil, let o = paper.own { Image(nsImage: o).resizable().scaledToFill() }
-        else if let i = paper.small[n ?? Scenery.all.first?.kept ?? ""] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) }
+    @ViewBuilder private func picture(_ n: String) -> some View {
+        if let o = paper.own, paper.name == nil, n == "Summits", state.deskPart == 0 { Image(nsImage: o).resizable().scaledToFill() }
+        else if let i = paper.small[n] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) }
         else { Color.white.opacity(0.06) }
     }
-    /// The four kinds, or one of them. A card grows into its pictures and back.
+    /// The person's own comes first, then ours.
     private var pictures: some View {
-        ZStack {
-            if let o = state.gallery, Scenery.sections.contains(o) { section(o).transition(.opacity) } else { kinds.transition(.opacity) }
+        VStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                mine
+                ForEach(Scenery.all, id: \.name) { tile($0) }
+            }
+            HStack(spacing: 8) {
+                Text("Click the plus for any picture on this Mac.").font(Letters.face(11.5)).foregroundStyle(Color.dim).lineLimit(1)
+                Spacer(minLength: 0)
+                if paper.on {
+                    Chip("Put my old one back") { let same = paper.putBack(); state.did(same ? "Your old wallpaper is back" : "macOS' own wallpaper is back") }.transition(.blurReplace)
+                }
+            }.frame(height: 26)
         }.animation(.small, value: paper.on)
     }
-    private var kinds: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                Button { paper.pick { state.did($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } label: {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            Color.white.opacity(0.14)
-                            if let o = paper.own { Image(nsImage: o).resizable().scaledToFill().transition(.opacity) } else { Image(systemName: "plus").font(.system(size: 12, weight: .semibold)) }
-                        }.frame(width: 42, height: 26).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous)).overlay { ring(paper.own != nil, 7) }
-                        Text("Your own picture").font(Letters.face(12.5, .semibold))
-                        Spacer(minLength: 0)
-                    }.padding(.horizontal, 7).frame(maxWidth: .infinity).frame(height: 38).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.tile)).contentShape(Rectangle())
-                }.buttonStyle(Press()).help("Use any picture on this Mac")
-                if paper.on { Chip("Put my old one back") { let same = paper.putBack(); state.did(same ? "Your old wallpaper is back" : "macOS' own wallpaper is back") }.transition(.blurReplace) }
-            }.frame(height: 38)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
-                ForEach(Scenery.sections, id: \.self) { k in
-                    let l = Scenery.of(k)
-                    Button { withAnimation(.open) { state.gallery = k } } label: {
-                        cover(k).overlay { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom) }
-                            .overlay(alignment: .bottomLeading) { Text(k).font(Letters.face(14, .semibold)).foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 8) }
-                            .frame(height: 80).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay { ring(l.contains { $0.kept == paper.name }, 14) }.contentShape(Rectangle())
-                    }.buttonStyle(Press())
-                }
-            }
-        }
+    private var mine: some View {
+        Button { paper.pick { state.did($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } label: {
+            Color.white.opacity(0.14).overlay { if let o = paper.own { Image(nsImage: o).resizable().scaledToFill().transition(.opacity) } }
+                .overlay { LinearGradient(colors: [.clear, .black.opacity(paper.own == nil ? 0 : 0.5)], startPoint: .center, endPoint: .bottom) }
+                .overlay { Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(paper.own == nil ? .white : .black).frame(width: 28, height: 28).background(Circle().fill(paper.own == nil ? .white.opacity(0.16) : .white.opacity(0.9))).offset(y: -5) }
+                .overlay(alignment: .bottomLeading) { label("Your own") }
+                .frame(height: 54).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).overlay { ring(paper.own != nil) }.contentShape(Rectangle())
+        }.buttonStyle(Press()).help("Use any picture on this Mac")
     }
-    private func cover(_ k: String) -> some View {
-        Color.clear.overlay { picture(Scenery.of(k).first?.kept ?? "") }.matchedGeometryEffect(id: k, in: grow)
-    }
-    private func section(_ k: String) -> some View {
-        VStack(spacing: 8) {
-            Button { withAnimation(.open) { state.gallery = nil } } label: {
-                HStack(spacing: 7) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.dim); Text(k).font(Letters.face(13.5, .semibold)); Spacer(minLength: 0) }.frame(height: 26).contentShape(Rectangle())
-            }.buttonStyle(Press()).help("Back")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) { ForEach(Scenery.of(k), id: \.id) { WallTile(s: $0, state: state, paper: paper) } }
-        }
-        // The card's picture is what grows. It fades as the nine come out of it.
-        .background { cover(k).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).modifier(FadeAway()).allowsHitTesting(false) }
-    }
-    private func ring(_ on: Bool, _ corner: CGFloat) -> some View { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.12), lineWidth: on ? 2 : 1).animation(.small, value: on) }
-}
-
-/// Is there at first, and gone a moment later.
-private struct FadeAway: ViewModifier {
-    @State private var gone = false
-    func body(content: Content) -> some View { content.opacity(gone ? 0 : 1).onAppear { withAnimation(.easeOut(duration: 0.3)) { gone = true } } }
-}
-
-/// One picture. Its name shows while the pointer is on it, and a small ring fills while it loads.
-private struct WallTile: View {
-    var s: Scenery
-    var state: NotchState
-    @ObservedObject var paper: Wallpaper
-    @State private var over = false
-    var body: some View {
-        let on = paper.name == s.kept, busy = paper.busy == s.kept
-        Button { paper.choose(s) { state.did($0 ?? "\(s.name) is on the desktop", bad: $0 != nil) } } label: {
-            Color.white.opacity(0.06).overlay { if let i = paper.small[s.kept] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) } }
-                .overlay { if over { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom).transition(.opacity) } }
-                .overlay(alignment: .bottomLeading) { if over { Text(s.name).font(Letters.face(10.5, .semibold)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 5).transition(.opacity) } }
-                .overlay {
-                    if busy {
-                        ZStack { Circle().fill(.black.opacity(0.45)); Circle().stroke(.white.opacity(0.25), lineWidth: 2.5).padding(5); Circle().trim(from: 0, to: max(0.04, paper.part)).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)).padding(5) }
-                            .frame(width: 30, height: 30).transition(.scale(scale: 0.7).combined(with: .opacity))
-                    }
-                }
-                .frame(height: 55).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.12), lineWidth: on ? 2 : 1).animation(.small, value: on) }.contentShape(Rectangle())
-        }.buttonStyle(Press()).onHover { h in withAnimation(.small) { over = h } }.accessibilityLabel(s.name)
+    private func label(_ t: String) -> some View { Text(t).font(Letters.face(10.5, .semibold)).foregroundStyle(.white.opacity(0.95)).padding(.horizontal, 8).padding(.vertical, 5) }
+    private func ring(_ on: Bool) -> some View { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.12), lineWidth: on ? 2 : 1).animation(.small, value: on) }
+    private func tile(_ s: Scenery) -> some View {
+        Button { paper.choose(s) { state.did($0 ? "\(s.name) is on the desktop" : "macOS didn't take it", bad: !$0) } } label: {
+            Color.clear.overlay { picture(s.name) }.overlay { LinearGradient(colors: [.clear, .black.opacity(0.5)], startPoint: .center, endPoint: .bottom) }.overlay(alignment: .bottomLeading) { label(s.name) }
+                .overlay { if paper.busy == s.name { ProgressView().controlSize(.small) } }
+                .frame(maxWidth: .infinity).frame(height: 54).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)).overlay { ring(paper.name == s.name) }.contentShape(Rectangle())
+        }.buttonStyle(Press())
     }
 }
-
