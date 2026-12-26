@@ -280,8 +280,14 @@ final class NotchState: ObservableObject {
     }
     /// How many of them are in the row. The others are under More.
     static let across = 5
-    /// The chosen ones first, filled up with others.
+    /// While Claude works, its page takes the last place, unless it has one already.
     var row: [Page] {
+        let r = chosen
+        guard Edition.ai, r.count == Self.across, !agents.sessions.isEmpty, !r.contains(.claude), tabs.contains(.claude) else { return r }
+        return r.dropLast() + [.claude]
+    }
+    /// The chosen ones first, filled up with others.
+    var chosen: [Page] {
         let all = tabs, own = style.row.compactMap(Page.init).filter(all.contains)
         return Array((own + all.filter { !own.contains($0) }).prefix(Self.across))
     }

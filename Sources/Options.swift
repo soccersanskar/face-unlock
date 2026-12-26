@@ -196,7 +196,7 @@ extension SettingsView {
     private var pages: [SettingGroup] {
         [SettingGroup("The row of tabs", bare: true) {
             Setting("The row of tabs", words: "order arrange sort pages five " + state.tabs.map(\.name).joined(separator: " ")) {
-                Arrange(inside: state.row.map(Self.item), outside: state.rest.map(Self.item), most: NotchState.across, below: "Under More", change: setRow)
+                Arrange(inside: state.chosen.map(Self.item), outside: state.tabs.filter { !state.chosen.contains($0) }.map(Self.item), most: NotchState.across, below: "Under More", change: setRow)
             }
         }, SettingGroup("") {
             steps("Opens on", ["Home", "Last page"] + Page.landings.map(\.name), style(\.opensOn), words: "first page start")

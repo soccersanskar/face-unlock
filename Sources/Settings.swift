@@ -235,7 +235,7 @@ struct SettingsView: View {
         switch model.part {
         case .look:
             SmallNotch(style: modes.style, kind: model.kind, image: behind.image, height: z.height < 620 ? 110 : 160)
-                .overlay(alignment: .bottom) { Segments(list: ["Closed", "Open", "Notification"], value: $model.kind).background(.ultraThinMaterial, in: Capsule()).padding(.bottom, 10) }
+                .overlay(alignment: .bottomTrailing) { Segments(list: ["Closed", "Open", "Notification"], value: $model.kind).background(.ultraThinMaterial, in: Capsule()).padding(10) }
                 .padding(.horizontal, 34).padding(.bottom, 6).transition(.opacity)
         case .fonts, .closed:
             Sample(style: modes.style, clock: model.part == .fonts, width: max(300, z.width - 68)).padding(.bottom, 6).transition(.opacity)

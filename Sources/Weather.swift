@@ -293,7 +293,7 @@ struct WeatherPage: View {
     }
 
     private func full(_ f: Forecast, _ s: Spot) -> some View {
-        let now = Date(), hours = Array(f.hours.filter { $0.at > now }.prefix(7)), days = Array(f.days.filter { $0.at > now.addingTimeInterval(-86_400) }.prefix(5))
+        let now = Date(), hours = Array(f.hours.filter { $0.at > now }.prefix(24)), days = Array(f.days.filter { $0.at > now.addingTimeInterval(-86_400) }.prefix(5))
         let pale = Color.white.opacity(0.78)
         return VStack(spacing: 11) {
             HStack(alignment: .top) {
@@ -306,14 +306,21 @@ struct WeatherPage: View {
                     PlainSky(sky: f.sky, size: 22).frame(height: 27)
                     Text(f.sky.words).font(Letters.face(13, .semibold)).frame(height: 17)
                     Text([days.first.map { "H " + weather.degrees($0.high) + "  L " + weather.degrees($0.low) }, f.feels.map { "Feels " + weather.degrees($0) }].compactMap { $0 }.joined(separator: "  ")).font(Letters.face(11.5)).foregroundStyle(pale).frame(height: 15)
-                    if let w = f.wind { Text("Wind " + weather.speed(w)).font(Letters.face(11.5)).foregroundStyle(pale).frame(height: 15) }
+                    if f.wind != nil || f.humidity != nil { Text([f.wind.map { "Wind " + weather.speed($0) }, f.humidity.map { "Humidity \($0)%" }].compactMap { $0 }.joined(separator: "  ")).font(Letters.face(11.5)).foregroundStyle(pale).frame(height: 15) }
                 }
             }.lineLimit(1).frame(height: 76, alignment: .top)
-            row(hours.count) { i in
-                Text(Words.hour(hours[i].at, s.time)).font(Letters.face(11)).foregroundStyle(pale)
-                PlainSky(sky: hours[i].sky, size: 14).frame(height: 18)
-                Text(weather.degrees(hours[i].degrees)).font(Letters.face(12.5, .semibold))
-            }
+            // Seven are in sight, the rest of a day comes along sideways.
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(hours.indices, id: \.self) { i in
+                        VStack(spacing: 1) {
+                            Text(Words.hour(hours[i].at, s.time)).font(Letters.face(11)).foregroundStyle(pale)
+                            PlainSky(sky: hours[i].sky, size: 14).frame(height: 18)
+                            Text(weather.degrees(hours[i].degrees)).font(Letters.face(12.5, .semibold))
+                        }.lineLimit(1).minimumScaleFactor(0.8).containerRelativeFrame(.horizontal, count: 7, spacing: 0)
+                    }
+                }.scrollTargetLayout()
+            }.scrollIndicators(.never).scrollTargetBehavior(.viewAligned).frame(height: 50).padding(.horizontal, -6)
             Rectangle().fill(.white.opacity(0.14)).frame(height: 0.5)
             row(days.count) { i in
                 Text(i == 0 ? "Today" : Words.dayName(days[i].at, s.time)).font(Letters.face(11)).foregroundStyle(pale)
