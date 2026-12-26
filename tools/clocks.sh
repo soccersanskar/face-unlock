@@ -27,6 +27,7 @@ kill $v; sleep 4; shot unplugged-all
 build/second 1500 & v=$!; sleep 5; shot plugged-again
 kill $v; sleep 4; desk true 2; begin; shot second-gone
 build/second 1500 & v=$!; sleep 5; shot second-back
+[ "${1:-}" = seen ] && { kill $v; pkill -f "$app"; exit 0; }
 desk false 0; begin; cost "no clock   "
 desk true 1; begin; cost "one clock  "
 desk true 0; begin; cost "two clocks "
