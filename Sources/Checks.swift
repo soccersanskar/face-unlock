@@ -1360,7 +1360,7 @@ enum Shots {
         let p = SetupPanel(m)
         p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1); p.makeKeyAndOrderFront(nil)
         m.resize = { p.fit($0) }
-        func step(_ name: String, _ st: Step, _ change: () -> Void = {}) { m.go(st); shot("new-setup-\(name)", change) }
+        func step(_ name: String, _ st: Step, _ change: () -> Void = {}) { m.go(st); shot("new-setup-\(name)") { change() } }
         step("1-welcome", .welcome)
         m.needs = .camera; step("2-camera", .allow)
         step("3-scan", .face) { mirror(); m.title = "Slowly turn your head"; m.scene.left = 0.6; m.scene.right = 0.15 }

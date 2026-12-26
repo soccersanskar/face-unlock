@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The ring of the setup, in a box of 250: 80 marks, then one ring and a check mark.
+/// The ring of the setup, in a box of 250: 72 marks, then one ring and a check mark.
 struct ScanRing: View {
     let scene: Landscape
     var done: Bool, failed: Bool
     @State private var clock = Clock()
     @Environment(\.accessibilityReduceMotion) private var reduced
-    private static let marks = 80, blue = Surface.rgb(0x6F8CFF), ringBlue = Surface.rgb(0x3F7BFF)
+    private static let marks = 72, blue = Surface.rgb(0x6F8CFF), ringBlue = Surface.rgb(0x3F7BFF)
     private final class Clock {
         var fill = [Double](repeating: 0, count: ScanRing.marks)
         let panX = Weight(0.5, 0.9, 1), panY = Weight(0.45, 0.9, 1), zoom = Weight(1, 1.1, 1)
@@ -84,8 +84,8 @@ struct ScanRing: View {
     }
 }
 
-/// Face unlock on the lock screen, in a box of 64: white corners and a dot while it looks for a face, rings that turn while
-/// it matches, a green check when it's you. The unlock never waits for any of this.
+/// Face unlock on the lock screen, in a box of 64: three rings with arcs that turn while it looks, faster while it matches.
+/// When it's you they merge into one ring and a check mark draws. The unlock never waits for any of this.
 struct UnlockRing: View {
     var state: FaceSign.State
     var size = 64.0
@@ -93,51 +93,46 @@ struct UnlockRing: View {
     @State private var since = Date()
     @State private var rests = false
     @Environment(\.accessibilityReduceMotion) private var reduced
-    private final class Clock { var rings: Double?, check: Double?, failed: Double? }
-    private static let blue = Surface.rgb(0x5AA8FF), green = Surface.rgb(0x46E07A)
+    private final class Clock { var last = 0.0, turned = 0.0, yes: Double?, failed: Double? }
+    private static let red = Color(.sRGB, red: 1, green: 82.0 / 255, blue: 74.0 / 255)
+    /// Radius, turns a second, how much of the circle an arc covers, and how many arcs.
+    private static let rings: [(radius: Double, speed: Double, arc: Double, arcs: Int)] = [(28, 0.42, 0.30, 2), (21.5, -0.30, 0.52, 1), (15, 0.55, 0.24, 1)]
 
     var body: some View {
         let still = reduced && !Glide.always
         TimelineView(.animation(paused: rests)) { _ in
             Canvas { g, all in
-                let c = clock, now = Landscape.now, u = size / 64
+                let c = clock, now = Landscape.now, dt = c.last == 0 ? 0 : min(0.1, now - c.last)
+                c.last = now
                 let yes = state == .yes, no = state == .no
-                if state == .checking || yes { if c.rings == nil { c.rings = still || Alive.flat ? now - 2 : now } } else if state == .looking { c.rings = nil }
-                // The corners round into a circle in 0.2 s, and the rings turn for 0.4 s at least.
-                let m = c.rings.map { still ? 1 : Landscape.between(now - $0, 0, 0.2) } ?? 0
-                if !yes { c.check = nil } else if c.check == nil { c.check = still || Alive.flat ? now - 2 : max(now, (c.rings ?? now) + 0.4) }
-                let drawn = c.check.map { Landscape.between(now - $0, 0, 0.33) } ?? 0, passed = c.check.map { now >= $0 } ?? false
+                // Counted up bit by bit, so the rings don't jump when they speed up.
+                if !yes, !still { c.turned += dt * (state == .checking ? 2.2 : 1) }
+                if !yes { c.yes = nil } else if c.yes == nil { c.yes = still || Alive.flat ? now - 2 : now }
                 if !no { c.failed = nil } else if c.failed == nil { c.failed = still || Alive.flat ? now - 2 : now }
+                let after = c.yes.map { now - $0 } ?? 0
+                let merged = yes ? Landscape.between(after, 0, 0.18) : 0, drawn = yes ? Landscape.between(after, 0.18, 0.48) : 0
                 var g2 = g
                 g2.translateBy(x: (all.width - size) / 2, y: (all.height - size) / 2)
-                g2.scaleBy(x: u, y: u)
-                // Twice to each side by 6.
-                if let f = c.failed, now - f < 0.4 { g2.translateBy(x: 6 * sin((now - f) / 0.4 * 4 * .pi) / u, y: 0) }
-                let ring = Path(ellipseIn: CGRect(x: 4, y: 4, width: 56, height: 56))
-                if passed {
-                    g2.stroke(ring, with: .color(Self.green), lineWidth: 4)
-                    let tick = Path { $0.addLines([CGPoint(x: 19, y: 33), CGPoint(x: 28, y: 42), CGPoint(x: 45, y: 23)]) }
-                    g2.stroke(tick.trimmedPath(from: 0, to: drawn), with: .color(Self.green), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                } else if m >= 1, !no {
-                    let t = still ? 0 : now - (c.rings ?? now)
-                    g2.stroke(ring, with: .color(Self.blue), lineWidth: 3)
-                    let tilt = CGAffineTransform(translationX: 32, y: 32).rotated(by: 24 * .pi / 180)
-                    let one = max(0.5, 28 * abs(cos(acos(11.0 / 28) + t * 3.2))), two = max(0.5, 28 * abs(sin(asin(9.0 / 28) + t * 2.6)))
-                    g2.stroke(Path(ellipseIn: CGRect(x: -one, y: -28, width: 2 * one, height: 56)).applying(tilt), with: .color(Self.blue), lineWidth: 3)
-                    g2.stroke(Path(ellipseIn: CGRect(x: -28, y: -two, width: 56, height: 2 * two)).applying(tilt), with: .color(Self.blue.opacity(0.55)), lineWidth: 3)
-                } else {
-                    let ink: Color = no ? MainWindow.red : m > 0.5 ? Self.blue : .white
-                    let r = 8 + 20 * m, leg = 6 * (1 - m)
-                    for k in 0..<4 {
-                        let corner = Path {
-                            $0.move(to: CGPoint(x: 4, y: 4 + r + leg)); $0.addLine(to: CGPoint(x: 4, y: 4 + r))
-                            $0.addArc(center: CGPoint(x: 4 + r, y: 4 + r), radius: r, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
-                            $0.addLine(to: CGPoint(x: 4 + r + leg, y: 4))
-                        }
-                        let turned = CGAffineTransform(translationX: 32, y: 32).rotated(by: Double(k) * .pi / 2).translatedBy(x: -32, y: -32)
-                        g2.stroke(corner.applying(turned), with: .color(ink), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                g2.scaleBy(x: size / 64, y: size / 64)
+                // One shake to each side by 6.
+                if let f = c.failed, now - f < 0.35 { g2.translateBy(x: 6 * sin((now - f) / 0.35 * 2 * .pi), y: 0) }
+                let ink: Color = no ? Self.red : .white
+                let line = 1.7 + 0.9 * merged
+                for (i, ring) in Self.rings.enumerated() {
+                    let r = ring.radius + (28 - ring.radius) * merged
+                    let box = CGRect(x: 32 - r, y: 32 - r, width: 2 * r, height: 2 * r)
+                    g2.stroke(Path(ellipseIn: box), with: .color(ink.opacity(0.14 * (1 - merged))), lineWidth: line)
+                    // Each arc grows until together they close the circle.
+                    let share = ring.arc + (1 / Double(ring.arcs) - ring.arc) * merged
+                    for k in 0..<ring.arcs {
+                        let from = c.turned * ring.speed + Double(k) / Double(ring.arcs) + Double(i) * 0.17
+                        let arc = Path { $0.addArc(center: CGPoint(x: 32, y: 32), radius: r, startAngle: .radians(2 * .pi * from), endAngle: .radians(2 * .pi * (from + share)), clockwise: false) }
+                        g2.stroke(arc, with: .color(ink.opacity(0.9 + 0.1 * merged)), style: StrokeStyle(lineWidth: line, lineCap: .round))
                     }
-                    g2.fill(Path(ellipseIn: CGRect(x: 26, y: 26, width: 12, height: 12)), with: .color(ink.opacity(1 - m)))
+                }
+                if drawn > 0 {
+                    let tick = Path { $0.addLines([CGPoint(x: 22, y: 32), CGPoint(x: 30, y: 40), CGPoint(x: 44.5, y: 24)]) }
+                    g2.stroke(tick.trimmedPath(from: 0, to: drawn), with: .color(.white), style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
                 }
             }
         }
@@ -146,11 +141,11 @@ struct UnlockRing: View {
         .onAppear { begin(state) }
         .accessibilityHidden(true)
     }
-    /// Once nothing moves any more, nothing is drawn again. While it only looks, the corners stand still.
+    /// The rings turn until it's you. Once the check is drawn nothing moves, so nothing is drawn again.
     private func begin(_ new: FaceSign.State) {
         let now = Date()
         since = now; rests = false
-        if new == .checking { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if since == now { rests = true } }
+        if new != .yes && !(reduced && !Glide.always) { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if since == now { rests = true } }
     }
 }

@@ -551,10 +551,9 @@ final class NotchState: ObservableObject {
     var size: CGSize {
         let h = place.height
         if showsFace {
-            // Low enough to see, but above the date and clock of the lock screen. So the words go beside the lock, not below.
-            // 208 wide with ears and 132 high, or as much as the camera and the words need.
+            // 176 by 142, or as much as the camera and the words need. Low enough to stay above the date and clock of the lock screen.
             let wide = faceWords.map { Glide.width($0, 12.5, .medium) + 32 } ?? 0
-            return CGSize(width: max(180, wide, place.real ? place.width + 28 : 0), height: (place.real ? max(132, h + 80) : 132) + (faceWords == nil ? 0 : 20))
+            return CGSize(width: max(176, wide, place.real ? place.width : 0), height: 142 + (faceWords == nil ? 0 : 20))
         }
         if locked { return CGSize(width: place.width, height: place.real && !place.pill ? h : 0) }
         if isOpen {
@@ -1337,8 +1336,7 @@ final class NotchController {
             Private.LockLayer.shared?.raise(panel)
             panel.orderFrontRegardless()
         }
-        // It drops in 0.27 s and closes in 0.17 s.
-        withAnimation(!Animation.flows ? Move.fade : look == .off ? .easeIn(duration: 0.17) : .spring(response: 0.27, dampingFraction: 1)) { state.look = look; state.locked = locked }
+        withAnimation(!Animation.flows ? Move.fade : look == .off ? .spring(response: 0.4, dampingFraction: 0.78) : .spring(response: 0.45, dampingFraction: 0.78)) { state.look = look; state.locked = locked }
         if !locked, lifted {
             lifted = false
             Private.LockLayer.shared?.lower(panel)
