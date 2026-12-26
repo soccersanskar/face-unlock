@@ -247,3 +247,12 @@ h2{font-weight:700;letter-spacing:-.045em;font-size:clamp(34px,5.200vw,60px)}
 @media(min-width:621px) and (max-width:900px){.t12 .say{padding-bottom:88px}.t12 .desk-pick{right:auto;left:24px}}
 @media(min-width:621px) and (max-width:900px){.t4:nth-child(6) .fp-stage{font-size:4.600px}}
 .head>.soon{width:fit-content;justify-self:start;margin:14px 0 0}
+
+/* still in beta: drop this and the word in build.mjs, download.html, index.html and data.json when it's finished */
+.beta{display:inline-block;padding:0 7px;border-radius:7px;background:#ffd338;color:#0b0b0c;font-size:12px;font-weight:700;line-height:20px;letter-spacing:0}
+h3 .beta{margin-left:10px;padding:0 10px;border-radius:9px;font-size:14px;line-height:26px;vertical-align:middle}
+.isle[data-state=small]{--w:390px}
+@media(min-width:861px){.isle{--wide:min(830px,100vw - 48px)}.isle:not([data-state=small]) .i-links{margin-left:22px}}
+@media(max-width:860px){.js.isle:is([data-state=wide],[data-state=small]){--w:min(344px,100vw - 32px)}.i-brand{gap:7px}}
+@media(max-width:384px){.isle .i-brand img{display:none}}
+@media(max-width:350px){.js.isle:is([data-state=wide],[data-state=small]){--w:calc(100vw - 16px)}.i-bar,.isle[data-state=small] .i-bar{padding-left:12px}.i-get.i-get.i-get{padding:0 13px}}
