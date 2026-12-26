@@ -309,8 +309,11 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 Text(model.part.name).font(.system(size: 22, weight: .semibold)).tracking(-0.4).id(model.part).transition(.opacity)
                 Spacer()
+                // Nothing on these three can be taken back.
+                if ![.face, .about, .ideas].contains(model.part) {
                 top("Undo", off: history.past.isEmpty, help: "Takes back the last change to the looks") { history.undo { model.say($0, bad: true) } }
                 top("Reset", off: !resets, help: "This page as it was at first. Undo brings yours back.") { reset() }
+                }
                 top("Done", strong: true) { WidgetKeeper.shared.done(); SettingsWindow.shared.close() }
             }.frame(height: 28).padding(.horizontal, 34).padding(.top, 30).padding(.bottom, 14)
             if model.part == .face, let s = model.setup, s.step != .main { FacePage(s: s, room: z).padding(.bottom, 20).transition(.opacity) } else { pinned(z); rows }
@@ -497,19 +500,19 @@ struct Swatches: View {
 final class History: ObservableObject {
     static let shared = History()
     struct Snap: Equatable {
-        var style: Style, desk: Desk, list: [DeskWidget], surface: Surface?, locked: Bool, dock: DockBook, wall: String, moving: Moving.Choice, match: Bool
+        var style: Style, desk: Desk, list: [DeskWidget], surface: Surface?, locked: Bool, dock: DockBook, wall: String, moving: Moving.Choice, match: Bool, prefs: [Int]
     }
     @Published private(set) var past: [Snap] = []
     private var last: Snap?, ear: AnyCancellable?, quiet = Date.distantPast
 
     private func now() -> Snap {
         let w = WidgetKeeper.shared
-        return Snap(style: Modes.shared.style, desk: DeskKeeper.shared.desk, list: w.list, surface: w.surface, locked: w.locked, dock: DockKeeper.shared.book, wall: Looks.wall(copy: true), moving: Moving.shared.kept.choice, match: WallMatch.shared.on)
+        return Snap(style: Modes.shared.style, desk: DeskKeeper.shared.desk, list: w.list, surface: w.surface, locked: w.locked, dock: DockKeeper.shared.book, wall: Looks.wall(copy: true), moving: Moving.shared.kept.choice, match: WallMatch.shared.on, prefs: Pref.all.map { $0.get() })
     }
     func start() {
         guard ear == nil else { return }
         past = []; last = now()
-        let all: [ObservableObjectPublisher] = [Modes.shared.objectWillChange, DeskKeeper.shared.objectWillChange, WidgetKeeper.shared.objectWillChange, DockKeeper.shared.objectWillChange, Wallpaper.shared.objectWillChange, Moving.shared.objectWillChange, WallMatch.shared.objectWillChange]
+        let all: [ObservableObjectPublisher] = [Modes.shared.objectWillChange, DeskKeeper.shared.objectWillChange, WidgetKeeper.shared.objectWillChange, DockKeeper.shared.objectWillChange, Weather.shared.objectWillChange, Gizmos.shared.objectWillChange, SettingsWindow.shared.model.objectWillChange, Wallpaper.shared.objectWillChange, Moving.shared.objectWillChange, WallMatch.shared.objectWillChange]
         // A slider that's dragged is one step, not a hundred.
         ear = Publishers.MergeMany(all).debounce(for: .seconds(0.6), scheduler: DispatchQueue.main).sink { [weak self] _ in self?.note() }
     }
@@ -530,19 +533,68 @@ final class History: ObservableObject {
         DeskKeeper.shared.change { $0 = s.desk }
         WidgetKeeper.shared.hold(s.list, s.surface, s.locked)
         DockKeeper.shared.change { $0 = s.dock }
+        for (p, v) in zip(Pref.all, s.prefs) where p.get() != v { p.set(v) }
+        SettingsWindow.shared.state.changed(); SettingsWindow.shared.model.touch()
         Looks.hang(s.wall) { w in
             if let w { wrong(w) } else { Moving.shared.data = try? JSONEncoder().encode(s.moving) }
         }
     }
 }
 
+/// A setting that's kept beside the style, as a number, for Undo and Reset.
+struct Pref {
+    var part: Part, get: () -> Int, set: (Int) -> Void, first: Int
+    private static func flag(_ part: Part, _ first: Bool, _ get: @escaping () -> Bool, _ set: @escaping (Bool) -> Void) -> Pref {
+        Pref(part: part, get: { get() ? 1 : 0 }, set: { set($0 == 1) }, first: first ? 1 : 0)
+    }
+    private static func tool(_ name: String, _ first: Bool) -> Pref { flag(.pages, first, { Gizmos.shared.isOn(name) }, { Gizmos.shared.set(name, $0) }) }
+    static let all: [Pref] = general + pages + rest
+    private static let general: [Pref] = [
+        flag(.general, false, { Prefs.byClick }, { Prefs.byClick = $0 }),
+        Pref(part: .general, get: { Prefs.screen }, set: { Prefs.screen = $0 }, first: 0),
+        flag(.general, true, { Prefs.hideFull }, { Prefs.hideFull = $0 }),
+        flag(.general, true, { Prefs.haptics }, { Prefs.haptics = $0 }),
+        flag(.general, true, { Prefs.menuIcon }, { Prefs.menuIcon = $0 }),
+        flag(.general, true, { Prefs.updates }, { Prefs.updates = $0 }),
+        flag(.general, true, { Prefs.openKeys }, { Prefs.openKeys = $0 }),
+        flag(.general, true, { Prefs.copyKeys }, { Prefs.copyKeys = $0 }),
+        flag(.general, false, { Prefs.pageKeys }, { Prefs.pageKeys = $0 }),
+        flag(.general, false, { Prefs.micKeys }, { Prefs.micKeys = $0 }),
+        flag(.general, true, { Prefs.wordKeys }, { Prefs.wordKeys = $0 }),
+        flag(.general, true, { Prefs.tapeKeys }, { Prefs.tapeKeys = $0 }),
+        flag(.general, true, { Prefs.colorKeys }, { Prefs.colorKeys = $0 }),
+        flag(.general, true, { Prefs.askKeys }, { Prefs.askKeys = $0 })]
+    private static let pages: [Pref] = [
+        flag(.pages, false, { Prefs.lyrics }, { Prefs.lyrics = $0 }),
+        flag(.pages, true, { Prefs.copies }, { Prefs.copies = $0 }),
+        flag(.pages, true, { Prefs.pasteOnClick }, { Prefs.pasteOnClick = $0 }),
+        flag(.pages, Locale.current.measurementSystem == .us, { Weather.shared.fahrenheit }, { Weather.shared.fahrenheit = $0 }),
+        tool("grid", true), tool("calc", true), tool("voice", true), tool("speed", true), tool("photos", true), tool("todo", true), tool("clips", true), tool("ruler", true), tool("temperature", true),
+        tool("homePresets", false), tool("homeTodo", false), tool("morePresets", true), tool("moreTodo", true), tool("edgeBars", false)]
+    private static let rest: [Pref] = [
+        flag(.controls, true, { Prefs.tapeSound }, { Prefs.tapeSound = $0 }),
+        Pref(part: .controls, get: { Prefs.colorAs }, set: { Prefs.colorAs = $0 }, first: 0),
+        Pref(part: .pops, get: { Prefs.tone }, set: { Prefs.tone = $0 }, first: 0),
+        Pref(part: .pops, get: { Prefs.loud }, set: { Prefs.loud = $0 }, first: 100),
+        flag(.ai, true, { Prefs.quickAsk }, { Prefs.quickAsk = $0 }),
+        flag(.ai, true, { Prefs.claudeAnswers }, { Prefs.claudeAnswers = $0 }),
+        flag(.ai, true, { Prefs.doneSound }, { Prefs.doneSound = $0 }),
+        flag(.ai, true, { Prefs.discord }, { Prefs.discord = $0; DiscordCall.shared.look() }),
+        flag(.ai, true, { Prefs.callSign }, { Prefs.callSign = $0 }),
+        Pref(part: .ai, get: { Prefs.model }, set: { Prefs.model = $0 }, first: 0),
+        flag(.wallpaper, true, { Moving.shared.saves }, { Moving.shared.saves = $0 }),
+        flag(.widgets, false, { DesktopIcons.hidden }, { DesktopIcons.set($0) })]
+}
+
 /// What Reset does to a page.
 extension SettingsView {
-    var resets: Bool { [.look, .fonts, .closed, .pages, .controls, .pops, .dock, .widgets, .wallpaper].contains(model.part) }
+    var resets: Bool { [.general, .ai, .look, .fonts, .closed, .pages, .controls, .pops, .dock, .widgets, .wallpaper].contains(model.part) }
     func reset() {
         let n = Style()
         var s = modes.style
         switch model.part {
+        case .general: s.spot = n.spot
+        case .ai: (s.glow, s.glowBusy, s.glowDone, s.glowAsk, s.glowFail) = (n.glow, n.glowBusy, n.glowDone, n.glowAsk, n.glowFail)
         case .look: WallMatch.shared.set(false); s = modes.style.plainLook
         case .fonts: (s.font, s.clockFont, s.dateFont, s.bold, s.hours, s.seconds, s.clockColour, s.dateAs) = (n.font, n.clockFont, n.dateFont, n.bold, n.hours, n.seconds, n.clockColour, n.dateAs)
         case .closed:
@@ -561,10 +613,12 @@ extension SettingsView {
         case .widgets:
             keeper.change { d in var f = Desk(); (f.on, f.screen) = (d.on, d.screen); d = f }
             WidgetKeeper.shared.plain()
-        case .wallpaper: if paper.on { paper.putBack() }
+        case .wallpaper: s.takePaper(false); if paper.on { paper.putBack() }
         default: return
         }
         withAnimation(.open) { modes.style = s }
+        for p in Pref.all where p.part == model.part && p.get() != p.first { p.set(p.first) }
+        state.changed(); model.touch()
         model.say("Back to how it was at first. Undo brings yours back.")
     }
 }
@@ -589,7 +643,7 @@ struct DeskStage: View {
                     let area = widgets.area(first.screen).size, seats = widgets.seats
                     ForEach(widgets.list.filter { $0.off != true }) { w in
                         if let s = seats[w.id], s.screen == first.id {
-                            let z = w.size.points, on = widgets.ground(w)
+                            let z = w.points, on = widgets.ground(w)
                             WidgetPlate(widget: w, surface: on.isGlass ? .graphite : on, feed: feed, live: false).frame(width: z.width, height: z.height).scaleEffect(k)
                                 .position(x: s.rect.midX / max(1, area.width) * g.size.width, y: s.rect.midY / max(1, area.height) * height)
                         }

@@ -130,7 +130,7 @@ struct DesktopMap: View {
             .contentShape(shape).onTapGesture { keeper.chosen = nil }.offset(x: b.at.minX, y: b.at.minY)
     }
     private func tile(_ w: DeskWidget, _ r: CGRect, _ b: Board, _ all: [Board]) -> some View {
-        let z = w.size.points, on = keeper.chosen == w.id, by = held?.id == w.id ? held?.by ?? .zero : .zero, s = keeper.ground(w)
+        let z = w.points, on = keeper.chosen == w.id, by = held?.id == w.id ? held?.by ?? .zero : .zero, s = keeper.ground(w)
         return Group {
             if let f = keeper.feed { WidgetPlate(widget: w, surface: s.isGlass ? .graphite : s, feed: f, live: false).frame(width: z.width, height: z.height).scaleEffect(b.k).frame(width: r.width, height: r.height).opacity(s.isGlass ? 0.85 : 1) }
             else { RoundedRectangle(cornerRadius: 28 * b.k, style: .continuous).fill(Surface.rgb(0x26282D)) }
@@ -179,8 +179,19 @@ private struct WidgetChoices: View {
                 }
                 line; row("Color") { Tones(none: "Surface", list: Tones.dark, value: w.back) { c in keeper.change(w.id) { $0.back = c } } }
             }
+            line; row("Width") {
+                Dimmer(value: part(w.points.width, \.width), live: false) { x in keeper.resize(w.id, to: CGSize(width: at(x, \.width), height: w.points.height)) }
+                Text("\(Int(w.points.width))").font(.system(size: 13)).monospacedDigit().foregroundStyle(Color.dim).frame(width: 40, alignment: .trailing)
+            }
+            line; row("Height") {
+                Dimmer(value: part(w.points.height, \.height), live: false) { x in keeper.resize(w.id, to: CGSize(width: w.points.width, height: at(x, \.height))) }
+                Text("\(Int(w.points.height))").font(.system(size: 13)).monospacedDigit().foregroundStyle(Color.dim).frame(width: 40, alignment: .trailing)
+            }
+            if w.wide != nil || w.tall != nil { line; row("Own size") { Chip("Back to the usual one") { keeper.change(w.id) { $0.wide = nil; $0.tall = nil } } } }
+            line; row("Font") { Steps(list: ["Like the notch"] + Letters.names, value: Binding(get: { w.font.map { $0 + 1 } ?? 0 }, set: { n in keeper.change(w.id) { $0.font = n == 0 ? nil : n - 1 } }), written: 1) }
+            line; row("Accent") { Tones(none: "Usual", list: Tones.light, value: w.accent) { c in keeper.change(w.id) { $0.accent = c } } }
             line; row("Text") { Tones(none: "Usual", list: Tones.light, value: w.ink) { c in keeper.change(w.id) { $0.ink = c } } }
-            line; row("Colors") { Chip("Use these for all widgets") { keeper.paint(back: w.back, ink: w.ink) } }
+            line; row("Colors and font") { Chip("Use these for all widgets") { keeper.paint(like: w) } }
             if w.kind == .clock {
                 line; row("Face") {
                     Steps(list: ClockFace.allCases.map(\.name), value: Binding(get: { w.clockFace.rawValue }, set: { n in keeper.change(w.id) { $0.face = n == 0 ? nil : n } }))
@@ -211,7 +222,11 @@ private struct WidgetChoices: View {
         }.padding(.horizontal, 18).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Surface.rgb(0x1E1E23)))
     }
     /// A larger one may need another place.
-    private func resize(_ s: WidgetSize) { keeper.change(w.id) { $0.size = s } }
+    private func resize(_ s: WidgetSize) { keeper.change(w.id) { $0.size = s; $0.wide = nil; $0.tall = nil } }
+    /// Between the smallest and the largest it may be, for the sliders.
+    private func span(_ k: KeyPath<CGSize, CGFloat>) -> (CGFloat, CGFloat) { (w.bounded(.zero)[keyPath: k], w.bounded(CGSize(width: 9999, height: 9999))[keyPath: k]) }
+    private func part(_ v: CGFloat, _ k: KeyPath<CGSize, CGFloat>) -> Double { let s = span(k); return Double((v - s.0) / max(1, s.1 - s.0)) }
+    private func at(_ x: Double, _ k: KeyPath<CGSize, CGFloat>) -> CGFloat { let s = span(k); return (s.0 + CGFloat(x) * (s.1 - s.0)).rounded() }
 }
 
 /// What the settings show for face unlock, and the setup when it's running there.

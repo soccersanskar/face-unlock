@@ -203,7 +203,7 @@ final class DockScreen {
     func drag() {
         let p = place
         if hand.held == nil {
-            guard let id = hand.down, hypot(p.x - from.x, p.y - from.y) > 5, let i = keeper.item(id), i.kind == .app, i.id != DockItem.finder else { return }
+            guard let id = hand.down, hypot(p.x - from.x, p.y - from.y) > 5, let i = keeper.item(id), i.kind == .app else { return }
             DockPeek.shared.close(); hand.over = nil
             hand.spot = p; hand.at = nil
             withAnimation(.small) { hand.held = id; hand.much = 0 }
@@ -238,7 +238,9 @@ final class DockScreen {
             mark = to.mark
             if go { keeper.add(apps, before: to.before) }
         } else if !folders.isEmpty, folders.count == l.count, i?.kind != .app {
-            note = "Keep in the dock"; how = .link; mark = DockMark(id: DockItem.trash, after: false)
+            note = "Keep in the dock"; how = .link
+            // After the last folder, which is in front of the Trash unless that's at the beginning.
+            mark = keeper.book.trashFirst ? (keeper.folders.last { $0.kind == .folder } ?? keeper.apps.last).map { DockMark(id: $0.id, after: true) } : DockMark(id: DockItem.trash, after: false)
             if go { keeper.addFolders(folders) }
         } else if let i, i.kind == .app, !l.isEmpty { note = "Open with \(i.name)"; how = .generic; if go { keeper.open(i, l) } }
         if hand.note != note { hand.note = note }
@@ -552,7 +554,7 @@ private struct DockShelf: View, Animatable {
             Capsule().fill(.white.opacity(front ? 1 : 0.6)).frame(width: side == 0 ? line : 3 * k, height: side == 0 ? 3 * k : line).animation(.small, value: front).position(point(mid, m.pad * k * 0.42)).shadow(color: .black.opacity(m.ground ? 0 : 0.6), radius: 1.5).transition(.opacity)
         }
         DockIcon(item: i, image: keeper.icons[i.kind == .trash && keeper.trashFull ? "trash full" : i.id], wide: wide, badge: keeper.book.badges ? keeper.badges[i.id] : nil,
-                 down: hand.down == i.id && !held, hops: keeper.opening.contains(i.id), side: side, high: 22 * k) { keeper.press(i) }
+                 down: hand.down == i.id && !held, hops: keeper.opening.contains(i.id), side: side, high: 22 * k, tint: keeper.book.tint) { keeper.press(i) }
             .opacity(held && hand.far ? 0.6 : 1).shadow(color: .black.opacity(held ? 0.45 : 0), radius: 10, y: 4)
             .position(to).zIndex(held ? 2 : 1).transition(.opacity)
     }
@@ -570,7 +572,7 @@ private struct DockShelf: View, Animatable {
         }
     }
     private func words(_ i: DockItem) -> String? {
-        if hand.held != nil { return hand.far && i.kept ? "Remove" : nil }
+        if hand.held != nil { return hand.far && i.kept && i.id != DockItem.finder ? "Remove" : nil }
         if let n = hand.note { return n }
         return keeper.book.names && peeking != i.id ? i.name : nil
     }
@@ -679,7 +681,7 @@ private struct DockClock: View {
 
 /// One icon with its number. It hops while its app opens.
 private struct DockIcon: View {
-    var item: DockItem, image: CGImage?, wide: CGFloat, badge: String?, down: Bool, hops: Bool, side: Int, high: CGFloat, go: () -> Void
+    var item: DockItem, image: CGImage?, wide: CGFloat, badge: String?, down: Bool, hops: Bool, side: Int, high: CGFloat, tint: Int?, go: () -> Void
     var body: some View {
         Group {
             if hops, Animation.flows {
@@ -694,7 +696,11 @@ private struct DockIcon: View {
     }
     private var face: some View {
         ZStack(alignment: .topTrailing) {
-            if let image { Image(decorative: image, scale: 1).resizable().interpolation(.high).brightness(down ? -0.22 : 0) }
+            if let image {
+                let picture = Image(decorative: image, scale: 1).resizable().interpolation(.high)
+                if let tint { picture.saturation(0).colorMultiply(Surface.rgb(tint)).brightness(down ? -0.22 : 0) }
+                else { picture.brightness(down ? -0.22 : 0) }
+            }
             else { RoundedRectangle(cornerRadius: wide * 0.26, style: .continuous).fill(.white.opacity(0.1)) }
             if let badge {
                 Text(badge).font(.system(size: wide * 0.24, weight: .semibold)).monospacedDigit().foregroundStyle(.white).padding(.horizontal, wide * 0.1).frame(minWidth: wide * 0.38).frame(height: wide * 0.38)

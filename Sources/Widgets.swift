@@ -158,13 +158,23 @@ struct DeskWidget: Codable, Equatable, Identifiable {
     var back: Int?, ink: Int?
     /// Switched off, it keeps its place but isn't on the desktop.
     var off: Bool?
+    /// Letters of its own, by their number in Letters.names, and an accent color of its own as 0xRRGGBB. Nil is as usual.
+    var font: Int?, accent: Int?
+    /// A size that was pulled to, in points. Nil is the one of `size`, which still says how it's laid out.
+    var wide: Double?, tall: Double?
+    var points: CGSize { let z = size.points; return CGSize(width: wide.map { CGFloat($0) } ?? z.width, height: tall.map { CGFloat($0) } ?? z.height) }
+    /// Not so small that nothing can be read, and not larger than makes sense.
+    func bounded(_ z: CGSize) -> CGSize {
+        let b = size.points
+        return CGSize(width: max(max(110, b.width * 0.7), min(min(900, b.width * 2.5), z.width)).rounded(), height: max(max(96, b.height * 0.7), min(min(700, b.height * 3), z.height)).rounded())
+    }
     var clockFace: ClockFace { face.flatMap { ClockFace(rawValue: $0) } ?? .date }
 
     init(_ kind: WidgetKind, _ size: WidgetSize? = nil) { self.kind = kind; self.size = size ?? kind.sizes[0] }
 
     /// Where it wants to be on an area of this size. Everything here is measured from the upper left.
     func wish(_ area: CGSize) -> CGRect {
-        let z = size.points; var at = CGPoint(x: x, y: y)
+        let z = points; var at = CGPoint(x: x, y: y)
         if right { at.x = area.width - z.width - at.x }
         if low { at.y = area.height - z.height - at.y }
         return WidgetGrid.keep(CGRect(origin: at, size: z), area)
@@ -184,6 +194,9 @@ struct DeskWidget: Codable, Equatable, Identifiable {
         if let t = title { w.title = String(t.prefix(40)) }
         if let n = face, ClockFace(rawValue: n) == nil { w.face = nil }
         if let c = money, !Rates.codes.contains(c) { w.money = nil }
+        if let n = font, !Letters.names.indices.contains(n) { w.font = nil }
+        if let v = wide { w.wide = v.isFinite ? Double(bounded(CGSize(width: v, height: 0)).width) : nil }
+        if let v = tall { w.tall = v.isFinite ? Double(bounded(CGSize(width: 0, height: v)).height) : nil }
         return w
     }
 }
@@ -372,6 +385,71 @@ enum WidgetPhotos {
     }
 }
 
+/// Hides the icons that Finder draws on the desktop, with Finder's own setting, which needs no password. Finder has to restart for it.
+/// A small watcher brings them back when the app is gone, however it went.
+enum DesktopIcons {
+    private static let want = "hideDesktopIcons", did = "desktopIconsHidden"
+    private static let finder = "com.apple.finder" as CFString, key = "CreateDesktop" as CFString
+    private static let marker = NSTemporaryDirectory() + "facenotch-icons.owner"
+    private static let queue = DispatchQueue(label: "desktop icons", qos: .userInitiated)
+    private static var watcher: Process?
+    static var hidden: Bool { UserDefaults.standard.bool(forKey: want) }
+    static func set(_ v: Bool) {
+        guard v != hidden else { return }
+        UserDefaults.standard.set(v, forKey: want)
+        if v { hide() } else { show() }
+    }
+    /// At the start of the app.
+    static func start() { if hidden { hide() } else if UserDefaults.standard.bool(forKey: did) { show() } }
+    private static var off: Bool {
+        CFPreferencesAppSynchronize(finder)
+        let v = CFPreferencesCopyAppValue(key, finder)
+        if let n = v as? NSNumber { return !n.boolValue }
+        return (v as? String).map { ["0", "false", "no"].contains($0.lowercased()) } ?? false
+    }
+    private static func hide() {
+        queue.async {
+            // Hidden by the person's own doing, so they're left alone, also later.
+            if off, !UserDefaults.standard.bool(forKey: did) { return }
+            // First the one who brings them back.
+            guard post() else { return }
+            UserDefaults.standard.set(true, forKey: did)
+            if !off { CFPreferencesSetAppValue(key, kCFBooleanFalse, finder); CFPreferencesAppSynchronize(finder); restart() }
+        }
+    }
+    private static func show() {
+        queue.async {
+            try? FileManager.default.removeItem(atPath: marker)
+            watcher?.terminate(); watcher = nil
+            guard UserDefaults.standard.bool(forKey: did) else { return }
+            CFPreferencesSetAppValue(key, nil, finder); CFPreferencesAppSynchronize(finder); restart()
+            UserDefaults.standard.set(false, forKey: did)
+        }
+    }
+    /// The marker says which copy of the app they're hidden for, so the watcher of an older one leaves them alone.
+    private static func post() -> Bool {
+        let me = String(getpid())
+        guard (try? me.write(toFile: marker, atomically: true, encoding: .utf8)) != nil else { return false }
+        if watcher?.isRunning == true { return true }
+        let script = """
+        back() { if [ "$(/bin/cat "$2" 2>/dev/null)" = "$1" ]; then /usr/bin/defaults delete com.apple.finder CreateDesktop; /usr/bin/killall Finder; /bin/rm -f "$2"; fi; exit 0; }
+        trap 'back "$1" "$2"' TERM HUP INT
+        while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 1; done
+        back "$1" "$2"
+        """
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", script, "sh", me, marker]
+        p.standardInput = FileHandle.nullDevice; p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        do { try p.run(); watcher = p; return true } catch { Log.add("The watcher for the desktop icons didn't start: \(error.localizedDescription)"); return false }
+    }
+    /// macOS starts Finder again by itself.
+    private static func restart() {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/killall"); p.arguments = ["Finder"]
+        p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        do { try p.run(); p.waitUntilExit() } catch { Log.add("Finder didn't restart: \(error.localizedDescription)") }
+    }
+}
+
 /// Keeps the widgets on the desktop: above the picture and the icons, under every window.
 final class WidgetKeeper: ObservableObject {
     static let shared = WidgetKeeper()
@@ -498,6 +576,31 @@ final class WidgetKeeper: ObservableObject {
         mark(naming: same == list[i] ? id : nil)
         list[i] = w; save(); put()
     }
+    // MARK: Sizes
+
+    /// The one whose corner is being pulled, and how far the pointer was from that corner.
+    private var stretching: (id: UUID, off: CGSize)?
+    func stretch(_ id: UUID) {
+        guard trip == nil, !locked, let p = panels[id] else { return }
+        let m = NSEvent.mouseLocation
+        // All of one pull is one step to take back.
+        if stretching?.id != id { stretching = (id, CGSize(width: p.frame.maxX - m.x, height: m.y - p.frame.minY)); mark() }
+        guard let s = stretching else { return }
+        resize(id, to: CGSize(width: m.x - p.frame.minX + s.off.width, height: p.frame.maxY - m.y + s.off.height), step: false)
+    }
+    func stretched() { stretching = nil }
+    /// Its upper left corner stays. A size that would cover a neighbor or leave the screen isn't taken.
+    func resize(_ id: UUID, to want: CGSize, step: Bool = true) {
+        guard let i = list.firstIndex(where: { $0.id == id }), let seat = seats[id], let s = screens.first(where: { $0.id == seat.screen })?.screen else { return }
+        let room = area(s).size
+        var w = list[i]
+        let z = w.bounded(want), r = CGRect(origin: seat.rect.origin, size: z)
+        guard r.maxX <= room.width + 0.5, r.maxY <= room.height + 0.5, !taken(seat.screen, but: id).contains(where: { WidgetGrid.clash(r, $0) }) else { return }
+        (w.wide, w.tall) = (Double(z.width), Double(z.height)); w.sit(r, room)
+        guard w != list[i] else { return }
+        if step { mark() }
+        list[i] = w; save(); put()
+    }
     /// Where one would land that's let go there, on the small picture of a screen.
     func land(_ id: UUID, _ r: CGRect, on screen: String) -> CGRect? {
         guard let s = screens.first(where: { $0.id == screen })?.screen else { return nil }
@@ -534,16 +637,16 @@ final class WidgetKeeper: ObservableObject {
         withAnimation(.small) { surface = s; for i in list.indices { list[i].surface = nil } }
         save(); put()
     }
-    /// The same colors for all of them.
-    func paint(back: Int?, ink: Int?) {
+    /// The same colors and letters for all of them.
+    func paint(like w: DeskWidget) {
         mark()
-        withAnimation(.small) { for i in list.indices { list[i].back = back; list[i].ink = ink } }
+        withAnimation(.small) { for i in list.indices { list[i].back = w.back; list[i].ink = w.ink; list[i].accent = w.accent; list[i].font = w.font } }
         save(); put()
     }
-    /// All of them on the notch's surface, in the usual colors, and on. Where they are stays.
+    /// All of them on the notch's surface, in the usual colors, letters and sizes, and on. Where they are stays.
     func plain() {
         mark()
-        withAnimation(.small) { surface = nil; for i in list.indices { list[i].surface = nil; list[i].back = nil; list[i].ink = nil; list[i].off = nil } }
+        withAnimation(.small) { surface = nil; for i in list.indices { list[i].surface = nil; list[i].back = nil; list[i].ink = nil; list[i].off = nil; list[i].accent = nil; list[i].font = nil; list[i].wide = nil; list[i].tall = nil } }
         save(); put()
     }
     /// For Undo.
@@ -604,7 +707,7 @@ final class WidgetKeeper: ObservableObject {
             let f = Self.flip(seat.rect, area(s))
             if let p = panels[w.id] {
                 left[w.id] = nil; p.show(w)
-                if trip?.widget.id != w.id { p.glide(f) }
+                if stretching?.id == w.id { p.snap(f) } else if trip?.widget.id != w.id { p.glide(f) }
             } else {
                 let p = WidgetPanel(w, self, feed, f); panels[w.id] = p; p.come()
                 // In case macOS doesn't tell that a new window can be seen.
@@ -760,6 +863,8 @@ final class WidgetPanel: NSPanel {
 
     func come(_ takes: Double = 0.4) { alphaValue = 0; orderFrontRegardless(); NSAnimationContext.runAnimationGroup { $0.duration = takes; animator().alphaValue = 1 }; settle() }
     func leave() { ignoresMouseEvents = true; NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; animator().alphaValue = 0 }) { self.orderOut(nil) } }
+    /// Right away, while its corner is pulled.
+    func snap(_ f: CGRect) { goal = f; setFrame(f, display: true); settle() }
     func glide(_ f: CGRect) {
         guard f != goal || f != frame else { return }
         goal = f

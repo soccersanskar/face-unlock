@@ -392,7 +392,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     }
     /// The window grows and shrinks around its middle, and stays on its screen.
     private func fit(_ z: CGSize) {
-        if let p = window as? SetupPanel { return p.fit(z) }
+        if let p = window as? SetupPanel {
+            // Without a notch the window stays open after the setup, and has to be an ordinary one then: one that can be closed and moved.
+            guard !Edition.notch, let s = setup, [.main, .tour, .visitors].contains(s.step) else { return p.fit(z) }
+            let w = plainWindow(s); w.delegate = self; s.close = { [weak w] in w?.close() }
+            p.delegate = nil; window = w
+            w.makeKeyAndOrderFront(nil)
+            DispatchQueue.main.async { p.close() }
+            return
+        }
         guard let w = window, abs(w.frame.width - z.width) > 0.5 || abs(w.frame.height - z.height) > 0.5 else { return }
         let f = w.frame, s = w.screen?.visibleFrame ?? f
         let x = max(s.minX, min(s.maxX - z.width, f.midX - z.width / 2)), y = max(s.minY, min(s.maxY - z.height, f.midY - z.height / 2))

@@ -595,7 +595,7 @@ struct OpenView: View {
                 bar.padding(.top, state.above - 34).zIndex(1)
                 Group {
                     switch page {
-                    case .home: HomePage(state: state, battery: battery)
+                    case .home: HomePage(state: state, battery: battery, music: music)
                     case .controls: ControlsPage(state: state, c: state.controls, recorder: recorder, monitor: state.monitor, timer: timer)
                     case .health: HealthPage(monitor: state.monitor) { state.go(.controls) }
                     case .more: MorePage(state: state)

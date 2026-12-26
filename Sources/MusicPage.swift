@@ -190,7 +190,7 @@ struct MusicPage: View {
             Button { flipLyrics(t) } label: { HStack(spacing: 6) { Image(systemName: "quote.bubble"); Text("Show lyrics") }.font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).contentShape(Rectangle()) }.buttonStyle(Press()).help("From lrclib.net")
         } else {
             Button { flipLyrics(t) } label: {
-                TimelineView(.periodic(from: .now, by: 0.2)) { now in
+                TimelineView(.periodic(from: .now, by: t.playing ? 0.2 : 1)) { now in
                     let l = lyrics.lines ?? [], at = t.position(now.date), i = l.isEmpty ? 0 : Lyrics.now(l, at)
                     VStack(alignment: .leading, spacing: 3) {
                         if l.isEmpty { Text(lyrics.lines == nil ? "Looking for the lyrics" : "No synced lyrics for this one").foregroundStyle(Color.dim) }

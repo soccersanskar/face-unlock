@@ -315,6 +315,9 @@ extension SettingsView {
     private var widgets: [SettingGroup] {
         [SettingGroup("On your desktop", bare: true) { Setting("On your desktop", words: "arrange move place size remove surface widgets") { DesktopMap() } },
          slot(.widgets, "Add a widget"),
+         SettingGroup("") {
+            toggle("Hide the desktop icons", "Finder restarts for it. Quitting FaceNotch brings them back.", kept({ DesktopIcons.hidden }, { DesktopIcons.set($0) }), words: "finder files clean")
+         },
          SettingGroup("The clock") {
             toggle("Clock on the desktop", Binding(get: { keeper.desk.on }, set: { v in keeper.change { $0.on = v } }), words: "day time date")
             choice("Its style", Desk.kinds, desk(\.kind), words: "clock")

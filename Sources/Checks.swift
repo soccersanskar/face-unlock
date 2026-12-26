@@ -1283,6 +1283,8 @@ enum Shots {
             step("site-welcome", .welcome); m.needs = .camera; step("site-camera", .allow); m.needs = .accessibility; step("site-accessibility", .allow); step("site-password", .password)
             (Prefs.face, Prefs.setUp) = was
         }
+        panel(m, mirror: mirror, me: me, shot: shot)
+        w.makeKeyAndOrderFront(nil); m.resize = { w.setContentSize($0); w.center() }
         var f = Templates(); f.name = "Face 1"
         Prefs.toured = true; step("28-main", .main) { m.faces = [f] }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), vault = Vault(service: "FaceNotch shots", folder: folder)
@@ -1305,11 +1307,13 @@ enum Shots {
         s.style.spot = 0; s.isOpen = false
         SettingsChecks.draw(s, shot)
         s.style = plainStyle; s.isOpen = true
+        tabs(s, shot)
+        wallpapers(s, shot)
         shot("36-news") { s.page = .news }
         let icon = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }
         icon.lockFocus(); App.mark(144).draw(in: NSRect(x: 0, y: 0, width: 144, height: 144)); icon.unlockFocus()
         if let t = icon.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/menu-icon.png")) }
-        for (i, l) in Lesson.all(s.tabs).enumerated() where l.since == "4.0" || i % 8 == 0 || i == 1 { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i, step: 1); s.page = l.page } }
+        for (i, l) in Lesson.all(s.tabs).enumerated() where l.since >= "4.0" || i % 8 == 0 || i == 1 { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i, step: 1); s.page = l.page } }
         s.guide = nil; s.page = .home
         // Every place, beside a camera and without one.
         for (k, place) in [real, Place(width: 60, height: 24, real: false)].enumerated() {
@@ -1349,6 +1353,37 @@ enum Shots {
         n.state.music.stop()
         exit(0)
     }
+    /// The setup as it really comes out of the notch, screen by screen.
+    private static func panel(_ m: Setup, mirror: () -> Void, me: CGImage?, shot: (String, () -> Void) -> Void) {
+        m.problem = nil
+        let p = SetupPanel(m)
+        p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1); p.makeKeyAndOrderFront(nil)
+        m.resize = { p.fit($0) }
+        func step(_ name: String, _ st: Step, _ change: () -> Void = {}) { m.go(st); shot("new-setup-\(name)", change) }
+        step("1-welcome", .welcome)
+        m.needs = .camera; step("2-camera", .allow)
+        step("3-scan", .face) { mirror(); m.title = "Slowly turn your head"; m.scene.left = 0.6; m.scene.right = 0.15 }
+        shot("new-setup-4-scanned") { m.scene.photo = me; m.captured = true; m.title = "Got it"; m.scene.left = 1; m.scene.right = 1; m.scene.show(.done, sun: 0) }
+        m.captured = false
+        step("5-name", .name); step("6-password", .password); step("7-look", .look); step("8-inside", .inside); step("9-done", .done)
+        p.orderOut(nil); p.contentView = nil; m.resize = { _ in }
+    }
+    /// Every tab of the notch, More, and each tool under it.
+    private static func tabs(_ s: NotchState, _ shot: (String, () -> Void) -> Void) {
+        let was = Gizmos.shared.current
+        s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91)
+        for p in s.tabs { shot("new-tab-\(p.rawValue)") { s.page = p } }
+        shot("new-more") { s.page = .more }
+        for g in Gizmo.allCases { shot("new-tool-\(g.rawValue)") { Gizmos.shared.current = g; s.page = .gizmo } }
+        Gizmos.shared.current = was; s.music.track = nil; s.page = .home
+    }
+    /// The three parts of the page Wallpaper.
+    private static func wallpapers(_ s: NotchState, _ shot: (String, () -> Void) -> Void) {
+        let w = SettingsWindow.shared
+        w.state = s
+        for (i, name) in ["animated", "still", "yours"].enumerated() { shot("new-wallpaper-\(name)") { w.open(.wallpaper); w.model.papers = i } }
+        w.model.papers = 0; w.close()
+    }
     /// The lock in every state, on its way from one to the next: on a notch at the left, in a disc at the right.
     @MainActor private static func sign(_ out: String) {
         let order: [FaceSign.State] = [.looking, .checking, .yes, .no, .resting], times = [0.05, 0.15, 0.25, 0.35, 0.5, 0.8], side = 160
@@ -1376,12 +1411,12 @@ enum Icon {
     struct Art: View {
         /// The dot's radius, in thousandths of the tile.
         var dot = 62.0
+        private func glow(_ color: Int, _ x: Double, _ y: Double, _ wide: Double, _ high: Double) -> some View {
+            Rectangle().fill(EllipticalGradient(stops: [.init(color: Surface.rgb(color), location: 0), .init(color: Surface.rgb(color).opacity(0), location: 1)], center: UnitPoint(x: x, y: y), startRadiusFraction: 0, endRadiusFraction: 0.65 * wide))
+                .scaleEffect(x: 1, y: high / wide, anchor: UnitPoint(x: x, y: y))
+        }
         var body: some View {
             let u = 0.824
-            func glow(_ color: Int, _ x: Double, _ y: Double, _ wide: Double, _ high: Double) -> some View {
-                Rectangle().fill(EllipticalGradient(stops: [.init(color: Surface.rgb(color), location: 0), .init(color: Surface.rgb(color).opacity(0), location: 1)], center: UnitPoint(x: x, y: y), startRadiusFraction: 0, endRadiusFraction: 0.65 * wide))
-                    .scaleEffect(x: 1, y: high / wide, anchor: UnitPoint(x: x, y: y))
-            }
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(LinearGradient(colors: [Surface.rgb(0x4AA3FF), Surface.rgb(0x3150D8)], startPoint: UnitPoint(x: 0.4, y: -0.07), endPoint: UnitPoint(x: 0.6, y: 1.07)))
                 glow(0x8A5CF6, 0.95, 0.85, 0.9, 0.9)

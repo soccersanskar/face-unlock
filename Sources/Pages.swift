@@ -84,10 +84,13 @@ struct Arrives: ViewModifier {
 struct HomePage: View {
     @ObservedObject var state: NotchState
     @ObservedObject var battery: Battery
+    @ObservedObject var music: Music
     @ObservedObject var weather = Weather.shared
     @ObservedObject var agenda = Agenda.shared
     /// The time, the date, the weather, what's next and the battery. A call adds its buttons while it lasts.
-    static func height(_ s: NotchState) -> CGFloat { 30 + 112 + 70 + (DiscordCall.shared.inCall ? 54 : 0) + Extras.height(s, "homePresets", "homeTodo") }
+    static func height(_ s: NotchState) -> CGFloat { 30 + 112 + 70 + (DiscordCall.shared.inCall ? 54 : 0) + (song(s) ? 64 : 0) + Extras.height(s, "homePresets", "homeTodo") }
+    /// With the music page switched off, what plays still has a way in from here.
+    private static func song(_ s: NotchState) -> Bool { !s.style.musicPage && s.music.track != nil }
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) { clock.modifier(Arrives(0)); if state.style.homeWeather { sky.aim("sky").modifier(Arrives(1)) } }.frame(height: 112)
@@ -97,6 +100,9 @@ struct HomePage: View {
                     if let p = battery.power { charge(p).modifier(Arrives(3)) }
                 }
             }.frame(height: 60)
+            if !state.style.musicPage, let t = music.track {
+                Button { state.go(.music) } label: { Tile { TwoLines(symbol: "music.note", title: t.title, detail: t.artist, tint: state.style.tint) } }.buttonStyle(Press(tile: true)).frame(height: 54)
+            }
             CallRow(state: state).aim("call")
             Extras(state: state, presets: "homePresets", todo: "homeTodo")
         }

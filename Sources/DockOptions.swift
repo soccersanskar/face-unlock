@@ -40,6 +40,12 @@ struct DockOptions: View {
             if !DockLook.all[book.design].stands { choice("Place", ["Bottom", "Left", "Right"], at(\.side)); line }
             if keeper.screens > 1 { choice("Screen", Desk.places(keeper.screens), screen); line }
             size; line
+            row("Space between icons", nil) {
+                Slide(value: Double(book.spacing - 50) / 170, tint: .white, live: false) { x in keeper.change { $0.spacing = 50 + Int((x * 17).rounded()) * 10 } }.frame(width: 170)
+                Text("\(book.spacing)%").font(.system(size: 13)).monospacedDigit().foregroundStyle(Color.dim).frame(width: 44, alignment: .trailing)
+            }; line
+            row("Icon tint", "All icons in one color.") { Tones(none: "None", list: Tones.light, value: book.tint) { c in keeper.change { $0.tint = c } } }; line
+            row("Trash", nil) { Segments(list: ["At the end", "At the start"], value: Binding(get: { keeper.book.trashFirst ? 1 : 0 }, set: { v in keeper.change { $0.trashFirst = v == 1 } })) }; line
             if DockLook.all[book.design].grow > 0 { toggle("Icons grow under the pointer", nil, \.grows); line }
             if !book.hides { toggle("Hide behind windows", "While one reaches over its place. It comes back when you go to the edge.", \.clears); line }
             toggle("Always hide by itself", "It comes back when you go to the edge.", \.hides)
@@ -58,7 +64,7 @@ struct DockOptions: View {
     }
     /// What's kept in it, in its order.
     private var items: some View {
-        let apps = keeper.apps.filter { $0.kept && $0.id != DockItem.finder }, folders = keeper.folders.filter { $0.kind == .folder }
+        let apps = keeper.apps.filter(\.kept), folders = keeper.folders.filter { $0.kind == .folder }
         return group {
             ForEach(apps) { i in thing(i, apps) { other in keeper.move(i.id, to: other.id) }; line }
             ForEach(folders) { i in
@@ -84,7 +90,7 @@ struct DockOptions: View {
             Spacer(minLength: 8)
             Chip("Earlier", "chevron.up") { if n > 0 { withAnimation(.small) { swap(list[n - 1]) } } }.disabled(n == 0).opacity(n == 0 ? 0.4 : 1)
             Chip("Later", "chevron.down") { if n + 1 < list.count { withAnimation(.small) { swap(list[n + 1]) } } }.disabled(n + 1 >= list.count).opacity(n + 1 >= list.count ? 0.4 : 1)
-            Chip("Remove") { withAnimation(.small) { keeper.keep(i, false) } }
+            if i.id != DockItem.finder { Chip("Remove") { withAnimation(.small) { keeper.keep(i, false) } } }
         }.foregroundStyle(.white).frame(height: 44)
     }
     private func choose(folders: Bool) {

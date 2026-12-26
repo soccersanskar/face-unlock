@@ -29,6 +29,10 @@ struct DockBook: Codable, Equatable {
     var apps: [String]?, folders: [String]?
     /// What it lies on, and a color of its own for that. Nil is the same as the notch.
     var surface: Surface?, color: Int?
+    /// The room between the icons, in percent of the design's, and a color that they're tinted in. Nil leaves them as they are.
+    var spacing = 100, tint: Int?
+    /// How many of the kept apps come before Finder, and whether the Trash is at the beginning.
+    var finderAt = 0, trashFirst = false
 }
 extension DockBook {
     init(from d: Decoder) throws {
@@ -38,6 +42,8 @@ extension DockBook {
         try get(.on, &on); try get(.design, &design); try get(.side, &side); try get(.hides, &hides); try get(.screen, &screen); try get(.size, &size)
         try get(.names, &names); try get(.previews, &previews); try get(.badges, &badges); try get(.song, &song); try get(.signs, &signs); try get(.time, &time); try get(.firm, &firm)
         try get(.bell, &bell); try get(.grows, &grows); try get(.clears, &clears)
+        try get(.spacing, &spacing); try get(.finderAt, &finderAt); try get(.trashFirst, &trashFirst); tint = try c.decodeIfPresent(Int.self, forKey: .tint)
+        spacing = max(50, min(220, spacing)); finderAt = max(0, finderAt)
         try get(.rings, &rings); try get(.net, &net); try get(.disk, &disk); try get(.bigClock, &bigClock)
         surface = (try? c.decodeIfPresent(Surface.self, forKey: .surface)) ?? nil; color = try c.decodeIfPresent(Int.self, forKey: .color)
         apps = try c.decodeIfPresent([String].self, forKey: .apps); folders = try c.decodeIfPresent([String].self, forKey: .folders)
@@ -105,7 +111,7 @@ enum DockPreset: CaseIterable {
         }
     }
     func apply(_ b: inout DockBook) {
-        b.side = 0; b.hides = false; b.song = true; b.signs = true; b.time = true; b.rings = false; b.net = false; b.disk = false; b.bigClock = false
+        b.side = 0; b.hides = false; b.spacing = 100; b.trashFirst = false; b.song = true; b.signs = true; b.time = true; b.rings = false; b.net = false; b.disk = false; b.bigClock = false
         switch self {
         case .simple: b.design = 1
         case .dashboard: b.design = 2; b.rings = true; b.net = true; b.disk = true; b.bigClock = true
@@ -177,11 +183,14 @@ struct DockRow: Equatable {
     /// All of it for a screen, with the names only while there's room for them, and a little smaller when the screen isn't large enough.
     static func of(_ b: DockBook, _ apps: [DockItem], _ folders: [DockItem], _ track: Track?, _ battery: Bool, _ style: Style, _ upright: Bool, _ side: CGFloat) -> DockRow {
         var m = DockLook.all[b.design]; if !b.grows { m.grow = 0 }
+        m.gap *= CGFloat(b.spacing) / 100
+        // The Trash at the beginning stands with the apps.
+        let first = b.trashFirst ? folders.filter { $0.kind == .trash }.map(\.id) : [], after = folders.map(\.id).filter { !first.contains($0) }
         let room = m.full ? side - 2 * m.edge : side - 100, k = CGFloat(b.size) / 100
         func make(_ k: CGFloat, _ named: Bool) -> DockRow {
             var w: [String: CGFloat] = [:]
             if named { for a in apps where a.open { w[a.id] = Self.wide(a.name) * k } }
-            return DockRow(apps: apps.map(\.id), folders: folders.map(\.id), parts: DockParts.sizes(b, track, battery, style, upright, k), words: w, look: m, room: room, k: k)
+            return DockRow(apps: first + apps.map(\.id), folders: after, parts: DockParts.sizes(b, track, battery, style, upright, k), words: w, look: m, room: room, k: k)
         }
         if m.kind == .classic, !upright, b.names { let r = make(k, true); if r.need <= room { return r } }
         let r = make(k, false)
@@ -324,7 +333,7 @@ final class DockKeeper: ObservableObject {
         get { var b = book; b.apps = nil; b.folders = nil; return try? JSONEncoder().encode(b) }
         set {
             guard let d = newValue, let n = try? JSONDecoder().decode(DockBook.self, from: d) else { return }
-            change { b in let was = b; b = n; (b.apps, b.folders, b.firm) = (was.apps, was.folders, was.firm) }
+            change { b in let was = b; b = n; (b.apps, b.folders, b.firm, b.finderAt) = (was.apps, was.folders, was.firm, was.finderAt) }
         }
     }
     func change(_ f: (inout DockBook) -> Void) {
@@ -343,6 +352,7 @@ final class DockKeeper: ObservableObject {
     /// Called once at the start, in every edition. One without a notch has no dock, but may have to put Apple's back.
     func start(_ s: NotchState) {
         guard !started else { return }
+        DesktopIcons.start()
         guard Edition.notch else { guardian.tidy(); return }
         state = s
         if book.on { change { Self.fill(&$0) } }
@@ -479,7 +489,9 @@ final class DockKeeper: ObservableObject {
         let open = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated }.map { a in
             DockItem(id: Self.id(a), path: a.bundleURL?.path ?? "", name: a.localizedName ?? "App", kept: false, pids: [a.processIdentifier])
         }
-        let own: [DockItem] = (["/System/Library/CoreServices/Finder.app"] + (book.apps ?? [])).compactMap { p in Self.who(p).map { DockItem(id: $0.id, path: p, name: $0.name) } }
+        func item(_ p: String) -> DockItem? { Self.who(p).map { DockItem(id: $0.id, path: p, name: $0.name) } }
+        var own: [DockItem] = (book.apps ?? []).compactMap(item).filter { $0.id != DockItem.finder }
+        if let finder = item("/System/Library/CoreServices/Finder.app") { own.insert(finder, at: min(book.finderAt, own.count)) }
         let l = Self.arrange(own, open)
         var f: [DockItem] = (book.folders ?? []).compactMap { p in Self.who(p).map { DockItem(id: p, path: p, name: $0.name, kind: .folder) } }
         f.append(DockItem(id: DockItem.trash, path: NSHomeDirectory() + "/.Trash", name: "Trash", kind: .trash))
@@ -575,20 +587,20 @@ final class DockKeeper: ObservableObject {
             b.apps = (b.apps ?? []).filter { Self.who($0)?.id != i.id && $0 != i.path } + (yes && !i.path.isEmpty ? [i.path] : [])
         }
     }
-    /// Takes an app to the place of another one. Finder stays first. One that was only there because it's open is kept from then on.
+    /// Takes an app to the place of another one. One that was only there because it's open is kept from then on.
     func move(_ id: String, to other: String) {
-        guard id != other, id != DockItem.finder, let i = item(id), i.kind == .app, !i.path.isEmpty, let to = apps.firstIndex(where: { $0.id == other }), let from = apps.firstIndex(where: { $0.id == id }) else { return }
-        var l = apps.filter { $0.kept || $0.id == id }.map(\.id).filter { $0 != id && $0 != DockItem.finder }
+        guard id != other, let i = item(id), i.kind == .app, !i.path.isEmpty, let to = apps.firstIndex(where: { $0.id == other }), let from = apps.firstIndex(where: { $0.id == id }) else { return }
+        var l = apps.filter { $0.kept || $0.id == id }.map(\.id).filter { $0 != id }
         // After the other one when it comes from the left, before it when it comes from the right.
-        let near = l.firstIndex(of: other).map { from < to ? $0 + 1 : $0 } ?? (other == DockItem.finder ? 0 : l.count)
+        let near = l.firstIndex(of: other).map { from < to ? $0 + 1 : $0 } ?? l.count
         l.insert(id, at: near)
         put(l)
     }
     /// An app that was dropped on it.
     func add(_ files: [URL], before other: String?) {
         for u in files {
-            guard let n = Self.who(u.path) else { continue }
-            var l = apps.filter(\.kept).map(\.id).filter { $0 != n.id && $0 != DockItem.finder }
+            guard let n = Self.who(u.path), n.id != DockItem.finder else { continue }
+            var l = apps.filter(\.kept).map(\.id).filter { $0 != n.id }
             Self.places[n.id] = u.path
             l.insert(n.id, at: other.flatMap { l.firstIndex(of: $0) } ?? l.count)
             put(l)
@@ -601,9 +613,10 @@ final class DockKeeper: ObservableObject {
     private static var places: [String: String] = [:]
     private func put(_ ids: [String]) {
         let away = (book.apps ?? []).filter { Self.who($0) == nil }
-        let l = ids.compactMap { id in Self.places[id] ?? item(id)?.path }
+        let l = ids.filter { $0 != DockItem.finder }.compactMap { id in Self.places[id] ?? item(id)?.path }
+        let finder = ids.firstIndex(of: DockItem.finder) ?? book.finderAt
         // What lies on a disk that isn't connected now comes back with it.
-        withAnimation(.open) { change { $0.apps = l + away } }
+        withAnimation(.open) { change { $0.apps = l + away; $0.finderAt = finder } }
     }
     func trash(_ files: [URL]) {
         NSWorkspace.shared.recycle(files) { [weak self] _, e in

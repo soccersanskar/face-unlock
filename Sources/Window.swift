@@ -145,7 +145,7 @@ final class Setup: ObservableObject {
     /// With a notch, the first setup goes on to its two pages.
     private var notchToo: Bool { Edition.notch && !inside && !Prefs.toured }
     /// After the first screen it goes straight on. Everything that isn't needed for face unlock is asked for when it's first used.
-    func begin() { next() }
+    func begin() { skipped = []; next() }
     /// Then only what's still missing.
     func next() {
         if single { single = false; go(.main); changed(); return }

@@ -39,6 +39,11 @@ final class SetupPanel: NSWindow {
     override func constrainFrameRect(_ r: NSRect, to screen: NSScreen?) -> NSRect { r }
     // There's no close button of macOS' own for Command-W to press.
     override func performClose(_ sender: Any?) { close() }
+    // Without a title bar, the menu's Close may stay gray, so Command-W is heard here too.
+    override func performKeyEquivalent(with e: NSEvent) -> Bool {
+        if e.modifierFlags.intersection([.command, .option, .control, .shift]) == .command, e.charactersIgnoringModifiers == "w" { close(); return true }
+        return super.performKeyEquivalent(with: e)
+    }
 
     convenience init(_ s: Setup) {
         self.init(contentRect: .zero, styleMask: [.borderless, .closable, .miniaturizable], backing: .buffered, defer: false)
@@ -48,7 +53,7 @@ final class SetupPanel: NSWindow {
         isOpaque = false; backgroundColor = .clear; hasShadow = false; isReleasedWhenClosed = false; title = "FaceNotch"
         appearance = NSAppearance(named: .darkAqua); isMovableByWindowBackground = inset == 0
         setFrame(spot(Setup.size(s.step), on: screen), display: false)
-        let v = NSHostingView(rootView: SetupShell(s: s, inset: inset, notch: notch)); v.sizingOptions = []
+        let v = NSHostingView(rootView: SetupShell(s: s, inset: inset, notch: notch, close: { [weak self] in self?.close() })); v.sizingOptions = []
         contentView = v
         // Above the menu bar at a notch, but never over macOS' questions or System Settings.
         Permits.shared.$asking.receive(on: DispatchQueue.main).sink { [weak self] a in self?.rise(a == nil && NSApp.isActive) }.store(in: &links)
@@ -78,6 +83,7 @@ final class SetupPanel: NSWindow {
 struct SetupShell: View {
     let s: Setup
     let inset: CGFloat, notch: CGSize
+    let close: () -> Void
     @State private var open = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -95,6 +101,11 @@ struct SetupShell: View {
                     .frame(width: w, height: h).opacity(open ? 1 : 0)
                     .mask(alignment: .top) { shape.frame(width: now.width, height: now.height) }
                 shape.stroke(LinearGradient(colors: [.clear, .white.opacity(0.1)], startPoint: .top, endPoint: .bottom), lineWidth: 1).frame(width: now.width, height: now.height).allowsHitTesting(false)
+                // There's no title bar, and the first screen has no other way out.
+                Button(action: close) { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.55)).frame(width: 22, height: 22).background(Circle().fill(.white.opacity(0.1))).contentShape(Circle()) }
+                    .buttonStyle(.plain).help("Close").accessibilityLabel("Close")
+                    .padding(.top, inset > 0 ? max(4, (inset - 22) / 2) : 12).padding(.trailing, 20)
+                    .frame(width: w, alignment: .topTrailing).opacity(open ? 1 : 0)
             }.frame(width: g.size.width, height: g.size.height, alignment: .top)
         }
         .opacity(reduced && !open ? 0 : 1)
