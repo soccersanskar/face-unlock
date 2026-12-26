@@ -566,16 +566,12 @@ private struct Ring: View {
 /// The buttons of the setup's screen with one permission. It goes on by itself once that is given.
 struct AllowStep: View {
     @ObservedObject var s: Setup
-    var back: (() -> Void)?
     @ObservedObject private var permits = Permits.shared
     var body: some View {
         let state = permits.state(s.needs)
-        VStack(spacing: 8) {
-            SetupRow(back: back) {
-                Button(state == .refused || s.needs.isSwitch ? "Open System Settings" : "Allow camera") { permits.ask(s.needs, from: s.here) }
-                    .buttonStyle(Primary()).keyboardShortcut(.defaultAction).disabled(permits.asking != nil)
-            }
-            Button("Not now") { s.notNow() }.buttonStyle(Quiet())
+        SetupRow(back: { s.notNow() }, word: "Not now") {
+            Button(state == .refused || s.needs.isSwitch ? "Open System Settings" : "Allow camera") { permits.ask(s.needs, from: s.here) }
+                .buttonStyle(Primary()).keyboardShortcut(.defaultAction).disabled(permits.asking != nil)
         }
         .watched(permits).onAppear { permits.look(); if permits.state(s.needs) == .given { s.granted() } }
         .onChange(of: state) { _, now in if now == .given { s.granted() } }

@@ -29,9 +29,6 @@ struct WidgetGallery: View {
                     TextField("", text: $typed, prompt: Text("Search widgets").foregroundColor(.white.opacity(0.4))).textFieldStyle(.plain).font(.system(size: 13)).accessibilityLabel("Search widgets")
                     if !typed.isEmpty { Button { typed = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.dim) }.buttonStyle(Press()).accessibilityLabel("Clear the search") }
                 }.padding(.horizontal, 11).frame(height: 30).background(Capsule().fill(.white.opacity(0.09)))
-                Chip("Undo", "arrow.uturn.backward") { keeper.back() }.disabled(!keeper.changed).opacity(keeper.changed ? 1 : 0.4)
-                Chip("Reset") { keeper.reset() }.disabled(!keeper.changed).opacity(keeper.changed ? 1 : 0.4).help("As it was before your changes")
-                Chip("Done", on: true) { keeper.done(); SettingsWindow.shared.close() }
             }
             Segments(list: WidgetShelf.allCases.map(\.name), value: $shelf)
             if list.isEmpty { Text("No widget by that name").font(.system(size: 13)).foregroundStyle(Color.dim).frame(maxWidth: .infinity).frame(height: 80) }
@@ -139,7 +136,7 @@ struct DesktopMap: View {
             else { RoundedRectangle(cornerRadius: 28 * b.k, style: .continuous).fill(Surface.rgb(0x26282D)) }
         }.allowsHitTesting(false).frame(width: r.width, height: r.height)
             .overlay { RoundedRectangle(cornerRadius: 28 * b.k + 2, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0), lineWidth: 1.8).padding(-2.5) }
-            .shadow(color: .black.opacity(by == .zero ? 0 : 0.45), radius: 10, y: 5).scaleEffect(by == .zero ? 1 : 1.05)
+            .opacity(w.off == true ? 0.35 : 1).shadow(color: .black.opacity(by == .zero ? 0 : 0.45), radius: 10, y: 5).scaleEffect(by == .zero ? 1 : 1.05)
             .contentShape(Rectangle()).onTapGesture { keeper.chosen = on ? nil : w.id }
             .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global)
                 .onChanged { d in if held == nil { withAnimation(.small) { held = (w.id, d.translation) } } else { held = (w.id, d.translation) } }
@@ -163,7 +160,7 @@ private struct WidgetChoices: View {
     @State private var name = ""
     @FocusState private var typing: Bool
     private var line: some View { Rectangle().fill(.white.opacity(0.07)).frame(height: 1) }
-    private func row<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 8) { Text(t).font(.system(size: 13.5, weight: .medium)); Spacer(minLength: 0); c() }.frame(height: 48) }
+    private func row<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 8) { Text(t).font(.system(size: 13.5, weight: .medium)); Spacer(minLength: 0); c() }.frame(minHeight: 48) }
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
@@ -173,17 +170,20 @@ private struct WidgetChoices: View {
             if w.kind.sizes.count > 1 {
                 line; row("Size") { Segments(list: w.kind.sizes.map(\.name), value: Binding(get: { w.kind.sizes.firstIndex(of: w.size) ?? 0 }, set: { i in resize(w.kind.sizes[i]) })) }
             }
+            line; row("On the desktop") {
+                Toggle("On the desktop", isOn: Binding(get: { w.off != true }, set: { v in keeper.change(w.id) { $0.off = v ? nil : true } })).toggleStyle(GreenSwitch()).labelsHidden()
+            }
             if !w.kind.bare {
                 line; row("Surface") {
-                    Menu(w.surface?.name ?? "Like the others") {
-                        Button("Like the others") { keeper.change(w.id) { $0.surface = nil } }
-                        ForEach(Surface.allCases) { s in Button(s.name) { keeper.change(w.id) { $0.surface = s } } }
-                    }.fixedSize()
+                    Steps(list: ["Like the others"] + Surface.allCases.map(\.name), value: Binding(get: { w.surface.map { $0.rawValue + 1 } ?? 0 }, set: { v in keeper.change(w.id) { $0.surface = Surface(rawValue: v - 1); $0.back = nil } }))
                 }
+                line; row("Color") { Tones(none: "Surface", list: Tones.dark, value: w.back) { c in keeper.change(w.id) { $0.back = c } } }
             }
+            line; row("Text") { Tones(none: "Usual", list: Tones.light, value: w.ink) { c in keeper.change(w.id) { $0.ink = c } } }
+            line; row("Colors") { Chip("Use these for all widgets") { keeper.paint(back: w.back, ink: w.ink) } }
             if w.kind == .clock {
                 line; row("Face") {
-                    Menu(w.clockFace.name) { ForEach(ClockFace.allCases, id: \.self) { c in Button(c.name) { keeper.change(w.id) { $0.face = c == .date ? nil : c.rawValue } } } }.fixedSize()
+                    Steps(list: ClockFace.allCases.map(\.name), value: Binding(get: { w.clockFace.rawValue }, set: { n in keeper.change(w.id) { $0.face = n == 0 ? nil : n } }))
                 }
             }
             if w.kind == .money {

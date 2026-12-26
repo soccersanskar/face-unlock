@@ -41,9 +41,10 @@ struct Tile<C: View>: View {
 
 struct TwoLines: View {
     var symbol: String, title: String, detail: String
+    var tint = Color.white
     var body: some View {
         HStack(spacing: 11) {
-            Glyph(name: symbol, size: 17, weight: .medium).frame(width: 22)
+            Glyph(name: symbol, size: 17, weight: .medium).foregroundStyle(tint).frame(width: 22)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(Letters.face(13, .semibold)).rolls(title)
                 Text(detail).font(Letters.face(11.5)).foregroundStyle(Color.dim).rolls(detail)
@@ -86,31 +87,32 @@ struct HomePage: View {
     @ObservedObject var weather = Weather.shared
     @ObservedObject var agenda = Agenda.shared
     /// The time, the date, the weather, what's next and the battery. A call adds its buttons while it lasts.
-    private static func below(_ s: NotchState) -> Bool { s.style.calendar || s.battery.power != nil }
-    static func height(_ s: NotchState) -> CGFloat { 30 + 112 + (below(s) ? 74 : 0) + (DiscordCall.shared.inCall ? 54 : 0) }
+    static func height(_ s: NotchState) -> CGFloat { 30 + 112 + 70 + (DiscordCall.shared.inCall ? 54 : 0) + Extras.height(s, "homePresets", "homeTodo") }
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) { clock.modifier(Arrives(0)); if state.style.homeWeather { sky.aim("sky").modifier(Arrives(1)) } }.frame(height: 112)
-            if Self.below(state) {
-                TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 20)) { t in
-                    HStack(spacing: 10) {
-                        if state.style.calendar { event(t.date).modifier(Arrives(2)) }
-                        if let p = battery.power { charge(p).modifier(Arrives(3)) }
-                    }
-                }.frame(height: 64)
-            }
+            TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 20)) { t in
+                HStack(spacing: 10) {
+                    event(t.date).modifier(Arrives(2))
+                    if let p = battery.power { charge(p).modifier(Arrives(3)) }
+                }
+            }.frame(height: 60)
             CallRow(state: state).aim("call")
+            Extras(state: state, presets: "homePresets", todo: "homeTodo")
         }
     }
+    /// The next event, or without one the date and the week.
     private func event(_ now: Date) -> some View {
-        let m = agenda.list.first, when = m.map { $0.when(now) } ?? ""
-        return Button { state.go(.calendar) } label: {
-            Tile { TwoLines(symbol: "calendar", title: m?.title ?? "No event ahead", detail: m == nil ? Words.month(now) : when.prefix(1).uppercased() + when.dropFirst()) }
+        let m = state.style.calendar ? agenda.list.first : nil, when = m.map { $0.when(now) } ?? ""
+        let title: String = m?.title ?? Words.day(now)
+        let detail: String = m == nil ? "Week \(Calendar(identifier: .iso8601).component(.weekOfYear, from: now))" : when.prefix(1).uppercased() + when.dropFirst()
+        return Button { if state.style.calendar { state.go(.calendar) } } label: {
+            Tile { TwoLines(symbol: "calendar", title: title, detail: detail, tint: state.style.tint) }
         }.buttonStyle(Press(tile: true))
     }
     private func charge(_ p: Power) -> some View {
         Button { state.go(.controls) } label: {
-            Tile { TwoLines(symbol: p.plugged ? "bolt.fill" : "battery.75percent", title: "\(p.percent)%", detail: p.minutes.map { "\($0 / 60) h \($0 % 60) min \(p.plugged ? "to full" : "left")" } ?? (p.plugged ? "Plugged in" : "On battery")) }
+            Tile { TwoLines(symbol: p.plugged ? "bolt.fill" : "battery.75percent", title: "\(p.percent)%", detail: p.minutes.map { "\($0 / 60) h \($0 % 60) min \(p.plugged ? "to full" : "left")" } ?? (p.plugged ? "Plugged in" : "On battery"), tint: p.percent <= 20 && !p.plugged ? .orange : .green) }
         }.buttonStyle(Press(tile: true))
     }
 
@@ -186,10 +188,10 @@ struct Air: ViewModifier {
 enum Knob: String, CaseIterable, Identifiable {
     case mic, shot, record, awake, lock, dark, text, color, mirror, mixer, health
     var id: String { rawValue }
-    static let first = ["mic", "dark", "shot", "record", "awake", "lock", "text", "color", "mirror", "mixer", "health"]
+    static let first = ["mic", "shot", "record", "awake", "lock", "dark", "text", "color", "mirror", "mixer"]
     static func shown(_ s: NotchState) -> [Knob] { s.style.knobs.compactMap(Knob.init).filter { $0.able(s) } }
     static func spare(_ s: NotchState) -> [Knob] { allCases.filter { $0.able(s) && !s.style.knobs.contains($0.rawValue) } }
-    private func able(_ s: NotchState) -> Bool { self == .mic ? s.controls.micMuted != nil : self == .mixer ? Mixer.able : true }
+    private func able(_ s: NotchState) -> Bool { self == .mic ? s.controls.micMuted != nil : self == .mixer ? Mixer.able : self != .health }
 }
 
 struct ControlsPage: View {
@@ -199,34 +201,75 @@ struct ControlsPage: View {
     @ObservedObject var monitor: Monitor
     @ObservedObject var timer: Countdown
     @State private var list = false
+    /// The switch that the pointer is on.
+    @State private var pointed: String?
     @State private var held: Knob?
     /// Where in the button it was taken, and the order before.
     @State private var grip = CGPoint.zero
     @State private var before: [String] = []
     @State private var finger = CGPoint.zero
-    private static let across = 5, gap: CGFloat = 10, tall: CGFloat = 62, slider: CGFloat = 46
+    private static let across = 4, gap: CGFloat = 10, tall: CGFloat = 66, slider: CGFloat = 44
 
     private static func rows(_ n: Int) -> CGFloat { CGFloat((n + across - 1) / across) }
     private static func block(_ n: Int) -> CGFloat { n == 0 ? 0 : rows(n) * (tall + gap) - gap }
     /// Wi-Fi, Bluetooth and the focus timer come before the buttons, in the same grid.
     private static func lead(_ c: Controls) -> Int { c.wifi == nil ? 2 : 3 }
+    /// Main has two rows: the switches and the first buttons. The other buttons are under Tools.
+    private static func main(_ s: NotchState) -> [Knob] { Array(Knob.shown(s).prefix(2 * across - lead(s.controls))) }
+    private static func more(_ s: NotchState) -> [Knob] { Array(Knob.shown(s).dropFirst(2 * across - lead(s.controls))) }
+    private static func gridHeight(_ s: NotchState) -> CGFloat { s.controlPart == 1 ? block(max(1, more(s).count)) : block(lead(s.controls) + main(s).count) }
     static func height(_ s: NotchState) -> CGFloat {
-        let more = s.editing ? Knob.spare(s).count : 0
+        let top: CGFloat = 30 + 32 + gap
+        if s.controlPart == 2 { return top + 132 + (Edition.face ? gap + 52 : 0) }
+        let spare = s.editing ? Knob.spare(s).count : 0
+        let below = gap + 16 + (spare == 0 ? 0 : gap + 26 + block(spare))
+        if s.controlPart == 1 { return top + gridHeight(s) + below }
         let sliders = (s.controls.brightness == nil ? 1 : 2) * (slider + gap)
-        let grid = block(lead(s.controls) + Knob.shown(s).count) + gap + 20
-        return 30 + sliders + grid + (more == 0 ? 0 : gap + 26 + block(more)) + (DiscordCall.shared.row ? 52 : 0)
+        return top + sliders + gridHeight(s) + below + (DiscordCall.shared.row ? 52 : 0)
     }
 
     var body: some View {
         VStack(spacing: Self.gap) {
-            sliders.aim("sliders")
-            Group { if list { devices.transition(.blurReplace) } else { grid.transition(.blurReplace) } }
-                .frame(height: Self.block(Self.lead(c) + Knob.shown(state).count)).aim("knobs", "health")
-            if state.editing { spare.transition(.opacity) }
-            Button { withAnimation(.open) { list = false; state.editing.toggle() } } label: { Text(state.editing ? "Done" : "Edit").font(Letters.face(12, .semibold)).foregroundStyle(state.editing ? .white : Color.dim).padding(.horizontal, 14).frame(height: 22).contentShape(Rectangle()) }.buttonStyle(Press()).frame(height: 20)
-            DiscordRow(state: state).aim("discord")
+            Parts(names: ["Main", "Tools", "This Mac"], at: state.controlPart) { state.editing = false; list = false; state.controlPart = $0 }.frame(height: 32)
+            Group {
+                switch state.controlPart {
+                case 1: buttons
+                case 2: thisMac
+                default: home
+                }
+            }.transition(.blurReplace)
         }
         .onDisappear { state.editing = false }
+    }
+    private var home: some View {
+        VStack(spacing: Self.gap) {
+            sliders.aim("sliders")
+            Group { if list { devices.transition(.blurReplace) } else { grid(Self.main(state), lead: Self.lead(c)).transition(.blurReplace) } }
+                .frame(height: Self.gridHeight(state))
+            editor
+            DiscordRow(state: state).aim("discord")
+        }
+    }
+    private var buttons: some View {
+        VStack(spacing: Self.gap) {
+            Group {
+                if Self.more(state).isEmpty { Text("Edit on Main adds more buttons").font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                else { grid(Self.more(state), lead: 0) }
+            }.frame(height: Self.gridHeight(state)).aim("knobs")
+            editor
+        }
+    }
+    private var thisMac: some View {
+        VStack(spacing: Self.gap) {
+            HealthRow(monitor: monitor).aim("health")
+            if Edition.face {
+                Button { state.openSettings() } label: { Tile { TwoLines(symbol: "faceid", title: "Face unlock", detail: state.faceReady ? "On" : "Set up") }.frame(height: 52) }.buttonStyle(Press(tile: true))
+            }
+        }
+    }
+    @ViewBuilder private var editor: some View {
+        if state.editing { spare.transition(.opacity) }
+        Button { withAnimation(.open) { list = false; state.editing.toggle() } } label: { Text(state.editing ? "Done" : "Edit").font(Letters.face(12, .semibold)).foregroundStyle(state.editing ? .white : Color.dim).padding(.horizontal, 14).frame(height: 16).contentShape(Rectangle()) }.buttonStyle(Press())
     }
     private var sliders: some View {
         VStack(spacing: Self.gap) {
@@ -263,9 +306,12 @@ struct ControlsPage: View {
             }.padding(.horizontal, 4).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate(on: on))
         }
         .buttonStyle(Press(tile: true)).help(detail).accessibilityValue(detail)
+        // While it's pointed at, the dots lead to more.
         .overlay(alignment: .topTrailing) {
-            Button(action: open) { Image(systemName: "ellipsis").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.65)).frame(width: 24, height: 20).contentShape(Rectangle()) }.buttonStyle(Press()).help("More about " + title)
+            Button(action: open) { Image(systemName: "ellipsis").font(.system(size: 10, weight: .bold)).foregroundStyle(.white.opacity(0.7)).frame(width: 28, height: 22).contentShape(Rectangle()) }.buttonStyle(Press()).help("More about " + title).opacity(pointed == String(s.prefix(3)) ? 1 : 0)
         }
+        .onHover { h in withAnimation(.small) { if h { pointed = String(s.prefix(3)) } else if pointed == String(s.prefix(3)) { pointed = nil } } }
+        .contextMenu { Button("More about " + title, action: open) }
         .animation(.small, value: on).animation(.small, value: title)
     }
     @ViewBuilder private func fixed(_ i: Int) -> some View {
@@ -277,7 +323,7 @@ struct ControlsPage: View {
                 if let u = URL(string: "x-apple.systempreferences:com.apple.wifi-settings-extension") { NSWorkspace.shared.open(u) }
             }
         case 1:
-            wire("dot.radiowaves.left.and.right", monitor.gadgets.first(where: \.worn)?.name ?? "Bluetooth", blue, monitor.power == true, toggle: { monitor.toggleBluetooth() }) { withAnimation(Move.grow) { list = true } }
+            wire("dot.radiowaves.left.and.right", "Bluetooth", blue, monitor.power == true, toggle: { monitor.toggleBluetooth() }) { withAnimation(Move.grow) { list = true } }
         default:
             TimelineView(.periodic(from: .now, by: 20)) { _ in
                 wire("moon.fill", focused ? focus : "Focus", focus, focused, toggle: flipFocus) { state.timerPart = 0; state.go(.timer) }
@@ -309,9 +355,9 @@ struct ControlsPage: View {
 
     // The buttons
 
-    private var grid: some View {
-        let l = Knob.shown(state), lead = Self.lead(c)
-        return GeometryReader { g in
+    /// `l` is one part of the buttons, so a button is only dragged among those that are seen with it.
+    private func grid(_ l: [Knob], lead: Int) -> some View {
+        GeometryReader { g in
             let n = Self.across, wide = (g.size.width - Self.gap * CGFloat(n - 1)) / CGFloat(n)
             let spot: (Int) -> CGPoint = { j in CGPoint(x: CGFloat(j % n) * (wide + Self.gap), y: CGFloat(j / n) * (Self.tall + Self.gap)) }
             ZStack(alignment: .topLeading) {
@@ -433,7 +479,6 @@ struct ThickSlider: View {
     /// A click on the picture, and holding still.
     var tap: (() -> Void)?, hold: (() -> Void)?
     var change: (Double) -> Void
-    @Environment(\.style) private var style
     @State private var from: Double?
     @State private var wait: DispatchWorkItem?
     @State private var moved = false
@@ -444,14 +489,14 @@ struct ThickSlider: View {
             let w = g.size.width, v = max(0, min(1, value))
             ZStack(alignment: .leading) {
                 Color.tile
-                Rectangle().fill(style.fill).frame(width: w * v)
+                Rectangle().fill(.white).frame(width: w * v)
                 HStack {
-                    Image(systemName: symbol).font(.system(size: 17, weight: .medium)).morphs(symbol).frame(width: 24)
+                    Image(systemName: symbol).font(.system(size: 17, weight: .medium)).morphs(symbol).foregroundStyle(w * v > 34 ? .black : .white).frame(width: 24)
                     Spacer()
-                    Text("\(Int((v * 100).rounded()))").font(Letters.face(12, .semibold)).monospacedDigit().foregroundStyle(.white.opacity(0.85))
-                }.padding(.horizontal, 14)
+                    Text("\(Int((v * 100).rounded()))").font(Letters.face(12.5, .semibold)).monospacedDigit().foregroundStyle(v > 0.91 ? .black : .white)
+                }.padding(.horizontal, 17)
             }
-            .frame(width: w, height: g.size.height).clipShape(RoundedRectangle(cornerRadius: Plate.card, style: .continuous)).contentShape(Rectangle())
+            .frame(width: w, height: g.size.height).clipShape(Capsule()).contentShape(Rectangle())
             .animation(from == nil ? .small : nil, value: value)
             .gesture(DragGesture(minimumDistance: 0).onChanged { d in
                 if from == nil {
@@ -514,14 +559,32 @@ struct HealthPage: View {
 /// The pages that have no place in the row.
 struct MorePage: View {
     @ObservedObject var state: NotchState
-    static func height(_ n: Int) -> CGFloat { 30 + CGFloat(max(1, (n + 3) / 4)) * 94 - 10 }
+    /// A timer or stopwatch that runs, and the next reminder.
+    private static func going(_ s: NotchState, _ now: Date) -> [Glimpse] { Glimpse.all(s, now).filter { $0.page == .timer && (s.timer.active || $0.part != 0) } }
+    static func height(_ s: NotchState) -> CGFloat {
+        let tiles: CGFloat = Gizmos.shared.grid ? ToolGrid.height(s) : CGFloat(max(1, (s.rest.count + 3) / 4)) * 94 - 10
+        let running: CGFloat = going(s, Date()).isEmpty ? 0 : 70
+        return 30 + tiles + running
+    }
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
-            ForEach(Array(state.rest.enumerated()), id: \.element) { i, p in
-                Button { state.go(p) } label: {
-                    VStack(spacing: 9) { Glyph(name: p.symbol, size: 22, weight: .medium).frame(height: 28); Text(p.name).font(Letters.face(12, .semibold)).lineLimit(1) }
-                        .frame(maxWidth: .infinity).frame(height: 84).modifier(Plate())
-                }.buttonStyle(Press(tile: true)).modifier(Arrives(i))
+        VStack(spacing: 10) {
+            if Gizmos.shared.grid { ToolGrid(state: state) } else { LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                ForEach(Array(state.rest.enumerated()), id: \.element) { i, p in
+                    Button { state.go(p) } label: {
+                        VStack(spacing: 9) { Glyph(name: p.symbol, size: 22, weight: .medium).frame(height: 28); Text(p.name).font(Letters.face(12, .semibold)).lineLimit(1) }
+                            .frame(maxWidth: .infinity).frame(height: 84).modifier(Plate())
+                    }.buttonStyle(Press(tile: true)).modifier(Arrives(i))
+                }
+            } }
+            TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: state.timer.active || state.lapse.running ? 1 : 20)) { t in
+                let l = Self.going(state, t.date)
+                if !l.isEmpty {
+                    HStack(spacing: 10) {
+                        ForEach(l) { g in
+                            Button { if let p = g.part { state.timerPart = p }; state.go(.timer) } label: { Tile { TwoLines(symbol: g.symbol, title: g.title, detail: g.detail) } }.buttonStyle(Press(tile: true))
+                        }
+                    }.frame(height: 60)
+                }
             }
         }
     }

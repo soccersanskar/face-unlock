@@ -17,7 +17,7 @@ enum SettingsChecks {
         .ai: ["Discord in the controls", "Discord call beside the notch"],
         .pops: ["Sound of notifications", "Volume", "Bluetooth devices", "Charging and low battery", "Notifications of other apps", "Only in the notch", "Show what notifications say", "Color of the app", "Calendar, 30 minutes before", "Finished downloads", "Rain on its way",
                 "Sunrise, 30 minutes before", "Sunset, 30 minutes before", "Dawn, 30 minutes before", "Dusk, 30 minutes before", "Name of a new song", "Caps Lock"],
-        .wallpaper: ["Your own picture", "Notch in the colors of the wallpaper"],
+        .wallpaper: ["Your own picture", "Notch in the colors of the wallpaper", "Rest on battery and in full screen"],
         .face: Edition.face ? ["Unlock with my face", "Stricter photo check", "Faces", "Password of this Mac", "Who tried to get in"] : [],
     ]
     private static let withAI: [Part: [String]] = [

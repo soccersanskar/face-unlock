@@ -60,9 +60,10 @@ struct WidgetPlate: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
-        filled.foregroundStyle(.white).environment(\.pale, .white.opacity(strong ? 0.85 : surface.drawn.isGlass || surface == .gradient || surface == .music ? 0.77 : 0.62))
+        let ink = widget.ink.map(Surface.rgb) ?? .white
+        return filled.foregroundStyle(ink).environment(\.pale, ink.opacity(strong ? 0.85 : surface.drawn.isGlass || surface == .gradient || surface == .music ? 0.77 : 0.62))
             .frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(shape).contentShape(shape)
-            .modifier(WidgetGround(surface: surface, music: feed.music, bare: widget.kind.bare)).modifier(FontFace())
+            .modifier(WidgetGround(surface: surface, music: feed.music, bare: widget.kind.bare, colour: widget.back)).modifier(FontFace())
     }
     @ViewBuilder private var filled: some View {
         if widget.kind == .photo { PhotoWidget(photo: widget.photo, pick: pick) }
@@ -109,9 +110,9 @@ private struct FontFace: ViewModifier {
 }
 /// Only the ground with the colors of the music has to listen to it. The shadow is the window's own, so it takes no clicks.
 private struct WidgetGround: ViewModifier {
-    var surface: Surface, music: Music, bare = false
+    var surface: Surface, music: Music, bare = false, colour: Int?
     @ViewBuilder func body(content: Content) -> some View {
-        if bare { content } else if surface == .music { content.modifier(Song(music: music)) } else { content.ground(surface, corner: WidgetPlate.corner, shadow: false) }
+        if bare { content } else if let colour { content.background(RoundedRectangle(cornerRadius: WidgetPlate.corner, style: .continuous).fill(Surface.rgb(colour))) } else if surface == .music { content.modifier(Song(music: music)) } else { content.ground(surface, corner: WidgetPlate.corner, shadow: false) }
     }
     private struct Song: ViewModifier {
         @ObservedObject var music: Music
@@ -748,7 +749,7 @@ private struct DateWidget: View {
     }
     private var wide: some View {
         let w = DeskWords.weekday(minute.now), wide = Strokes.wide(w) ?? 700, k = min(0.42, 286 / wide)
-        VStack(spacing: 14) {
+        return VStack(spacing: 14) {
             if Strokes.wide(w) != nil { Strokes.Word(word: w).frame(width: wide * k, height: 100 * k) } else { Text(w).font(Letters.soft(44, "SemiBold")).tracking(10).lineLimit(1).minimumScaleFactor(0.4) }
             Text(DeskWords.full(minute.now)).font(Letters.soft(17, "SemiBold")).tracking(1.2).lineLimit(1).contentTransition(.numericText())
         }.frame(maxWidth: .infinity, maxHeight: .infinity).shadow(color: .black.opacity(0.35), radius: 7, y: 2)
@@ -776,7 +777,7 @@ private struct WeekWidget: View {
     }
     private var strip: some View {
         let c = Calendar.current, now = minute.now, start = c.dateInterval(of: .weekOfYear, for: now)?.start ?? now, names = MonthDays.names(c)
-        VStack(spacing: 0) {
+        return VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 12) {
                 Text("\(c.component(.day, from: now))").modifier(BigNumber()).rolls(c.component(.day, from: now)).frame(height: 46)
                 VStack(alignment: .leading, spacing: 1) {

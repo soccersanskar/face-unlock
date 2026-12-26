@@ -458,7 +458,8 @@ private struct DockShelf: View, Animatable {
     private var side: Int { hand.side }
     private var k: CGFloat { hand.row.k }
     private var m: DockLook { hand.row.look }
-    private var dim: Color { .white.opacity(look.surface.drawn.isGlass ? 0.77 : 0.62) }
+    private var skin: Surface { keeper.book.surface ?? look.surface }
+    private var dim: Color { .white.opacity(keeper.book.color == nil && skin.drawn.isGlass ? 0.77 : 0.62) }
     /// From along the dock and away from the edge to a point in the window.
     private func point(_ along: CGFloat, _ away: CGFloat) -> CGPoint {
         let a = along - hand.row.total / 2 + (side == 0 ? size.width : size.height) / 2, e = m.edge + away
@@ -490,12 +491,17 @@ private struct DockShelf: View, Animatable {
                 let up = DockLook.hump * k, whole = long + 2 * m.flare * k, at = max(from, min(to, hand.at ?? hand.last)) - from
                 let shape = DockShape(side: side, corner: m.corner * k, flare: m.flare * k, at: at, high: m.grow > 0 ? up * much : 0, half: 1.5 * (m.icon + m.gap) * k, room: up)
                 Color.clear.frame(width: side == 0 ? whole : tall + up, height: side == 0 ? tall + up : whole)
-                    .background { Ground(surface: look.surface, corner: 0, song: song).clipShape(shape).shadow(color: .black.opacity(0.4), radius: 14, y: side == 0 ? 4 : 0) }
-                    .overlay { shape.stroke(.white.opacity(look.surface.rim), lineWidth: 1) }
+                    .background {
+                        Group { if let c = keeper.book.color { shape.fill(Surface.rgb(c)) } else { Ground(surface: skin, corner: 0, song: song).clipShape(shape) } }.shadow(color: .black.opacity(0.4), radius: 14, y: side == 0 ? 4 : 0)
+                    }
+                    .overlay { shape.stroke(.white.opacity(keeper.book.color == nil ? skin.rim : 0.12), lineWidth: 1) }
                     .position(point((from + to) / 2, (tall + up) / 2))
+            } else if let c = keeper.book.color {
+                RoundedRectangle(cornerRadius: m.corner * k, style: .continuous).fill(Surface.rgb(c)).frame(width: side == 0 ? long : tall, height: side == 0 ? tall : long)
+                    .position(point((from + to) / 2, tall / 2))
             } else {
                 Color.clear.frame(width: side == 0 ? long : tall, height: side == 0 ? tall : long)
-                    .ground(look.surface, corner: m.corner * k, song: song)
+                    .ground(skin, corner: m.corner * k, song: song)
                     .position(point((from + to) / 2, tall / 2))
             }
         }

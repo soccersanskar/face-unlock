@@ -16,7 +16,7 @@ enum Variant: String, CaseIterable {
     }
     var line: String {
         switch self {
-        case .ai: return "Face unlock, the notch and the AI help."
+        case .ai: return "Notch, face unlock and AI"
         case .noai: return "Face unlock and the notch, without anything AI."
         case .only: return "The notch without face unlock. AI starts switched off."
         case .bare: return "Just the notch. No face unlock, no AI."
@@ -104,35 +104,19 @@ struct ChoosePage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Which FaceNotch do you want?").font(.system(size: 26, weight: .bold)).tracking(-0.52)
-            Text("You can change your mind later by installing another one.").font(.system(size: 13.5)).foregroundStyle(Color.dim).padding(.top, 6)
-            VStack(spacing: 8) { ForEach(Variant.allCases, id: \.self) { row($0) } }.padding(.top, 20).disabled(c.part != nil)
-            Spacer(minLength: 12)
-            if let t = c.trouble { Text(t).font(.system(size: 12.5)).foregroundStyle(MainWindow.red).fixedSize(horizontal: false, vertical: true).padding(.bottom, 10) }
+            Text("Choose your FaceNotch").font(.system(size: 22, weight: .semibold)).tracking(-0.44)
+            Text("You can change it later by installing another one.").font(.system(size: 13)).foregroundStyle(.white.opacity(0.62)).padding(.top, 5)
+            VStack(spacing: 6) { ForEach(Variant.allCases, id: \.self) { v in SetupChoice(title: v.name, line: v == .ai ? v.line : nil, on: c.picked == v) { c.picked = v } } }.padding(.top, 18).disabled(c.part != nil)
+            Spacer(minLength: 8)
+            if let t = c.trouble { Text(t).font(.system(size: 11.5)).foregroundStyle(MainWindow.red).fixedSize(horizontal: false, vertical: true).padding(.bottom, 8) }
             if let p = c.part {
                 HStack(spacing: 12) {
                     ProgressView(value: p).progressViewStyle(.linear).tint(.white)
                     Text(p < 0.99 ? "\(Int(p * 100))%" : "Installing").font(.system(size: 12.5, weight: .semibold)).monospacedDigit().frame(width: 70, alignment: .trailing)
-                }.frame(height: 52)
+                }.frame(height: 40)
             } else {
-                Button("Continue") { c.go(done: done) }.buttonStyle(Big()).keyboardShortcut(.defaultAction).frame(maxWidth: .infinity)
+                Button("Continue") { c.go(done: done) }.buttonStyle(Primary()).keyboardShortcut(.defaultAction)
             }
-        }.padding(.horizontal, 34).padding(.top, 46).padding(.bottom, 26).foregroundStyle(.white)
-    }
-
-    private func row(_ v: Variant) -> some View {
-        let on = c.picked == v
-        return Button { withAnimation(.small) { c.picked = v } } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(v.name).font(.system(size: 14.5, weight: .semibold))
-                    Text(v.line).font(.system(size: 12.5)).foregroundStyle(Color.dim).lineLimit(1).minimumScaleFactor(0.85)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 19)).foregroundStyle(on ? .white : .white.opacity(0.3))
-            }.padding(.horizontal, 16).frame(height: 58)
-                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(.white.opacity(on ? 0.13 : 0.06)))
-                .contentShape(Rectangle())
-        }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+        }.padding(.horizontal, 24).padding(.vertical, 22).foregroundStyle(.white)
     }
 }

@@ -141,22 +141,21 @@ struct MusicPage: View {
     init(state: NotchState, music: Music, c: Controls) { self.state = state; self.music = music; self.c = c }
 
     private static func list(_ s: NotchState) -> (title: String, songs: [Heard]) {
-        // With the lyrics there's only room for one row of them.
-        let most = Prefs.lyrics && s.music.track != nil ? 2 : 4
-        if ComingUp.can(s.music.track), !ComingUp.shared.list.isEmpty { return ("Next", Array(ComingUp.shared.list.prefix(most))) }
-        return ("Played before", Array(Played.shared.list.filter { $0.title != s.music.track?.title }.prefix(most)))
+        if ComingUp.can(s.music.track), !ComingUp.shared.list.isEmpty { return ("Next", Array(ComingUp.shared.list.prefix(4))) }
+        return ("Played before", Array(Played.shared.list.filter { $0.title != s.music.track?.title }.prefix(4)))
     }
     static func height(_ s: NotchState) -> CGFloat {
-        let n = list(s).songs.count, below: CGFloat = n == 0 ? 0 : 16 + 20 + 6 + CGFloat((n + 1) / 2) * 50 - 6
-        guard s.music.track != nil else { return 30 + 150 + below }
-        return 30 + 148 + 45 + 52 + 38 + (Prefs.lyrics ? 83 : 0) + below
+        let n = list(s).songs.count, below: CGFloat = n == 0 || !s.songsOpen ? 0 : 10 + 20 + 6 + CGFloat((n + 1) / 2) * 50 - 6
+        guard s.music.track != nil else { return 30 + 150 + 44 + below }
+        return 30 + 269 + below
     }
 
     var body: some View {
         VStack(spacing: 0) {
             if let t = music.track { song(t).transition(.blurReplace) } else { silence.transition(.blurReplace) }
-            songs
-        }.animation(.open, value: music.track == nil)
+            pills.frame(height: 34).padding(.top, music.track == nil ? 10 : 18)
+            if state.songsOpen { songs }
+        }.animation(.open, value: music.track == nil).animation(.open, value: state.songsOpen)
             .onAppear { speakers = Speaker.all(); out = Speaker.now; next.follow(music.track) }
             .onChange(of: music.track) { _, t in next.follow(t) }
     }
@@ -165,64 +164,88 @@ struct MusicPage: View {
 
     private func song(_ t: Track) -> some View {
         VStack(spacing: 0) {
-            HStack(spacing: 18) {
-                Button { music.openPlayer() } label: { Cover(image: music.cover, size: 148, corner: Plate.card).dimmed(!t.playing) }.buttonStyle(Press()).help("Open the app it plays in")
+            HStack(spacing: 16) {
+                Button { music.openPlayer() } label: { Cover(image: music.cover, size: 120, corner: 22).dimmed(!t.playing) }.buttonStyle(Press()).help("Open the app it plays in")
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Glide(text: t.title, size: 20).frame(height: 26)
-                        Glide(text: t.artist, size: 14, weight: .regular).foregroundStyle(Color.dim).frame(height: 19).padding(.top, 2)
+                        Glide(text: t.title, size: 19).frame(height: 25)
+                        Glide(text: t.artist, size: 13.5, weight: .regular).foregroundStyle(music.tint == .white ? Color.dim : music.tint).frame(height: 18).padding(.top, 2)
                     }.turns(t.title + t.artist)
-                    Spacer(minLength: 0)
-                    HStack(spacing: 8) {
-                        if let a = Self.app(t.app) { Chip(a) { music.openPlayer() }.help("Open \(a)") }
-                        Chip("Lyrics", "quote.bubble", on: Prefs.lyrics) { withAnimation(.open) { Prefs.lyrics.toggle() }; lyrics.follow(t); lyrics.objectWillChange.send() }.help("From lrclib.net")
-                    }
-                }.padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
-            }.frame(height: 148).aim("song")
+                    words(t).frame(height: 38, alignment: .topLeading).padding(.top, 14)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(height: 120).aim("song")
             TimelineView(.periodic(from: .now, by: 0.5)) { now in
                 let at = t.position(now.date)
-                VStack(spacing: 4) {
-                    Slide(value: t.length > 0 ? at / t.length : 0, tint: style.tint, height: 5, live: false, wave: t.playing) { music.seek($0 * t.length) }.frame(height: 14).disabled(t.length <= 0)
+                VStack(spacing: 2) {
+                    Slide(value: t.length > 0 ? at / t.length : 0, tint: music.tint, height: 5, live: false, wave: t.playing) { music.seek($0 * t.length) }.frame(height: 14).disabled(t.length <= 0)
                     HStack { Text(Player.clock(at)); Spacer(); if t.length > 0 { Text("-" + Player.clock(t.length - at)) } }.font(Letters.face(11.5)).monospacedDigit().foregroundStyle(Color.dim).frame(height: 15)
                 }
-            }.frame(height: 33).padding(.top, 12)
-            buttons(t).frame(height: 44).padding(.top, 8)
-            sound.frame(height: 28).padding(.top, 10)
-            if Prefs.lyrics { Singing(track: t).padding(.top, 10).transition(.opacity) }
+            }.frame(height: 31).padding(.top, 16)
+            buttons(t).frame(height: 40).padding(.top, 10)
+        }.animation(.small, value: music.tint)
+    }
+    /// Two lines of the lyrics: the one before, and the one that's sung. A click hides them again.
+    @ViewBuilder private func words(_ t: Track) -> some View {
+        if !Prefs.lyrics {
+            Button { flipLyrics(t) } label: { HStack(spacing: 6) { Image(systemName: "quote.bubble"); Text("Show lyrics") }.font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).contentShape(Rectangle()) }.buttonStyle(Press()).help("From lrclib.net")
+        } else {
+            Button { flipLyrics(t) } label: {
+                TimelineView(.periodic(from: .now, by: 0.2)) { now in
+                    let l = lyrics.lines ?? [], at = t.position(now.date), i = l.isEmpty ? 0 : Lyrics.now(l, at)
+                    VStack(alignment: .leading, spacing: 3) {
+                        if l.isEmpty { Text(lyrics.lines == nil ? "Looking for the lyrics" : "No synced lyrics for this one").foregroundStyle(Color.dim) }
+                        else {
+                            Text(i > 0 ? l[i - 1].words : " ").foregroundStyle(Color.dim)
+                            Text(l[i].words.isEmpty ? "\u{266a}" : l[i].words).fontWeight(.semibold)
+                        }
+                    }.font(Letters.face(13)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                }.contentShape(Rectangle())
+            }.buttonStyle(Press(grow: 1.01)).help("Hide the lyrics")
         }
     }
+    private func flipLyrics(_ t: Track) { withAnimation(.open) { Prefs.lyrics.toggle() }; lyrics.follow(t); lyrics.objectWillChange.send() }
     private func buttons(_ t: Track) -> some View {
-        ZStack {
-            HStack(spacing: 20) {
-                Player.button("backward.end.fill", 22, 42) { music.previous() }.accessibilityLabel("Previous song")
-                Player.button(t.playing ? "pause.fill" : "play.fill", 34, 44) { music.toggle() }.accessibilityLabel(t.playing ? "Pause" : "Play")
-                Player.button("forward.end.fill", 22, 42) { music.next() }.accessibilityLabel("Next song")
-            }
-            HStack {
-                if music.shuffles { side("shuffle", (t.shuffle ?? 1) > 1, (t.shuffle ?? 1) > 1 ? "Shuffle is on" : "Shuffle") { music.mix() } }
-                Spacer()
-                if music.repeats { side(t.again == 2 ? "repeat.1" : "repeat", (t.again ?? 1) > 1, t.again == 2 ? "Repeats this song" : t.again == 3 ? "Repeats all" : "Repeat") { music.again() } }
-            }
-        }
+        HStack(spacing: 0) {
+            Group { if music.shuffles { side("shuffle", (t.shuffle ?? 1) > 1, (t.shuffle ?? 1) > 1 ? "Shuffle is on" : "Shuffle") { music.mix() } } else { Color.clear } }.frame(width: 36, height: 36)
+            Spacer()
+            Player.button("backward.end.fill", 22, 42) { music.previous() }.accessibilityLabel("Previous song")
+            Spacer()
+            Player.button(t.playing ? "pause.fill" : "play.fill", 32, 44) { music.toggle() }.accessibilityLabel(t.playing ? "Pause" : "Play")
+            Spacer()
+            Player.button("forward.end.fill", 22, 42) { music.next() }.accessibilityLabel("Next song")
+            Spacer()
+            Group { if music.repeats { side(t.again == 2 ? "repeat.1" : "repeat", (t.again ?? 1) > 1, t.again == 2 ? "Repeats this song" : t.again == 3 ? "Repeats all" : "Repeat") { music.again() } } else { Color.clear } }.frame(width: 36, height: 36)
+        }.padding(.horizontal, 26)
     }
     private func side(_ s: String, _ on: Bool, _ help: String, _ go: @escaping () -> Void) -> some View {
         Button { withAnimation(.small) { go() } } label: {
-            Image(systemName: s).font(.system(size: 15, weight: .semibold)).morphs(s).foregroundStyle(on ? .white : .white.opacity(0.75)).frame(width: 36, height: 36)
-                .background(Circle().fill(on ? AnyShapeStyle(style.fill) : AnyShapeStyle(Color.white.opacity(0.1))))
+            Image(systemName: s).font(.system(size: 15, weight: .semibold)).morphs(s).foregroundStyle(on ? .white : .white.opacity(0.6)).frame(width: 36, height: 36)
+                .background(Circle().fill(style.fill).opacity(on ? 1 : 0))
         }.buttonStyle(Press()).help(help).accessibilityLabel(help)
     }
-    /// The volume, and a click on the name goes on to the next speaker.
-    private var sound: some View {
-        HStack(spacing: 10) {
-            Button { c.toggleMute() } label: { Image(systemName: c.muted || c.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill").font(.system(size: 13, weight: .medium)).morphs(c.muted ? "off" : "on").foregroundStyle(Color.dim).frame(width: 24, height: 28) }.buttonStyle(Press()).accessibilityLabel("Mute")
-            Slide(value: c.muted ? 0 : Double(c.volume), tint: style.tint) { c.setVolume(Float($0)) }.accessibilityLabel("Volume")
-            if let n = speakers.first(where: { $0.id == out }) {
+    private func capsule(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: 7) { Image(systemName: symbol).font(.system(size: 12, weight: .semibold)); Text(text).font(Letters.face(12, .semibold)).lineLimit(1).truncationMode(.tail) }
+            .padding(.horizontal, 13).frame(height: 34).background(Capsule().fill(Color.tile)).contentShape(Capsule())
+    }
+    /// What comes next, which opens the list, and where the sound comes out.
+    private var pills: some View {
+        let l = Self.list(state), first = l.songs.first
+        let asks = ComingUp.can(music.track) && !next.on
+        return HStack(spacing: 10) {
+            if first != nil || asks {
+                Button {
+                    if asks { next.on = true; next.follow(music.track) }
+                    withAnimation(.open) { state.songsOpen.toggle() }
+                } label: { capsule("music.note.list", l.title == "Next" ? "Next: " + (first?.title ?? "") : asks ? "Show what's next" : "Played before").frame(maxWidth: 230, alignment: .leading).fixedSize(horizontal: false, vertical: true) }
+                    .buttonStyle(Press()).help(asks ? "macOS asks once if FaceNotch may ask the Music app" : state.songsOpen ? "Hide the list" : "Show the list")
+            }
+            Spacer(minLength: 0)
+            if !speakers.isEmpty {
+                let n = speakers.first(where: { $0.id == out })
                 Menu {
                     ForEach(speakers) { s in Button { if s.use() { withAnimation(.small) { out = s.id }; state.did("Sound goes to \(s.name)") } else { state.did("macOS didn't allow it", bad: true) } } label: { Label(s.name, systemImage: s.id == out ? "checkmark" : s.symbol) } }
-                } label: {
-                    HStack(spacing: 6) { Image(systemName: n.symbol).font(.system(size: 11, weight: .semibold)); Text(n.name).font(Letters.face(11.5, .semibold)).lineLimit(1).truncationMode(.tail) }
-                        .padding(.horizontal, 12).frame(maxWidth: 170).frame(height: 28).background(Capsule().fill(.white.opacity(0.13))).contentShape(Capsule())
-                }.menuStyle(.button).buttonStyle(Press()).menuIndicator(.hidden).fixedSize().help("Where the sound comes out")
+                } label: { capsule(n?.symbol ?? "hifispeaker", "Speakers") }
+                    .menuStyle(.button).buttonStyle(Press()).menuIndicator(.hidden).fixedSize().help(n?.name ?? "Where the sound comes out")
             }
         }
     }
@@ -255,7 +278,7 @@ struct MusicPage: View {
                     else if l.title != "Next" { Button("Clear") { played.clear() }.buttonStyle(Press()).font(Letters.face(12, .semibold)).foregroundStyle(Color.dim) }
                 }.frame(height: 20)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) { ForEach(l.songs) { row($0) } }
-            }.padding(.top, 16).transition(.opacity)
+            }.padding(.top, 10).transition(.opacity)
         }
     }
     private func row(_ h: Heard) -> some View {

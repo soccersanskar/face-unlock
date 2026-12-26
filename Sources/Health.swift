@@ -10,6 +10,8 @@ struct Health: Equatable {
     var cpu: Int?, gpu: Int?, memory: Int?, disk: Int?
     /// In bytes.
     var free: Int64 = 0
+    /// The processor, in Celsius. Nil when it can't be read without rights.
+    var degrees: Double?
 
     static func share(busy: UInt64, all: UInt64) -> Int? { all == 0 ? nil : Int((Double(busy) * 100 / Double(all)).rounded()) }
 
@@ -126,11 +128,12 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     private func look() {
         count += 1
         if count % 4 == 1 { devices() }
+        let warm = Gizmos.shared.isOn("temperature")
         queue.async { [weak self] in
-            let t = Health.ticks(), d = Health.drive(), g = Health.graphics(), m = Health.memoryUsed()
+            let t = Health.ticks(), d = Health.drive(), g = Health.graphics(), m = Health.memoryUsed(), c = warm ? Thermometer.read() : nil
             DispatchQueue.main.async {
                 guard let self else { return }
-                var h = Health(cpu: self.health.cpu, gpu: g, memory: m, disk: d?.used, free: d?.free ?? 0)
+                var h = Health(cpu: self.health.cpu, gpu: g, memory: m, disk: d?.used, free: d?.free ?? 0, degrees: c)
                 if let t, let l = self.last, t.all > l.all, t.busy >= l.busy { h.cpu = Health.share(busy: t.busy - l.busy, all: t.all - l.all) }
                 self.last = t
                 withAnimation(.small) { self.health = h }
@@ -243,7 +246,7 @@ struct HealthRow: View {
     var body: some View {
         let h = monitor.health
         VStack(spacing: 8) {
-            HStack(spacing: 8) { meter("cpu", "Processor", h.cpu, "How busy the processor is"); meter("memorychip", "Memory", h.memory, "How much memory is in use") }
+            HStack(spacing: 8) { meter("cpu", h.degrees.map { "Processor " + Weather.shared.degrees($0) } ?? "Processor", h.cpu, "How busy the processor is"); meter("memorychip", "Memory", h.memory, "How much memory is in use") }
             HStack(spacing: 8) { meter("square.stack.3d.up", "Graphics", h.gpu, "How busy the graphics are"); meter("internaldrive", h.free > 0 ? ByteCountFormatter.string(fromByteCount: h.free, countStyle: .file) + " free" : "Drive", h.disk, "How full the drive is") }
         }
     }

@@ -76,7 +76,7 @@ final class Unlocker {
         camera.stop(); watching = false
         if look != .yes { look = .off } else {
             let turn = cancel
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in if self?.cancel == turn { self?.look = .off } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.25) { [weak self] in if self?.cancel == turn { self?.look = .off } }
         }
     }
 

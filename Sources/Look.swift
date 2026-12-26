@@ -178,6 +178,8 @@ struct Vista: View {
 struct SmallNotch: View {
     var style: Style, kind: Int, image: CGImage?
     var height: CGFloat = 160
+    /// A moving wallpaper that's tried out.
+    var play: Scenery? = nil
     @StateObject private var model = Model(open: false, song: true)
 
     final class Model: ObservableObject {
@@ -203,6 +205,9 @@ struct SmallNotch: View {
     var body: some View {
         let s = model.state
         Vista(image: image).frame(maxWidth: .infinity).frame(height: height)
+            .overlay {
+                if let p = play, let scene = MovingScene.all.first(where: { $0.id == p.id }), let i = Wallpaper.shared.picture(p.kept) { MovingPreview(scene: scene, picture: i).id(p.id).transition(.opacity) }
+            }
             .overlay(alignment: .top) {
                 NotchView(state: s, music: s.music, battery: s.battery, timer: s.timer, recorder: s.recorder, monitor: s.monitor)
                     .frame(width: 820, height: 420).scaleEffect(grow, anchor: .top).environment(\.near, true)

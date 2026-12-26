@@ -42,12 +42,11 @@ final class SettingsWindow {
             let room = (Place.screen ?? NSScreen.main)?.visibleFrame ?? NSRect(origin: .zero, size: Self.size), z = Self.fit(room.size)
             let w = NSWindow(contentRect: NSRect(origin: .zero, size: z), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "Settings"; w.isReleasedWhenClosed = false; w.contentMinSize = Self.least
-            // The desktop shines through the glass at the left.
-            w.isOpaque = false; w.backgroundColor = .clear; w.appearance = NSAppearance(named: .darkAqua); w.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+            w.backgroundColor = .black; w.appearance = NSAppearance(named: .darkAqua); w.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             w.contentView = HostView(rootView: SettingsView(model: model, state: state))
             w.setFrameOrigin(NSPoint(x: (room.midX - z.width / 2).rounded(), y: (room.midY - z.height / 2).rounded()))
             ear = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: nil) { [weak self] _ in self?.gone() }
-            window = w; model.listen(state)
+            window = w; model.listen(state); History.shared.start()
         }
         NSApp.setActivationPolicy(.regular); NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil); window?.orderFrontRegardless()
@@ -57,7 +56,7 @@ final class SettingsWindow {
     private func gone() {
         if let ear { NotificationCenter.default.removeObserver(ear) }
         let w = window
-        ear = nil; window = nil; model.rest()
+        ear = nil; window = nil; model.rest(); History.shared.stop()
         if NSColorPanel.sharedColorPanelExists { NSColorPanel.shared.orderOut(nil) }
         DispatchQueue.main.async { w?.contentView = nil }
         Memory.rest { [weak state] in state?.isOpen == true }
@@ -72,7 +71,11 @@ final class SettingsModel: ObservableObject {
     @Published var typed = ""
     @Published private(set) var lit: String?
     /// The small notch on the page Look: closed, open or with a notification.
-    @Published var kind = 0
+    @Published var kind = 1
+    /// On the page Wallpaper: animated, still, or one's own.
+    @Published var papers = 0
+    /// The picture that the pointer is on, which the preview shows.
+    @Published var hovered: Scenery?
     /// Whether it asks if the app should go.
     @Published var leaving = false
     /// The second click on Delete does it.
@@ -101,7 +104,8 @@ final class SettingsModel: ObservableObject {
         turn += 1
         let mine = turn
         if p != .face { leaveFaces() }
-        withAnimation(.small) { if part != p { part = p }; lit = nil }
+        hovered = nil
+        withAnimation(.small) { if part != p { part = p; kind = p == .closed ? 0 : p == .pops ? 2 : 1 }; lit = nil }
         guard let row else { return }
         // The page has to be there first.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in if self?.turn == mine { withAnimation(.small) { self?.lit = row } } }
@@ -115,13 +119,15 @@ final class SettingsModel: ObservableObject {
     /// Something changed that doesn't tell by itself.
     func touch() { withAnimation(.small) { objectWillChange.send() } }
     func listen(_ s: NotchState) { ear = s.$errand.removeDuplicates().sink { [weak self] e in withAnimation(.small) { self?.errand = e } } }
-    func rest() { turn += 1; leaveFaces(); leaving = false; typed = ""; town = ""; lit = nil; mark = nil; ear = nil; kind = 0 }
+    func rest() { turn += 1; leaveFaces(); leaving = false; typed = ""; town = ""; lit = nil; mark = nil; ear = nil; kind = 1; papers = 0; hovered = nil }
 }
 
 /// One row: its words, and what's at its right. The search knows the words.
 struct Setting: Identifiable {
     var title: String, detail: String?, words: String, control: () -> AnyView
     var id: String { title }
+    /// The line under the name. The search doesn't look through the ones from the list.
+    var about: String? { detail ?? Setting.notes[title] }
     init<C: View>(_ title: String, _ detail: String? = nil, words: String = "", @ViewBuilder _ control: @escaping () -> C) {
         (self.title, self.detail, self.words) = (title, detail, words)
         self.control = { AnyView(HStack(spacing: 8) { control() }) }
@@ -136,11 +142,57 @@ struct Setting: Identifiable {
     }
 }
 
+extension Setting {
+    static let notes: [String: String] = [
+        "Open it by": "How the notch opens", "Place": "Where it sits on the screen", "Screen": "Which display has the notch",
+        "Hide in full screen": "Stays away from games and films", "Tap on the trackpad when it opens": "A small click you can feel",
+        "Open when I sign in": "Starts with your Mac", "Icon in the menu bar": "A way to open it from the top", "Permissions": "What macOS lets FaceNotch do",
+        "⌃⌥ N opens, H hides, K searches, G shows tools": "Works from any app", "⌃⌥ V opens what I copied": "Your clipboard history", "⌃⌥ 1 to 9 open a page": "In the order of the tabs",
+        "⌃⌥ M mutes the microphone": "Mutes it for every app", "⌃⌥ T copies text off the screen": "Reads words from a picture", "⌃⌥ R records the screen": "Press again to stop",
+        "⌃⌥ C picks a color": "Copies the color under the pointer", "⌃⌥ A asks Claude": "Opens the question box",
+        "Surface": "What the notch is made of", "Gradient": "The colors in the notch", "First color": "One end of your gradient", "Second color": "The other end",
+        "Shape": "For a screen without a notch", "Tint of the glass": "Darker is easier to read", "Background": "The color behind everything", "See-through": "How much shines through",
+        "Corners": "How round the notch is", "Color": "For what's switched on", "Your own color": "Any hue you like", "Size": "How large the open notch is", "Animations": "How lively it moves",
+        "Looks": "Wallpaper, notch, dock, clock and font in one click",
+        "Font": "The letters in the notch", "Font of the clock": "Only for the time", "Font of the date": "Only for the date", "Clock": "How heavy the digits are", "Hours": "12 or 24 hour time",
+        "Seconds": "Where seconds are shown", "Closed notch in your color": "Instead of white", "Date when closed": "How the date is written",
+        "It shows": "What's beside the camera", "When nothing goes on": "While it's quiet", "Left": "Left of the camera", "Middle": "Beside the camera", "Right": "Right of the camera",
+        "Weather when nothing goes on": "A small temperature", "Bluetooth device while connected": "Its sign stays", "Mic and camera in use": "A dot while they're on",
+        "Line for timers and downloads": "Shows how far they are", "Own bubble for a second thing": "Two things at once", "Slim strip over maximized windows": "Takes less room",
+        "Title of what is playing": "The name of the song", "Line that follows the song": "Shows how far it is", "Time while music plays": "Keeps the clock there", "Sound bars follow the real sound": "Needs sound recording permission",
+        "The row of tabs": "Drag to set the order", "Opens on": "The page you see first", "Music page": "Cover, lyrics and buttons", "Search for apps and files": "Type to find things", "Calendar": "A page with your events",
+        "Weather page": "Now, the hours and the week", "Timer, stopwatch and reminders": "Under More", "Claude page": "Ask and follow your agents", "Tray: files": "Drop files to keep them", "Tray: what I copied": "Your clipboard history", "Tray: note": "A place to jot something",
+        "Tools under More, with search": "All tools in one grid", "Calculator": "Sums in the notch", "Voice notes": "Record a thought", "Speed test": "How fast your internet is", "Photo slideshow": "Pictures from a folder",
+        "To-do": "A short task list", "Notes, clipboard and snippets on one page": "Everything you keep, together", "Set the timer with a ruler": "Drag to choose the minutes", "Processor temperature on This Mac": "How warm it is",
+        "Timer presets on Home": "Start a timer in one click", "Timer presets under More": "Start a timer in one click", "To-do on Home": "Your tasks on the first page", "To-do under More": "Your tasks under More", "Volume and brightness at the screen edge": "Bars at the side of the screen",
+        "Weather on the home page": "A tile beside the time", "Weather for": "Your town", "Temperature": "Which scale", "Calendars of this Mac": "Events from the Calendar app",
+        "Remember what I copy": "Kept on this Mac only", "Zip, shrink or convert what you drop": "Buttons when you drop a file", "Focus: no pop-ups while it runs": "While a timer counts",
+        "Buttons": "Drag to set the order", "Recordings have the Mac's sound": "Not only the picture", "Picked colors are copied as": "The way the color is written",
+        "Sound of notifications": "Click one to hear it", "Only those from Claude": "Hides all other apps", "Show what notifications say": "Off hides the words", "Color of the app": "Lights up in it",
+        "Volume": "Shows when it changes", "Bluetooth devices": "When one connects", "Charging and low battery": "Power news", "Finished downloads": "When a file has arrived", "Name of a new song": "When the music changes", "Caps Lock": "When it goes on or off",
+        "Calendar, 30 minutes before": "A reminder of the meeting", "Rain on its way": "Before it starts", "Sunrise, 30 minutes before": "A heads-up", "Sunset, 30 minutes before": "A heads-up", "Dawn, 30 minutes before": "A heads-up", "Dusk, 30 minutes before": "A heads-up",
+        "Dock": "Design, place, colors and what's in it", "On your desktop": "Drag widgets to move them", "Add a widget": "Click one, or drag it out", "Clock on the desktop": "A large clock on the wallpaper",
+        "Its style": "What kind of clock", "Its color": "The color of the clock", "Its size": "How large the clock is", "Its font": "The letters of the clock", "Its place": "Nine spots, or drag it",
+        "What it shows": "The lines of the clock", "Weather with the clock": "Above or below it", "Music with the clock": "The song that plays", "Which screen shows the clock": "For more than one display", "For all widgets": "Lock them, or give all one surface",
+        "Your old wallpaper": "The one from before ours", "Match the wallpaper": "Accent color, letters and corners follow the picture", "Browse": "All pictures in one row", "Animated": "Point to preview, click to use", "Moving wallpapers": "Your own videos",
+        "Anime": "Click one to use it", "Calm": "Click one to use it", "Nature": "Click one to use it", "Space": "Click one to use it", "Cars": "Click one to use it",
+        "Unlock with my face": "Look at the camera when locked", "Faces": "Who can open this Mac", "Test without locking": "Shows whether it knows you",
+        "Claude and Codex": "Both assistants", "Ask Claude in the search box": "Type a question there", "It answers with": "Which model", "Claude Code": "Shows its work in the notch", "Answer its requests here": "Allow or deny from the notch",
+        "Claude Code's limits": "How much is used", "Codex": "Only reads its log", "Sound when one is done": "A short chime", "Glow around its bubble": "Light while it works",
+        "Color while it works": "The glow then", "Color when it is done": "The glow then", "Color when it needs you": "The glow then", "Color when it fails": "The glow then",
+        "Discord in the controls": "Mute and leave from the notch", "Discord call beside the notch": "Shows who is talking",
+        "Walkthrough": "Everything this can do", "Website": "Downloads and help", "Open-source licenses": "What we build on", "Quit FaceNotch": "Closes the app",
+        "Version": "The one you have", "New in this version": "What changed", "What's new": "What changed", "Look for new versions": "Checks every few hours",
+    ]
+}
+
 /// Rows that belong together. Bare ones have no ground of their own, like the pictures to choose from.
 struct SettingGroup: Identifiable {
     var name: String, bare: Bool, rows: [Setting]
+    /// Only shown while this part of the page Wallpaper is chosen. Nil is always.
+    var tab: Int?
     var id: String { name + "/" + (rows.first?.title ?? "") }
-    init(_ name: String, bare: Bool = false, @Listing _ rows: () -> [Setting]) { (self.name, self.bare, self.rows) = (name, bare, rows()) }
+    init(_ name: String, bare: Bool = false, tab: Int? = nil, @Listing _ rows: () -> [Setting]) { (self.name, self.bare, self.tab, self.rows) = (name, bare, tab, rows()) }
 
     /// Lets rows be written below each other, some of them only sometimes.
     @resultBuilder enum Listing {
@@ -164,6 +216,8 @@ struct SettingsView: View {
     @ObservedObject var paper = Wallpaper.shared
     @ObservedObject var keeper = DeskKeeper.shared
     @ObservedObject var looks = Looks.shared
+    @ObservedObject var history = History.shared
+    @Environment(\.accessibilityReduceMotion) private var calm
     @StateObject var behind = Behind()
     @FocusState private var searching: Bool
 
@@ -175,6 +229,7 @@ struct SettingsView: View {
         .overlay { if model.leaving { UninstallCard { withAnimation(.open) { model.leaving = false } }.transition(.opacity) } }
         .foregroundStyle(.white).environment(\.colorScheme, .dark).environment(\.style, modes.style).ignoresSafeArea()
         .onReceive(paper.$name) { _ in behind.look() }
+        .onReceive(paper.$own) { _ in DispatchQueue.main.async { behind.look() } }
         // The window has the keyboard, but nothing should be typed into until somebody wants to.
         .onAppear { DispatchQueue.main.async { searching = false } }
     }
@@ -185,7 +240,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 8) {
             field
             ScrollView {
-                VStack(spacing: 0) { if model.typed.isEmpty { ForEach(Part.shown) { item($0) } } else { results } }.pill(model.part, corner: 11, upright: true)
+                VStack(spacing: 0) { if model.typed.isEmpty { ForEach(Part.shown) { item($0) } } else { results } }.pill(model.part, corner: 9, light: 0.12, upright: true)
             }.scrollIndicators(.never)
             VStack(spacing: 0) {
                 quiet(Part.ideas.name, Part.ideas.symbol, on: model.part == .ideas) { model.go(.ideas) }
@@ -193,8 +248,7 @@ struct SettingsView: View {
             }
         }
         .padding(.horizontal, 12).padding(.top, 40).padding(.bottom, 8).frame(maxHeight: .infinity, alignment: .top)
-        .background { Ground(surface: modes.style.surface, corner: 0).animation(.open, value: modes.style.surface) }
-        .overlay(alignment: .trailing) { Rectangle().fill(.white.opacity(0.07)).frame(width: 0.5) }
+        .background(Color.black)
     }
     private var field: some View {
         HStack(spacing: 8) {
@@ -219,7 +273,7 @@ struct SettingsView: View {
             HStack(spacing: 12) {
                 Image(systemName: p.symbol).font(.system(size: 14.5, weight: .medium)).frame(width: 20)
                 Text(p.name).font(.system(size: 13.5, weight: on ? .semibold : .medium)); Spacer(minLength: 0)
-            }.foregroundStyle(.white.opacity(on ? 1 : 0.85)).padding(.horizontal, 11).frame(height: 38)
+            }.foregroundStyle(.white.opacity(on ? 1 : 0.85)).padding(.horizontal, 11).frame(height: 36)
                 .contentShape(Rectangle()).animation(Move.pill, value: on)
         }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(on ? .isSelected : []).spot(p)
     }
@@ -253,39 +307,55 @@ struct SettingsView: View {
     private func page(_ z: CGSize) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Text(model.part.name).font(.system(size: 24, weight: .bold)).tracking(-0.5).id(model.part).transition(.opacity)
+                Text(model.part.name).font(.system(size: 22, weight: .semibold)).tracking(-0.4).id(model.part).transition(.opacity)
                 Spacer()
-                BetaTag(); Text(Updates.mine).font(.system(size: 12.5)).foregroundStyle(Color.dim)
-            }.frame(height: 32).padding(.horizontal, 34).padding(.top, 24).padding(.bottom, 14)
+                top("Undo", off: history.past.isEmpty, help: "Takes back the last change to the looks") { history.undo { model.say($0, bad: true) } }
+                top("Reset", off: !resets, help: "This page as it was at first. Undo brings yours back.") { reset() }
+                top("Done", strong: true) { WidgetKeeper.shared.done(); SettingsWindow.shared.close() }
+            }.frame(height: 28).padding(.horizontal, 34).padding(.top, 30).padding(.bottom, 14)
             if model.part == .face, let s = model.setup, s.step != .main { FacePage(s: s, room: z).padding(.bottom, 20).transition(.opacity) } else { pinned(z); rows }
         }
         .overlay(alignment: .bottom) { if let m = model.mark { said(m).padding(.bottom, 18).transition(.blurReplace) } }
     }
+    private func top(_ t: String, strong: Bool = false, off: Bool = false, help: String = "", go: @escaping () -> Void) -> some View {
+        Button(action: go) { Text(t).font(.system(size: 13, weight: .semibold)).fixedSize().foregroundStyle(strong ? .black : .white).padding(.horizontal, 14).frame(height: 28).background(Capsule().fill(strong ? Color.white : .white.opacity(0.1))) }
+            .buttonStyle(Press()).disabled(off).opacity(off ? 0.4 : 1).help(help)
+    }
     /// What each row does is seen here right away, so it doesn't scroll away.
     @ViewBuilder private func pinned(_ z: CGSize) -> some View {
+        let high: CGFloat = z.height < 620 ? 130 : 200
         switch model.part {
-        case .look:
-            SmallNotch(style: modes.style, kind: model.kind, image: behind.image, height: z.height < 620 ? 110 : 160)
+        case .look, .wallpaper, .fonts, .closed, .pops:
+            let over = model.part == .wallpaper ? model.hovered : nil
+            SmallNotch(style: modes.style, kind: model.kind, image: over.flatMap { paper.picture($0.kept) } ?? behind.image, height: high, play: model.papers == 0 && !calm ? over : nil)
                 .overlay(alignment: .bottomTrailing) { Segments(list: ["Closed", "Open", "Notification"], value: $model.kind).background(.ultraThinMaterial, in: Capsule()).padding(10) }
                 .padding(.horizontal, 34).padding(.bottom, 6).transition(.opacity)
-        case .fonts, .closed:
-            Sample(style: modes.style, clock: model.part == .fonts, width: max(300, z.width - 68)).padding(.bottom, 6).transition(.opacity)
+            if model.part == .wallpaper {
+                HStack { Segments(list: ["Animated", "Still", "Yours"], value: $model.papers); Spacer() }.padding(.horizontal, 34).padding(.top, 8).transition(.opacity)
+            }
+        case .dock, .widgets:
+            DeskStage(image: behind.image, height: high).padding(.horizontal, 34).padding(.bottom, 6).transition(.opacity)
         default: EmptyView()
         }
     }
     private var rows: some View {
         ScrollViewReader { r in
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) { ForEach(groups(model.part)) { group($0) } }.padding(.horizontal, 34).padding(.top, 12).padding(.bottom, 34).background(Overlaid())
+                VStack(alignment: .leading, spacing: 20) { ForEach(groups(model.part).filter { $0.tab == nil || $0.tab == model.papers }) { group($0) } }.padding(.horizontal, 34).padding(.top, 12).padding(.bottom, 34).background(Overlaid())
             }.id(model.part).transition(.opacity)
             .mask { VStack(spacing: 0) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10); Color.black } }
-            .onChange(of: model.lit) { _, t in if let t { withAnimation(.open) { r.scrollTo(t, anchor: .center) } } }
+            .onChange(of: model.lit) { _, t in
+                guard let t else { return }
+                // What was searched for may be in another part of the page.
+                if let tab = groups(model.part).first(where: { g in g.rows.contains { $0.id == t } })?.tab { model.papers = tab }
+                DispatchQueue.main.async { withAnimation(.open) { r.scrollTo(t, anchor: .center) } }
+            }
         }
     }
     private func group(_ g: SettingGroup) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if !g.name.isEmpty { Text(g.name).font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader) }
-            if g.bare { ForEach(g.rows) { r in r.control().frame(maxWidth: .infinity).background { glow(r, 18).padding(-10) }.id(r.id) } }
+            if g.bare { ForEach(g.rows) { r in if let d = r.about, r.title != "FaceNotch" { Text(d).font(.system(size: 12)).foregroundStyle(Color.dim) }; r.control().frame(maxWidth: .infinity).background { glow(r, 18).padding(-10) }.id(r.id) } }
             else {
                 VStack(spacing: 0) { ForEach(g.rows) { r in row(r, last: r.id == g.rows.last?.id).id(r.id).transition(.opacity) } }
                     .background(Surface.rgb(0x1E1E23)).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -297,12 +367,12 @@ struct SettingsView: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(r.title)
-                if let d = r.detail { Text(d).font(.system(size: 12, weight: .regular)).foregroundStyle(Color.dim).id(d).transition(.opacity) }
-            }.lineLimit(1).truncationMode(.tail)
+                if let d = r.about { Text(d).font(.system(size: 12, weight: .regular)).foregroundStyle(Color.dim).lineLimit(2).fixedSize(horizontal: false, vertical: true).id(d).transition(.opacity) }
+            }.padding(.vertical, 5)
             Spacer(minLength: 0)
             r.control().layoutPriority(1)
         }
-        .font(.system(size: 14, weight: .medium)).padding(.horizontal, 18).frame(minHeight: r.detail == nil ? 48 : 54)
+        .font(.system(size: 14, weight: .medium)).padding(.horizontal, 18).frame(minHeight: r.about == nil ? 48 : 54)
         .background { glow(r, 0) }
         .overlay(alignment: .bottom) { if !last { Rectangle().fill(.white.opacity(0.09)).frame(height: 0.5).padding(.horizontal, 18) } }
     }
@@ -421,6 +491,138 @@ struct Swatches: View {
     }
 }
 
+// MARK: Taking it back
+
+/// What the desktop and the notch looked like before each change, for Undo. Only while the settings are open.
+final class History: ObservableObject {
+    static let shared = History()
+    struct Snap: Equatable {
+        var style: Style, desk: Desk, list: [DeskWidget], surface: Surface?, locked: Bool, dock: DockBook, wall: String, moving: Moving.Choice, match: Bool
+    }
+    @Published private(set) var past: [Snap] = []
+    private var last: Snap?, ear: AnyCancellable?, quiet = Date.distantPast
+
+    private func now() -> Snap {
+        let w = WidgetKeeper.shared
+        return Snap(style: Modes.shared.style, desk: DeskKeeper.shared.desk, list: w.list, surface: w.surface, locked: w.locked, dock: DockKeeper.shared.book, wall: Looks.wall(copy: true), moving: Moving.shared.kept.choice, match: WallMatch.shared.on)
+    }
+    func start() {
+        guard ear == nil else { return }
+        past = []; last = now()
+        let all: [ObservableObjectPublisher] = [Modes.shared.objectWillChange, DeskKeeper.shared.objectWillChange, WidgetKeeper.shared.objectWillChange, DockKeeper.shared.objectWillChange, Wallpaper.shared.objectWillChange, Moving.shared.objectWillChange, WallMatch.shared.objectWillChange]
+        // A slider that's dragged is one step, not a hundred.
+        ear = Publishers.MergeMany(all).debounce(for: .seconds(0.6), scheduler: DispatchQueue.main).sink { [weak self] _ in self?.note() }
+    }
+    func stop() { ear = nil; past = []; last = nil; Looks.shared.held = [] }
+    private func note() {
+        let n = now()
+        defer { last = n }
+        guard let l = last, l != n, Date() > quiet else { return }
+        past = Array((past + [l]).suffix(30))
+        Looks.shared.held = Set(past.map(\.wall))
+    }
+    func undo(wrong: @escaping (String) -> Void) {
+        guard let s = past.popLast() else { return }
+        // What it changes itself isn't a new step.
+        quiet = Date().addingTimeInterval(2.5); last = s
+        WallMatch.shared.set(s.match)
+        withAnimation(.open) { Modes.shared.style = s.style }
+        DeskKeeper.shared.change { $0 = s.desk }
+        WidgetKeeper.shared.hold(s.list, s.surface, s.locked)
+        DockKeeper.shared.change { $0 = s.dock }
+        Looks.hang(s.wall) { w in
+            if let w { wrong(w) } else { Moving.shared.data = try? JSONEncoder().encode(s.moving) }
+        }
+    }
+}
+
+/// What Reset does to a page.
+extension SettingsView {
+    var resets: Bool { [.look, .fonts, .closed, .pages, .controls, .pops, .dock, .widgets, .wallpaper].contains(model.part) }
+    func reset() {
+        let n = Style()
+        var s = modes.style
+        switch model.part {
+        case .look: WallMatch.shared.set(false); s = modes.style.plainLook
+        case .fonts: (s.font, s.clockFont, s.dateFont, s.bold, s.hours, s.seconds, s.clockColour, s.dateAs) = (n.font, n.clockFont, n.dateFont, n.bold, n.hours, n.seconds, n.clockColour, n.dateAs)
+        case .closed:
+            (s.closed, s.idle, s.left, s.middle, s.right, s.closedWeather, s.gadgetSign, s.sensors) = (n.closed, n.idle, n.left, n.middle, n.right, n.closedWeather, n.gadgetSign, n.sensors)
+            (s.progress, s.split, s.strip, s.songTitle, s.songLine, s.keepTime, s.realBars) = (n.progress, n.split, n.strip, n.songTitle, n.songLine, n.keepTime, n.realBars)
+        case .pages:
+            (s.row, s.opensOn, s.musicPage, s.search, s.calendar, s.weather, s.timer, s.claude) = (n.row, n.opensOn, n.musicPage, n.search, n.calendar, n.weather, n.timer, n.claude)
+            (s.shelf, s.copies, s.note, s.homeWeather, s.dropTools, s.focus) = (n.shelf, n.copies, n.note, n.homeWeather, n.dropTools, n.focus)
+        case .controls: s.knobs = n.knobs
+        case .pops:
+            (s.volumePop, s.gadgetPop, s.powerPop, s.downloadPop, s.songPop, s.capsPop, s.meetingPop, s.rainPop) = (n.volumePop, n.gadgetPop, n.powerPop, n.downloadPop, n.songPop, n.capsPop, n.meetingPop, n.rainPop)
+            (s.sunrisePop, s.sunsetPop, s.dawnPop, s.duskPop, s.alerts, s.onlyHere, s.onlyClaude, s.alertText, s.appColour) = (n.sunrisePop, n.sunsetPop, n.dawnPop, n.duskPop, n.alerts, n.onlyHere, n.onlyClaude, n.alertText, n.appColour)
+        case .dock:
+            // Whether it's on, what's in it, and what happens to Apple's stay.
+            DockKeeper.shared.change { b in var d = DockBook(); (d.on, d.apps, d.folders, d.firm) = (b.on, b.apps, b.folders, b.firm); b = d }
+        case .widgets:
+            keeper.change { d in var f = Desk(); (f.on, f.screen) = (d.on, d.screen); d = f }
+            WidgetKeeper.shared.plain()
+        case .wallpaper: if paper.on { paper.putBack() }
+        default: return
+        }
+        withAnimation(.open) { modes.style = s }
+        model.say("Back to how it was at first. Undo brings yours back.")
+    }
+}
+
+/// The wallpaper with the clock, the widgets and the dock where they are, small.
+struct DeskStage: View {
+    var image: CGImage?, height: CGFloat
+    @ObservedObject private var desk = DeskKeeper.shared
+    @ObservedObject private var widgets = WidgetKeeper.shared
+    @ObservedObject private var dock = DockKeeper.shared
+    @ObservedObject private var modes = Modes.shared
+    var body: some View {
+        let screen = (Place.screen ?? NSScreen.main)?.frame.size ?? CGSize(width: 1440, height: 900), k = height / max(1, screen.height)
+        GeometryReader { g in
+            ZStack(alignment: .topLeading) {
+                Vista(image: image).frame(width: g.size.width, height: height)
+                if desk.desk.on {
+                    DeskClock(desk: desk.desk, now: desk.now, hours: modes.style.hours, above: desk.lines(1), below: desk.lines(2)).fixedSize().scaleEffect(k)
+                        .position(x: g.size.width * desk.desk.x, y: height * desk.desk.y)
+                }
+                if let feed = widgets.feed, let first = widgets.screens.first {
+                    let area = widgets.area(first.screen).size, seats = widgets.seats
+                    ForEach(widgets.list.filter { $0.off != true }) { w in
+                        if let s = seats[w.id], s.screen == first.id {
+                            let z = w.size.points, on = widgets.ground(w)
+                            WidgetPlate(widget: w, surface: on.isGlass ? .graphite : on, feed: feed, live: false).frame(width: z.width, height: z.height).scaleEffect(k)
+                                .position(x: s.rect.midX / max(1, area.width) * g.size.width, y: s.rect.midY / max(1, area.height) * height)
+                        }
+                    }
+                }
+                if dock.book.on {
+                    DockSketch(look: DockLook.all[dock.book.design], fill: dock.book.color.map(Surface.rgb) ?? .black, sky: false, side: dock.book.edge).frame(width: g.size.width, height: height)
+                }
+            }.frame(width: g.size.width, height: height, alignment: .topLeading)
+        }
+        .frame(height: height).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).allowsHitTesting(false).environment(\.style, modes.style).accessibilityHidden(true)
+    }
+}
+
+/// A color of one's own: none, a few ready ones, or any other.
+struct Tones: View {
+    var none: String, list: [Int], value: Int?, set: (Int?) -> Void
+    var body: some View {
+        HStack(spacing: 5) {
+            Chip(none, on: value == nil) { set(nil) }
+            ForEach(list, id: \.self) { c in
+                Button { set(c) } label: {
+                    Circle().fill(Surface.rgb(c)).overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 0.8)).frame(width: 20, height: 20)
+                        .padding(3).overlay { if value == c { Circle().strokeBorder(.white, lineWidth: 1.6) } }
+                }.buttonStyle(Press()).accessibilityLabel("Color").accessibilityAddTraits(value == c ? .isSelected : [])
+            }
+            Chip("Any color", on: value.map { !list.contains($0) } ?? false) { Colours.shared.open(value ?? list.first ?? 0) { set($0) } }
+        }
+    }
+    static let dark = [0x000000, 0x1A1A1C, 0x10162A, 0x0C2018, 0x201230]
+    static let light = [0xFFFFFF, 0xFFD60A, 0x3CD66E, 0x4696FF, 0xAA78FF, 0xFF6EAF]
+}
+
 // MARK: Small pictures to choose from
 
 /// A picture of the desktop with a small notch on a surface.
@@ -461,25 +663,6 @@ private struct Chosen: ViewModifier {
 }
 private func caption(_ t: String, _ on: Bool) -> some View { Text(t).font(.system(size: 12, weight: on ? .semibold : .medium)).foregroundStyle(.white.opacity(on ? 1 : 0.7)).lineLimit(1).minimumScaleFactor(0.85) }
 
-struct Surfaces: View {
-    var style: Style, image: CGImage?, song: (Color, Color)?
-    var choose: (Surface) -> Void
-    /// Always the same bright picture, so the difference can be seen on every desktop.
-    private static let bright = Scenery.all.first { $0.id == "anime-above-the-clouds" }?.small()
-    private static let names = ["Black", "Graphite", "Frosted", "Liquid glass", "Gradient", "From music"]
-    var body: some View {
-        HStack(spacing: 24) {
-            ForEach(Surface.allCases) { s in
-                let on = style.surface == s
-                Button { choose(s) } label: {
-                    VStack(spacing: 9) { Mini(style: with(s), image: Self.bright ?? image, song: song).modifier(Chosen(on: on)); caption(Self.names[s.rawValue], on) }
-                }.buttonStyle(Press()).help(s.name).accessibilityLabel(s.name).accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }.padding(.top, 2)
-    }
-    private func with(_ s: Surface) -> Style { var n = style; n.surface = s; return n }
-}
-
 /// The colors of the gradient. The last one has two of one's own.
 struct Gradients: View {
     var style: Style, choose: (Int) -> Void
@@ -504,7 +687,7 @@ struct LookPictures: View {
         private static var kept: [String: CGImage] = [:]
         static func letGo() { kept = [:] }
         static func of(_ d: Desk, _ hours: Int) -> CGImage? {
-            let key = "\(d.kind) \(d.tint) \(d.own) \(hours)"
+            let key = "\(d.kind) \(d.tint) \(d.own) \(hours) \(d.font) \(d.date) \(d.weekday) \(d.time)"
             if let i = kept[key] { return i }
             var plain = d; plain.size = 100
             let r = ImageRenderer(content: DeskClock(desk: plain, now: DeskKeeper.shared.now, hours: hours).fixedSize())

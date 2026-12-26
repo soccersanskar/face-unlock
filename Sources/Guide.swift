@@ -17,7 +17,7 @@ struct Lesson: Equatable {
             Lesson(title: "This is your notch", words: "Point at the top of the screen and it opens. Move away and it closes.", symbol: "cursorarrow.rays"),
             Lesson(title: "Everything has a tab", words: "Point at a picture above to see its name. Click it to go there.", symbol: "hand.point.up.left", aim: "tabs"),
             Lesson(title: "Your music", words: "Shuffle, repeat, volume, lyrics, and the songs from before.", symbol: "music.note", page: .music, aim: "song", since: "4.0"),
-            Lesson(title: "Controls", words: "Edit chooses which buttons are here and in what order. This Mac shows how it's doing.", symbol: "slider.horizontal.3", page: .controls, aim: "knobs", since: "3.0"),
+            Lesson(title: "Controls", words: "Under Tools are more buttons. Edit chooses which ones, and This Mac shows how it's doing.", symbol: "slider.horizontal.3", page: .controls, aim: "knobs", since: "3.0"),
             Lesson(title: "New controls", words: "Pull the thick sliders for brightness and volume. Hold the volume for each app.", symbol: "slider.vertical.3", page: .controls, aim: "sliders", since: "4.0"),
             Lesson(title: "Calmer while nothing goes on", words: "Only the time now. The date and the battery can come back, in the settings.", symbol: "clock", part: .closed, row: "Weather when nothing goes on", since: "3.3"),
             Lesson(title: "Rain and the sun at a glance", words: "When rain comes, or when the sun rises or sets next.", symbol: "sunset", page: .home, aim: "sky", since: "3.3"),
@@ -32,7 +32,7 @@ struct Lesson: Equatable {
             Lesson(title: "Widgets for your desktop", words: "Clocks, rates, rings and more. Click one, or drag it out of the window.", symbol: "square.grid.2x2", part: .widgets, row: "Add a widget", since: "4.0"),
             Lesson(title: "A clock on your desktop", words: "Four styles, with the weather and your music above or below it.", symbol: "clock", part: .widgets, row: "Clock on the desktop", since: "4.0"),
             Lesson(title: "New wallpapers", words: "Pick a kind and click a picture. The notch can take its colors.", symbol: "photo", part: .wallpaper, since: "3.4"),
-            Lesson(title: "Wallpapers that move", words: "Anything you click under Animated moves. Or use your own video.", symbol: "sparkles", part: .wallpaper, row: "Moving wallpapers", since: "4.0"),
+            Lesson(title: "Wallpapers that move", words: "Anything you click under Animated moves. Or use your own video.", symbol: "sparkles", part: .wallpaper, row: "Animated", since: "4.0"),
             Lesson(title: "Looks", words: "One click changes the notch, the clock and the wallpaper. Save your own.", symbol: "wand.and.stars", part: .look, row: "Looks", since: "4.0"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer, aim: "box"),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, aim: "connect", since: Google.own == nil ? "2.0" : "2.3"),
@@ -153,6 +153,7 @@ extension NotchState {
 
     private func turn(_ g: Guide) {
         let l = g.lesson
+        if l.page == .controls { controlPart = l.aim == "knobs" ? 1 : 0 }
         withAnimation(.open) { named = nil; guide = g; page = l.page }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in if self?.guide == g { withAnimation(.open) { self?.guide?.step = 1 } } }
         // The names of the tabs slide out one after the other, as if somebody pointed at them.

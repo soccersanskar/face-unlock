@@ -17,6 +17,10 @@ struct Desk: Codable, Equatable {
     var screen = 0
     /// In percent.
     var size = 100
+    /// 0 is the clock's own letters, after that Letters.names.
+    var font = 0
+    /// Which lines it has. The weekday and the time are only for the style Day.
+    var date = true, weekday = true, time = true
     /// Where its middle is, as parts of the screen, so it fits every one.
     var x = 0.5, y = 0.34
 
@@ -41,6 +45,8 @@ extension Desk {
         let c = try d.container(keyedBy: CodingKeys.self)
         on = try c.decodeIfPresent(Bool.self, forKey: .on) ?? on; kind = try c.decodeIfPresent(Int.self, forKey: .kind) ?? kind; tint = try c.decodeIfPresent(Int.self, forKey: .tint) ?? tint; own = try c.decodeIfPresent(Int.self, forKey: .own) ?? own
         weather = try c.decodeIfPresent(Int.self, forKey: .weather) ?? weather; song = try c.decodeIfPresent(Int.self, forKey: .song) ?? song; size = try c.decodeIfPresent(Int.self, forKey: .size) ?? size; screen = max(0, try c.decodeIfPresent(Int.self, forKey: .screen) ?? screen)
+        font = try c.decodeIfPresent(Int.self, forKey: .font) ?? font; date = try c.decodeIfPresent(Bool.self, forKey: .date) ?? date
+        weekday = try c.decodeIfPresent(Bool.self, forKey: .weekday) ?? weekday; time = try c.decodeIfPresent(Bool.self, forKey: .time) ?? time
         // Up to 4.0 there was one switch for both.
         if !c.contains(.weather), (try? d.container(keyedBy: Before.self).decode(Bool.self, forKey: .extra)) == true { weather = 2; song = 2 }
         x = try c.decodeIfPresent(Double.self, forKey: .x) ?? x; y = try c.decodeIfPresent(Double.self, forKey: .y) ?? y
@@ -138,7 +144,9 @@ struct DeskClock: View {
     /// The weather and what's playing, when they're wanted. They look like the line with the date.
     var above: [String] = [], below: [String] = []
     private var k: CGFloat { CGFloat(desk.size) / 100 }
-    private func soft(_ size: CGFloat, _ cut: String = "Medium") -> Font { Letters.soft(size * k, cut) }
+    private func soft(_ size: CGFloat, _ cut: String = "Medium") -> Font {
+        desk.font == 0 ? Letters.soft(size * k, cut) : Letters.face(size * k, cut == "Light" ? .light : cut == "Bold" ? .bold : cut == "SemiBold" ? .semibold : .medium, desk.font - 1)
+    }
 
     var body: some View {
         Group {
@@ -149,7 +157,7 @@ struct DeskClock: View {
             default: day
             }
         }
-        .foregroundStyle(desk.colour).lineLimit(1).fixedSize()
+        .letters(max(0, desk.font - 1)).foregroundStyle(desk.colour).lineLimit(1).fixedSize()
         .shadow(color: desk.dark ? .white.opacity(0.25) : .black.opacity(0.35), radius: 9 * k, y: 2 * k)
     }
     private func line(_ t: String, _ size: CGFloat, _ space: CGFloat) -> some View { Text(t).font(soft(size)).tracking(space * k).contentTransition(.numericText()) }
@@ -164,12 +172,18 @@ struct DeskClock: View {
     private var day: some View {
         ZStack(alignment: .top) {
             let w = DeskWords.weekday(now)
-            if let wide = Strokes.wide(w) { Strokes.Word(word: w).frame(width: wide * 0.64 * k, height: 64 * k).id(w).transition(.blurReplace).accessibilityLabel(w) }
-            else { on(64, Text(w).font(soft(90, "SemiBold")).tracking(32 * k).padding(.trailing, -32 * k)) }
-            on(123, capitals(DeskWords.full(now)))
-            on(187, Text("-  \(DeskWords.time(now, hours))  -").font(soft(25, "SemiBold")).tracking(1.6 * k).contentTransition(.numericText()))
+            // Something always stays, so the clock can't get lost.
+            let clock = desk.time || (!desk.weekday && !desk.date)
+            let dateAt: CGFloat = desk.weekday ? 123 : 64, timeAt: CGFloat = desk.date ? dateAt + 64 : dateAt
+            let last: CGFloat = clock ? timeAt : desk.date ? dateAt : 64
+            if desk.weekday {
+                if desk.font == 0, let wide = Strokes.wide(w) { Strokes.Word(word: w).frame(width: wide * 0.64 * k, height: 64 * k).id(w).transition(.blurReplace).accessibilityLabel(w) }
+                else { on(64, Text(w).font(soft(90, "SemiBold")).tracking(32 * k).padding(.trailing, -32 * k)) }
+            }
+            if desk.date { on(dateAt, capitals(DeskWords.full(now))) }
+            if clock { on(timeAt, Text("-  \(DeskWords.time(now, hours))  -").font(soft(25, "SemiBold")).tracking(1.6 * k).contentTransition(.numericText())) }
             // As far from each other as the letters need, and written like the date.
-            ForEach(Array(below.enumerated()), id: \.element) { i, t in on(247 + 44 * CGFloat(i), capitals(t)) }
+            ForEach(Array(below.enumerated()), id: \.element) { i, t in on(last + 60 + 44 * CGFloat(i), capitals(t)) }
             ForEach(Array(above.reversed().enumerated()), id: \.element) { i, t in on(-46 - 44 * CGFloat(i), capitals(t)) }
         }
     }
@@ -177,7 +191,8 @@ struct DeskClock: View {
         VStack(spacing: 0) {
             more(above, 25)
             Text(Words.time(now, { var s = Style(); s.hours = hours; return s }())).font(soft(150, "Light")).monospacedDigit().contentTransition(.numericText())
-            line(DeskWords.line(now), 25, 0.5); more(below, 25).padding(.top, 8 * k)
+            if desk.date { line(DeskWords.line(now), 25, 0.5) }
+            more(below, 25).padding(.top, 8 * k)
         }
     }
     private var stacked: some View {
@@ -186,7 +201,7 @@ struct DeskClock: View {
             if !above.isEmpty { more(above, 21).padding(.bottom, 32 * k) }
             Text(p.0).font(soft(170, "Bold")).monospacedDigit().contentTransition(.numericText())
             Text(p.1).font(soft(170, "Light")).monospacedDigit().contentTransition(.numericText())
-            VStack(spacing: 8 * k) { line(DeskWords.line(now), 21, 0.5); more(below, 21) }.padding(.top, 64 * k)
+            VStack(spacing: 8 * k) { if desk.date { line(DeskWords.line(now), 21, 0.5) }; more(below, 21) }.padding(.top, 64 * k)
         }
     }
     private var dial: some View {
@@ -198,7 +213,7 @@ struct DeskClock: View {
                 ForEach(0..<60, id: \.self) { i in Capsule().frame(width: (i % 5 == 0 ? 3.5 : 1.5) * k, height: (i % 5 == 0 ? 15 : 7) * k).opacity(i % 5 == 0 ? 1 : 0.5).offset(y: -112 * k + (i % 5 == 0 ? 0 : -4 * k)).rotationEffect(.degrees(Double(i) * 6)) }
                 hand(72, 7, h * 30); hand(108, 4.5, m * 6); Circle().frame(width: 13 * k, height: 13 * k)
             }.frame(width: 246 * k, height: 246 * k)
-            VStack(spacing: 8 * k) { line(DeskWords.line(now), 21, 0.5); more(below, 21) }
+            VStack(spacing: 8 * k) { if desk.date { line(DeskWords.line(now), 21, 0.5) }; more(below, 21) }
         }
     }
 }

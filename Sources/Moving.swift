@@ -809,7 +809,6 @@ struct MovingPicks: View {
         VStack(spacing: 8) {
             films.frame(height: 38)
             if keeper.screens > 1 { places.frame(height: 32) }
-            flag("Rest on battery", moving.saves) { moving.saves = $0 }.help("Low Power Mode always lets it rest").frame(height: 28)
         }.onAppear { moving.draw() }
     }
     private func words(_ name: String) -> String { moving.resting?.words ?? "\(name) is moving" }
@@ -835,13 +834,6 @@ struct MovingPicks: View {
     private var places: some View {
         let n = keeper.screens, at = Moving.place(moving.screen, n)
         return Parts(names: Desk.places(n), at: at) { v in moving.screen = v == n ? 0 : v + 1 }.help("On which screen")
-    }
-    private func flag(_ t: String, _ on: Bool, _ go: @escaping (Bool) -> Void) -> some View {
-        HStack(spacing: 6) {
-            Text(t).font(Letters.face(12.5)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
-            Spacer(minLength: 0)
-            Toggle("", isOn: Binding(get: { on }, set: go)).toggleStyle(Switch()).labelsHidden()
-        }.frame(maxWidth: .infinity)
     }
 }
 extension Moving {

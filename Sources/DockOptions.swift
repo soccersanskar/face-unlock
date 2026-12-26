@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Everything about our dock, for the page Dock of the settings. As wide as the room it gets.
 struct DockOptions: View {
@@ -11,7 +13,7 @@ struct DockOptions: View {
         VStack(alignment: .leading, spacing: 16) {
             group { toggle("FaceNotch dock", "Apple's Dock hides while ours is on, and is back as it was when you switch ours off or quit.", \.on) }
             if book.on {
-                Group { designs; place; shows; apples; hint }.transition(.opacity)
+                Group { designs; place; colors; items; shows; apples; hint }.transition(.opacity)
             }
         }
         .animation(.open, value: book.on)
@@ -41,6 +43,58 @@ struct DockOptions: View {
             if DockLook.all[book.design].grow > 0 { toggle("Icons grow under the pointer", nil, \.grows); line }
             if !book.hides { toggle("Hide behind windows", "While one reaches over its place. It comes back when you go to the edge.", \.clears); line }
             toggle("Always hide by itself", "It comes back when you go to the edge.", \.hides)
+        }
+    }
+    @ViewBuilder private var colors: some View {
+        // One of the designs is only the icons.
+        if DockLook.all[book.design].ground {
+            group {
+                row("Surface", "What it lies on.") {
+                    Steps(list: ["Like the notch"] + Surface.allCases.map(\.name), value: Binding(get: { keeper.book.surface.map { $0.rawValue + 1 } ?? 0 }, set: { v in keeper.change { $0.surface = Surface(rawValue: v - 1); $0.color = nil } }))
+                }; line
+                row("Color", "One of your own, in place of the surface.") { Tones(none: "None", list: Tones.dark, value: book.color) { c in keeper.change { $0.color = c } } }
+            }
+        }
+    }
+    /// What's kept in it, in its order.
+    private var items: some View {
+        let apps = keeper.apps.filter { $0.kept && $0.id != DockItem.finder }, folders = keeper.folders.filter { $0.kind == .folder }
+        return group {
+            ForEach(apps) { i in thing(i, apps) { other in keeper.move(i.id, to: other.id) }; line }
+            ForEach(folders) { i in
+                thing(i, folders) { other in
+                    keeper.change { b in
+                        var l = b.folders ?? []
+                        if let a = l.firstIndex(of: i.path), let z = l.firstIndex(of: other.path) { l.swapAt(a, z) }
+                        b.folders = l
+                    }
+                }; line
+            }
+            row("Add to the dock", "Or drag it onto the dock.") {
+                Chip("An app", "plus") { choose(folders: false) }
+                Chip("A folder", "plus") { choose(folders: true) }
+            }
+        }
+    }
+    private func thing(_ i: DockItem, _ list: [DockItem], swap: @escaping (DockItem) -> Void) -> some View {
+        let n = list.firstIndex(of: i) ?? 0
+        return HStack(spacing: 10) {
+            if let p = keeper.icons[i.id] { Image(decorative: p, scale: 1).resizable().frame(width: 24, height: 24) }
+            Text(i.name).font(.system(size: 14, weight: .medium)).lineLimit(1)
+            Spacer(minLength: 8)
+            Chip("Earlier", "chevron.up") { if n > 0 { withAnimation(.small) { swap(list[n - 1]) } } }.disabled(n == 0).opacity(n == 0 ? 0.4 : 1)
+            Chip("Later", "chevron.down") { if n + 1 < list.count { withAnimation(.small) { swap(list[n + 1]) } } }.disabled(n + 1 >= list.count).opacity(n + 1 >= list.count ? 0.4 : 1)
+            Chip("Remove") { withAnimation(.small) { keeper.keep(i, false) } }
+        }.foregroundStyle(.white).frame(height: 44)
+    }
+    private func choose(folders: Bool) {
+        let p = NSOpenPanel(); p.allowsMultipleSelection = true; p.prompt = "Add"
+        p.canChooseDirectories = folders; p.canChooseFiles = !folders
+        if !folders { p.allowedContentTypes = [.application]; p.directoryURL = URL(fileURLWithPath: "/Applications") }
+        NSApp.activate(ignoringOtherApps: true)
+        p.begin { r in
+            guard r == .OK else { return }
+            if folders { DockKeeper.shared.addFolders(p.urls) } else { DockKeeper.shared.add(p.urls, before: nil) }
         }
     }
     private var shows: some View {
@@ -109,18 +163,24 @@ struct DockOptions: View {
 }
 
 /// A design at the lower edge of a small desktop, with the same numbers as the real one.
-private struct DockSketch: View {
+struct DockSketch: View {
     var look: DockLook
+    var fill = Color.black
+    /// Without it, it lies on what's behind.
+    var sky = true
+    /// The edge it's at.
+    var side = 0
     private static let tints: [Color] = [.cyan, .green, .orange, .purple]
     var body: some View {
-        if look.stands { standing } else { lying }
+        if look.stands || side != 0 { standing } else { lying }
     }
-    private var sky: LinearGradient { LinearGradient(colors: [Color(red: 0.36, green: 0.36, blue: 0.62), Color(red: 0.72, green: 0.5, blue: 0.62)], startPoint: .topLeading, endPoint: .bottomTrailing) }
+    @ViewBuilder private var back: some View { if sky { dusk } else { Color.clear } }
+    private var dusk: LinearGradient { LinearGradient(colors: [Color(red: 0.36, green: 0.36, blue: 0.62), Color(red: 0.72, green: 0.5, blue: 0.62)], startPoint: .topLeading, endPoint: .bottomTrailing) }
     /// The one at the left edge.
     private var standing: some View {
-        ZStack(alignment: .leading) {
-            sky
-            Rectangle().fill(.black).frame(width: look.tall * 0.3)
+        ZStack(alignment: side == 2 ? .trailing : .leading) {
+            back
+            Rectangle().fill(fill).frame(width: look.tall * 0.3)
                 .overlay { VStack(spacing: 3) { ForEach(Self.tints.indices, id: \.self) { tile(look.icon * 0.3, Self.tints[$0]) } } }
         }.accessibilityHidden(true)
     }
@@ -132,13 +192,13 @@ private struct DockSketch: View {
             let r = DockRow(apps: ids, parts: parts, words: words, look: look, room: g.size.width - 2 * look.edge * k, k: k)
             let from = (g.size.width - r.total) / 2, base = g.size.height - look.edge * k, mid = base - look.tall * k / 2
             ZStack(alignment: .topLeading) {
-                sky
+                back
                 if look.ground {
                     ForEach(r.plates.indices, id: \.self) { n in
                         let p = r.plates[n], long = p.upperBound - p.lowerBound
                         if look.flare > 0 {
-                            DockShape(side: 0, corner: look.corner * k, flare: look.flare * k, at: 0, high: 0, half: 1, room: 0).fill(.black).frame(width: long + 2 * look.flare * k, height: look.tall * k).position(x: from + p.lowerBound + long / 2, y: mid)
-                        } else { RoundedRectangle(cornerRadius: look.corner * k, style: .continuous).fill(.black).frame(width: long, height: look.tall * k).position(x: from + p.lowerBound + long / 2, y: mid) }
+                            DockShape(side: 0, corner: look.corner * k, flare: look.flare * k, at: 0, high: 0, half: 1, room: 0).fill(fill).frame(width: long + 2 * look.flare * k, height: look.tall * k).position(x: from + p.lowerBound + long / 2, y: mid)
+                        } else { RoundedRectangle(cornerRadius: look.corner * k, style: .continuous).fill(fill).frame(width: long, height: look.tall * k).position(x: from + p.lowerBound + long / 2, y: mid) }
                     }
                 }
                 ForEach(r.cells) { c in piece(c, k).position(x: from + c.at + c.long / 2, y: mid) }

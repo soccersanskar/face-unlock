@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The settings by subject, in the order they have at the left of their window.
 enum Part: String, CaseIterable, Identifiable {
-    case general = "General", look = "Look", fonts = "Clock and fonts", closed = "Closed notch", pages = "Pages", controls = "Controls", pops = "Notifications"
-    case dock = "Dock", widgets = "Widgets", wallpaper = "Wallpaper", face = "Face unlock", ai = "AI and apps", about = "About", ideas = "Suggestions and bugs"
+    case general = "General", look = "Look", wallpaper = "Wallpaper", fonts = "Clock and fonts", closed = "Closed notch", pages = "Pages", controls = "Controls", pops = "Notifications"
+    case dock = "Dock", widgets = "Widgets", face = "Face unlock", ai = "AI and apps", about = "About", ideas = "Suggestions and bugs"
     var id: String { rawValue }
     /// The dock and the widgets have a page as soon as there's something for it.
     static var shown: [Part] { allCases.filter { $0 != .ideas && ($0 != .dock && $0 != .widgets || SettingsWindow.extra[$0] != nil) && ($0 != .face || Edition.face) } }
@@ -70,7 +70,7 @@ extension SettingsView {
             toggle("Icon in the menu bar", kept({ Prefs.menuIcon }, { Prefs.menuIcon = $0 }))
             toggle("Look for new versions", "You have \(Updates.named)", kept({ Prefs.updates }, { Prefs.updates = $0 }), words: "update")
         }, slot(.general, "Permissions"), SettingGroup("Shortcuts") {
-            keys("N opens, H hides, K searches", "openKeys")
+            keys("N opens, H hides, K searches, G shows tools", "openKeys")
             keys("V opens what I copied", "copyKeys")
             keys("1 to 9 open a page", "pageKeys")
             keys("M mutes the microphone", "micKeys")
@@ -94,19 +94,24 @@ extension SettingsView {
     private var real: Bool { state.place.real }
     private var look: [SettingGroup] {
         let s = modes.style, own = s.accent >= Style.colours.count
-        return [SettingGroup("Surface", bare: true) {
-            Setting("Surface", words: "black graphite frosted liquid glass gradient music background material") { Surfaces(style: s, image: behind.image, song: state.playing ? state.music.tints : nil) { v in change(\.surface, v) } }
+        return [SettingGroup("Complete looks", bare: true) {
+            Setting("Looks", words: "theme preset save complete " + Looks.ready.map(\.name).joined(separator: " ")) { LookPictures(looks: looks, style: s, behind: behind.image, high: 74, say: { model.say($0, bad: true) }) }
+        }, SettingGroup("Make it yours") {
+            toggle("Match the wallpaper", Binding(get: { WallMatch.shared.on }, set: { v in withAnimation(.open) { WallMatch.shared.set(v); model.touch() } }), words: "accent color colour font")
+            Setting("Surface", words: "black graphite frosted liquid glass gradient music background material") {
+                Segments(list: ["Black", "Graphite", "Frosted", "Glass", "Gradient", "Music"], value: Binding(get: { modes.style.surface.rawValue }, set: { change(\.surface, Surface(rawValue: $0) ?? .black) }))
+            }
+            if !real { choice("Shape", ["Notch", "Island"], style(\.shape)) }
+            slider("Corners", 0...100, \.corners, words: "round radius")
         }, SettingGroup("Gradient", bare: true) {
             if s.surface == .gradient { Setting("Gradient", words: "wallpaper match " + Surface.gradients.map(\.name).joined(separator: " ")) { Gradients(style: s) { v in change(\.gradient, v) } } }
         }, SettingGroup("") {
             if s.surface == .gradient, s.gradient >= Surface.gradients.count, s.gradient != Surface.paper { well("First color", \.gradientOne); well("Second color", \.gradientTwo) }
-            if !real { choice("Shape", ["Notch", "Island"], style(\.shape)) }
-            if s.surface.isGlass { slider("Tint of the glass", 0...100, \.shade, more: "Darker is easier to read", words: "dark transparent") }
+            if s.surface.isGlass { slider("Tint of the glass", 0...100, \.shade, words: "dark transparent") }
             if s.surface == .black {
                 swatches("Background", Style.backs, style(\.ground))
                 slider("See-through", 0...60, \.through, words: "transparent opacity")
             }
-            slider("Corners", 0...100, \.corners, words: "round radius")
             swatches("Color", Style.colours + [mine], style(\.accent), words: "accent tint")
             if own { Setting("Your own color", words: "accent pipette") {
                 Rainbow(value: s.own) { v in var n = modes.style; n.own = v; n.exact = -1; modes.style = n }.frame(width: 190)
@@ -115,8 +120,6 @@ extension SettingsView {
             // The panel has to be laid out anew for each step, so its size changes when the slider is let go.
             slider("Size", 75...150, \.size, live: false, words: "scale larger smaller")
             choice("Animations", ["Calm", "Normal", "Lively"], style(\.motion), words: "movement motion")
-        }, SettingGroup("Looks", bare: true) {
-            Setting("Looks", words: "theme preset save " + Looks.ready.map(\.name).joined(separator: " ")) { LookPictures(looks: looks, style: s, behind: behind.image, say: { model.say($0, bad: true) }) }
         }, SettingGroup("") {
             if looks.before != nil { Setting("The look before", "Click again to come back to this one", words: "undo back") { pill("Put it back") { looks.back { if let w = $0 { model.say(w, bad: true) } } } } }
             Setting("The look as it was at first", "Colors, fonts, size and shape", words: "reset default") { pill("Start over") { withAnimation(.open) { modes.style = modes.style.plainLook } } }
@@ -209,6 +212,21 @@ extension SettingsView {
             toggle("Tray: files", style(\.shelf), words: "shelf")
             toggle("Tray: what I copied", style(\.copies), words: "clipboard")
             toggle("Tray: note", style(\.note))
+        }, SettingGroup("Tools") {
+            gizmo("Tools under More, with search", "grid", words: "grid hotkeys")
+            gizmo("Calculator", "calc")
+            gizmo("Voice notes", "voice", words: "microphone record")
+            gizmo("Speed test", "speed", words: "internet network")
+            gizmo("Photo slideshow", "photos", words: "pictures folder")
+            gizmo("To-do", "todo", words: "tasks list")
+            gizmo("Notes, clipboard and snippets on one page", "clips", words: "tray pin")
+            gizmo("Set the timer with a ruler", "ruler")
+            gizmo("Processor temperature on This Mac", "temperature")
+            gizmo("Timer presets on Home", "homePresets")
+            gizmo("Timer presets under More", "morePresets")
+            gizmo("To-do on Home", "homeTodo")
+            gizmo("To-do under More", "moreTodo")
+            gizmo("Volume and brightness at the screen edge", "edgeBars", words: "bars hud")
         }, SettingGroup("Home and music") {
             toggle("Weather on the home page", style(\.homeWeather))
             toggle("Lyrics while a song plays", "From lrclib.net", kept({ Prefs.lyrics }, { Prefs.lyrics = $0 }), words: "music text")
@@ -304,6 +322,29 @@ extension SettingsView {
                 Swatches(list: Desk.tints, value: desk(\.tint))
                 Chip("Any color", on: keeper.desk.tint >= Desk.tints.count) { Colours.shared.open(keeper.desk.own) { v in keeper.change { $0.own = v } }; keeper.change { $0.tint = Desk.tints.count } }
             }
+            Setting("Its font", words: "clock letters typeface") { Steps(list: ["Its own"] + Letters.names, value: desk(\.font), written: 1) }
+            Setting("Its place", words: "clock position move") {
+                VStack(spacing: 3) {
+                    ForEach(0..<3, id: \.self) { row in
+                        HStack(spacing: 3) {
+                            ForEach(0..<3, id: \.self) { column in
+                                let n = row * 3 + column, on = keeper.desk.spot == n
+                                Button { keeper.change { $0.x = Double(Desk.spots[n].x); $0.y = Double(Desk.spots[n].y) } } label: {
+                                    RoundedRectangle(cornerRadius: 3).fill(.white.opacity(on ? 0.9 : 0.14)).frame(width: 22, height: 13)
+                                }.buttonStyle(Press()).accessibilityLabel(["Top", "Middle", "Bottom"][row] + " " + ["left", "center", "right"][column]).accessibilityAddTraits(on ? .isSelected : [])
+                            }
+                        }
+                    }
+                }.padding(.vertical, 6)
+                Chip("Drag it") { keeper.change { $0.on = true }; keeper.move(true) }
+            }
+            Setting("What it shows", words: "clock date weekday time lines") {
+                if keeper.desk.kind == 0 {
+                    Chip("Weekday", on: keeper.desk.weekday) { keeper.change { $0.weekday.toggle() } }
+                    Chip("Time", on: keeper.desk.time) { keeper.change { $0.time.toggle() } }
+                }
+                Chip("Date", on: keeper.desk.date) { keeper.change { $0.date.toggle() } }
+            }
             Setting("Its size", words: "clock large small") {
                 Dimmer(value: Double(keeper.desk.size - 50) / 150) { v in keeper.change { $0.size = 50 + Int((v * 30).rounded()) * 5 } }
                 percent(keeper.desk.size)
@@ -320,28 +361,47 @@ extension SettingsView {
     // MARK: Wallpaper
 
     private var wallpaper: [SettingGroup] {
-        var l = [SettingGroup("") {
-            Setting("Your own picture", "Any picture on this Mac", words: "photo wallpaper") { pill("Choose") { paper.pick { model.say($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } }
-            if paper.on { Setting("Your old wallpaper", "The one from before ours", words: "back undo") { pill("Put it back") { model.say(paper.putBack() ? "Your old wallpaper is back" : "macOS' own wallpaper is back") } } }
-            toggle("Notch in the colors of the wallpaper", "A gradient that changes with the picture", Binding(get: { modes.style.fromPaper }, set: { v in withAnimation(.open) { modes.style.takePaper(v) } }), words: "gradient match")
-            toggle("Match the wallpaper", "Accent color, letters and corners follow the picture", Binding(get: { WallMatch.shared.on }, set: { v in withAnimation(.open) { WallMatch.shared.set(v); model.touch() } }), words: "accent color colour font")
-        }, SettingGroup("Browse", bare: true) {
+        let moving = Moving.shared
+        var l = [SettingGroup("", bare: true, tab: 0) {
+            Setting("Animated", words: "wallpaper moving live " + MovingScene.all.map(\.name).joined(separator: " ")) { animated }
+        }, SettingGroup("Browse", bare: true, tab: 1) {
             Setting("Browse", words: "wallpaper carousel all pictures") { WallCarousel(state: state) }
-        }, SettingGroup("Animated", bare: true) {
-            // Your own videos, then ours.
-            if let v = SettingsWindow.extra[.wallpaper] { Setting("Moving wallpapers", words: (SettingsWindow.words[.wallpaper] ?? []).joined(separator: " ")) { v() } }
-            Setting("Animated", words: "wallpaper moving live " + MovingScene.all.map(\.name).joined(separator: " ")) { gallery(MovingScene.all.compactMap(\.picture), live: true) }
         }]
         // The still ones, in the sections of the list and in its order.
         for k in Scenery.stillSections {
             let pictures = Scenery.stills(k)
-            l.append(SettingGroup(k, bare: true) { Setting(k, words: "wallpaper still picture " + pictures.map(\.name).joined(separator: " ")) { gallery(pictures, live: false) } })
+            l.append(SettingGroup(k, bare: true, tab: 1) { Setting(k, words: "wallpaper still picture " + pictures.map(\.name).joined(separator: " ")) { gallery(pictures, live: false) } })
         }
+        l.append(SettingGroup("", tab: 2) {
+            Setting("Your own picture", "Any picture on this Mac", words: "photo wallpaper") { pill("Choose") { paper.pick { model.say($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } }
+            if paper.on { Setting("Your old wallpaper", words: "back undo") { pill("Put it back") { model.say(paper.putBack() ? "Your old wallpaper is back" : "macOS' own wallpaper is back") } } }
+        })
+        l.append(SettingGroup("Your own video", bare: true, tab: 2) {
+            if let v = SettingsWindow.extra[.wallpaper] { Setting("Moving wallpapers", words: (SettingsWindow.words[.wallpaper] ?? []).joined(separator: " ")) { v() } }
+        })
+        l.append(SettingGroup("") {
+            toggle("Rest on battery and in full screen", "Behind a full screen it always rests", kept({ moving.saves }, { moving.saves = $0 }), words: "power pause moving animated")
+            toggle("Notch in the colors of the wallpaper", "A gradient that changes with the picture", Binding(get: { modes.style.fromPaper }, set: { v in withAnimation(.open) { modes.style.takePaper(v) } }), words: "gradient match")
+        })
         return l
     }
+    /// Every picture that moves, under the kind it belongs to.
+    private var animated: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Scenery.stillSections, id: \.self) { k in
+                let moving = Scenery.stills(k).filter { p in MovingScene.all.contains { $0.id == p.id } }
+                if !moving.isEmpty {
+                    Text(k).font(.system(size: 14, weight: .semibold)).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                    gallery(moving, live: true)
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
     private func gallery(_ pictures: [Scenery], live: Bool) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-            ForEach(pictures, id: \.id) { w in WallTile(s: w, live: live, state: state, paper: paper).frame(height: 100) }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
+            ForEach(pictures, id: \.id) { w in
+                WallTile(s: w, live: live, state: state, paper: paper, hover: { over in if let over { model.hovered = over } else if model.hovered == w { model.hovered = nil } }).frame(height: 66)
+            }
         }
     }
 
@@ -437,6 +497,7 @@ extension SettingsView {
     /// Not everything that's kept tells when it changes.
     private func kept<T>(_ get: @escaping () -> T, _ set: @escaping (T) -> Void) -> Binding<T> { Binding(get: get, set: { v in set(v); model.touch(); state.changed() }) }
 
+    private func gizmo(_ t: String, _ k: String, words: String = "") -> Setting { toggle(t, kept({ Gizmos.shared.isOn(k) }, { Gizmos.shared.set(k, $0) }), words: "tools " + words) }
     private func toggle(_ t: String, _ v: Binding<Bool>, words: String = "", off: Bool = false, _ change: @escaping (Bool) -> Void = { _ in }) -> Setting { toggle(t, nil, v, words: words, off: off, change) }
     private func toggle(_ t: String, _ more: String?, _ v: Binding<Bool>, words: String = "", off: Bool = false, _ change: @escaping (Bool) -> Void = { _ in }) -> Setting {
         Setting(t, more, words: words) { Toggle("", isOn: Binding(get: { v.wrappedValue }, set: { v.wrappedValue = $0; change($0) })).labelsHidden().toggleStyle(GreenSwitch()).accessibilityLabel(t).disabled(off).opacity(off ? 0.45 : 1) }
@@ -475,37 +536,6 @@ struct Segments: View {
             }
         }.padding(3).pill(value, light: 0.24, shadow: true).background(Capsule().fill(.white.opacity(0.08)))
     }
-}
-
-/// The closed notch, or the clock, in front of a wallpaper.
-struct Sample: View {
-    var style: Style, clock: Bool, width: CGFloat
-    @StateObject private var model = SmallNotch.Model(open: false)
-    var body: some View {
-        ZStack(alignment: .top) {
-            if clock {
-                HStack(spacing: 12) {
-                    let now = Date()
-                    Text(Words.time(now, style, seconds: style.seconds > 0)).font(Letters.face(28, style.clockWeight, style.clockLetters)).letters(style.clockLetters).monospacedDigit().foregroundStyle(style.clockTint).contentTransition(.numericText())
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(Words.weekday(now)).font(Letters.face(12.5, .semibold, style.dateLetters))
-                        Text(Words.day(now)).font(Letters.face(12.5, .regular, style.dateLetters)).foregroundStyle(Color.dim)
-                    }.letters(style.dateLetters)
-                    Spacer(minLength: 0)
-                    Text(Words.date(now, style.dateAs)).font(Letters.face(12.5, .semibold, style.dateLetters)).letters(style.dateLetters).foregroundStyle(Color.dim)
-                }.lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 20).frame(width: min(width - 40, 400), height: 48)
-                    .background(UnevenRoundedRectangle(bottomLeadingRadius: 18, bottomTrailingRadius: 18, style: .continuous).fill(.black)).transition(.blurReplace)
-            } else {
-                NotchView(state: model.state, music: model.state.music, battery: model.state.battery, timer: model.state.timer, recorder: model.state.recorder, monitor: model.state.monitor)
-                    .frame(width: 820, height: 58).frame(width: width, alignment: .top).transition(.blurReplace)
-            }
-        }
-        .frame(width: width, height: 58, alignment: .top)
-        .background { Landscape.dawn?.resizable().scaledToFill().frame(width: width, height: 58).clipped() }
-        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous)).allowsHitTesting(false)
-        .onAppear(perform: put).onChange(of: style) { put() }
-    }
-    private func put() { var s = style; s.spot = 0; s.size = 100; withAnimation(.open) { model.state.style = s } }
 }
 
 /// The walkthrough of the edition without a notch, in its window.

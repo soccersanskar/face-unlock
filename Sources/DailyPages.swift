@@ -223,7 +223,7 @@ struct NotePage: View {
         }
         .animation(.easeOut(duration: 0.16), value: here).animation(.easeOut(duration: 0.12), value: note.text.isEmpty)
         .overlay(alignment: .bottom) { UndoWord(.note, alone: true).padding(.bottom, 12) }
-        .onAppear { note.load() }.onDisappear { note.save() }
+        .onAppear { note.load(); if Gizmos.shared.keys { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { here = true } } }.onDisappear { note.save() }
         .contentShape(Rectangle()).onTapGesture { here = true }
     }
 }
@@ -269,6 +269,8 @@ struct TimerPage: View {
                     }.animation(.small, value: timer.held == nil)
                 }
             }.transition(.blurReplace)
+        } else if Gizmos.shared.isOn("ruler") {
+            RulerTimer(timer: timer).transition(.blurReplace)
         } else {
             VStack(spacing: 9) {
                 ForEach([[1, 3, 5, 10], [15, 25, 45, 60]], id: \.self) { row in

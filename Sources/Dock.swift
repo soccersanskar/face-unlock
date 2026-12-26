@@ -27,6 +27,8 @@ struct DockBook: Codable, Equatable {
     var firm = false
     /// What's kept in it, as paths. Nil until it was on for the first time, then it begins with what's in Apple's Dock.
     var apps: [String]?, folders: [String]?
+    /// What it lies on, and a color of its own for that. Nil is the same as the notch.
+    var surface: Surface?, color: Int?
 }
 extension DockBook {
     init(from d: Decoder) throws {
@@ -37,6 +39,7 @@ extension DockBook {
         try get(.names, &names); try get(.previews, &previews); try get(.badges, &badges); try get(.song, &song); try get(.signs, &signs); try get(.time, &time); try get(.firm, &firm)
         try get(.bell, &bell); try get(.grows, &grows); try get(.clears, &clears)
         try get(.rings, &rings); try get(.net, &net); try get(.disk, &disk); try get(.bigClock, &bigClock)
+        surface = (try? c.decodeIfPresent(Surface.self, forKey: .surface)) ?? nil; color = try c.decodeIfPresent(Int.self, forKey: .color)
         apps = try c.decodeIfPresent([String].self, forKey: .apps); folders = try c.decodeIfPresent([String].self, forKey: .folders)
         side = max(0, min(2, side)); design = max(0, min(DockLook.all.count - 1, design)); size = max(70, min(140, size)); screen = max(0, screen)
     }

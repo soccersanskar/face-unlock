@@ -77,7 +77,7 @@ struct NotchView: View {
     /// Its left and right edge are this far from where they are in the middle.
     private func notch(_ l: CGFloat, _ r: CGFloat) -> some View {
         let apart = abs(r - l), z = state.size, card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
-        let shape = NotchShape(top: top, bottom: state.isOpen ? min(58, 46 * CGFloat(state.style.corners) / 100) * state.scale : (card && !state.showsFace ? 24 : big ? 36 : min(island ? 16 : state.pop == nil ? 12 : 17, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
+        let shape = NotchShape(top: top, bottom: state.isOpen ? min(58, 46 * CGFloat(state.style.corners) / 100) * state.scale : (state.showsFace ? 28 : card ? 24 : big ? 36 : min(island ? 16 : state.pop == nil ? 12 : 17, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
         let lit = state.pop.map { $0.kind == .card && !state.isOpen && !state.locked ? state.light($0) : .clear } ?? .clear
         // Closed it's black, like the real one. What opens or pops up is on the chosen ground.
         let own = state.style.surface != .black && !state.locked && (state.isOpen || card || state.pop != nil && !state.place.real)
@@ -191,7 +191,7 @@ struct NotchView: View {
     @ViewBuilder private var content: some View {
         let real = state.place.real
         if state.showsFace {
-            HStack(spacing: 4) {
+            VStack(spacing: 0) {
                 FaceMark(look: state.look)
                 if let w = state.faceWords { Text(w).font(Letters.face(12.5, .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).fixedSize().id(w).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.1))) }
             }
@@ -494,22 +494,24 @@ struct OpenView: View {
         let on = page.tab == p, named = over == p || state.named == p
         // One of the pages under More leads back there.
         return Button { state.go(on && p != .more && state.rest.contains(p) && state.rest.count > 1 ? .more : p) } label: {
-            Glyph(name: p.symbol, size: 15.5, weight: .medium).frame(width: Self.across, height: 30)
-                .foregroundStyle(on || named ? .white : .white.opacity(0.6)).contentShape(Rectangle())
+            Glyph(name: p.symbol, size: 17, weight: .medium).frame(width: Self.across, height: 30)
+                .foregroundStyle(on || named ? .white : .white.opacity(0.5)).contentShape(Rectangle())
         }
         .buttonStyle(Press()).accessibilityLabel(p.name)
+        // Where the line stands while it's the open one.
+        .overlay(alignment: .bottom) { Color.clear.frame(width: 16, height: 2.5).spot(p).offset(y: 4).allowsHitTesting(false) }
         // Its name, just below it. It takes no room, so nothing moves under the pointer.
         .overlay(alignment: .bottom) {
             if named {
                 Text(p.name).font(Letters.face(11, .semibold)).lineLimit(1).fixedSize().padding(.horizontal, 8).frame(height: 18)
-                    .background(Capsule().fill(.black.opacity(0.92))).offset(y: 17).allowsHitTesting(false).transition(.opacity)
+                    .background(Capsule().fill(.black.opacity(0.92))).offset(y: 24).allowsHitTesting(false).transition(.opacity)
             }
         }
         .onHover { h in withAnimation(.small) { if h { over = p } else if over == p { over = nil } } }
         .aim("tab " + p.rawValue).fontDesign(nil).fontWidth(nil).transition(.blurReplace)
     }
     /// How wide a tab is, and the room between two.
-    private static let across: CGFloat = 34, between: CGFloat = 2
+    private static let across: CGFloat = 32, between: CGFloat = 6
     /// The part of the settings that belongs to what's open.
     private var part: Part? {
         switch page {
@@ -534,12 +536,8 @@ struct OpenView: View {
         return HStack(spacing: 0) {
             if !covers {
                 HStack(spacing: Self.between) { ForEach(l) { tab($0) } }
-                    // A line under the open one, which slides to the next.
-                    .overlay(alignment: .bottomLeading) {
-                        if let i = l.firstIndex(of: page.tab) {
-                            Capsule().fill(state.style.tint).frame(width: 16, height: 2.5).offset(x: (Self.across - 16) / 2 + (Self.across + Self.between) * CGFloat(i)).animation(Move.pill, value: i).allowsHitTesting(false)
-                        }
-                    }
+                    // A line under the open one, which slides to the next and stretches on its way.
+                    .pill(page.tab, light: 1)
                     .aim("tabs").transition(.blurReplace)
             }
             Spacer(minLength: 0)
@@ -587,7 +585,7 @@ struct OpenView: View {
         switch page {
         case .shelf: ShelfPart(state: state).aim("files")
         case .note: NotePage(note: state.note)
-        default: CopiesPage(state: state, copies: state.copies)
+        default: if state.merged { ClipsPage(state: state, note: state.note) } else { CopiesPage(state: state, copies: state.copies) }
         }
     }
 
@@ -601,6 +599,7 @@ struct OpenView: View {
                     case .controls: ControlsPage(state: state, c: state.controls, recorder: recorder, monitor: state.monitor, timer: timer)
                     case .health: HealthPage(monitor: state.monitor) { state.go(.controls) }
                     case .more: MorePage(state: state)
+                    case .gizmo: GizmoPage(state: state)
                     case .weather: WeatherPage { state.settings(.pages) }
                     case .mixer: MixerPage(mixer: state.mixer) { state.page = .controls }
                     case .discord: DiscordPage(call: .shared) { state.page = .controls }
@@ -618,7 +617,7 @@ struct OpenView: View {
                     }
                 }
                 .coordinateSpace(.named("page")).transition(Paging())
-                .padding(.horizontal, NotchState.inset).padding(.top, 14).padding(.bottom, 20)
+                .padding(.horizontal, NotchState.inset).padding(.top, 16).padding(.bottom, 20)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).animation(Move.paging, value: page)
             }
             .environment(\.aims, state.guide?.aims ?? [])
@@ -736,8 +735,12 @@ struct TrayPart<C: View>: View {
     @ViewBuilder var content: C
     var body: some View {
         VStack(spacing: 10) {
-            if state.tray.count > 1 {
-                Parts(names: state.tray.map(\.name), at: state.tray.firstIndex(of: state.page) ?? 0) { state.page = state.tray[$0] }.aim("parts")
+            if state.trayParts.count > 1 {
+                Parts(names: state.trayParts.map { $0 == .copies && state.merged ? "Notes & clips" : $0.name }, at: state.trayParts.firstIndex(of: state.page) ?? 0) { state.page = state.trayParts[$0] }.aim("parts")
+            }
+            // A download that's on its way.
+            if let d = state.watch.loading {
+                Tile { TwoLines(symbol: "arrow.down.circle", title: "Download", detail: d < 0 ? "Coming in" : "\(Int(d * 100))%") }.frame(height: 44).transition(.opacity)
             }
             content
         }

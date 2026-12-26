@@ -1372,16 +1372,23 @@ enum Shots {
 
 /// Draws the icon of the app, with --icon and a folder.
 enum Icon {
+    /// A tile of color, the notch from its top edge, and one white dot, on Apple's grid: 824 of 1024.
     struct Art: View {
+        /// The dot's radius, in thousandths of the tile.
+        var dot = 62.0
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 185, style: .continuous)
-            ZStack {
-                shape.fill(LinearGradient(colors: [Color(white: 0.24), Color(white: 0.09), .black], startPoint: .top, endPoint: .bottom))
-                    .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 6))
-                // A notch at the top, and nothing else.
-                UnevenRoundedRectangle(bottomLeadingRadius: 96, bottomTrailingRadius: 96, style: .continuous).fill(.white)
-                    .frame(width: 440, height: 200).frame(maxHeight: .infinity, alignment: .top)
-            }.frame(width: 824, height: 824).shadow(color: .black.opacity(0.35), radius: 14, y: 12).frame(width: 1024, height: 1024)
+            let u = 0.824
+            func glow(_ color: Int, _ x: Double, _ y: Double, _ wide: Double, _ high: Double) -> some View {
+                Rectangle().fill(EllipticalGradient(stops: [.init(color: Surface.rgb(color), location: 0), .init(color: Surface.rgb(color).opacity(0), location: 1)], center: UnitPoint(x: x, y: y), startRadiusFraction: 0, endRadiusFraction: 0.65 * wide))
+                    .scaleEffect(x: 1, y: high / wide, anchor: UnitPoint(x: x, y: y))
+            }
+            ZStack(alignment: .topLeading) {
+                Rectangle().fill(LinearGradient(colors: [Surface.rgb(0x4AA3FF), Surface.rgb(0x3150D8)], startPoint: UnitPoint(x: 0.4, y: -0.07), endPoint: UnitPoint(x: 0.6, y: 1.07)))
+                glow(0x8A5CF6, 0.95, 0.85, 0.9, 0.9)
+                glow(0xFF8F6B, 0.15, 1, 0.9, 0.8)
+                Eared(ears: 90 * u, corner: 190 * u).fill(.black).frame(width: 740 * u, height: 430 * u).offset(x: 130 * u)
+                Circle().fill(.white).frame(width: 2 * dot * u, height: 2 * dot * u).offset(x: (500 - dot) * u, y: (215 - dot) * u)
+            }.frame(width: 824, height: 824).clipShape(RoundedRectangle(cornerRadius: 0.225 * 824, style: .continuous)).frame(width: 1024, height: 1024)
         }
     }
     /// What's behind the app in the disk image. macOS doesn't know who made the app, so the way past that is on it,
@@ -1430,9 +1437,11 @@ enum Icon {
     }
     @MainActor static func write() {
         let a = CommandLine.arguments, out = a[a.firstIndex(of: "--icon")! + 1]
-        guard let art = ImageRenderer(content: Art()).cgImage else { exit(1) }
         for n in [16, 32, 128, 256, 512] {
             for k in [1, 2] {
+                // The same drawing at every size, with a dot of 2 pixels at least.
+                let dot = max(62, 1 / (0.824 * Double(n * k) / 1024))
+                guard let art = ImageRenderer(content: Art(dot: dot)).cgImage else { exit(1) }
                 let side = n * k, g = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
                 g.interpolationQuality = .high
                 g.draw(art, in: CGRect(x: 0, y: 0, width: side, height: side))

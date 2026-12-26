@@ -154,6 +154,10 @@ struct DeskWidget: Codable, Equatable, Identifiable {
     var face: Int?
     /// What the currency rates are counted from. Nil is the one of this Mac's region.
     var money: String?
+    /// A color of its own behind it and for its words, as 0xRRGGBB. Nil is the surface and white.
+    var back: Int?, ink: Int?
+    /// Switched off, it keeps its place but isn't on the desktop.
+    var off: Bool?
     var clockFace: ClockFace { face.flatMap { ClockFace(rawValue: $0) } ?? .date }
 
     init(_ kind: WidgetKind, _ size: WidgetSize? = nil) { self.kind = kind; self.size = size ?? kind.sizes[0] }
@@ -530,6 +534,25 @@ final class WidgetKeeper: ObservableObject {
         withAnimation(.small) { surface = s; for i in list.indices { list[i].surface = nil } }
         save(); put()
     }
+    /// The same colors for all of them.
+    func paint(back: Int?, ink: Int?) {
+        mark()
+        withAnimation(.small) { for i in list.indices { list[i].back = back; list[i].ink = ink } }
+        save(); put()
+    }
+    /// All of them on the notch's surface, in the usual colors, and on. Where they are stays.
+    func plain() {
+        mark()
+        withAnimation(.small) { surface = nil; for i in list.indices { list[i].surface = nil; list[i].back = nil; list[i].ink = nil; list[i].off = nil } }
+        save(); put()
+    }
+    /// For Undo.
+    func hold(_ l: [DeskWidget], _ s: Surface?, _ lock: Bool) {
+        guard l != list || s != surface || lock != locked else { return }
+        stopTrip(); done()
+        withAnimation(.open) { (list, surface, locked) = (l, s, lock) }
+        save(); put()
+    }
     func ground(_ w: DeskWidget) -> Surface { w.surface ?? surface ?? Modes.shared.style.surface }
     /// Lets the person look for the picture of one of them.
     func pick(_ id: UUID) {
@@ -576,7 +599,7 @@ final class WidgetKeeper: ObservableObject {
         // For a moment, while screens change, there may be none at all.
         if all.isEmpty { return }
         let places = seats; var left = panels
-        for w in list {
+        for w in list where w.off != true {
             guard let seat = places[w.id], let s = all.first(where: { $0.id == seat.screen })?.screen else { continue }
             let f = Self.flip(seat.rect, area(s))
             if let p = panels[w.id] {

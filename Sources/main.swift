@@ -108,7 +108,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     }
 
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { if moving != nil { askToMove() } else { open() }; return true }
-    func applicationWillTerminate(_ n: Notification) { DockKeeper.shared.stop(); notch.state.watch.leaveBanners(); notch.state.note.save(); notch.state.music.stop(); Log.finish() }
+    func applicationWillTerminate(_ n: Notification) { DockKeeper.shared.stop(); VoiceNotes.shared.stop(); notch.state.watch.leaveBanners(); notch.state.note.save(); notch.state.music.stop(); Log.finish() }
     /// A recording isn't lost by quitting.
     func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
         let r = notch.state.recorder
@@ -159,15 +159,26 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         return false
     }
 
-    /// A screen with its notch, in the menu bar's own color.
+    /// The notch with its dot, in the menu bar's own color.
     static func mark(_ side: CGFloat = 18) -> NSImage {
         let i = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
             let u = side / 18
-            NSColor.black.setFill(); NSColor.black.setStroke()
-            let screen = NSBezierPath(roundedRect: NSRect(x: 1.5 * u, y: 3 * u, width: 15 * u, height: 12 * u), xRadius: 3 * u, yRadius: 3 * u)
-            screen.lineWidth = 1.5 * u; screen.stroke()
-            NSBezierPath(roundedRect: NSRect(x: 5.5 * u, y: 3 * u, width: 7 * u, height: 4 * u), xRadius: 1.6 * u, yRadius: 1.6 * u).fill()
-            NSBezierPath(rect: NSRect(x: 5.5 * u, y: 3 * u, width: 7 * u, height: 1.8 * u)).fill()
+            NSColor.black.setFill()
+            let p = NSBezierPath()
+            func at(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: (x + 0.5) * u, y: (y + 3.5) * u) }
+            p.move(to: at(0, 0))
+            p.curve(to: at(2.2, 2.2), controlPoint1: at(1.2, 0), controlPoint2: at(2.2, 1))
+            p.line(to: at(2.2, 6))
+            p.curve(to: at(7, 10.8), controlPoint1: at(2.2, 9), controlPoint2: at(4, 10.8))
+            p.line(to: at(10, 10.8))
+            p.curve(to: at(14.8, 6), controlPoint1: at(13, 10.8), controlPoint2: at(14.8, 9))
+            p.line(to: at(14.8, 2.2))
+            p.curve(to: at(17, 0), controlPoint1: at(14.8, 1), controlPoint2: at(15.8, 0))
+            p.close()
+            p.fill()
+            // The dot is a hole in it.
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            NSBezierPath(ovalIn: NSRect(x: 7.4 * u, y: 6.6 * u, width: 3.2 * u, height: 3.2 * u)).fill()
             return true
         }
         i.isTemplate = true; i.accessibilityDescription = "FaceNotch"

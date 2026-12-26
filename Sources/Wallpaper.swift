@@ -261,6 +261,8 @@ struct WallTile: View {
     var live = true
     var state: NotchState
     @ObservedObject var paper: Wallpaper
+    /// Where there's a large preview, the pointer shows it there and not in the tile.
+    var hover: ((Scenery?) -> Void)? = nil
     @ObservedObject var moving = Moving.shared
     @State private var over = false
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -274,7 +276,7 @@ struct WallTile: View {
             else { moving.still(s) { state.did($0 ?? "\(s.name) is on the desktop", bad: $0 != nil) } }
         } label: {
             Color.white.opacity(0.06).overlay { if let i = paper.picture(s.kept) { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) } }
-                .overlay { if over, !calm || Glide.always, let scene, let i = paper.picture(s.kept) { MovingPreview(scene: scene, picture: i).transition(.opacity) } }
+                .overlay { if over, hover == nil, !calm || Glide.always, let scene, let i = paper.picture(s.kept) { MovingPreview(scene: scene, picture: i).transition(.opacity) } }
                 .overlay { if over { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom).transition(.opacity) } }
                 .overlay(alignment: .bottomLeading) { if over { Text(s.name).font(Letters.face(11, .semibold)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 5).transition(.opacity) } }
                 .overlay(alignment: .topTrailing) { if scene != nil { Image(systemName: rest == nil ? "play.fill" : "pause.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.white).frame(width: 18, height: 18).background(Circle().fill(.black.opacity(0.55))).padding(6).help(rest?.words ?? "This one moves") } }
@@ -286,7 +288,7 @@ struct WallTile: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.13), lineWidth: on ? 2 : 1).animation(.small, value: on) }.contentShape(Rectangle())
-        }.buttonStyle(Press()).onHover { h in withAnimation(.small) { over = h } }.accessibilityLabel(s.name).accessibilityValue(scene == nil ? "" : "Moves").accessibilityAddTraits(on ? .isSelected : [])
+        }.buttonStyle(Press()).onHover { h in withAnimation(.small) { over = h }; hover?(h ? s : nil) }.accessibilityLabel(s.name).accessibilityValue(scene == nil ? "" : "Moves").accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
