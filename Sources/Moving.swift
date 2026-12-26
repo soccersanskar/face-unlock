@@ -770,7 +770,7 @@ struct MovingPicks: View {
                 flag("Moving", moving.on) { v in moving.turn(v) { if let w = $0 { say(w, true) } } }
                 flag("Rest on battery", moving.saves) { moving.saves = $0 }.help("Low Power Mode always lets it rest")
             }.frame(height: 28)
-        }.onAppear { paper.draw(); moving.draw() }
+        }.onAppear { moving.draw() }
     }
     private func choose(_ s: MovingScene) { moving.choose(s) { say($0 ?? words(s.name), $0 != nil) } }
     private func words(_ name: String) -> String { moving.resting?.words ?? "\(name) is moving" }
@@ -817,7 +817,7 @@ private struct MovingTile: View {
     var go: () -> Void
     @State private var over = false
     @Environment(\.accessibilityReduceMotion) private var calm
-    private var small: CGImage? { scene.picture.flatMap { paper.small[$0.kept] } }
+    private var small: CGImage? { scene.picture.flatMap { paper.picture($0.kept) } }
     var body: some View {
         let on = moving.on && moving.scene == scene, busy = moving.busy == scene.id && paper.busy == scene.picture?.kept
         Button(action: go) {

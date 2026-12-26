@@ -147,8 +147,9 @@ final class Looks: ObservableObject {
     func letGo() { small = [:] }
     func picture(_ o: One) -> CGImage? {
         guard let w = o.wall, !w.isEmpty else { return nil }
-        if let i = Wallpaper.shared.small[w] ?? small[w] { return i }
-        guard w.hasPrefix(Self.mark), let i = Scenery.small(Self.path(w)) else { return nil }
+        if let i = small[w] { return i }
+        guard w.hasPrefix(Self.mark) else { return Wallpaper.shared.picture(w) }
+        guard let i = Scenery.small(Self.path(w)) else { return nil }
         small[w] = i
         return i
     }

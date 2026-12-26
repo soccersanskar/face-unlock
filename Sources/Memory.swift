@@ -11,9 +11,10 @@ enum Memory {
     @MainActor private static func drop() {
         Wallpaper.shared.letGo(); Moving.shared.letGo(); Looks.shared.letGo(); LookPictures.letGo()
         URLCache.shared.removeAllCachedResponses()
-        // What was freed is only the system's again when it's asked for.
-        DispatchQueue.global(qos: .utility).async { malloc_zone_pressure_relief(nil, 0) }
+        sweep()
     }
+    /// What was freed is only the system's again when it's asked for.
+    static func sweep(after s: Double = 0) { DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + s) { malloc_zone_pressure_relief(nil, 0) } }
     /// The same number that Activity Monitor shows, in megabytes.
     static var used: Double {
         var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
@@ -29,7 +30,7 @@ enum Memory {
         for p in notch.state.tabs + [.weather, .timer, .health] { steps.append((0.2, { if !notch.state.isOpen { notch.toggle(p) } else { notch.state.go(p) } })); steps.append((2, { say("notch, \(p.rawValue)") })) }
         steps += [(0.2, { notch.close() }), (3, { say("notch closed") }), (24, { say("a while later") })]
         for p in Part.allCases { steps.append((0.2, { SettingsWindow.shared.open(p) })); steps.append((2, { say("settings, \(p.rawValue)") })) }
-        steps += [(0.2, { SettingsWindow.shared.window?.close() }), (3, { say("settings closed") }), (24, { say("a while later, too") })]
+        steps += [(0.2, { SettingsWindow.shared.window?.close() }), (3, { say("settings closed") }), (24, { say("a while later, too") }), (12, {})]
         for _ in 0..<2 { steps += [(0.2, { SettingsWindow.shared.open(.look) }), (3, { SettingsWindow.shared.window?.close() }), (1, { notch.toggle(.home) }), (1.5, { notch.close() })] }
         steps += [(26, { say("after three times") }), (0.1, { exit(0) })]
         func go(_ i: Int) { guard i < steps.count else { return }; DispatchQueue.main.asyncAfter(deadline: .now() + steps[i].0) { steps[i].1(); go(i + 1) } }

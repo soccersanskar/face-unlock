@@ -26,5 +26,10 @@ fresh; data dock '{"on":true}'; see "now, our dock" dock
 osascript -e "tell application id \"$id\" to quit"; sleep 3
 fresh; defaults write $id face -bool true; see "now, face unlock on" face
 put /tmp/old/FaceNotch.app; fresh; defaults write $id face -bool true; see "before, face unlock on" oldface
-put t/new/FaceNotch.app; fresh; "$exe" --memory --quiet & p=$!; ( sleep 170; kill $p 2>/dev/null ) & wait $p
+put t/new/FaceNotch.app; fresh; "$exe" --memory --quiet > walk.txt & p=$!; ( sleep 185; kill $p 2>/dev/null ) &
+until grep -q "a while later, too" walk.txt || ! kill -0 $p 2>/dev/null; do sleep 1; done
+footprint $p > out/after.txt 2>&1; vmmap -summary $p > out/after-map.txt 2>&1; heap -s $p 2>/dev/null | head -80 > out/after-heap.txt
+wait $p; cat walk.txt
+# Who asked for the large pieces that are there all the time.
+fresh; MallocStackLogging=1 "$exe" & p=$!; sleep 30; malloc_history $p -allBySize 2>/dev/null | head -60 | cut -c1-1500 > out/large.txt; kill $p
 fresh; true

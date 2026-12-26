@@ -48,6 +48,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         if !Edition.face, Leftovers.remove() { Log.add("Took away what face unlock had kept"); DispatchQueue.global(qos: .utility).async { Leftovers.returnPermissions(); Prefs.askedTyping = false } }
         notch.start()
         Launch.mark("rest of notch")
+        Memory.sweep(after: 15)
         notch.state.faceReady = Edition.face && Unlocker.missing == nil
         unlocker.onLook = { [weak self] l in self?.notch.show(l) }
         // Also when face unlock is off, the notch has to know that the screen is locked.

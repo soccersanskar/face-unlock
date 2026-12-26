@@ -55,24 +55,29 @@ final class Wallpaper: ObservableObject {
         watching = [NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main, using: again),
                     NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: again)]
     }
-    /// Small ones for the page, read once when it opens.
-    func draw() {
-        guard small.isEmpty else { return }
-        let old = name
+    private var wanted: Set<String> = [], asked: Set<String> = []
+    /// The small one, or nil while it's being read. Only those that somebody sees are read, all of them together would need 40 MB.
+    func picture(_ k: String?) -> CGImage? {
+        guard let k else { return nil }
+        if let i = small[k] { return i }
+        guard Thread.isMainThread, asked.insert(k).inserted else { return nil }
+        if wanted.isEmpty { DispatchQueue.main.async { [weak self] in self?.fetch() } }
+        wanted.insert(k)
+        return nil
+    }
+    private func fetch() {
+        let l = wanted; wanted = []
         queue.async { [weak self] in
-            let l = Self.read(old)
-            DispatchQueue.main.async { withAnimation(.small) { self?.small = l } }
+            var new: [String: CGImage] = [:]
+            for k in l { new[k] = Self.read(one: k) }
+            DispatchQueue.main.async { guard let self, l.isSubset(of: self.asked) else { return }; withAnimation(.small) { self.small.merge(new) { $1 } } }
         }
     }
-    func letGo() { if !small.isEmpty { small = [:] } }
-    func drawNow() { small = Self.read(name) }
-    private static func read(_ old: String?) -> [String: CGImage] {
-        var l: [String: CGImage] = [:]
-        for s in Scenery.all { l[s.kept] = s.small() }
-        // One from before is only on the desktop any more.
-        if let old, l[old] == nil { l[old] = Scenery.small(folder.appendingPathComponent(old + ".jpg")) }
-        return l
-    }
+    /// One from before is only on the desktop any more.
+    private static func read(one k: String) -> CGImage? { Scenery.all.first { $0.kept == k }?.small() ?? Scenery.small(folder.appendingPathComponent(k + ".jpg")) }
+    func letGo() { wanted = []; asked = []; if !small.isEmpty { small = [:] } }
+    /// All of them at once, for the pictures of the tests.
+    func drawNow() { for k in Scenery.all.map(\.kept) + [name].compactMap({ $0 }) where small[k] == nil { small[k] = Self.read(one: k) } }
 
     static func number(_ s: NSScreen) -> CGDirectDisplayID? { (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value }
     private static func id(_ s: NSScreen) -> String { "\(number(s) ?? 0)" }
@@ -245,14 +250,14 @@ struct DesktopPage: View {
                 default: looks
                 }
             }.frame(height: Self.body(state.deskPart, keeper.screens), alignment: .top).transition(Paging()).animation(Move.page, value: state.deskPart)
-        }.onAppear { paper.draw() }
+        }
     }
 
     // MARK: Looks
 
     private var looks: some View {
         VStack(spacing: 8) {
-            ScrollView { LookPictures(looks: worn, style: style, behind: paper.small[paper.name ?? Scenery.all.first?.kept ?? ""], across: 4, high: 58) { state.did($0, bad: true) }.padding(4) }.scrollIndicators(.never).padding(-4)
+            ScrollView { LookPictures(looks: worn, style: style, behind: paper.picture(paper.name ?? Scenery.all.first?.kept), across: 4, high: 58) { state.did($0, bad: true) }.padding(4) }.scrollIndicators(.never).padding(-4)
             HStack {
                 Text("A look changes the notch, the clock and the wallpaper").font(Letters.face(11.5)).foregroundStyle(Color.dim).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 8)
@@ -324,7 +329,7 @@ struct DesktopPage: View {
     /// Without a name it's what's on the desktop, or the first of ours.
     @ViewBuilder private func picture(_ n: String?) -> some View {
         if n == nil, let o = paper.own { Image(nsImage: o).resizable().scaledToFill() }
-        else if let i = paper.small[n ?? Scenery.all.first?.kept ?? ""] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) }
+        else if let i = paper.picture(n ?? Scenery.all.first?.kept) { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) }
         else { Color.white.opacity(0.06) }
     }
     /// The nine kinds, or one of them. A card grows into its pictures and back.
@@ -399,7 +404,7 @@ struct WallTile: View {
     var body: some View {
         let on = paper.name == s.kept, busy = paper.busy == s.kept
         Button { paper.choose(s) { state.did($0 ?? "\(s.name) is on the desktop", bad: $0 != nil) } } label: {
-            Color.white.opacity(0.06).overlay { if let i = paper.small[s.kept] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) } }
+            Color.white.opacity(0.06).overlay { if let i = paper.picture(s.kept) { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) } }
                 .overlay { if over { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom).transition(.opacity) } }
                 .overlay(alignment: .bottomLeading) { if over { Text(s.name).font(Letters.face(11, .semibold)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 5).transition(.opacity) } }
                 .overlay {

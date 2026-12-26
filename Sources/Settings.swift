@@ -155,7 +155,7 @@ struct SettingsView: View {
             GeometryReader { g in page(g.size) }.background(Surface.rgb(0x141418))
         }
         .foregroundStyle(.white).environment(\.colorScheme, .dark).environment(\.style, modes.style).ignoresSafeArea()
-        .onAppear { paper.draw() }.onReceive(paper.$name) { _ in behind.look() }
+        .onReceive(paper.$name) { _ in behind.look() }
         // The window has the keyboard, but nothing should be typed into until somebody wants to.
         .onAppear { DispatchQueue.main.async { searching = false } }
     }
