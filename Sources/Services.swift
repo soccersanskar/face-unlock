@@ -339,9 +339,9 @@ final class Shelf: ObservableObject {
         let gone = files.enumerated().filter { l.contains($0.element) }.map { (at: $0.offset, one: $0.element) }
         guard !gone.isEmpty else { return }
         files.removeAll { l.contains($0) }; save()
-        Undo.shared.keep(.shelf) { [weak self] in guard let self else { return }; self.files = Rows.back(self.files, gone); self.save() }
+        Undo.shared.keep(.shelf) { [weak self] in guard let self else { return }; self.files = Places.back(self.files, gone); self.save() }
     }
-    func move(_ u: URL, to other: URL) { files = Rows.move(files, u, to: other); save() }
+    func move(_ u: URL, to other: URL) { files = Places.move(files, u, to: other); save() }
     func share() { NSSharingService(named: .sendViaAirDrop)?.perform(withItems: files) }
     private func save() { UserDefaults.standard.set(files.map(\.path), forKey: "shelf") }
 }

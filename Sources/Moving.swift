@@ -20,6 +20,41 @@ struct Drift: Equatable {
     var tints: [Int] = [0xFFFFFF]
     /// Where on the screen, as parts of it, from the upper left.
     var area = CGRect(x: 0, y: 0, width: 1, height: 1)
+    /// Where the lights and stars of the picture itself are. Then there are as many as these, and no others.
+    var spots: [Spot] = []
+    /// Window panes. What falls is only seen behind them.
+    var panes: [[CGPoint]] = []
+}
+
+/// A light or a star in one of our pictures, found in it once. Parts of the picture from its upper left, how strong, and its colour.
+struct Spot: Decodable, Equatable {
+    var x: CGFloat, y: CGFloat, strong: CGFloat, tint: Int
+    init(from d: Decoder) throws {
+        var l = try d.unkeyedContainer()
+        x = try l.decode(CGFloat.self); y = try l.decode(CGFloat.self); strong = try l.decode(CGFloat.self)
+        tint = Int(try l.decode(String.self).dropFirst(), radix: 16) ?? 0xFFFFFF
+    }
+}
+
+/// What's known of our pictures, the same file as on Windows.
+struct Known: Decodable {
+    struct Lights: Decodable { var size: CGFloat?; var points: [Spot] }
+    struct Fall: Decodable { var inside: [[CGFloat]]?; var inside2: [[CGFloat]]? }
+    var glow: Lights?, twinkle: Lights?, snow: Fall?, rain: Fall?
+    static let all: [String: Known] = {
+        guard let u = Bundle.main.url(forResource: "motion", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u) else { return [:] }
+        return (try? JSONDecoder().decode([String: Known].self, from: d)) ?? [:]
+    }()
+    /// Its lights. Lanterns take their time, flames don't.
+    static func lights(_ id: String, _ time: ClosedRange<Double> = 4...8) -> Drift {
+        let l = all[id]?.glow, r = (l?.size ?? 0.03) * 1600
+        return Drift(kind: .lights, many: 0, size: r...r, time: time, spots: l?.points ?? [])
+    }
+    static func stars(_ id: String) -> Drift { Drift(kind: .stars, many: 0, time: 3...8, spots: all[id]?.twinkle?.points ?? []) }
+    static func panes(_ id: String) -> [[CGPoint]] {
+        let f = all[id]?.snow ?? all[id]?.rain
+        return [f?.inside, f?.inside2].compactMap { $0?.filter { $0.count == 2 }.map { CGPoint(x: $0[0], y: $0[1]) } }
+    }
 }
 
 /// One of our pictures and what moves over it. It has the name and the id of its picture.
@@ -37,20 +72,24 @@ struct MovingScene: Identifiable, Equatable {
         func add(_ id: String, _ parts: [Drift], grows: CGFloat = 1.05) { l.append(MovingScene(id: id, parts: parts, grows: grows)) }
         add("calm-sakura", [petals(26, [0xFFD3E2, 0xF9B4CE, 0xFFE8F0]), stars(22, 0.4)])
         add("anime-petals", [petals(40, [0xFFC4DA, 0xFF9FC3, 0xFFE3EE])])
-        add("calm-blossom", [petals(20, [0xFFE6EC, 0xF7CBD6, 0xFFFFFF])])
-        let water = Drift(kind: .lights, many: 16, size: 70...150, time: 5...9, tints: [0xFFB45A, 0xFF9440], area: CGRect(x: 0.04, y: 0.62, width: 0.92, height: 0.28))
         let rising = Drift(kind: .sparks, many: 22, size: 5...11, time: 14...26, tints: [0xFFC879, 0xFFE0A8], area: CGRect(x: 0.05, y: 0.25, width: 0.9, height: 0.6))
-        add("anime-lantern-lake", [water, rising, stars(40, 0.3)])
-        add("anime-fireflies", [Drift(kind: .lights, many: 46, size: 12...34, time: 3...7, tints: [0xD8FF9A, 0xB6FFCB, 0xF3FFB8], area: CGRect(x: 0.02, y: 0.2, width: 0.96, height: 0.75))])
+        add("anime-lantern-lake", [Known.lights("anime-lantern-lake"), rising, Known.stars("anime-lantern-lake")])
+        add("anime-fireflies", [Known.lights("anime-fireflies", 3...7), Drift(kind: .lights, many: 14, size: 12...30, time: 3...7, tints: [0xD8FF9A, 0xB6FFCB, 0xF3FFB8], area: CGRect(x: 0.02, y: 0.3, width: 0.96, height: 0.6))])
         add("calm-first-snow", [snow])
         let windows = Drift(kind: .lights, many: 5, size: 90...170, time: 5...9, tints: [0xFFB45A], area: CGRect(x: 0.12, y: 0.68, width: 0.76, height: 0.12))
         add("anime-snow-town", [snow, windows])
-        let street = Drift(kind: .lights, many: 7, size: 90...180, time: 4...8, tints: [0xFF9A4A, 0xFF7A45], area: CGRect(x: 0.1, y: 0.12, width: 0.8, height: 0.3))
-        add("anime-rain-street", [Drift(kind: .rain, many: 0.8), street], grows: 1.03)
+        add("anime-rain-street", [Drift(kind: .rain, many: 0.8), Known.lights("anime-rain-street")], grows: 1.03)
+        add("anime-late-night", [Drift(kind: .rain, many: 0.7, panes: Known.panes("anime-late-night"))], grows: 1.03)
         add("cars-rainy-night", [Drift(kind: .rain, many: 1)], grows: 1.03)
-        add("space-milky-way", [stars(110, 0.72)], grows: 1.08)
+        add("space-milky-way", [Known.stars("space-milky-way")], grows: 1.08)
         add("space-northern-lights", [stars(60, 0.45)], grows: 1.08)
         add("anime-above-the-clouds", [Drift(kind: .sparks, many: 14, size: 4...9, time: 22...40, tints: [0xFFF1D0, 0xFFD9B8])], grows: 1.1)
+        add("dreams-island-tree", [Known.stars("dreams-island-tree")])
+        add("library-candles", [Known.lights("library-candles", 1.6...3.4)], grows: 1.03)
+        add("library-fireside", [Known.lights("library-fireside", 1.4...3)], grows: 1.03)
+        add("library-reading-hall", [Known.lights("library-reading-hall")])
+        add("library-snowed-in", [Drift(kind: .snow, many: 34, size: 3...9, time: 13...24, panes: Known.panes("library-snowed-in"))], grows: 1.03)
+        add("library-rainy-window", [Known.lights("library-rainy-window")], grows: 1.03)
         return l
     }()
     private static let snow = Drift(kind: .snow, many: 46, size: 5...15, time: 13...24)
@@ -155,6 +194,8 @@ private enum Sprite {
 final class MovingStage {
     let root = CALayer(), size: CGSize
     private let ground = CALayer()
+    /// Where the next things that fall go: in front of everything, or behind the panes of a window.
+    private var front = CALayer()
     private var dice = Dice(at: 7)
     private static let calm = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30), slow = CAFrameRateRange(minimum: 8, maximum: 30, preferred: 15)
 
@@ -165,6 +206,14 @@ final class MovingStage {
         root.addSublayer(ground)
         guard let s else { return }
         for p in s.parts {
+            front = root
+            if !p.panes.isEmpty {
+                // They belong to the picture, so they grow with it.
+                let pane = CALayer(), shape = CAShapeLayer(), path = CGMutablePath()
+                for l in p.panes { path.addLines(between: l.map { spot($0.x, $0.y) }); path.closeSubpath() }
+                shape.frame = root.bounds; shape.path = path; pane.frame = root.bounds; pane.mask = shape
+                ground.addSublayer(pane); front = pane
+            }
             switch p.kind {
             case .petals, .sparks: float(p)
             case .lights: glow(p)
@@ -196,6 +245,11 @@ final class MovingStage {
     private func count(_ p: Drift) -> Int { max(3, Int((p.many * Double(size.width * size.height / 1_600_000).squareRoot()).rounded())) }
     /// Its place on the stage, from below.
     private func place(_ a: CGRect) -> CGRect { CGRect(x: a.minX * size.width, y: (1 - a.maxY) * size.height, width: a.width * size.width, height: a.height * size.height) }
+    /// A place in the picture. It's 16 by 10 and covers the stage, cut the same on both sides.
+    private func spot(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        let high = max(size.width / 1.6, size.height), wide = high * 1.6
+        return CGPoint(x: (size.width - wide) / 2 + x * wide, y: size.height - (size.height - high) / 2 - y * high)
+    }
     private func dot(_ i: CGImage?, _ side: CGFloat) -> CALayer { let l = CALayer(); l.bounds = CGRect(x: 0, y: 0, width: side, height: side); l.contents = i; return l }
     /// Goes on for ever, and is already somewhere in the middle of it.
     private func forever(_ a: CAPropertyAnimation, _ seconds: Double, _ since: Double, _ rate: CAFrameRateRange = MovingStage.calm) -> CAPropertyAnimation {
@@ -239,12 +293,20 @@ final class MovingStage {
                 l.add(forever(keys("transform.rotation.z", [z, z + full]), time(9...16), time(0...1)), forKey: "turn")
                 l.add(forever(keys("transform.rotation.x", [CGFloat(0), abs(full)]), time(4...9), time(0...1)), forKey: "tumble")
             }
-            root.addSublayer(l)
+            front.addSublayer(l)
         }
     }
     /// Lights breathe, and small ones wander about. They stay with the picture.
     private func glow(_ p: Drift) {
         let a = place(p.area), large = p.size.upperBound > 60, k = large ? size.width / 1600 : 1
+        for s in p.spots {
+            // Two breaths over each other, so no two are alike and none is regular.
+            let l = dot(Sprite.halo(s.tint), p.size.upperBound * max(size.width / 1600, size.height / 1000) * (1.2 + 1.2 * s.strong))
+            l.position = spot(s.x, s.y); l.opacity = Float(time(0.3...0.9))
+            l.add(forever(keys("opacity", [0.3, 0.9, 0.5, 1, 0.2, 0.7, 0.3], smooth: true), time(p.time) * 3, time(0...1), Self.slow), forKey: "light")
+            ground.addSublayer(l)
+        }
+        guard p.spots.isEmpty else { return }
         for i in 0..<count(p) {
             let side = roll(p.size) * k, tint = p.tints[i % p.tints.count], l = dot(large ? Sprite.halo(tint) : Sprite.glow(tint), side)
             let home = CGPoint(x: a.minX + roll(0...1) * a.width, y: a.minY + roll(0...1) * a.height), least = large ? 0.35 : 0.05
@@ -260,8 +322,15 @@ final class MovingStage {
         }
     }
     private func twinkle(_ p: Drift) {
-        let a = place(p.area)
-        for i in 0..<count(p) {
+        let a = p.spots.isEmpty ? place(p.area) : place(CGRect(x: 0, y: 0, width: 1, height: 0.4))
+        for s in p.spots {
+            let l = dot(Sprite.star(s.tint), max(size.width / 1600, size.height / 1000) * (9 + 11 * s.strong * roll(0.5...1)))
+            l.position = spot(s.x, s.y); l.opacity = Float(time(0...0.9))
+            // Dark most of the time, and then a short sparkle.
+            l.add(forever(keys("opacity", [0, 0.15, 1, 0.1, 0, 0], smooth: false), time(p.time), time(0...1), Self.slow), forKey: "light")
+            ground.addSublayer(l)
+        }
+        for i in 0..<(p.spots.isEmpty ? count(p) : 0) {
             // Most of them are small.
             let few = roll(0...1), l = dot(Sprite.star(p.tints[i % p.tints.count]), p.size.lowerBound + (p.size.upperBound - p.size.lowerBound) * few * few * few)
             l.position = CGPoint(x: a.minX + roll(0...1) * a.width, y: a.minY + roll(0...1) * a.height); l.opacity = Float(time(0.1...0.9))
@@ -296,7 +365,7 @@ final class MovingStage {
             } }
             sheet.add(forever(keys("position.y", [CGFloat(0), -tile]), near[n].1, 0), forKey: "fall")
             if !rain { sheet.add(forever(keys("position.x", [CGFloat(-30), CGFloat(-4), CGFloat(-30)], smooth: true), 9 + 6 * Double(n), 0), forKey: "sway") }
-            holder.addSublayer(sheet); root.addSublayer(holder)
+            holder.addSublayer(sheet); front.addSublayer(holder)
         }
     }
 }
@@ -684,7 +753,7 @@ struct MovingPicks: View {
     var body: some View {
         VStack(spacing: 8) {
             films.frame(height: 38)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
                 ForEach(MovingScene.all) { s in MovingTile(scene: s, moving: moving, paper: paper) { choose(s) }.frame(height: 60) }
             }.frame(height: 196)
             if keeper.screens > 1 { places.frame(height: 32) }

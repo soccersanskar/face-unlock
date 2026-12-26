@@ -326,7 +326,7 @@ struct DesktopPage: View {
         else if let i = paper.small[n ?? Scenery.all.first?.kept ?? ""] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) }
         else { Color.white.opacity(0.06) }
     }
-    /// The four kinds, or one of them. A card grows into its pictures and back.
+    /// The nine kinds, or one of them. A card grows into its pictures and back.
     private var pictures: some View {
         ZStack {
             if let o = state.gallery, Scenery.sections.contains(o) { section(o).transition(.opacity) } else { kinds.transition(.opacity) }
@@ -347,14 +347,14 @@ struct DesktopPage: View {
                 }.buttonStyle(Press()).help("Use any picture on this Mac")
                 old
             }.frame(height: 38)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach(Scenery.sections, id: \.self) { k in
                     let l = Scenery.of(k)
                     Button { withAnimation(.open) { state.gallery = k } } label: {
                         Color.clear.overlay { picture(l.first?.kept ?? "") }.overlay { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom) }
-                            .overlay(alignment: .bottomLeading) { Text(k).font(Letters.face(14, .semibold)).foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 8) }
+                            .overlay(alignment: .bottomLeading) { Text(k).font(Letters.face(13, .semibold)).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 6) }
                             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay { ring(l.contains { $0.kept == paper.name }, 14) }
-                            .matchedGeometryEffect(id: k, in: grow).frame(height: 112).contentShape(Rectangle())
+                            .matchedGeometryEffect(id: k, in: grow).frame(height: 73).contentShape(Rectangle())
                     }.buttonStyle(Press())
                 }
             }

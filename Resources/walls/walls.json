@@ -1,12 +1,179 @@
 {
  "from": "https://raw.githubusercontent.com/soccersanskar/face-unlock/282d7a1f5396c224d2067c4ea46c69fbbf25f261/",
  "sections": [
+  "Gradients",
+  "Dreams",
   "Calm",
   "Anime",
+  "Nature",
+  "Library",
   "Space",
-  "Cars"
+  "Cars",
+  "Retro"
  ],
  "pictures": [
+  {
+   "id": "gradients-lagoon",
+   "section": "Gradients",
+   "name": "Lagoon",
+   "file": "gradients-lagoon.webp",
+   "bytes": 973346,
+   "sha256": "c36653b75261027979b1c45370cc2d4ba7b8de50d27280048913314b2a334afd",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "gradients-horizon",
+   "section": "Gradients",
+   "name": "Horizon",
+   "file": "gradients-horizon.webp",
+   "bytes": 949642,
+   "sha256": "40eba4097df354dc101bbff8c98dab81a931dbd7a386169d9f771d23a6304ed5",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "gradients-aurora",
+   "section": "Gradients",
+   "name": "Aurora",
+   "file": "gradients-aurora.webp",
+   "bytes": 936692,
+   "sha256": "70dbf4c8870bb54848bc3887505a6f963d7837e999e4ad54fcbb0815baa15ce4",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "gradients-violet",
+   "section": "Gradients",
+   "name": "Violet",
+   "file": "gradients-violet.webp",
+   "bytes": 983400,
+   "sha256": "42b179f43f6928c3afe0bac4487a95bc207d5a014b770dc18cad10514756bf97",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "gradients-ember",
+   "section": "Gradients",
+   "name": "Ember",
+   "file": "gradients-ember.webp",
+   "bytes": 963884,
+   "sha256": "b28f409791e9c924a8e5dced242019d533c562eac1edcfd0b826da19b626ad71",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "gradients-dawn",
+   "section": "Gradients",
+   "name": "Dawn",
+   "file": "gradients-dawn.webp",
+   "bytes": 888210,
+   "sha256": "fa674533efc638fb5061a1f4122a5dfe7d451134a080824511bcfe9b4321d7cc",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "gradients-peach",
+   "section": "Gradients",
+   "name": "Peach",
+   "file": "gradients-peach.webp",
+   "bytes": 911512,
+   "sha256": "4c404064495f8a393c4399335b07a0f763ea0af5349d068e24abe6b33523ba8e",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "gradients-sorbet",
+   "section": "Gradients",
+   "name": "Sorbet",
+   "file": "gradients-sorbet.webp",
+   "bytes": 494592,
+   "sha256": "b565328f5dd5fbe23c407ef00f423dbf9a967c0a9665e9defc478022df9310a4",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "gradients-graphite",
+   "section": "Gradients",
+   "name": "Graphite",
+   "file": "gradients-graphite.webp",
+   "bytes": 907712,
+   "sha256": "f2cc9d3d1ec1bc2818c3518e82419b3193662b155a4394703655d94cb3137f1f",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "dreams-open-door",
+   "section": "Dreams",
+   "name": "Open door",
+   "file": "dreams-open-door.webp",
+   "bytes": 132796,
+   "sha256": "80e62892ebd2329c9aa5fe71a17452dcea3bd193b421c24b7cc5fc14143ed21e",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "dreams-moon-stairs",
+   "section": "Dreams",
+   "name": "Moon stairs",
+   "file": "dreams-moon-stairs.webp",
+   "bytes": 317724,
+   "sha256": "4a15f2b0c9de7ba9a30e54f4eaf60c5da1a6091096efc7bc4d1db2196ceede55",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "dreams-sky-whale",
+   "section": "Dreams",
+   "name": "Sky whale",
+   "file": "dreams-sky-whale.webp",
+   "bytes": 499502,
+   "sha256": "244377f46510e7021e880f4d2b879c046128af01d46f9563cf8dca0a6bc93e67",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "dreams-quiet-dunes",
+   "section": "Dreams",
+   "name": "Quiet dunes",
+   "file": "dreams-quiet-dunes.webp",
+   "bytes": 253826,
+   "sha256": "094d60b89bbfbed0b5acf1b825515eaf97e28e21a05c299e88de9fb69fe92bf1",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "dreams-arch",
+   "section": "Dreams",
+   "name": "Arch",
+   "file": "dreams-arch.webp",
+   "bytes": 212890,
+   "sha256": "3c7705d5ea3fd91188e6047639b684aee24a263143a09080767137348fa3ed8c",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "dreams-cloud-room",
+   "section": "Dreams",
+   "name": "Cloud room",
+   "file": "dreams-cloud-room.webp",
+   "bytes": 146786,
+   "sha256": "5795d05c0fd422a6373e5523429fec34421e561083bb5c408e6f6e8a1cb366e9",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "dreams-island-tree",
+   "section": "Dreams",
+   "name": "Island tree",
+   "file": "dreams-island-tree.webp",
+   "bytes": 454584,
+   "sha256": "1a2726376c6abb097a1721d3075036873aa67ffc8e9919703eac37c66b9d2194",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "dreams-night-poppies",
+   "section": "Dreams",
+   "name": "Night poppies",
+   "file": "dreams-night-poppies.webp",
+   "bytes": 287816,
+   "sha256": "993bae6b852c90b7df188504ec080cbdfdc3a23e3b6fe8fe928d86d55e9125c1",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "dreams-glass-hills",
+   "section": "Dreams",
+   "name": "Glass hills",
+   "file": "dreams-glass-hills.webp",
+   "bytes": 180530,
+   "sha256": "529e47ee37ce355498d8da4029d798972b813840f9fc96e339e39e1f1571fdd1",
+   "credit": "FaceNotch"
+  },
   {
    "id": "calm-sakura",
    "section": "Calm",
@@ -170,6 +337,168 @@
    "credit": "FaceNotch"
   },
   {
+   "id": "nature-fern",
+   "section": "Nature",
+   "name": "Fern",
+   "file": "nature-fern.webp",
+   "bytes": 265132,
+   "sha256": "2b4bd8412ef82fc575cdf5c01bab6c719a9fb416c77adceb4a662a8a55314253",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "nature-dew",
+   "section": "Nature",
+   "name": "Dew",
+   "file": "nature-dew.webp",
+   "bytes": 158782,
+   "sha256": "b861b4abe62e5db531ef52797e5a3d8d493863b4b61893a11980fcf3972d72c5",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "nature-moss",
+   "section": "Nature",
+   "name": "Moss",
+   "file": "nature-moss.webp",
+   "bytes": 368640,
+   "sha256": "b3eeed9f409e4e9c81e584f4ec554b9cc97bf42cb66e515defe0a335da656927",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "nature-mushrooms",
+   "section": "Nature",
+   "name": "Mushrooms",
+   "file": "nature-mushrooms.webp",
+   "bytes": 289166,
+   "sha256": "acc1a6ea5cda152a458c851ca8f7a27e548d4de734f5b5b58ebdd94ea5b32816",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "nature-leaf",
+   "section": "Nature",
+   "name": "Leaf",
+   "file": "nature-leaf.webp",
+   "bytes": 339630,
+   "sha256": "436a2b71be98ef0965d990f8e1b491e22f5316e0036057a5d23115772669f87a",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "nature-dandelion",
+   "section": "Nature",
+   "name": "Dandelion",
+   "file": "nature-dandelion.webp",
+   "bytes": 369746,
+   "sha256": "a8c44f6222cd4e4f1dc96f3c70850a0d1e25554d3f3811c782c2c0daa8fc2a8c",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "nature-butterfly",
+   "section": "Nature",
+   "name": "Butterfly",
+   "file": "nature-butterfly.webp",
+   "bytes": 408602,
+   "sha256": "4acb129b945759c13cab84fd718ed77c9c6640673427c49571612f1aa91a5707",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "nature-lotus",
+   "section": "Nature",
+   "name": "Lotus",
+   "file": "nature-lotus.webp",
+   "bytes": 182340,
+   "sha256": "bb267ed1661ab398533af7764ff6f08704d1c161752ba86159128652659a5c37",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "nature-ice",
+   "section": "Nature",
+   "name": "Ice",
+   "file": "nature-ice.webp",
+   "bytes": 389786,
+   "sha256": "43e6de1fe2e3a7da31629788d794ec44ff235124174d9b5cf157853390e3d08b",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "library-rainy-window",
+   "section": "Library",
+   "name": "Rainy window",
+   "file": "library-rainy-window.webp",
+   "bytes": 995032,
+   "sha256": "990ddeb9d076aab660abceb665e702a92e99384491c70992de02b5a0c76000d4",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "library-round-library",
+   "section": "Library",
+   "name": "Round library",
+   "file": "library-round-library.webp",
+   "bytes": 703130,
+   "sha256": "7cb24b398f750c1868d9a03f5422ce20029aeabf4b5e4ea09a9b914e83911b12",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "library-fireside",
+   "section": "Library",
+   "name": "Fireside",
+   "file": "library-fireside.webp",
+   "bytes": 656446,
+   "sha256": "e43a92ba39e257c0c14c4807fda20c8a44dd54839c20ea872a8b7e2dd4afb9de",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "library-candles",
+   "section": "Library",
+   "name": "Candles",
+   "file": "library-candles.webp",
+   "bytes": 408930,
+   "sha256": "9053d6d11ff4dc721a9a1eaedaa0dc4316627993177bceaba49d412a371d7146",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "library-reading-hall",
+   "section": "Library",
+   "name": "Reading hall",
+   "file": "library-reading-hall.webp",
+   "bytes": 738280,
+   "sha256": "78fccef52657b2235ce0de771ec3231cbf13eef1c66b3f6660bedae7a3b381c9",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "library-snowed-in",
+   "section": "Library",
+   "name": "Snowed in",
+   "file": "library-snowed-in.webp",
+   "bytes": 884752,
+   "sha256": "577153af61a0b12bbbd6251c56c6e03f74b807a0ec2d7b2aa782aee9629a402f",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "library-globe",
+   "section": "Library",
+   "name": "Globe",
+   "file": "library-globe.webp",
+   "bytes": 390650,
+   "sha256": "984b21e3a33873f53dfb08ba1d0e0b5825f7a08a76f8a4e5c0b61753311f9c9f",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "library-overgrown",
+   "section": "Library",
+   "name": "Overgrown",
+   "file": "library-overgrown.webp",
+   "bytes": 912816,
+   "sha256": "d3eb43a40e17c21aed50ddac53bf5ffb1d4eb10c71db16811e677f25d81a009f",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "library-old-college",
+   "section": "Library",
+   "name": "Old college",
+   "file": "library-old-college.webp",
+   "bytes": 1020432,
+   "sha256": "614b46b27df259f3cee27018c2956e5ca9da04e04cb585f6357d9dd2127db488",
+   "credit": "FaceNotch"
+  },
+  {
    "id": "space-black-hole",
    "section": "Space",
    "name": "Black hole",
@@ -330,6 +659,87 @@
    "bytes": 2439894,
    "sha256": "2306a320c97b557cb4a27e9d9a689f6b0da433de721feee802cdded3cc54bec8",
    "credit": "Romain Guy"
+  },
+  {
+   "id": "retro-green-hill",
+   "section": "Retro",
+   "name": "Green hill",
+   "file": "retro-green-hill.webp",
+   "bytes": 348646,
+   "sha256": "173008c4f199eebb43509893b59855c55f8e64387adb7abcdd33eeb2ccf4606c",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "retro-chrome",
+   "section": "Retro",
+   "name": "Chrome",
+   "file": "retro-chrome.webp",
+   "bytes": 507562,
+   "sha256": "4fbfc54d3528edca8cbb6fa130179be30ff6efb9c5ebadaa52f9a9f66b604f97",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "retro-bubbles",
+   "section": "Retro",
+   "name": "Bubbles",
+   "file": "retro-bubbles.webp",
+   "bytes": 229994,
+   "sha256": "72021c982384180770b3b5fc48ed73be0d218d42febaf43bf28a1a308aa49973",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "retro-night-grid",
+   "section": "Retro",
+   "name": "Night grid",
+   "file": "retro-night-grid.webp",
+   "bytes": 736428,
+   "sha256": "a1cca7cf2d5fc307f4db3b236760d38d9e851530cc20984a85a3c508ac5e0ebf",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "retro-old-screen",
+   "section": "Retro",
+   "name": "Old screen",
+   "file": "retro-old-screen.webp",
+   "bytes": 248966,
+   "sha256": "3842678d0dd44194a2c9f01b927714cbdcdba3a216f10ce3d5a342ce8b690d24",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "retro-candy",
+   "section": "Retro",
+   "name": "Candy",
+   "file": "retro-candy.webp",
+   "bytes": 207916,
+   "sha256": "c5688c366f08e40174f08c1204e4d8e57cd987323c88d1a8004a01a2c21d6e60",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "retro-aquarium",
+   "section": "Retro",
+   "name": "Aquarium",
+   "file": "retro-aquarium.webp",
+   "bytes": 652736,
+   "sha256": "03089ad721209f72f372a06981dfebdea4dee98eec86d4e37b4111fa7f2c08a9",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "retro-arcade",
+   "section": "Retro",
+   "name": "Arcade",
+   "file": "retro-arcade.webp",
+   "bytes": 972310,
+   "sha256": "8b5bff1d86d24651becf10f3c75b121f40c92e01b8c7731d14610a8f11f8b035",
+   "credit": "FaceNotch"
+  },
+  {
+   "id": "retro-city-drive",
+   "section": "Retro",
+   "name": "City drive",
+   "file": "retro-city-drive.webp",
+   "bytes": 660522,
+   "sha256": "66309fc16fdcf06fcddeb3ad46402a3d28f5065618475b149cf73dcc7eb60578",
+   "credit": "FaceNotch"
   }
  ]
 }

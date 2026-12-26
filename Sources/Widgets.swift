@@ -340,7 +340,7 @@ final class WidgetKeeper: ObservableObject {
         save(); put()
         return Undo.shared.keep(.widgets) { [weak self] in
             guard let self else { return }
-            self.list = Array(Rows.back(self.list, gone.filter { g in !self.list.contains { $0.id == g.one.id } }).prefix(Self.most))
+            self.list = Array(Places.back(self.list, gone.filter { g in !self.list.contains { $0.id == g.one.id } }).prefix(Self.most))
             self.save(); self.put()
         }
     }

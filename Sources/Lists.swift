@@ -25,7 +25,7 @@ extension View {
 }
 
 /// Pure sums about lists.
-enum Rows {
+enum Places {
     /// Takes one out and puts it where another one is.
     static func move<T: Equatable>(_ l: [T], _ one: T, to other: T) -> [T] {
         guard one != other, let a = l.firstIndex(of: one), let b = l.firstIndex(of: other) else { return l }

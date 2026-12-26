@@ -233,7 +233,7 @@ enum SelfTest {
     private static func desktop() throws {
         func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
         check(Strokes.all.count == 26 && Strokes.wide("WEDNESDAY") != nil && Strokes.wide("DÍA") == nil, "all our letters are there")
-        check(Scenery.sections.count == 4 && Set(Scenery.all.map(\.id)).count == 36 && Scenery.all.allSatisfy { $0.small() != nil && $0.web != nil && $0.sha256.count == 64 }, "a small one of all our wallpapers is there")
+        check(Scenery.sections.count == 9 && Scenery.sections.allSatisfy { Scenery.of($0).count == 9 } && Set(Scenery.all.map(\.id)).count == 81 && Scenery.all.allSatisfy { $0.small() != nil && $0.web != nil && $0.sha256.count == 64 }, "a small one of all our wallpapers is there")
         check(Scenery.all.first?.right(Data("no".utf8)) == false, "takes no other file for a wallpaper")
         let d = try JSONDecoder().decode(Desk.self, from: Data(#"{"on":true,"kind":2}"#.utf8))
         check(d.on && d.kind == 2 && d.size == 100 && d.screen == 0, "an older clock opens, and stays on every screen")

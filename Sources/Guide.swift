@@ -29,7 +29,7 @@ struct Lesson: Equatable {
             Lesson(title: "Widgets for your desktop", words: "Drag one onto the desktop: weather, calendar, music, batteries and more.", symbol: "square.grid.2x2", page: .desktop, deskPart: 0, since: "4.0"),
             Lesson(title: "A clock on your desktop", words: "Four styles. Choose its place, size and color.", symbol: "clock", page: .desktop, deskPart: 1, since: "3.0"),
             Lesson(title: "Clock on the screens you choose", words: "With two or more: the main one, another one, or all of them.", symbol: "display.2", page: .desktop, deskPart: 1, since: "3.1"),
-            Lesson(title: "New wallpapers", words: "Four kinds with nine pictures each. Open a card and pick one.", symbol: "photo", page: .desktop, deskPart: 2, since: "3.4"),
+            Lesson(title: "New wallpapers", words: "Nine kinds with nine pictures each. Open a card and pick one.", symbol: "photo", page: .desktop, deskPart: 2, since: "3.4"),
             Lesson(title: "Wallpapers that move", words: "Rain, snow, stars, or a video of your own. They rest on battery.", symbol: "sparkles", page: .desktop, deskPart: 3, since: "4.0"),
             Lesson(title: "Looks", words: "One click changes the notch, the clock and the wallpaper. Save your own.", symbol: "wand.and.stars", page: .desktop, deskPart: 4, since: "4.0"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer),

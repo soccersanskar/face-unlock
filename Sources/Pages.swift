@@ -403,7 +403,7 @@ struct ControlsPage: View {
     private func drop(_ k: Knob) {
         guard let at = Modes.shared.style.knobs.firstIndex(of: k.rawValue) else { return }
         withAnimation(.gap) { Modes.shared.style.knobs.removeAll { $0 == k.rawValue } }
-        Undo.shared.keep(.knobs) { Modes.shared.style.knobs = Rows.back(Modes.shared.style.knobs, [(at: at, one: k.rawValue)]) }
+        Undo.shared.keep(.knobs) { Modes.shared.style.knobs = Places.back(Modes.shared.style.knobs, [(at: at, one: k.rawValue)]) }
     }
     /// The old order can be had back, as long as it's still about the same buttons.
     private func moved() {

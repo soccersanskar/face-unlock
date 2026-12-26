@@ -45,3 +45,7 @@
 - Black hole (space-black-hole): calculated by our own program
 - Blue hole (space-blue-hole): calculated by our own program
 - Tunnel (cars-tunnel): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+
+## New in 4.0
+
+45 pictures made for FaceNotch, free to use under CC0 1.0. The places in them don't exist. Nine each of Gradients, Dreams, Nature, Library and Retro. Gradients were calculated by our own program, the others were made with FLUX.2 [klein] 4B (Apache 2.0) and enlarged with Real-ESRGAN (BSD 3-Clause). Neither is part of the app.

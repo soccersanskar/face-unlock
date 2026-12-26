@@ -5,8 +5,8 @@ import SwiftUI
 enum ListsChecks {
     static func run(_ check: (Bool, String) -> Void) {
         // Sorting and coming back
-        check(Rows.move([1, 2, 3, 4], 1, to: 3) == [2, 3, 1, 4] && Rows.move([1, 2, 3, 4], 4, to: 2) == [1, 4, 2, 3] && Rows.move([1, 2], 1, to: 1) == [1, 2] && Rows.move([1, 2], 9, to: 1) == [1, 2], "a row goes where another one is")
-        check(Rows.back(["b", "d"], [(at: 2, one: "c"), (at: 0, one: "a")]) == ["a", "b", "c", "d"] && Rows.back(["a"], [(at: 0, one: "a"), (at: 7, one: "z")]) == ["a", "z"], "rows come back to their old places, once")
+        check(Places.move([1, 2, 3, 4], 1, to: 3) == [2, 3, 1, 4] && Places.move([1, 2, 3, 4], 4, to: 2) == [1, 4, 2, 3] && Places.move([1, 2], 1, to: 1) == [1, 2] && Places.move([1, 2], 9, to: 1) == [1, 2], "a row goes where another one is")
+        check(Places.back(["b", "d"], [(at: 2, one: "c"), (at: 0, one: "a")]) == ["a", "b", "c", "d"] && Places.back(["a"], [(at: 0, one: "a"), (at: 7, one: "z")]) == ["a", "z"], "rows come back to their old places, once")
 
         // Undo
         let undo = Undo()
