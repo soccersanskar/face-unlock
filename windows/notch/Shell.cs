@@ -1136,6 +1136,7 @@ sealed partial class Shell(Settings settings)
             case Do.DeskStyle: ChooseDesk(n); break;
             case Do.DeskMove: MoveDesk(); break;
             case Do.Wall: Hang(n); break;
+            case Do.WallKind: _view.WallKind = n; ReadKind(n); break;
             case Do.OwnWall: AskPicture(); break;
             case Do.OldWall: PutBack(); break;
             case Do.Part: _view.ControlsPart = n; _loadAt = 0; break;

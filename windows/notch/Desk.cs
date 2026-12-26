@@ -12,17 +12,11 @@ public sealed partial class NotchView
     static readonly string[] DeskRows = ["Clock on the desktop", "Its color", "Any other color", "Its size"], PlaceRows = ["Weather and music below it", "Its screen"];
     /// <summary>Only worth asking with more than one.</summary>
     public static bool ManyScreens => Settings.ScreensHere.Length > 1;
-    /// <summary>Small pictures of our own wallpapers, once they are drawn.</summary>
-    public SKImage?[] Walls { get; set; } = new SKImage?[Wallpapers.Names.Length];
-    /// <summary>One is being drawn or put on.</summary>
-    public int Hanging { get; set; } = -1;
-    /// <summary>A small one of their own picture.</summary>
-    public SKImage? OwnWall { get; set; }
-    const float StyleH = 62, StyleTop = 50, WallH = 56;
+    const float StyleH = 62, StyleTop = 50;
     const float ShownH = 104, ShownTop = StyleTop + StyleH + 28, RowsAt = ShownTop + ShownH + 6, MapW = 224, MapH = 126;
     static string[] RowsOfPlace => ManyScreens ? PlaceRows : PlaceRows[..1];
 
-    double DeskHeight => Below + (DeskPart == 0 ? RowsAt + DeskRows.Length * RowH + 8 : DeskPart == 1 ? StyleTop + MapH + 8 + RowsOfPlace.Length * RowH + 32 : StyleTop + 3 * (WallH + 26) + 32);
+    double DeskHeight => Below + (DeskPart == 0 ? RowsAt + DeskRows.Length * RowH + 8 : DeskPart == 1 ? StyleTop + MapH + 8 + RowsOfPlace.Length * RowH + 32 : WallsHeight);
 
     /// <summary>What the clock on the desktop looks like now.</summary>
     public DeskLook DeskLook => new(Math.Clamp(Settings.DeskStyle, 0, DeskClock.Styles.Length - 1), Clock, Settings.DeskInk, Settings.DeskMore ? BelowClock : "", CultureInfo.CurrentCulture);
@@ -86,7 +80,7 @@ public sealed partial class NotchView
     /// <summary>What hangs behind the clock, as far as we know it.</summary>
     void Behind(SKCanvas g, SKRect at, double a)
     {
-        var picture = Settings.Wall == "own" ? OwnWall : Array.IndexOf(Wallpapers.Names, Settings.Wall) is >= 0 and var i ? Walls[i] : null;
+        var picture = Settings.Wall switch { "" => null, "own" => OwnWall, var id => Small(Wallpapers.Find(id)) ?? OldLook };
         double there = Seen("shown wall", picture != null, 9);
         using (var sky = new SKPaint { IsAntialias = true, Shader = SKShader.CreateLinearGradient(new(at.Left, at.Top), new(at.Right, at.Bottom), [new(58, 74, 104), new(112, 96, 132), new(168, 128, 120)], SKShaderTileMode.Clamp) })
         {
@@ -182,56 +176,6 @@ public sealed partial class NotchView
         int kept = _hot.Count;
         Quietly(g, "Move it", R - 2, below, a * can, Do.DeskMove);
         if (!Settings.Desk) _hot.RemoveRange(kept, _hot.Count - kept);
-    }
-
-    void DeskWalls(SKCanvas g, double a)
-    {
-        const int across = 4;
-        float wide = (R - L - (across - 1) * Gap) / across;
-        // Their own comes first, and then ours.
-        for (int n = -1; n < Wallpapers.Names.Length; n++)
-        {
-            int i = n, place = n + 1;
-            bool own = i < 0;
-            var (what, which, name) = own ? (Do.OwnWall, 0, "Your own") : (Do.Wall, i, Wallpapers.Names[i]);
-            var at = SKRect.Create(L + place % across * (wide + Gap), StyleTop + place / across * (WallH + 26), wide, WallH);
-            Arrive(g, Page.Desktop, place, p =>
-            {
-                Push(g, at, what, which);
-                double chosen = Seen("wall " + i, Settings.Wall == (own ? "own" : name));
-                Plate(g, at, a * p, 0, what, which);
-                var small = own ? OwnWall : Walls[i];
-                double there = Seen("wall drawn " + i, small != null, 9);
-                if (small != null)
-                {
-                    using var round = new SKRoundRect(at, 12);
-                    g.Save();
-                    g.ClipRoundRect(round, SKClipOperation.Intersect, true);
-                    using var paint = Ink(White, a * p * there * Lerp(1, 0.45, Seen("wall hangs " + i, !own && Hanging == i)));
-                    float s = Math.Max(at.Width / small.Width, at.Height / small.Height), w = at.Width / s, h = at.Height / s;
-                    g.DrawImage(small, SKRect.Create((small.Width - w) / 2, (small.Height - h) / 2, w, h), at, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
-                    using (var light = Ink(White, a * p * 0.1 * Hover(what, which))) g.DrawRect(at, light);
-                    g.Restore();
-                }
-                if (own)
-                {
-                    using (var disc = Ink(SKColors.Black, a * p * there * 0.5)) g.DrawCircle(at.MidX, at.MidY, 13, disc);
-                    using var plus = Line(White, a * p * Lerp(0.8, 1, Hover(what, which)), 2);
-                    g.DrawLine(at.MidX - 7, at.MidY, at.MidX + 7, at.MidY, plus);
-                    g.DrawLine(at.MidX, at.MidY - 7, at.MidX, at.MidY + 7, plus);
-                }
-                if (chosen > 0.01) using (var edge = Line(White, a * p * chosen, 2)) g.DrawRoundRect(new SKRoundRect(SKRect.Inflate(at, -1, -1), 11), edge);
-                g.Restore();
-                Name(g, name, at, a * p, own ? 1 : chosen);
-            });
-            Spot(new SKRect(at.Left, at.Top, at.Right, at.Bottom + 18), what, which);
-        }
-        float y = StyleTop + 3 * (WallH + 26) + 14;
-        Text.Draw(g, "Click the plus for any picture on this PC.", L + 4, y, 12, White, a * 0.5);
-        double back = Seen("wall back", Settings.WallBefore != "");
-        int from = _hot.Count;
-        Quietly(g, "Put my old one back", R - 2, y, a * back, Do.OldWall);
-        if (Settings.WallBefore == "") _hot.RemoveRange(from, _hot.Count - from);
     }
 
     /// <summary>The plate of something that can be chosen, with a white edge once it is.</summary>

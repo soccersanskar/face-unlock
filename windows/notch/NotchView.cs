@@ -44,7 +44,7 @@ public enum Do { None, Previous, Play, Next, Seek, Page, Clip, Pin, Forget, Clea
     Slide, Pipette, Weather, Group, Month, Today, Session, Type, Town, CopyNote, ClearNote, Awake, MuteMic, Join, Agenda, Help,
     Query, Found, NewQuestion, StopAnswer, CopyAnswer, Lyrics, Locate, Key, Limits, Glance,
     Mode, StartWatch, Round, Remind, RemindIn, AddReminder, TickOff, Mirror, Back, Brightness, Wifi, Bluetooth, Mixer, AppVolume, AppMute, Words, Tape, Color, Unlink, Update, Tour,
-    Part, TrayPart, Desktop, DeskPart, DeskStyle, DeskMove, Wall, OwnWall, OldWall, Phone, EndPhone, Discord }
+    Part, TrayPart, Desktop, DeskPart, DeskStyle, DeskMove, Wall, WallKind, OwnWall, OldWall, Phone, EndPhone, Discord }
 
 /// <summary>Something that can be clicked, and which one of its kind.</summary>
 public readonly record struct Hot(Do What, int Which = 0);

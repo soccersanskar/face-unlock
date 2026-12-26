@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using Microsoft.Win32;
 using SkiaSharp;
 using static FaceUnlock.Notch.Native;
 
@@ -12,7 +13,7 @@ sealed partial class Shell
 {
     CancellationTokenSource? _following;
     Discord? _discord;
-    double _discordAt, _discordNext, _discordCopyTill;
+    double _discordAt, _discordNext, _discordCopyTill, _discordOpenTill;
     int _discordMissed, _discordPressed;
     bool _discordLooking;
 
@@ -37,30 +38,47 @@ sealed partial class Shell
         return false;
     }
 
+    /// <summary>Discord's installer, and the one from the Store, tell Windows that links to it open with it.</summary>
+    static bool DiscordInstalled()
+    {
+        try { using var link = Registry.ClassesRoot.OpenSubKey(@"discord\shell\open\command"); return link?.GetValue(null) is string { Length: > 0 }; }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+    }
+
+    void OpenDiscord()
+    {
+        if (!_view.DiscordFound) { Close(); Start("https://discord.com/download"); return; }
+        _discordOpenTill = Now + 30;
+        _discordAt = 0;
+        _view.DiscordOpening = true;
+        Start("discord://");
+    }
+
     /// <summary>Called twice a second. It looks every three seconds, and connects once if that was set up.</summary>
     void FollowDiscord()
     {
         _view.DiscordLinked = settings.DiscordKey != "";
-        if (!settings.Discord) { HearDiscord(false); _view.DiscordHere = false; LeaveDiscordPage(); return; }
+        if (!settings.Discord) { HearDiscord(false); (_view.DiscordHere, _view.DiscordFound, _view.DiscordOpening) = (false, false, false); LeaveDiscordPage(); return; }
+        if (_view.DiscordOpening && Now > _discordOpenTill) (_view.DiscordOpening, _dirty) = (false, true);
         if (Now < _discordAt || _discordLooking) return;
         _discordAt = Now + 3;
         _discordLooking = true;
         Task.Run(() =>
         {
-            bool here = false;
+            bool here = false, found = DiscordInstalled();
             try { here = DiscordRuns(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
             Later(() =>
             {
                 _discordLooking = false;
                 if (here != _view.DiscordHere) (_view.DiscordHere, _discordNext, _discordMissed) = (here, 0, 0);
-                if (!here) LeaveDiscordPage();
+                _view.DiscordFound = found || here;
+                if (here) _view.DiscordOpening = false;
                 HearDiscord(here && settings.Discord && settings.DiscordKey != "");
-            }, changed: here != _view.DiscordHere);
+            }, changed: here != _view.DiscordHere || (found || here) != _view.DiscordFound);
         });
     }
 
-    /// <summary>The page has nothing to offer without Discord. While it's being connected it stays, because Discord may start again.</summary>
-    void LeaveDiscordPage() { if (_view.Page == Page.Discord && _view.Linking == DiscordStep.None) _view.Go(Page.Quick); }
+    void LeaveDiscordPage() { if (_view.Page == Page.Discord) { StopLinking(); _view.Go(Page.Quick); } }
 
     void HearDiscord(bool on)
     {
@@ -142,6 +160,7 @@ sealed partial class Shell
         switch (which)
         {
             case NotchView.VoicePage: _view.Go(Page.Discord); break;
+            case NotchView.VoiceOpen: OpenDiscord(); break;
             case NotchView.VoiceMute: SwitchVoice(false); break;
             case NotchView.VoiceDeafen: SwitchVoice(true); break;
             case NotchView.VoiceLeave: if (_discord is { } d) Tell(d.Leave()); break;

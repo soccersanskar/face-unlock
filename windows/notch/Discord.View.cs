@@ -9,10 +9,19 @@ public enum DiscordStep { None, Steps, Asking }
 public sealed partial class NotchView
 {
     /// <summary>What a button on this page does, as the number of its Hot.</summary>
-    public const int VoicePage = 0, VoiceMute = 1, VoiceDeafen = 2, VoiceLeave = 3, VoiceConnect = 4, VoiceForget = 5, VoiceSite = 6, VoiceCancel = 7;
+    public const int VoicePage = 0, VoiceMute = 1, VoiceDeafen = 2, VoiceLeave = 3, VoiceConnect = 4, VoiceForget = 5, VoiceSite = 6, VoiceCancel = 7, VoiceOpen = 8;
 
     /// <summary>Discord is running, and the settings want it here.</summary>
     public bool DiscordHere { get; set; }
+    /// <summary>It's on this PC, running or not.</summary>
+    public bool DiscordFound { get; set; }
+    /// <summary>It was opened from here and isn't there yet.</summary>
+    public bool DiscordOpening { get; set; }
+    /// <summary>It has a row of its own in the controls. Without Discord on this PC there is nothing.</summary>
+    bool DiscordRow => Settings.Discord && (DiscordHere || DiscordFound);
+    const float DiscordRowH = TileH + TileGap;
+    bool VoiceAway => !DiscordHere && !VoiceSteps;
+    string DiscordWords => !DiscordHere ? DiscordOpening ? "Opening" : "Not open" : !DiscordLinked || Voice == null ? "Mute and deafen" : (Voice.Room?.Name ?? "Not in a call") + (Voice.Deaf ? ", deafened" : Voice.Muted ? ", muted" : "");
     /// <summary>The person has connected their own app, so there is more than the two buttons.</summary>
     public bool DiscordLinked { get; set; }
     public DiscordStep Linking { get; set; }
@@ -32,7 +41,7 @@ public sealed partial class NotchView
     static readonly SKColor Speaks = new(48, 209, 88);
 
     bool VoiceSteps => Linking != DiscordStep.None;
-    double DiscordHeight => VoiceSteps || !DiscordLinked ? 208 : Voice?.Room != null ? 250 : 172;
+    double DiscordHeight => VoiceAway ? 146 : VoiceSteps || !DiscordLinked ? 208 : Voice?.Room != null ? 250 : 172;
 
     /// <summary>What the page looks like, apart from what moves by itself.</summary>
     int VoiceLooks
@@ -40,7 +49,7 @@ public sealed partial class NotchView
         get
         {
             var h = new HashCode();
-            h.Add(Linking); h.Add(DiscordLinked); h.Add(DiscordTrouble); h.Add(Voice == null); h.Add(Voice?.Room?.Id); h.Add(Voice?.Room?.Name); h.Add(Voice?.Muted); h.Add(Voice?.Deaf); h.Add(Voice?.Room?.People.Count > MostTalkers ? Voice.Room.People.Count : 0);
+            h.Add(VoiceAway); h.Add(DiscordFound); h.Add(DiscordOpening); h.Add(Linking); h.Add(DiscordLinked); h.Add(DiscordTrouble); h.Add(Voice == null); h.Add(Voice?.Room?.Id); h.Add(Voice?.Room?.Name); h.Add(Voice?.Muted); h.Add(Voice?.Deaf); h.Add(Voice?.Room?.People.Count > MostTalkers ? Voice.Room.People.Count : 0);
             foreach (var p in Seated) { h.Add(p.Id); h.Add(p.Name); h.Add(p.Muted); h.Add(p.Deaf); h.Add(Faces.ContainsKey(p.Picture)); }
             return h.ToHashCode();
         }
@@ -80,11 +89,17 @@ public sealed partial class NotchView
     void DiscordPage(SKCanvas g, double a)
     {
         float bottom = (float)DiscordHeight - 16;
-        if (VoiceSteps) Steps(g, a, bottom);
+        if (VoiceAway)
+        {
+            Text.Draw(g, DiscordOpening ? "Opening Discord" : DiscordFound ? "Discord isn't open" : "Discord isn't on this PC", L + 2, VoiceTop, 15, White, a, Semi, R - L - 4);
+            Text.Draw(g, DiscordFound ? "Open it to mute, deafen and see your call from here." : "This needs the Discord app. It can't use Discord in a browser.", L + 2, VoiceTop + 23, 12.5f, White, a * 0.6, room: R - L - 4);
+            if (!DiscordOpening) Pill(g, SKRect.Create(L, 107, 118, 28), DiscordFound ? "Open Discord" : "Get Discord", a, Do.Discord, VoiceOpen, strong: true);
+        }
+        else if (VoiceSteps) Steps(g, a, bottom);
         else
         {
             var room = DiscordLinked ? Voice?.Room : null;
-            var title = room != null ? room.Name : !DiscordLinked ? InCall ? "In a Discord call" : "Discord" : Voice != null ? "Not in a call" : DiscordHere ? "Connecting to Discord" : "Discord isn't running";
+            var title = room != null ? room.Name : !DiscordLinked ? InCall ? "In a Discord call" : "Discord" : Voice != null ? "Not in a call" : "Connecting to Discord";
             Text.Draw(g, title, L + 2, VoiceTop, 15, White, a, Semi, R - L - 4);
             if (room != null) People(g, a);
             float top = room != null ? 160 : 86;
@@ -127,6 +142,28 @@ public sealed partial class NotchView
         Text.Draw(g, bad ? DiscordTrouble : Linking == DiscordStep.Asking ? "Now say yes in Discord's own window" : "The notch takes the ID once it's copied", L + 2, 161, 12.5f, bad ? Red : White, a * (bad ? 1 : 0.6), room: 268);
         Pill(g, SKRect.Create(R - 118, 143, 118, 28), "Open the site", a, Do.Discord, VoiceSite, strong: true);
         Quietly(g, "Cancel", L + 2 + Text.Width("Cancel", 12, Semi), bottom, a, Do.Discord, VoiceCancel, 0.45);
+    }
+
+    /// <summary>The way to the page, below the other buttons in Main. While Discord is closed it can be opened right there.</summary>
+    void VoiceRow(SKCanvas g, float top, double a)
+    {
+        var at = SKRect.Create(L, top, R - L, TileH);
+        Push(g, at, Do.Discord, VoicePage);
+        Tile(g, at, 14, a, 0.1 + 0.08 * Hover(Do.Discord, VoicePage));
+        Icon(g, "talk", at.Left + 20, at.MidY + Hop(Do.Discord, VoicePage), 19, White, a);
+        float w = Text.Draw(g, "Discord", at.Left + 36, at.MidY + 4.5f, 12.5f, White, a, Semi);
+        Turn(g, "discord words", DiscordWords, a, new SKRect(at.Left + 44 + w, at.Top, at.Right - 74, at.Bottom), (words, k) => Text.Draw(g, words, at.Left + 46 + w, at.MidY + 4.5f, 12.5f, White, k * 0.55, room: at.Width - w - 124));
+        using (var line = Line(White, a * 0.5, 1.8))
+        {
+            // An arrow, where the button to open it isn't.
+            double seen = Seen("discord arrow", DiscordHere || DiscordOpening);
+            line.Color = White.WithAlpha((byte)(127 * a * seen));
+            g.DrawLine(at.Right - 21, at.MidY - 4.5f, at.Right - 16.5f, at.MidY, line);
+            g.DrawLine(at.Right - 16.5f, at.MidY, at.Right - 21, at.MidY + 4.5f, line);
+        }
+        g.Restore();
+        Spot(at, Do.Discord, VoicePage);
+        if (!DiscordHere && !DiscordOpening) Pill(g, SKRect.Create(at.Right - 68, at.MidY - 13, 58, 26), "Open", a, Do.Discord, VoiceOpen);
     }
 
     /// <summary>A button like those in the controls, lit while it's on.</summary>

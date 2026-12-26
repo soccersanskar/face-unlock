@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using SkiaSharp;
 using static FaceUnlock.Notch.Native;
@@ -354,19 +355,39 @@ sealed unsafe partial class Shell
         ReadOwn();
         Task.Run(() =>
         {
-            for (int i = 0; i < Wallpapers.Names.Length; i++)
-            {
-                if (Wallpapers.Read(i, 320, 200) is not { } small) continue;
-                int at = i;
-                Later(() => { var all = _view.Walls.ToArray(); all[at] = small; _view.Walls = all; });
-            }
+            // The covers first, and what hangs now. The rest once its kind is opened.
+            var all = Wallpapers.All;
+            int[] first = [.. Enumerable.Range(0, Wallpapers.Kinds.Length).SelectMany(k => Wallpapers.Of(k).Take(1))];
+            ReadSmall([.. first, .. Enumerable.Range(0, all.Length).Where(i => all[i].Id == settings.Wall)], 400, 250);
         });
+    }
+
+    void ReadKind(int kind) { if (kind >= 0) Task.Run(() => ReadSmall(Wallpapers.Of(kind), 288, 180)); }
+
+    void ReadSmall(int[] which, int w, int h)
+    {
+        foreach (int i in which)
+        {
+            if (i < _view.Walls.Length && _view.Walls[i] != null || Wallpapers.Preview(i, w, h) is not { } small) continue;
+            Later(() =>
+            {
+                var all = _view.Walls.Length == 0 ? new SKImage?[Wallpapers.All.Length] : _view.Walls.ToArray();
+                if (all[i] == null) (all[i], _view.Walls) = (small, all);
+            });
+        }
     }
     bool _wallsDrawn;
 
     void ReadOwn()
     {
-        var file = settings.WallOwn;
+        var (file, worn) = (settings.WallOwn, settings.Wall);
+        if (worn is not ("" or "own")) Task.Run(() =>
+        {
+            // From an older version, which had other pictures. Its file is still there.
+            if (Wallpapers.Find(worn) >= 0) return;
+            try { if (Directory.EnumerateFiles(WallFolder, worn + " *.jpg").FirstOrDefault() is { } old && Wallpapers.Read(old, 320, 200) is { } small) Later(() => _view.OldLook = small); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
+        });
         if (file == "") return;
         Task.Run(() =>
         {
@@ -389,23 +410,26 @@ sealed unsafe partial class Shell
 
     static string WallFolder => Path.Combine(Settings.Folder, "Wallpaper");
 
+    static readonly Lazy<HttpClient> WallWeb = new(() => { var c = new HttpClient { Timeout = TimeSpan.FromSeconds(60) }; c.DefaultRequestHeaders.UserAgent.ParseAdd(Updates.Named); return c; });
+
     void Hang(int which)
     {
-        if (_view.Hanging >= 0 || (uint)which >= (uint)Wallpapers.Names.Length) return;
-        _view.Hanging = which;
-        var (name, screens) = (Wallpapers.Names[which], Monitors().Select(MonitorRect).ToArray());
+        if (_view.Hanging >= 0 || (uint)which >= (uint)Wallpapers.All.Length) return;
+        (_view.Hanging, _view.Loaded) = (which, 0);
+        var (wall, screens) = (Wallpapers.All[which], Monitors().Select(MonitorRect).ToArray());
         int w = Math.Clamp(screens.Select(r => r.Right - r.Left).DefaultIfEmpty(1920).Max(), 1280, 3840), h = Math.Clamp(screens.Select(r => r.Bottom - r.Top).DefaultIfEmpty(1080).Max(), 720, 2400);
         Hang(() =>
         {
-            var file = Path.Combine(WallFolder, $"{name} {w}x{h}.jpg");
+            var file = Path.Combine(WallFolder, $"{wall.Id} {w}x{h}.jpg");
             if (File.Exists(file)) return file;
-            Directory.CreateDirectory(WallFolder);
-            using var picture = Wallpapers.Read(which, w, h) ?? throw new IOException("The picture can't be read");
+            // The last bit of the ring is for making it fit the screen.
+            var full = Wallpapers.Fetch(WallWeb.Value, wall, WallFolder, x => Later(() => { _view.Loaded = x * 0.9; _dirty = true; })).GetAwaiter().GetResult();
+            using var picture = Wallpapers.Read(full, w, h) ?? throw new IOException("The picture can't be read");
             using var data = picture.Encode(SKEncodedImageFormat.Jpeg, 95);
             File.WriteAllBytes(file + ".new", data.ToArray());
             File.Move(file + ".new", file, true);
             return file;
-        }, name);
+        }, wall.Id);
     }
 
     /// <summary>Makes or finds the picture away from the window's thread, and puts it on. It remembers what was there, unless that was ours too.</summary>
@@ -416,7 +440,7 @@ sealed unsafe partial class Shell
         {
             string? kept = null;
             string chosen = "";
-            bool done = false, nothing = false;
+            bool done = false, nothing = false, away = false;
             try
             {
                 if (find() is { } file)
@@ -427,11 +451,12 @@ sealed unsafe partial class Shell
                 }
                 else nothing = true;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or COMException or System.Security.SecurityException) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or COMException or System.Security.SecurityException or HttpRequestException or OperationCanceledException) { away = chosen == "" && name != "own"; }
             Later(() =>
             {
                 _view.Hanging = -1;
                 if (nothing) return;
+                if (away) { Trouble("Couldn't load it. Check your internet."); return; }
                 if (!done) { Trouble("Windows didn't take the wallpaper"); return; }
                 if (kept != null) settings.WallBefore = kept;
                 settings.Wall = name;
@@ -447,7 +472,7 @@ sealed unsafe partial class Shell
     void AskPicture()
     {
         if (_view.Hanging >= 0) return;
-        _view.Hanging = Wallpapers.Names.Length;
+        _view.Hanging = int.MaxValue;
         Close();
         Hang(Wall.Ask, "own");
     }
@@ -456,7 +481,7 @@ sealed unsafe partial class Shell
     {
         if (settings.WallBefore == "" || _view.Hanging >= 0) return;
         var before = settings.WallBefore;
-        _view.Hanging = Wallpapers.Names.Length;
+        _view.Hanging = int.MaxValue;
         var t = new Thread(() =>
         {
             bool done = false;

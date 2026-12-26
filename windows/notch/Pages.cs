@@ -918,7 +918,6 @@ public sealed partial class NotchView
             List<(string, string, Do)> all = [("shot", "Screenshot", Do.Screenshot), ("grab", "Copy text", Do.Words), ("drop", "Pick color", Do.Color), ("person", "Mirror", Do.Mirror)];
             if (!Settings.DeskTab) all.Add(("screen", "Desktop", Do.Desktop));
             if (CanTape) all.Insert(1, ("record", TapeName, Do.Tape));
-            if (DiscordHere) all.Add(("talk", "Discord", Do.Discord));
             return all;
         }
     }
@@ -953,7 +952,9 @@ public sealed partial class NotchView
         var tiles = ControlTiles;
         float top = 96 + 32 * (float)_brightShown;
         Tiles(g, tiles, top, a);
-        float below = top + (float)TilesHigh(tiles.Count) - 12;
+        double talks = Seen("discord row", DiscordRow);
+        if (DiscordRow) VoiceRow(g, top + (float)TilesHigh(tiles.Count), a * talks);
+        float below = top + (float)TilesHigh(tiles.Count) - 12 + DiscordRowH * (float)talks;
         double uses = Seen("in use", InUse != default);
         if (InUse != default) _wasInUse = InUse;
         if (uses > 0.01)

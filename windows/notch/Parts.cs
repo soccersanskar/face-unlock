@@ -66,6 +66,7 @@ public sealed partial class NotchView
     {
         _controls.Step(ControlsPart, _open < 0.02 || _page[(int)Page.Quick] < 0.02, dt, Fade);
         _desk.Step(DeskPart, _open < 0.02 || _page[(int)Page.Desktop] < 0.02, dt, Fade);
+        StepWalls(_open < 0.02 || _page[(int)Page.Desktop] < 0.02 || _desk.In[2] < 0.02, dt);
         int part = Array.IndexOf(TrayParts, _tray);
         _trayAt = _open < 0.02 || InTray.All(p => _page[(int)p] < 0.02) ? part : Fade(_trayAt, part, dt, 16);
     }
@@ -117,7 +118,7 @@ public sealed partial class NotchView
 
     double ControlsHeight => Below + ControlsPart switch
     {
-        0 => TilesTop + TilesHigh(ControlTiles.Count) + 12 + Math.Min(Gadgets.Count, 3) * GadgetH + (InUse != default ? 28 : 0),
+        0 => TilesTop + TilesHigh(ControlTiles.Count) + (DiscordRow ? DiscordRowH : 0) + 12 + Math.Min(Gadgets.Count, 3) * GadgetH + (InUse != default ? 28 : 0),
         1 => 52 + TilesHigh(ToolTiles.Count) + 12,
         _ => 72 + (Meters.Count - 1) * MeterH + 26 + (BatteryWords != "" ? 24 : 0)
     };

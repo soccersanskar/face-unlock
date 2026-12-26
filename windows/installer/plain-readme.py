@@ -28,7 +28,7 @@ change("the weather, your Claude limit, your next meeting", "the weather, your n
 change("Calendar, Weather and Desktop, and one for Claude. Point", "Calendar, Weather and Desktop. Point")
 change("Calendar, Note and Claude, and *0* opens Weather, once", "Calendar, Note and Weather, once")
 change(" You can also let through only those from the Claude app.", "")
-change("the weather, your calendar, lyrics, questions to Claude and Discord once you set them up, and", "the weather, your calendar, lyrics and Discord once you set them up, and")
+change("the weather, your calendar, lyrics, questions to Claude and Discord once you set them up, a wallpaper", "the weather, your calendar, lyrics and Discord once you set them up, a wallpaper")
 change("*Update* gets and installs it", "It stays the edition without AI. *Update* gets and installs it")
 change(" It is at the right, or at the left while Claude's light has the right.", " It is at the right.")
 

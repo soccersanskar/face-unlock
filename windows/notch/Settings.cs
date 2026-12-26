@@ -388,7 +388,7 @@ public sealed class Settings
         Switch("Pages", "Calendar", s => s.Calendar, (s, v) => s.Calendar = v),
         Switch("Pages", "Note", s => s.Note, (s, v) => s.Note = v),
         Switch("Pages", "Quick controls", s => s.Quick, (s, v) => s.Quick = v),
-        Switch("Pages", "Discord in the controls while it runs", s => s.Discord, (s, v) => s.Discord = v),
+        Switch("Pages", "Discord in the controls", s => s.Discord, (s, v) => s.Discord = v),
         Switch("Pages", "Discord call beside the notch", s => s.DiscordCall, (s, v) => s.DiscordCall = v),
 
         .. Edition.Ai ? OfAi : [],
