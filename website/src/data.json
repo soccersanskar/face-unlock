@@ -103,7 +103,8 @@
       "group": "For your desktop",
       "items": [
         [
-          "Clock in four styles, any color and size"
+          "Clock in four styles, any color and size",
+          false
         ],
         [
           "Eleven wallpapers, or your own picture"
@@ -260,7 +261,7 @@
       "items": [
         [
           "Where is the desktop clock?",
-          "Open the Desktop tab in the notch, pick a style and switch on Clock on the desktop. It's off until you do. It came with version 3.0."
+          "Open the Desktop tab in the notch, pick a style and switch on Clock on the desktop. It's off until you do. It came with version 3.0. On a Mac, a mistake of ours keeps the clock from showing in 3.0. Version 3.2 for the Mac will fix that."
         ],
         [
           "My phone can't get the file",
@@ -487,7 +488,7 @@
         "tag": "mac-v3.0",
         "version": "3.0",
         "title": "Your desktop, your phone and Discord",
-        "notes": "**New**\n- **The clock** sits behind your windows, and clicks go through it. It can also show the weather and what's playing. It's off until you switch it on.\n- **Wallpapers:** one click brings your old one back. If that was one of macOS' moving ones, choose it again in System Settings.\n- **Discord:** while it runs, mute and deafen yourself from the notch. If you connect it with a free Discord application of your own, it also shows who is in your call and who is talking.\n- **Send to your phone:** point at a file in the tray, click the phone, scan the code, and the file downloads over your own Wi-Fi. The address is random and ends after 10 minutes.\n\n**Tidier**\n- **Controls** has three small parts now: *Main*, *Tools* and *This Mac*.\n- **Tray:** what you copied, your files and your note share one tab.\n- **Desktop** has a tab of its own, and an entry in the menu of the icon in the menu bar.\n- Gone, to keep it simple: profiles, the break after a timer and the System Settings button. The look of the profile you used stays.\n\n**Face unlock**\n- A face held right in front of the camera doesn't count until it's a little further back, because most photos and screens that got through were held like that. The rule was measured on Windows. A good photo or video can still open it, so don't use it where that matters.\n\n**To know**\n- Sending to a phone needs both on the same Wi-Fi.\n- Discord was tried with a stand-in and not with the real app yet. If it doesn't work for you, please open an issue."
+        "notes": "**New**\n- **The clock** sits behind your windows, and clicks go through it. It can also show the weather and what's playing. **It doesn't show in this version because of a bug. 3.2 will fix it.**\n- **Wallpapers:** one click brings your old one back. If that was one of macOS' moving ones, choose it again in System Settings.\n- **Discord:** while it runs, mute and deafen yourself from the notch. If you connect it with a free Discord application of your own, it also shows who is in your call and who is talking.\n- **Send to your phone:** point at a file in the tray, click the phone, scan the code, and the file downloads over your own Wi-Fi. The address is random and ends after 10 minutes.\n\n**Tidier**\n- **Controls** has three small parts now: *Main*, *Tools* and *This Mac*.\n- **Tray:** what you copied, your files and your note share one tab.\n- **Desktop** has a tab of its own, and an entry in the menu of the icon in the menu bar.\n- Gone, to keep it simple: profiles, the break after a timer and the System Settings button. The look of the profile you used stays.\n\n**Face unlock**\n- A face held right in front of the camera doesn't count until it's a little further back, because most photos and screens that got through were held like that. The rule was measured on Windows. A good photo or video can still open it, so don't use it where that matters.\n\n**To know**\n- Sending to a phone needs both on the same Wi-Fi.\n- Discord was tried with a stand-in and not with the real app yet. If it doesn't work for you, please open an issue."
       },
       {
         "tag": "mac-v2.5",

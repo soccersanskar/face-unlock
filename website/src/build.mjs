@@ -70,9 +70,9 @@ const versions = system => data.versions[system].map((v, i) => `<article class="
 const DESK = [['day', 'Day', 'The name of the day in large letters over pink mountain peaks'], ['time', 'Time', 'A thin clock over northern lights'], ['stacked', 'Stacked', 'Hours above minutes over desert dunes'], ['dial', 'Dial', 'A round clock over a canyon']];
 const desk = () => `<div class="desk" data-desk>${DESK.map(([k, , alt], i) => `<img src="images/desk/${k}.webp" srcset="images/desk/${k}-small.webp 960w, images/desk/${k}.webp 1920w" sizes="(max-width:620px) 180vw, 1200px" width="1920" height="1080" loading="lazy" alt="${alt}"${i ? '' : ' class="on"'}>`).join('')}<div class="desk-pick" role="group" aria-label="Style of the clock">${DESK.map(([, n], i) => `<button type="button" aria-pressed="${!i}">${n}</button>`).join('')}</div></div>`;
 // these three say what only Windows has, until data.json holds no `false` any more
-const parts = { desk, soon: () => missing.length ? '<span class="soon">Windows now, Mac next</span>' : '',
+const parts = { desk, soon: () => missing.length ? '<span class="soon">Windows now, Mac in 3.2</span>' : '',
   same: () => missing.length ? 'On Windows and on the Mac.' : 'The same on Windows and on the Mac.',
-  macCheck: () => missing.length ? 'The Mac still has the check from before and gets this one next. It was never measured separately.' : "The Mac has the same check, but wasn't measured separately.", windowsNow: () => `Version ${data.versions.windows[0].version}`, macNow: () => `Version ${data.versions.mac[0].version}`, table, faq, windowsVersions: () => versions('windows'), macVersions: () => versions('mac'),
+  macCheck: () => "The Mac has the same check, but wasn't measured separately.", windowsNow: () => `Version ${data.versions.windows[0].version}`, macNow: () => `Version ${data.versions.mac[0].version}`, table, faq, windowsVersions: () => versions('windows'), macVersions: () => versions('mac'),
   macNote: () => missing.length ? `<p class="also"><b>Coming to the Mac next:</b> ${missing.join(', ')}. Everything else is the same on both.</p>` : '<p class="also">On a Mac, notifications of other apps are off until you turn them on, because macOS asks for an extra permission.</p>' };
 
 for (const [file, [title, about, extra]] of Object.entries(pages)) {
