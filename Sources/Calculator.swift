@@ -6,7 +6,7 @@ struct Calculator: View {
     var state: NotchState
     @State private var typed = ""
     private static let keys = [["C", "(", ")", "\u{00F7}"], ["7", "8", "9", "\u{00D7}"], ["4", "5", "6", "-"], ["1", "2", "3", "+"], ["0", ".", "\u{232B}", "="]]
-    static let height: CGFloat = 38 + 8 + 30 + 8 + 5 * 32 + 4 * 6
+    static let height: CGFloat = 268   // field 38, answer 30, five rows of 32 and the gaps
     private var answer: String? { Finder.sum(typed) }
     private var mark: String { Locale.current.decimalSeparator ?? "." }
     var body: some View {
