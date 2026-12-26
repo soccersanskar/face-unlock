@@ -499,7 +499,7 @@ struct Pillar: View {
                 wait?.cancel(); from = nil; shown = false
                 guard still else { return }
                 // A click goes there, or on the picture to what it does.
-                if let tap, d.location.y > h - 44 { tap() } else { withAnimation(.open) { change(max(0, min(1, 1 - d.location.y / h))) } }
+                if let tap, d.location.y > h - 44 { tap() } else { let to = Double(1 - d.location.y / h); withAnimation(.open) { change(max(0.0, min(1.0, to))) } }
             })
             .background(Wheel { change(max(0, min(1, value + $0 / 160))) })
         }
