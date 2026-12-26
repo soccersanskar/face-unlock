@@ -310,8 +310,19 @@ final class Copies: ObservableObject {
         justCopied = c.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if self.justCopied == c.id { self.justCopied = nil } }
     }
-    func remove(_ c: Copy) { list.removeAll { $0.id == c.id }; pinned.remove(c.id) }
-    func clear() { list.removeAll { !pinned.contains($0.id) } }
+    func remove(_ c: Copy) { take([c]) }
+    func clear() { take(list.filter { !pinned.contains($0.id) }) }
+    private func take(_ gone: [Copy]) {
+        let ids = Set(gone.map(\.id)), kept = pinned.intersection(ids)
+        guard list.contains(where: { ids.contains($0.id) }) else { return }
+        list.removeAll { ids.contains($0.id) }; pinned.subtract(ids)
+        Undo.shared.keep(.copies) { [weak self] in
+            guard let self else { return }
+            // What was copied again meanwhile is there already.
+            let l = gone.filter { g in !self.list.contains { $0.kind == g.kind } }
+            self.list += l; self.pinned.formUnion(kept.intersection(l.map(\.id))); self.sort()
+        }
+    }
 }
 
 // MARK: Shelf
@@ -321,8 +332,16 @@ final class Shelf: ObservableObject {
     @Published var files: [URL] = []
     init() { files = (UserDefaults.standard.stringArray(forKey: "shelf") ?? []).map { URL(fileURLWithPath: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) } }
     func add(_ list: [URL]) { for u in list where !files.contains(u) { files.append(u) }; save() }
-    func remove(_ u: URL) { files.removeAll { $0 == u }; save() }
-    func clear() { files = []; save() }
+    /// Only out of the tray. The file itself stays where it is.
+    func remove(_ u: URL) { take([u]) }
+    func clear() { take(files) }
+    private func take(_ l: [URL]) {
+        let gone = files.enumerated().filter { l.contains($0.element) }.map { (at: $0.offset, one: $0.element) }
+        guard !gone.isEmpty else { return }
+        files.removeAll { l.contains($0) }; save()
+        Undo.shared.keep(.shelf) { [weak self] in guard let self else { return }; self.files = Rows.back(self.files, gone); self.save() }
+    }
+    func move(_ u: URL, to other: URL) { files = Rows.move(files, u, to: other); save() }
     func share() { NSSharingService(named: .sendViaAirDrop)?.perform(withItems: files) }
     private func save() { UserDefaults.standard.set(files.map(\.path), forKey: "shelf") }
 }

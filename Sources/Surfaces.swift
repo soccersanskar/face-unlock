@@ -87,7 +87,7 @@ struct Ground: View {
             switch surface.drawn {
             case .black: style.back.opacity(1 - Double(style.through) / 100)
             case .graphite: fall(Surface.rgb(0x17181B), Surface.rgb(0x232529))
-            case .frosted: glass(false).overlay { fall(Color(red: 0.19, green: 0.2, blue: 0.235).opacity(depth(0.72)), Color(red: 0.23, green: 0.24, blue: 0.28).opacity(depth(0.66))) }
+            case .frosted: glass(false).overlay { fall(Color(red: 0.19, green: 0.2, blue: 0.235).opacity(depth(0.66)), Color(red: 0.23, green: 0.24, blue: 0.28).opacity(depth(0.6))) }
             case .liquid: glass(true).overlay { let c = Color(red: 0.04, green: 0.04, blue: 0.063); fall(c.opacity(depth(Self.real ? 0.3 : 0.5)), c.opacity(depth(Self.real ? 0.12 : 0.28))) }
             case .gradient: lit(style.lights, [0.8, 0.73, 0.67])
             case .music: let c = song ?? backdrop.pair; lit([c.0, c.1], [0.8, 0.73])

@@ -27,7 +27,7 @@ struct Plate: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
         content.background { ZStack { shape.fill(Color.tile); shape.fill(style.fill).opacity(on ? 1 : 0) } }
             .overlay { shape.strokeBorder(LinearGradient(stops: [.init(color: .white.opacity(0.14), location: 0), .init(color: .clear, location: 0.3)], startPoint: .top, endPoint: .bottom), lineWidth: 0.5).allowsHitTesting(false) }
-            .contentShape(shape)
+            .contentShape(shape).modifier(PointerLight(corner: corner, on: style.surface.drawn == .liquid))
     }
 }
 
@@ -96,7 +96,7 @@ struct Player: View {
     @State private var lyrics = Prefs.lyrics
     static func clock(_ s: Double) -> String { let n = Int(max(0, s)); return n >= 3600 ? String(format: "%d:%02d:%02d", n / 3600, n / 60 % 60, n % 60) : String(format: "%d:%02d", n / 60, n % 60) }
     static func button(_ s: String, _ size: CGFloat, _ box: CGFloat, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) { Image(systemName: s).font(.system(size: size)).contentTransition(.symbolEffect(.replace)).frame(width: box, height: max(34, box)) }.buttonStyle(Press())
+        Button(action: go) { Image(systemName: s).font(.system(size: size)).morphs(s).frame(width: box, height: max(34, box)) }.buttonStyle(Press())
     }
     var body: some View {
         VStack(spacing: 0) {
@@ -164,7 +164,7 @@ struct HomePage: View {
         return TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: look.seconds > 0 ? 1 : 60)) { t in
             let now = Words.time(t.date, look, seconds: look.seconds > 0)
             VStack(alignment: .leading, spacing: 0) {
-                Text(now).font(Letters.face(40, look.clockWeight, look.clockLetters)).letters(look.clockLetters).monospacedDigit().tracking(-1.2).foregroundStyle(look.clockTint).rolls(now).minimumScaleFactor(0.5).frame(height: 44)
+                Text(now).font(Letters.face(40, look.clockWeight, look.clockLetters)).letters(look.clockLetters).monospacedDigit().tracking(-1.2).foregroundStyle(look.clockTint).rolls(now, by: t.date.timeIntervalSinceReferenceDate).minimumScaleFactor(0.5).frame(height: 44)
                 Spacer(minLength: 0)
                 Text(Words.weekday(t.date) + ", " + Words.day(t.date)).font(Letters.face(13, .regular, look.dateLetters)).letters(look.dateLetters).foregroundStyle(.white.opacity(0.7)).minimumScaleFactor(0.7).padding(.bottom, 4)
             }.lineLimit(1).padding(.vertical, 14).padding(.horizontal, 16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).modifier(Plate())
@@ -175,7 +175,7 @@ struct HomePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let w = weather.now, let spot = weather.spot {
                     HStack(alignment: .top) {
-                        Text(weather.degrees(w.degrees)).font(Letters.face(32, .semibold)).tracking(-1).rolls(w.degrees).frame(height: 38)
+                        Text(weather.degrees(w.degrees)).font(Letters.face(32, .semibold)).monospacedDigit().tracking(-1).rolls(w.degrees).frame(height: 38)
                         Spacer(minLength: 0)
                         PlainSky(sky: w.sky, size: 25).frame(height: 38)
                     }
@@ -207,7 +207,7 @@ struct HomePage: View {
                         if g.symbol == "face.smiling" { state.openSettings(); return }
                         if let p = g.part { state.timerPart = p }
                         state.go(g.page)
-                    } label: { Tile(corner: 22) { TwoLines(symbol: g.symbol, title: g.title, detail: g.detail) } }.buttonStyle(Press(grow: 1.015)).transition(.blurReplace)
+                    } label: { Tile(corner: 22) { TwoLines(symbol: g.symbol, title: g.title, detail: g.detail) } }.buttonStyle(Press(tile: true)).transition(.blurReplace)
                 }
             }.animation(.open, value: list.map(\.id))
         }.frame(height: 64)
@@ -260,7 +260,11 @@ struct ControlsPage: View {
     @ObservedObject var timer: Countdown
     @State private var list = false
     @State private var held: Knob?
+    /// Where in the button it was taken, and the order before.
+    @State private var grip = CGPoint.zero
+    @State private var before: [String] = []
     @State private var finger = CGPoint.zero
+    @Namespace private var space
     private static let across = 5, gap: CGFloat = 10, tall: CGFloat = 62
 
     private static func rows(_ n: Int) -> CGFloat { CGFloat((n + across - 1) / across) }
@@ -275,7 +279,7 @@ struct ControlsPage: View {
             HStack(spacing: Self.gap) {
                 connections
                 if let b = c.brightness { Pillar(value: Double(b), symbol: "sun.max.fill") { c.setBrightness(Float($0)) }.frame(width: 90).help("Brightness") }
-                Pillar(value: c.muted ? 0 : Double(c.volume), symbol: c.muted || c.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tap: { c.toggleMute() }, hold: Mixer.able ? { state.go(.mixer) } : nil) { c.setVolume(Float($0)) }.frame(width: 90).help("Volume. Hold it for each app.")
+                Pillar(value: c.muted ? 0 : Double(c.volume), symbol: c.muted || c.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tap: { c.toggleMute() }, hold: Mixer.able ? { Move.tile = CGRect(x: state.openWidth - 2 * NotchState.inset - 90, y: 0, width: 90, height: 156); state.go(.mixer) } : nil) { c.setVolume(Float($0)) }.frame(width: 90).help("Volume. Hold it for each app.")
             }.frame(height: 156)
             if let t = music.track { MusicRow(music: music, track: t) { Modes.shared.style.player = true; state.go(.home) }.transition(.blurReplace) }
             DiscordRow(state: state)
@@ -297,7 +301,7 @@ struct ControlsPage: View {
                             if let u = URL(string: "x-apple.systempreferences:com.apple.wifi-settings-extension") { NSWorkspace.shared.open(u) }
                         }
                     }
-                    wire("dot.radiowaves.left.and.right", "Bluetooth", blue, monitor.power == true, toggle: { monitor.toggleBluetooth() }) { withAnimation(.open) { list = true } }
+                    wire("dot.radiowaves.left.and.right", "Bluetooth", blue, monitor.power == true, toggle: { monitor.toggleBluetooth() }) { withAnimation(Move.grow) { list = true } }
                     TimelineView(.periodic(from: .now, by: 20)) { _ in
                         wire("moon.fill", "Focus timer", focus, focused, violet: true, toggle: flipFocus) { state.timerPart = 0; state.go(.timer) }
                     }
@@ -321,12 +325,12 @@ struct ControlsPage: View {
     private func wire(_ s: String, _ title: String, _ detail: String, _ on: Bool, violet: Bool = false, toggle: @escaping () -> Void, open: @escaping () -> Void) -> some View {
         HStack(spacing: 11) {
             Button(action: toggle) {
-                Hop(name: s).font(.system(size: 15, weight: .medium)).frame(width: 34, height: 34)
+                Hop(name: s).font(.system(size: 15, weight: .medium)).matchedGeometryEffect(id: "icon " + title, in: space, properties: .position).frame(width: 34, height: 34)
                     .background { ZStack { Circle().fill(.white.opacity(0.13)); Circle().fill(violet ? Fill.violet : Fill.blue).opacity(on ? 1 : 0) } }.contentShape(Circle())
             }.buttonStyle(Press(grow: 1.06)).accessibilityLabel(title)
             Button(action: open) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(Letters.face(13, .semibold)).frame(height: 17)
+                    Text(title).font(Letters.face(13, .semibold)).frame(height: 17).matchedGeometryEffect(id: title, in: space, properties: .position, anchor: .leading)
                     Text(detail).font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(height: 15).contentTransition(.interpolate)
                 }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
             }.buttonStyle(Press(grow: 1.02))
@@ -335,8 +339,8 @@ struct ControlsPage: View {
     /// What's connected and what was before. A click connects or disconnects.
     private var devices: some View {
         VStack(spacing: 2) {
-            Button { withAnimation(.open) { list = false } } label: {
-                HStack(spacing: 6) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.dim); Text("Bluetooth").font(Letters.face(13, .semibold)); Spacer(minLength: 0) }.frame(height: 30).contentShape(Rectangle())
+            Button { withAnimation(Move.grow) { list = false } } label: {
+                HStack(spacing: 6) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.dim); Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 12, weight: .medium)).matchedGeometryEffect(id: "icon Bluetooth", in: space, properties: .position).frame(width: 20); Text("Bluetooth").font(Letters.face(13, .semibold)).frame(height: 17).matchedGeometryEffect(id: "Bluetooth", in: space, properties: .position, anchor: .leading); Spacer(minLength: 0) }.frame(height: 30).contentShape(Rectangle())
             }.buttonStyle(Press(grow: 1.01))
             let all = monitor.gadgets.map { ($0, true) } + monitor.paired.map { ($0, false) }
             if all.isEmpty { Text(monitor.power == false ? "Bluetooth is off" : "No devices yet").font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(maxWidth: .infinity, maxHeight: .infinity) }
@@ -366,16 +370,19 @@ struct ControlsPage: View {
                     // A short last row fills the whole width when it's the only one.
                     let n = l.count < Self.across ? l.count : Self.across, wide = l.count < Self.across ? (g.size.width - Self.gap * CGFloat(n - 1)) / CGFloat(n) : w
                     let spot = CGPoint(x: CGFloat(i % n) * (wide + Self.gap), y: CGFloat(i / n) * (Self.tall + Self.gap)), up = held == k
-                    knob(k).frame(width: wide, height: Self.tall)
+                    let x: CGFloat = up ? finger.x - grip.x : spot.x, y: CGFloat = up ? finger.y - grip.y : spot.y
+                    // The others make room one after the other.
+                    let ease: Animation? = up ? nil : Animation.hand(22, 0.85).delay(0.015 * Double(i % n))
+                    knob(k, CGRect(origin: spot, size: CGSize(width: wide, height: Self.tall)), g).frame(width: wide, height: Self.tall)
                         .overlay(alignment: .topLeading) { if state.editing { badge("minus") { drop(k) }.offset(x: -5, y: -5).transition(.scale.combined(with: .opacity)) } }
-                        .scaleEffect(up ? 1.06 : 1).shadow(color: .black.opacity(up ? 0.4 : 0), radius: 10, y: 4)
-                        .offset(x: up ? finger.x - wide / 2 : spot.x, y: up ? finger.y - Self.tall / 2 : spot.y).zIndex(up ? 1 : 0)
+                        .scaleEffect(up ? 1.04 : 1).shadow(color: .black.opacity(up ? 0.4 : 0), radius: up ? 18 : 4, y: up ? 6 : 1)
+                        .offset(x: x, y: y).zIndex(up ? 1 : 0).animation(ease, value: i)
                         .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("knobs")).onChanged { d in
                             finger = d.location
-                            if held != k { withAnimation(.small) { held = k } }
+                            if held != k { grip = CGPoint(x: d.startLocation.x - spot.x, y: d.startLocation.y - spot.y); before = Modes.shared.style.knobs; withAnimation(.easeOut(duration: 0.12)) { held = k } }
                             let to = max(0, min(l.count - 1, Int(max(0, d.location.y) / (Self.tall + Self.gap)) * n + max(0, min(n - 1, Int(d.location.x / (wide + Self.gap))))))
                             if to != i { move(k, l[to]) }
-                        }.onEnded { _ in withAnimation(.small) { held = nil } }, including: state.editing ? .all : .subviews)
+                        }.onEnded { _ in withAnimation(.hand(24, 0.8)) { held = nil }; moved() }, including: state.editing ? .all : .subviews)
                 }
             }.coordinateSpace(name: "knobs").animation(.small, value: l)
         }.frame(height: Self.block(l.count))
@@ -384,16 +391,26 @@ struct ControlsPage: View {
         let l = Knob.spare(state)
         return Group { if !l.isEmpty {
             VStack(spacing: 8) {
-                Text("Click to add, drag to move").font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(height: 18)
+                HStack(spacing: 10) { Text("Click to add, drag to move").font(Letters.face(11.5)).foregroundStyle(Color.dim); UndoWord(.knobs) }.frame(height: 18)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap), count: Self.across), spacing: Self.gap) {
                     ForEach(l) { k in
-                        Button { withAnimation(.open) { Modes.shared.style.knobs.append(k.rawValue) } } label: { face(k).frame(height: Self.tall).opacity(0.7).overlay(alignment: .topLeading) { mark("plus").offset(x: -5, y: -5) } }.buttonStyle(Press())
+                        Button { withAnimation(.open) { Modes.shared.style.knobs.append(k.rawValue) } } label: { face(k).frame(height: Self.tall).opacity(0.7).overlay(alignment: .topLeading) { mark("plus").offset(x: -5, y: -5) } }.buttonStyle(Press(tile: true))
                     }
                 }
             }
         } }
     }
-    private func drop(_ k: Knob) { withAnimation(.open) { Modes.shared.style.knobs.removeAll { $0 == k.rawValue } } }
+    private func drop(_ k: Knob) {
+        guard let at = Modes.shared.style.knobs.firstIndex(of: k.rawValue) else { return }
+        withAnimation(.gap) { Modes.shared.style.knobs.removeAll { $0 == k.rawValue } }
+        Undo.shared.keep(.knobs) { Modes.shared.style.knobs = Rows.back(Modes.shared.style.knobs, [(at: at, one: k.rawValue)]) }
+    }
+    /// The old order can be had back, as long as it's still about the same buttons.
+    private func moved() {
+        let old = before
+        guard old != Modes.shared.style.knobs, !old.isEmpty else { return }
+        Undo.shared.keep(.knobs) { if Set(Modes.shared.style.knobs) == Set(old) { Modes.shared.style.knobs = old } }
+    }
     private func move(_ k: Knob, _ to: Knob) {
         var l = Modes.shared.style.knobs
         guard let a = l.firstIndex(of: k.rawValue), let b = l.firstIndex(of: to.rawValue) else { return }
@@ -403,8 +420,11 @@ struct ControlsPage: View {
     private func mark(_ s: String) -> some View { Image(systemName: s).font(.system(size: 9, weight: .heavy)).foregroundStyle(.black).frame(width: 18, height: 18).background(Circle().fill(.white)) }
     private func badge(_ s: String, _ go: @escaping () -> Void) -> some View { Button(action: go) { mark(s).padding(4).contentShape(Circle()) }.buttonStyle(Press()).padding(-4).help("Remove") }
 
-    @ViewBuilder private func knob(_ k: Knob) -> some View {
-        if state.editing { face(k) } else { Button { press(k) } label: { face(k) }.buttonStyle(Press()).help(help(k)) }
+    /// `at` is where it lies among the others, so that its page can grow out of it.
+    @ViewBuilder private func knob(_ k: Knob, _ at: CGRect, _ g: GeometryProxy) -> some View {
+        if state.editing { face(k) } else {
+            Button { let all = g.frame(in: .named("page")); Move.tile = at.offsetBy(dx: all.minX, dy: all.minY); press(k) } label: { face(k) }.buttonStyle(Press(tile: true)).help(help(k))
+        }
     }
     private func face(_ k: Knob) -> some View {
         let (s, t, on) = look(k)
@@ -476,7 +496,7 @@ struct Pillar: View {
             ZStack(alignment: .bottom) {
                 Color.white.opacity(0.1)
                 Rectangle().fill(LinearGradient(colors: [.white.opacity(0.98), .white.opacity(0.86)], startPoint: .top, endPoint: .bottom)).frame(height: h * v)
-                Image(systemName: symbol).font(.system(size: 20, weight: .medium)).contentTransition(.symbolEffect(.replace)).foregroundStyle(h * v > 32 ? Color(red: 0.227, green: 0.239, blue: 0.271) : .white).frame(height: 24).padding(.bottom, 15)
+                Image(systemName: symbol).font(.system(size: 20, weight: .medium)).morphs(symbol).foregroundStyle(h * v > 32 ? Color(red: 0.227, green: 0.239, blue: 0.271) : .white).frame(height: 24).padding(.bottom, 15)
                 Text("\(Int((v * 100).rounded()))").font(Letters.face(12, .semibold)).monospacedDigit().foregroundStyle(v > 0.86 ? .black.opacity(0.6) : .white.opacity(0.8)).frame(maxHeight: .infinity, alignment: .top).padding(.top, 13).opacity(shown ? 1 : 0)
             }
             .frame(width: g.size.width, height: h).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)).contentShape(Rectangle())
@@ -533,7 +553,7 @@ private struct Wheel: NSViewRepresentable {
 struct HealthPage: View {
     @ObservedObject var monitor: Monitor
     var back: () -> Void
-    var body: some View { VStack(spacing: 10) { Heading(title: "This Mac", back: back); HealthRow(monitor: monitor) } }
+    var body: some View { VStack(spacing: 10) { Heading(title: "This Mac", symbol: "cpu", back: back); HealthRow(monitor: monitor).modifier(AfterTile()) }.modifier(Grown()) }
 }
 
 // MARK: More
@@ -548,7 +568,7 @@ struct MorePage: View {
                 Button { state.go(p) } label: {
                     VStack(spacing: 9) { Glyph(name: p.symbol, size: 22, weight: .medium).frame(height: 28); Text(p.name).font(Letters.face(12, .semibold)).lineLimit(1) }
                         .frame(maxWidth: .infinity).frame(height: 84).modifier(Plate())
-                }.buttonStyle(Press())
+                }.buttonStyle(Press(tile: true))
             }
         }
     }

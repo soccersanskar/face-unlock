@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The sign for face unlock, on the lock screen, in the setup and in the notch: a solid white padlock. While it looks and
-/// checks, a soft shade runs over its body. When it's you, the shackle springs open, the body becomes a disc, the disc opens
+/// The sign for face unlock, on the lock screen, in the setup and in the notch: a solid white padlock. It breathes a little
+/// while it looks for you, and a soft shade passes over its body while your face is checked. When it's you, the shackle springs open, the body becomes a disc, the disc opens
 /// into a ring, and the check mark is drawn in it. Windows draws the same with the same numbers, which are in points at the
 /// size 1, with the middle at 0. The unlock never waits for any of this.
 final class FaceSign {
@@ -9,30 +9,34 @@ final class FaceSign {
 
     /// In a round disc the lock is drawn smaller than on a notch, or its shackle would stand over the edge.
     private let tight: Double
-    private let show = Weight(0.8, 0.42, 0.85), bright = Weight(0.45, 0.24, 1, fades: true), red = Weight(0, 0.16, 1, fades: true), scan = Weight(0, 0.3, 1, fades: true)
+    private let bright = Weight(0.5, 0.3, 1, fades: true), shackle = Weight(1, 0.16, 1, fades: true), red = Weight(0, 0.2, 1, fades: true), scan = Weight(0, 0.3, 1, fades: true)
     private let lift = Weight(0, 0.26, 0.5), form = Weight(0, 0.4, 0.72), hole = Weight(0, 0.34, 1), done = Weight(0, 0.24, 1, fades: true)
+    /// While it only looks, it breathes once and then waits, in seconds. So hardly anything is drawn while nobody is there.
+    private static let breath = 0.9, pause = 3.6
     private var since = 0.0, ran = 0.0, still = false
     var state = State.asleep { didSet { if state != oldValue { since = 0 } } }
-    init(tight: Double = 0.68) { self.tight = tight }
+    init(tight: Double = 0.8) { self.tight = tight }
+    /// Seconds until it breathes again, while it only waits, and the way to skip them.
+    var waits: Double? { state == .looking && !still ? max(0.05, Self.pause - since.truncatingRemainder(dividingBy: Self.pause)) : nil }
+    func skip(_ s: Double) { since += s }
 
     /// Goes on by some seconds. False when nothing moves any more, so nothing has to be drawn again.
     @discardableResult func step(_ dt: Double, still: Bool) -> Bool {
         self.still = still
         since += dt
-        let yes = state == .yes, seeks = state == .looking || state == .checking
-        show.target = state == .asleep || state == .resting ? 0.86 : 1
-        bright.target = state == .asleep ? 0.45 : state == .resting ? 0.65 : 1
+        let yes = state == .yes, checks = state == .checking && !still
+        bright.target = state == .asleep || state == .resting ? 0.5 : 1
         red.target = state == .no ? 1 : 0
-        scan.target = seeks && !still && (state == .checking || since > 0.4) ? 1 : 0
+        scan.target = checks ? 1 : 0
         ran = scan.value > 0.01 ? ran + dt : 0
         lift.target = yes ? 1 : 0
         form.target = yes && since >= 0.13 ? 1 : 0
         hole.target = yes && since >= 0.24 ? 1 : 0
         done.target = yes ? 1 : 0
-        // The way back is short: nobody looks at it for long.
-        for s in [form, hole] { s.response = yes ? s === form ? 0.4 : 0.34 : 0.2 }
-        var moves = seeks && !still || yes && since < 0.75
-        for s in [show, bright, red, scan, lift, form, hole, done] { if s.moves { moves = true }; s.step(dt, still: still) }
+        // One thing after the other, and on the way back it waits until the body is whole again.
+        shackle.target = yes ? since >= 0.14 ? 0 : 1 : hole.value > 0.1 ? 0 : 1
+        var moves = checks || yes && since < 0.78 || !still && state == .looking && since.truncatingRemainder(dividingBy: Self.pause) < Self.breath + 0.05
+        for s in [shackle, bright, red, scan, lift, form, hole, done] { if s.moves { moves = true }; s.step(dt, still: still) }
         return moves
     }
 
@@ -41,28 +45,27 @@ final class FaceSign {
         if alpha < 0.01 { return }
         func mix(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
         var g = g
-        let m = form.value, mm = form.part, breath: Double = 1 - 0.035 * scan.part * (0.5 - 0.5 * cos(ran * 2 * .pi / 0.9)), size: Double = k * mix(tight, 1, mm) * show.value * breath
+        let m = form.value, mm = form.part, now = state == .looking ? since.truncatingRemainder(dividingBy: Self.pause) : since
+        let breathes = !still && (state == .checking || state == .looking && now < Self.breath), breath: Double = breathes ? 0.5 - 0.5 * cos(now * 2 * .pi / Self.breath) : 0
+        let size: Double = k * mix(tight, 1, m) * (1 - 0.035 * breath)
         g.translateBy(x: at.x, y: at.y)
         g.scaleBy(x: size, y: size)
-        // Without the shackle's half, the lock would sit too low.
-        g.translateBy(x: 0, y: 3 * (1 - mm))
         g.opacity = alpha * bright.part
-        let r = red.part, ink = Color(red: 1, green: mix(1, 82 / 255, r), blue: mix(1, 74 / 255, r)), low = Color(red: mix(221 / 255, 1, r), green: mix(224 / 255, 82 / 255, r), blue: mix(232 / 255, 74 / 255, r))
+        let r = red.part, ink = Color(red: 1, green: mix(1, 82 / 255, r), blue: mix(1, 74 / 255, r)), low = Color(red: mix(0.88, 1, r), green: mix(0.88, 82 / 255, r), blue: mix(0.88, 74 / 255, r))
 
         let wide: Double = mix(50, 58.4, m), high: Double = mix(40, 58.4, m), top: Double = mix(-7, -29.2, m)
-        let gone = still ? done.part : state == .yes ? Landscape.between(since, 0.14, 0.28) : done.part
-        if gone < 0.99 {
+        if shackle.part > 0.01 {
             var s = g
-            s.opacity = alpha * bright.part * (1 - gone)
+            s.opacity = alpha * bright.part * shackle.part
             s.translateBy(x: 0, y: -9 * lift.value + 14 * mm)
-            let end: Double = mix(2, -13, min(1, lift.part * 1.6))
+            let end: Double = 2 - 15 * min(1, max(0, lift.value * 1.6))
             s.stroke(Path {
                 $0.move(to: CGPoint(x: -14.5, y: 2)); $0.addLine(to: CGPoint(x: -14.5, y: -17))
                 $0.addArc(center: CGPoint(x: 0, y: -17), radius: 14.5, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
                 $0.addLine(to: CGPoint(x: 14.5, y: end))
             }, with: .color(ink), style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
         }
-        let box = CGRect(x: -wide / 2, y: top, width: wide, height: high), open: Double = 26.8 * max(0, hole.value), round: Double = min(mix(11.5, 30, mm), high / 2)
+        let box = CGRect(x: -wide / 2, y: top, width: wide, height: high), open: Double = hole.part * (wide / 2 - max(2.4, 2 / size)), round: Double = min(mix(11.5, 29.2, mm), high / 2)
         var body = Path(roundedRect: box, cornerRadius: round, style: .circular)
         if open > 0.2 { body.addEllipse(in: CGRect(x: -open, y: -open, width: 2 * open, height: 2 * open)) }
         g.fill(body, with: open > 1 ? .color(ink) : .linearGradient(Gradient(colors: [ink, low]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: top + high)), style: FillStyle(eoFill: true))
@@ -75,7 +78,7 @@ final class FaceSign {
         let t = still || state != .yes ? 1 : Landscape.between(since, 0.42, 0.68)
         if done.part > 0.01, t > 0, open > 20 {
             var s = g
-            s.opacity = alpha * done.part
+            s.opacity = alpha * done.part * hole.part
             let p = Path { $0.addLines([CGPoint(x: -10.5, y: 0.8), CGPoint(x: -3.4, y: 8), CGPoint(x: 11, y: -7.4)]) }
             s.stroke(p.trimmedPath(from: 0, to: t), with: .color(.white), style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
         }
@@ -108,7 +111,11 @@ struct SignView: View {
                 let moves = c.sign.step(min(0.1, now - c.last), still: still)
                 c.last = now
                 c.sign.draw(g, CGPoint(x: all.width / 2, y: all.height / 2), size / 76)
-                if !moves { DispatchQueue.main.async { if !rests { rests = true } } }
+                if !moves, !rests {
+                    let waits = c.sign.waits, now = state
+                    DispatchQueue.main.async { rests = true }
+                    if let waits { DispatchQueue.main.asyncAfter(deadline: .now() + waits) { if rests, c.sign.state == now { c.sign.skip(waits); wake() } } }
+                }
             }
         }
         .frame(width: size, height: size * 1.2)
@@ -121,7 +128,7 @@ struct SignView: View {
 /// What face unlock is doing, for the notch on the lock screen.
 struct FaceMark: View {
     var look: Unlocker.Look
-    var size = 70.0
+    var size = 54.0
     @State private var shake = 0.0
     @Environment(\.accessibilityReduceMotion) private var reduced
     static func state(_ l: Unlocker.Look) -> FaceSign.State {

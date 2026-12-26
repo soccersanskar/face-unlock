@@ -299,7 +299,7 @@ struct WeatherPage: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(s.name).font(Letters.face(13, .semibold)).frame(height: 17)
-                    Text(weather.degrees(f.degrees)).font(Letters.face(44, .semibold)).tracking(-1.5).rolls(f.degrees).frame(height: 49)
+                    Text(weather.degrees(f.degrees)).font(Letters.face(44, .semibold)).monospacedDigit().tracking(-1.5).rolls(f.degrees).frame(height: 49)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 1) {

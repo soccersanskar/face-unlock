@@ -243,7 +243,7 @@ struct DesktopPage: View {
                 case 3: MovingPicks { state.did($0, bad: $1) }
                 default: looks
                 }
-            }.frame(height: Self.body(state.deskPart, keeper.screens), alignment: .top).transition(.blurReplace)
+            }.frame(height: Self.body(state.deskPart, keeper.screens), alignment: .top).transition(Paging()).animation(Move.page, value: state.deskPart)
         }.onAppear { paper.draw() }
     }
 

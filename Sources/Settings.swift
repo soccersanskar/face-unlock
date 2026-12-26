@@ -165,7 +165,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 14) {
             field
             ScrollView {
-                VStack(spacing: 0) { if model.typed.isEmpty { ForEach(Part.shown) { item($0) } } else { results } }
+                VStack(spacing: 0) { if model.typed.isEmpty { ForEach(Part.shown) { item($0) } } else { results } }.pill(model.part, corner: 11, upright: true)
             }.scrollIndicators(.never)
         }
         .padding(.horizontal, 12).padding(.top, 44).padding(.bottom, 12).frame(maxHeight: .infinity, alignment: .top)
@@ -188,8 +188,8 @@ struct SettingsView: View {
                 Image(systemName: p.symbol).font(.system(size: 14.5, weight: .medium)).frame(width: 20)
                 Text(p.name).font(.system(size: 13.5, weight: on ? .semibold : .medium)); Spacer(minLength: 0)
             }.foregroundStyle(.white.opacity(on ? 1 : 0.85)).padding(.horizontal, 11).frame(height: 38)
-                .background { RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(on ? 0.14 : 0)) }.contentShape(Rectangle())
-        }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(on ? .isSelected : [])
+                .contentShape(Rectangle()).animation(Move.pill, value: on)
+        }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(on ? .isSelected : []).spot(p)
     }
 
     struct Hit: Identifiable { var part: Part, title: String, best: Int; var id: String { part.rawValue + title } }

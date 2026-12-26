@@ -542,12 +542,11 @@ private struct AllowButton: View {
 
 private struct Allowed: View {
     var word: String
-    @State private var part = Alive.flat ? 1.0 : 0
     var body: some View {
         HStack(spacing: 4) {
-            Tick(part: part).stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).frame(width: 22, height: 22)
+            Checked()
             Text(word).font(.system(size: 13, weight: .semibold))
-        }.foregroundStyle(PermitsView.green).frame(height: 30).onAppear { withAnimation(.easeOut(duration: 0.28).delay(0.1)) { part = 1 } }
+        }.foregroundStyle(PermitsView.green).frame(height: 30)
     }
 }
 

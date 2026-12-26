@@ -2,9 +2,9 @@ import SwiftUI
 
 extension Animation {
     /// The springs everything in the app moves with.
-    static var open: Animation { motion == 0 ? .easeOut(duration: 0.24) : .spring(response: motion == 2 ? 0.4 : 0.34, dampingFraction: motion == 2 ? 0.64 : 0.8) }
-    static var close: Animation { motion == 0 ? .easeOut(duration: 0.2) : .spring(response: 0.3, dampingFraction: motion == 2 ? 0.82 : 0.95) }
-    static var small: Animation { motion == 0 ? .easeOut(duration: 0.16) : .spring(response: 0.24, dampingFraction: motion == 2 ? 0.6 : 0.78) }
+    static var open: Animation { !flows ? Move.fade : motion == 0 ? .easeOut(duration: 0.24) : .spring(response: motion == 2 ? 0.4 : 0.34, dampingFraction: motion == 2 ? 0.64 : 0.8) }
+    static var close: Animation { !flows ? Move.fade : motion == 0 ? .easeOut(duration: 0.2) : .spring(response: 0.3, dampingFraction: motion == 2 ? 0.82 : 0.95) }
+    static var small: Animation { !flows ? Move.fade : motion == 0 ? .easeOut(duration: 0.16) : .spring(response: 0.24, dampingFraction: motion == 2 ? 0.6 : 0.78) }
     /// The two edges of the notch while it flows to another place, without a bounce. Windows moves the same way.
     static var front: Animation? { flow(16) }
     static var back: Animation? { flow(9.5) }
@@ -19,8 +19,6 @@ extension Animation {
 }
 
 extension View {
-    /// Digits roll to their new value instead of jumping there.
-    func rolls<V: Equatable>(_ v: V) -> some View { contentTransition(.numericText()).animation(.small, value: v) }
     /// Words that change blur over into the new ones.
     func turns<V: Hashable>(_ v: V) -> some View { id(v).transition(.blurReplace) }
 }
@@ -81,24 +79,24 @@ struct Shake: GeometryEffect {
     }
 }
 
-/// The tick that says a change took effect, and the red cross for when it didn't. It draws itself in one stroke. With a
-/// color it sits on that color.
+/// The tick that says a change took effect, and the red cross for when it didn't. Its circle closes, then it draws itself in one
+/// stroke. With a color it sits on that color.
 struct SignMark: View {
     var bad = false
     var swatch: Color?
     var size = 18.0
-    @State private var pop = 0.0
-    @State private var part = 0.0
+    var body: some View { DrawsIn { ring, part in SignFace(bad: bad, swatch: swatch, size: size, ring: ring, part: part) } }
+}
+/// The same at any moment of being drawn.
+struct SignFace: View {
+    var bad = false, swatch: Color?, size = 18.0, ring = 1.0, part = 1.0
     var body: some View {
+        let ground: Color = swatch ?? (bad ? .alarm : .white), late: Animation? = Move.still ? nil : Animation.easeOut(duration: 0.12).delay(0.12)
         ZStack {
-            Circle().fill(swatch ?? (bad ? Color.alarm : .white)).overlay { if swatch != nil { Circle().strokeBorder(.white.opacity(0.4), lineWidth: 1) } }
+            Circle().fill(ground).overlay { if swatch != nil { Circle().strokeBorder(.white.opacity(0.4), lineWidth: 1) } }.opacity(ring).animation(late, value: ring)
+            ClosingRing(part: ring, line: size * 0.1).foregroundStyle(ground)
             Group { if bad { Cross(part: part).stroke(ink, style: line) } else { Tick(part: part).stroke(ink, style: line) } }
-        }
-        .frame(width: size, height: size).scaleEffect(pop)
-        .onAppear {
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.6)) { pop = 1 }
-            withAnimation(.easeOut(duration: 0.26).delay(0.1)) { part = 1 }
-        }
+        }.frame(width: size, height: size)
     }
     private var line: StrokeStyle { StrokeStyle(lineWidth: size * 0.115, lineCap: .round, lineJoin: .round) }
     private var ink: Color {

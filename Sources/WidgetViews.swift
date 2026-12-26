@@ -447,9 +447,9 @@ private struct TodoWidget: View {
     var body: some View {
         let l = reminders.list
         VStack(alignment: .leading, spacing: 0) {
-            HStack { Caption(text: "To do", tint: Hue.amber); Spacer(minLength: 0); if !l.isEmpty { Text("\(l.count)").font(Letters.face(13, .semibold)).monospacedDigit().foregroundStyle(pale).rolls(l.count) } }.frame(height: 17)
-            if l.isEmpty { none } else { VStack(alignment: .leading, spacing: 10) { ForEach(l.prefix(most)) { row($0).transition(.blurReplace) } }.padding(.top, 12); Spacer(minLength: 0) }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).animation(.open, value: l.map(\.id))
+            HStack { Caption(text: "To do", tint: Hue.amber); Spacer(minLength: 0); UndoWord(.reminders); if !l.isEmpty { Text("\(l.count)").font(Letters.face(13, .semibold)).monospacedDigit().foregroundStyle(pale).rolls(l.count) } }.frame(height: 17)
+            if l.isEmpty { none } else { VStack(alignment: .leading, spacing: 10) { ForEach(l.prefix(most)) { row($0).transition(.row) } }.padding(.top, 12); Spacer(minLength: 0) }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).gaps(l.map(\.id))
     }
     private var none: some View {
         Text(size == .small ? "All done" : "All done. Add something in the notch.").font(Letters.face(13)).foregroundStyle(pale).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -598,6 +598,7 @@ struct WidgetOptions: View {
                 Text("Lock widgets").font(Letters.face(13, .medium)).lineLimit(1)
                 Toggle("Lock widgets", isOn: Binding(get: { keeper.locked }, set: { keeper.lock($0) })).toggleStyle(Switch()).labelsHidden()
                 Spacer(minLength: 0)
+                UndoWord(.widgets)
                 if !keeper.list.isEmpty { Chip(sure ? "Remove all \(keeper.list.count)?" : "Remove all") { if sure { keeper.removeAll(); sure = false } else { ask() } }.transition(.blurReplace) }
             }.frame(height: 30)
             HStack(spacing: 5) {

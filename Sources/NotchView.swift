@@ -82,6 +82,7 @@ struct NotchView: View {
         // Closed it's black, like the real one. What opens or pops up is on the chosen ground.
         let own = state.style.surface != .black && !state.locked && (state.isOpen || card || state.pop != nil && !state.place.real)
         return ZStack(alignment: .top) {
+            if card, !state.isOpen, !state.locked { PileEdges(shape: shape, count: state.pile.count, spread: state.spread).padding(.horizontal, -apart / 2) }
             // On another ground the shape is only there for its shadow.
             ZStack {
                 shape.fill(own ? LinearGradient(colors: [.black], startPoint: .top, endPoint: .bottom) : ground(z))
@@ -138,12 +139,14 @@ struct NotchView: View {
         }
         func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.fileURL]) }
         func dropEntered(info: DropInfo) {
+            if Sorter.shared.enter() { return }
             state.choices = Converter.choices(files(), tools: state.style.dropTools)
             withAnimation(.small) { state.over = at(info); state.dropping = true }
         }
-        func dropUpdated(info: DropInfo) -> DropProposal? { let n = at(info); if n != state.over { state.over = n }; return DropProposal(operation: .copy) }
-        func dropExited(info: DropInfo) { withAnimation(.small) { state.dropping = false } }
+        func dropUpdated(info: DropInfo) -> DropProposal? { if Sorter.shared.on { Sorter.shared.over(info.location, state.shelf); return DropProposal(operation: .copy) }; let n = at(info); if n != state.over { state.over = n }; return DropProposal(operation: .copy) }
+        func dropExited(info: DropInfo) { if Sorter.shared.leave() { return }; withAnimation(.small) { state.dropping = false } }
         func performDrop(info: DropInfo) -> Bool {
+            if Sorter.shared.leave() { return true }
             let what = state.choices.indices.contains(state.over) ? state.choices[state.over].what : .keep, l = files()
             withAnimation(.open) { state.dropping = false }
             if !l.isEmpty { state.drop(l, what); return true }
@@ -186,9 +189,9 @@ struct NotchView: View {
     @ViewBuilder private var content: some View {
         let real = state.place.real
         if state.showsFace {
-            VStack(spacing: 0) {
+            HStack(spacing: 4) {
                 FaceMark(look: state.look)
-                if let w = state.faceWords { Text(w).font(Letters.face(12.5, .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).frame(height: 18).id(w).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.1))) }
+                if let w = state.faceWords { Text(w).font(Letters.face(12.5, .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).fixedSize().id(w).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.1))) }
             }
             // In the middle of all the black that can be seen: below a camera, or of the whole notch without one.
             .frame(width: state.size.width, height: state.size.height - (real ? state.place.height : 0)).padding(.top, real ? state.place.height : 0).transition(appear)
@@ -259,15 +262,16 @@ struct ClosedView: View {
     /// The time, or what counts at the moment in its place.
     @ViewBuilder private func middle(_ now: Date) -> some View {
         switch state.sign {
-        case .timer: Text(Countdown.text(timer.left(now))).font(Letters.face(12.5, .semibold)).monospacedDigit().foregroundStyle(Color.orange).contentTransition(.numericText())
-        case .watch: Text(Lapse.text(state.lapse.time(now))).monospacedDigit()
-        case .tape: Text(Recorder.text(recorder.since, now)).monospacedDigit()
-        case .load: if let l = state.watch.loading, l >= 0 { Text("\(Int(l * 100))%").monospacedDigit() }
+        case .timer: Text(Countdown.text(timer.left(now))).font(Letters.face(12.5, .semibold)).monospacedDigit().foregroundStyle(Color.orange).rolls(Countdown.text(timer.left(now)))
+        case .watch: Text(Lapse.text(state.lapse.time(now))).monospacedDigit().rolls(Lapse.text(state.lapse.time(now)))
+        case .tape: Text(Recorder.text(recorder.since, now)).monospacedDigit().rolls(Recorder.text(recorder.since, now))
+        case .load: if let l = state.watch.loading, l >= 0 { Text("\(Int(l * 100))%").monospacedDigit().rolls(Int(l * 100)) }
         default: slot(state.slots.1, now)
         }
     }
     private func time(_ now: Date) -> some View {
-        Text(Words.time(now, state.style, seconds: state.style.seconds == 2)).font(Letters.face(12.5, state.style.clockWeight, state.style.clockLetters)).letters(state.style.clockLetters).monospacedDigit().foregroundStyle(state.style.clockTint).contentTransition(.numericText())
+        let t = Words.time(now, state.style, seconds: state.style.seconds == 2)
+        return Text(t).font(Letters.face(12.5, state.style.clockWeight, state.style.clockLetters)).letters(state.style.clockLetters).monospacedDigit().foregroundStyle(state.style.clockTint).rolls(t, by: now.timeIntervalSinceReferenceDate)
     }
     /// As bright and as strong as the time, so the two belong together.
     private func date(_ now: Date) -> some View {
@@ -280,8 +284,8 @@ struct ClosedView: View {
             case 2: date(now)
             case 8: HStack(spacing: 9) { date(now); time(now) }
             case 3: if let p = battery.power { BatteryMark(power: p) }
-            case 4: if let w = weather.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5); Text(weather.degrees(w.degrees)) } }
-            case 5: if let l = state.limit { HStack(spacing: 4) { Glyph(name: "sparkle", size: 10.5); Text("\(l)%").monospacedDigit() }.foregroundStyle(l >= 90 ? .orange : .white) }
+            case 4: if let w = weather.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5); Text(weather.degrees(w.degrees)).monospacedDigit().rolls(w.degrees) } }
+            case 5: if let l = state.limit { HStack(spacing: 4) { Glyph(name: "sparkle", size: 10.5); Text("\(l)%").monospacedDigit().rolls(l) }.foregroundStyle(l >= 90 ? .orange : .white) }
             case 7: if let m = state.next { HStack(spacing: 4) { Image(systemName: "calendar").font(.system(size: 10.5, weight: .semibold)); Text(m.when(now)) }}
             default: EmptyView()
             }
@@ -302,7 +306,7 @@ struct ClosedView: View {
                 around(HStack(spacing: 6) { Glyph(name: p.symbol, size: 12.5).foregroundStyle(p.tint).modifier(Leap()); Fit(text: p.left) }.padding(.horizontal, 8).modifier(beside).modifier(Wash(tint: state.light(p))),
                        Fit(text: p.right).monospacedDigit().foregroundStyle(p.tint).padding(.horizontal, 8).modifier(beside))
             case .level(let v):
-                around(HStack(spacing: 6) { Image(systemName: p.symbol).contentTransition(.symbolEffect(.replace)).modifier(Leap()); Text(p.left) }.modifier(beside).modifier(Wash(tint: state.style.tint)),
+                around(HStack(spacing: 6) { Image(systemName: p.symbol).morphs(p.symbol).modifier(Leap()); Text(p.left) }.modifier(beside).modifier(Wash(tint: state.style.tint)),
                        ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.2)); Capsule().fill(state.style.tint).frame(width: 62 * max(0, min(1, v))) }.frame(width: 62, height: 5).modifier(beside))
             case .done, .wrong:
                 around(SignMark(bad: p.kind == .wrong, swatch: p.swatch).modifier(beside), Fit(text: p.right).padding(.horizontal, 10).modifier(beside))
@@ -315,9 +319,18 @@ struct ClosedView: View {
     /// Two lines under the notch, for what has to be read. The next one pushes the last one up.
     private func card(_ p: Pop) -> some View {
         let up = Animation.motion == 0 || !Animation.flows ? 0.0 : 26
-        return CardView(pop: p, tint: state.light(p)).id(state.cards)
-            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: up)), removal: .opacity.combined(with: .offset(y: -up))))
-            .padding(.top, state.place.real ? state.place.height - 6 : 6)
+        let push = AnyTransition.asymmetric(insertion: .opacity.combined(with: .offset(y: up)), removal: .opacity.combined(with: .offset(y: -up)))
+        return VStack(spacing: 0) {
+            ZStack {
+                // By itself a card can't be swiped, and a click on it never gets this far.
+                CardView(pop: p, tint: state.light(p)).contentShape(Rectangle()).onTapGesture { if !state.pile.isEmpty { state.lead(p) } }
+                    .modifier(Swipes(axis: .horizontal, length: CardView.width, corner: 20, symbol: "xmark", on: !state.pile.isEmpty) { state.toss(p) })
+                    .id(state.cards).transition(push)
+            }
+            if state.spread { Piled(state: state) }
+        }
+        .transition(push)
+        .padding(.top, state.place.real ? state.place.height - 6 : 6)
     }
     private var gap: some View { Color.clear.frame(width: state.place.real ? state.place.width : 12, height: 1) }
     /// Both sides of what's shown, with the camera between them.
@@ -347,7 +360,7 @@ struct SignOf: View {
         case .watch: Image(systemName: "stopwatch")
         case .load: Image(systemName: "arrow.down.circle")
         case .device: if let g = state.monitor.gadgets.first(where: \.worn) { Image(systemName: g.symbol).foregroundStyle(g.battery ?? 100 <= 15 ? .orange : .white.opacity(0.8)) }
-        case .weather: if let w = Weather.shared.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5); Text(Weather.shared.degrees(w.degrees)) } }
+        case .weather: if let w = Weather.shared.now { HStack(spacing: 4) { SkyMark(sky: w.sky, size: 11.5); Text(Weather.shared.degrees(w.degrees)).monospacedDigit().rolls(w.degrees) } }
         }
     }
 }
@@ -407,7 +420,7 @@ struct BatteryMark: View {
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.white.opacity(0.28))
                 Rectangle().fill(c).frame(width: 25 * CGFloat(power.percent) / 100)
-                Text("\(power.percent)").font(Letters.face(9.5, .bold)).monospacedDigit().foregroundStyle(.black).frame(width: 25)
+                Text("\(power.percent)").font(Letters.face(9.5, .bold)).monospacedDigit().rolls(power.percent).foregroundStyle(.black).frame(width: 25)
             }
             .frame(width: 25, height: 13).clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             Capsule().fill(.white.opacity(0.4)).frame(width: 1.6, height: 4.5)
@@ -417,23 +430,23 @@ struct BatteryMark: View {
 
 // MARK: Open
 
-/// Every button: a little bigger and brighter when it's pointed at, and pushed in while it's pressed.
+/// Every button: a little bigger and brighter when it's pointed at, and pushed in while it's pressed. Tiles and wide rows go in less.
 struct Press: ButtonStyle {
     /// How much it grows. Wide ones grow less, or they'd touch what's beside them.
-    var grow = 1.03
-    func makeBody(configuration c: Configuration) -> some View { Pushed(label: c.label, down: c.isPressed, grow: grow) }
+    var grow = 1.03, tile = false
+    func makeBody(configuration c: Configuration) -> some View { Pushed(label: c.label, down: c.isPressed, grow: tile ? min(grow, 1.015) : grow, into: tile || grow <= 1.02 ? 0.98 : 0.96) }
 }
 struct Pushed<L: View>: View {
-    var label: L, down: Bool, grow = 1.03
+    var label: L, down: Bool, grow = 1.03, into = 0.96
     @State private var over = false
     @State private var count = 0
     @Environment(\.isEnabled) private var on
     @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         label.environment(\.presses, count).contentShape(Rectangle())
-            .scaleEffect(still && !Glide.always ? 1 : down ? min(0.93, grow - 0.06) : over && on ? grow : 1)
+            .scaleEffect(still && !Glide.always ? 1 : down ? into : over && on ? grow : 1)
             .brightness(over && on && !down ? 0.07 : 0).opacity(down ? 0.75 : 1)
-            .animation(.small, value: down).animation(.easeOut(duration: 0.15), value: over)
+            .animation(down ? Move.down : Move.up, value: down).animation(Move.still ? Move.fade : .easeOut(duration: 0.15), value: over)
             .onHover { over = $0 }
             .onChange(of: down) { _, d in if d { count += 1 } }
     }
@@ -446,7 +459,7 @@ struct Hop: View {
     var name: String
     @Environment(\.presses) private var presses
     @Environment(\.accessibilityReduceMotion) private var still
-    var body: some View { Image(systemName: name).contentTransition(.symbolEffect(.replace)).symbolEffect(.bounce, value: still ? 0 : presses).animation(.small, value: name) }
+    var body: some View { Image(systemName: name).morphs(name).symbolEffect(.bounce, value: still ? 0 : presses) }
 }
 struct OpenView: View {
     /// Handed over, so what's drawn always changes together with the size around it.
@@ -456,7 +469,6 @@ struct OpenView: View {
     @ObservedObject var battery: Battery
     @ObservedObject var timer: Countdown
     @ObservedObject var recorder: Recorder
-    @Namespace private var space
     @ObservedObject private var updates = Updates.shared
     @State private var over: Page?
     @State private var gear = false
@@ -471,12 +483,12 @@ struct OpenView: View {
             }
             .padding(.leading, named ? 9 : 6).padding(.trailing, named ? 12 : 6)
             .foregroundStyle(named || over == p ? .white : .white.opacity(0.66)).clipShape(Capsule())
-            .background { if on { Capsule().fill(.white.opacity(0.14)).matchedGeometryEffect(id: "tab", in: space) } else if named || over == p { Capsule().fill(.white.opacity(0.08)) } }
+            .background { if !on, named || over == p { Capsule().fill(.white.opacity(0.08)) } }
             .contentShape(Capsule())
         }
         .buttonStyle(Press()).accessibilityLabel(p.name).help(p.name)
         .onHover { h in withAnimation(.small) { if h { over = p } else if over == p { over = nil } } }
-        .fontDesign(nil).fontWidth(nil).transition(.blurReplace)
+        .spot(p).fontDesign(nil).fontWidth(nil).transition(.blurReplace)
     }
 
     /// The tabs, and at the right the time, what's being done, and the settings.
@@ -491,12 +503,12 @@ struct OpenView: View {
         let words = state.mark.flatMap { $0.bad || $0.says ? $0.words : nil }.map { Glide.width($0, 12, .semibold) + 1 }
         let covers = tabs + taped + (words ?? 0) + 8 > room && words != nil, free = room - (covers ? 0 : tabs) - taped - 8
         return HStack(spacing: 0) {
-            if !covers { HStack(spacing: 2) { ForEach(l) { tab($0) } }.transition(.blurReplace) }
+            if !covers { HStack(spacing: 2) { ForEach(l) { tab($0) } }.pill(page.tab).animation(Move.pill, value: page.tab).transition(.blurReplace) }
             Spacer(minLength: 0)
             if state.taping {
                 Button { state.tool(.record) } label: {
                     TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 1)) { t in
-                        HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(Color.alarm).frame(width: 8, height: 8); Text(Recorder.text(recorder.since, t.date)).font(Letters.face(12, .semibold)).monospacedDigit().fixedSize() }
+                        HStack(spacing: 5) { RoundedRectangle(cornerRadius: 2).fill(Color.alarm).frame(width: 8, height: 8); Text(Recorder.text(recorder.since, t.date)).font(Letters.face(12, .semibold)).monospacedDigit().rolls(Recorder.text(recorder.since, t.date)).fixedSize() }
                             .padding(.horizontal, 9).frame(height: 24).background(Capsule().fill(.white.opacity(0.14)))
                     }
                 }.buttonStyle(Press()).help("Stop the recording").padding(.trailing, 5).transition(.blurReplace)
@@ -515,7 +527,7 @@ struct OpenView: View {
             else if !state.taping {
                 if let p = battery.power, p.percent <= 20, !p.charging { BatteryMark(power: p).padding(.trailing, 6) }
                 if page != .home || state.style.player && music.track != nil, free > offered + 60 {
-                    TimelineView(.everyMinute) { t in Text(Words.time(t.date, state.style)).font(Letters.face(12.5, .semibold)).monospacedDigit().foregroundStyle(.white.opacity(0.9)).lineLimit(1).fixedSize() }.padding(.trailing, 3).transition(.opacity)
+                    TimelineView(.everyMinute) { t in Text(Words.time(t.date, state.style)).font(Letters.face(12.5, .semibold)).monospacedDigit().rolls(Words.time(t.date, state.style), by: t.date.timeIntervalSinceReferenceDate).foregroundStyle(.white.opacity(0.9)).lineLimit(1).fixedSize() }.padding(.trailing, 3).transition(.opacity)
                 }
             }
             if let m = state.mark { SignMark(bad: m.bad, swatch: m.swatch).id(m.id).frame(width: 30, height: 30).transition(.opacity) }
@@ -526,6 +538,15 @@ struct OpenView: View {
                 }.buttonStyle(Press()).help("Settings").onHover { h in withAnimation(.small) { gear = h } }
             }
         }.padding(.horizontal, NotchState.inset).frame(height: 30).animation(.small, value: covers)
+    }
+
+    /// Copies, files and the note. The parts above them stay where they are.
+    @ViewBuilder private var tray: some View {
+        switch page {
+        case .shelf: ShelfPart(state: state)
+        case .note: NotePage(note: state.note)
+        default: CopiesPage(state: state, copies: state.copies)
+        }
     }
 
     var body: some View {
@@ -541,12 +562,10 @@ struct OpenView: View {
                 case .mixer: MixerPage(mixer: state.mixer) { state.page = .controls }
                 case .discord: DiscordPage(call: .shared) { state.page = .controls }
                 case .desktop: DesktopPage(state: state) { state.page = .controls }
-                case .tray, .copies: TrayPart(state: state) { CopiesPage(state: state, copies: state.copies) }
-                case .shelf: TrayPart(state: state) { if state.dropping, state.choices.count > 1 { DropZones(choices: state.choices, over: state.over).transition(.blurReplace) } else { ShelfPage(shelf: state.shelf, dropping: state.dropping) } }
+                case .tray, .copies, .shelf, .note: TrayPart(state: state) { tray.transition(Paging()) }.animation(Move.page, value: page)
                 case .timer: TimerPage(state: state, timer: timer, lapse: state.lapse, reminders: state.reminders)
                 case .search: SearchPage(search: state.search) { state.open($0) }
                 case .calendar: CalendarPage(state: state)
-                case .note: TrayPart(state: state) { NotePage(note: state.note) }
                 case .mirror: MirrorPage(mirror: state.mirror) { state.page = .controls }
                 // These two measure their words to be sure that all of them can be seen, so they keep the normal letters.
                 case .claude: AgentsPage(state: state, agents: state.agents, ask: state.ask).fontDesign(nil).fontWidth(nil)
@@ -555,9 +574,9 @@ struct OpenView: View {
                 case .news: NewsPage(lessons: state.news, show: { state.walk(state.news) }, later: state.later)
                 }
             }
-            .transition(.blurReplace)
+            .coordinateSpace(.named("page")).transition(Paging())
             .padding(.horizontal, NotchState.inset).padding(.top, 14).padding(.bottom, 20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).animation(Move.paging, value: page)
             if let g = state.guide { GuideBar(state: state, guide: g).transition(.opacity.combined(with: .move(edge: .bottom))) }
         }
     }
@@ -578,9 +597,9 @@ struct Line: View {
 
 /// A slider in the style of the notch.
 struct Slide: View {
-    var value: Double, tint: Color?, height: CGFloat = 6, live = true, change: (Double) -> Void
+    var value: Double, tint: Color?, height: CGFloat = 6, live = true, hold: ((Bool) -> Void)?, change: (Double) -> Void
     @Environment(\.style) private var style
-    init(value: Double, tint: Color? = nil, height: CGFloat = 6, live: Bool = true, change: @escaping (Double) -> Void) { (self.value, self.tint, self.height, self.live, self.change) = (value, tint, height, live, change) }
+    init(value: Double, tint: Color? = nil, height: CGFloat = 6, live: Bool = true, hold: ((Bool) -> Void)? = nil, change: @escaping (Double) -> Void) { (self.value, self.tint, self.height, self.live, self.hold, self.change) = (value, tint, height, live, hold, change) }
     @State private var held: Double?
     var body: some View {
         GeometryReader { g in
@@ -591,19 +610,23 @@ struct Slide: View {
             }
             .frame(height: held == nil ? height : height + 3).frame(maxHeight: .infinity).contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { e in let n = max(0, min(1, e.location.x / g.size.width)); held = n; if live { change(n) } }
-                .onEnded { e in let n = max(0, min(1, e.location.x / g.size.width)); change(n); held = nil })
+                .onChanged { e in let n = max(0, min(1, e.location.x / g.size.width)); if held == nil { hold?(true) }; held = n; if live { change(n) } }
+                .onEnded { e in let n = max(0, min(1, e.location.x / g.size.width)); change(n); held = nil; hold?(false) })
             .animation(.small, value: held == nil).animation(live && held == nil ? .small : nil, value: value)
         }.frame(height: 14)
     }
 }
 
-/// The line above a page that was opened from the controls.
+/// The line above a page that was opened from the controls. One that grows out of its tile has the symbol of that.
 struct Heading: View {
-    var title: String, back: () -> Void
+    var title: String, symbol: String?, back: () -> Void
+    init(title: String, symbol: String? = nil, back: @escaping () -> Void) { (self.title, self.symbol, self.back) = (title, symbol, back) }
     var body: some View {
         HStack {
-            Text(title).font(Letters.face(13, .semibold))
+            HStack(spacing: 7) {
+                if let symbol { Image(systemName: symbol).font(.system(size: 13, weight: .medium)).frame(width: 18) }
+                Text(title).font(Letters.face(13, .semibold))
+            }.modifier(FromTile(wide: Letters.wide(title, 13, .semibold) + (symbol == nil ? 0 : 25)))
             Spacer()
             Button(action: back) { Text("Done").font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).padding(.horizontal, 6).frame(height: 22) }.buttonStyle(Press())
         }.frame(height: 22)
@@ -613,19 +636,24 @@ struct Heading: View {
 struct MixerPage: View {
     @ObservedObject var mixer: Mixer
     var back: () -> Void
+    /// The app whose slider is being dragged.
+    @State private var held: String?
     var body: some View {
         VStack(spacing: 8) {
-            Heading(title: "App volume", back: back)
-            if mixer.refused {
-                Empty(symbol: "speaker.slash", title: "macOS doesn't allow it yet", detail: "Switch on FaceNotch under Screen & System Audio Recording.").transition(.blurReplace)
-                Button { Permission.openSettings() } label: { Text("Open the settings").font(Letters.face(12, .semibold)).padding(.horizontal, 16).frame(height: 32).background(Capsule().fill(Fill.blue)) }.buttonStyle(Press())
-            } else if mixer.apps.isEmpty {
-                Empty(symbol: "speaker.wave.2", title: "Nothing is playing", detail: "Apps show up here as soon as they make a sound.").transition(.blurReplace)
-            } else {
-                ScrollView { VStack(spacing: 5) { ForEach(mixer.apps) { row($0).transition(.opacity) } }.animation(.open, value: mixer.apps.map(\.id)) }.scrollIndicators(.never).transition(.blurReplace)
-                if Permission.sound == .unknown { Text("macOS asks once to record sound. That's how one app can be turned down. Nothing is kept.").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1).minimumScaleFactor(0.85) }
-            }
-        }.animation(.open, value: mixer.refused).animation(.open, value: mixer.apps.isEmpty)
+            Heading(title: "App volume", symbol: "slider.vertical.3", back: back)
+            VStack(spacing: 8) { list }.modifier(AfterTile())
+        }.modifier(Grown()).animation(.open, value: mixer.refused).animation(.open, value: mixer.apps.isEmpty)
+    }
+    @ViewBuilder private var list: some View {
+        if mixer.refused {
+            Empty(symbol: "speaker.slash", title: "macOS doesn't allow it yet", detail: "Switch on FaceNotch under Screen & System Audio Recording.").transition(.blurReplace)
+            Button { Permission.openSettings() } label: { Text("Open the settings").font(Letters.face(12, .semibold)).padding(.horizontal, 16).frame(height: 32).background(Capsule().fill(Fill.blue)) }.buttonStyle(Press())
+        } else if mixer.apps.isEmpty {
+            Empty(symbol: "speaker.wave.2", title: "Nothing is playing", detail: "Apps show up here as soon as they make a sound.").transition(.blurReplace)
+        } else {
+            ScrollView { VStack(spacing: 5) { ForEach(mixer.apps) { row($0).transition(.opacity) } }.animation(.open, value: mixer.apps.map(\.id)) }.scrollIndicators(.never).transition(.blurReplace)
+            if Permission.sound == .unknown { Text("macOS asks once to record sound. That's how one app can be turned down. Nothing is kept.").font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1).minimumScaleFactor(0.85) }
+        }
     }
     private func row(_ a: AppVolume) -> some View {
         HStack(spacing: 11) {
@@ -634,9 +662,17 @@ struct MixerPage: View {
                     .overlay(alignment: .bottomTrailing) { if a.muted { Image(systemName: "speaker.slash.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.black).frame(width: 15, height: 15).background(Circle().fill(.white)).transition(.scale.combined(with: .opacity)) } }
             }.buttonStyle(Press()).help(a.muted ? "Unmute" : "Mute")
             Text(a.name).font(Letters.face(12.5, .semibold)).lineLimit(1).frame(width: 112, alignment: .leading).opacity(a.playing ? 1 : 0.6)
-            Slide(value: a.muted ? 0 : a.level) { mixer.set(a.id, level: $0) }
-            Text("\(Int(((a.muted ? 0 : a.level) * 100).rounded()))").font(Letters.face(12.5, .semibold)).monospacedDigit().rolls(Int(((a.muted ? 0 : a.level) * 100).rounded())).frame(width: 28, alignment: .trailing)
+            Slide(value: a.muted ? 0 : a.level, hold: { held = $0 ? a.id : nil }) { mixer.set(a.id, level: $0) }
+            Text("\(Int(((a.muted ? 0 : a.level) * 100).rounded()))").font(Letters.face(12.5, .semibold)).monospacedDigit().rolls(Int(((a.muted ? 0 : a.level) * 100).rounded()), live: held == a.id).frame(width: 28, alignment: .trailing)
         }.frame(height: 36).animation(.small, value: a.muted).animation(.small, value: a.playing)
+    }
+}
+
+/// The files, and while some hang over the notch what can be done with them.
+private struct ShelfPart: View {
+    @ObservedObject var state: NotchState
+    var body: some View {
+        ZStack { if state.dropping, state.choices.count > 1 { DropZones(choices: state.choices, over: state.over).transition(.blurReplace) } else { ShelfPage(shelf: state.shelf, dropping: state.dropping) } }
     }
 }
 
@@ -671,19 +707,27 @@ struct CopiesPage: View {
     @State private var over: UUID?
     var body: some View {
         if copies.list.isEmpty {
-            Empty(symbol: "doc.on.clipboard", title: Prefs.copies ? "Nothing copied yet" : "Remembering copies is off", detail: Prefs.copies ? "What you copy shows up here. Click it to copy it again." : "You can switch it on in the settings.").transition(.blurReplace)
+            Empty(symbol: "doc.on.clipboard", title: Prefs.copies ? "Nothing copied yet" : "Remembering copies is off", detail: Prefs.copies ? "What you copy shows up here. Click it to copy it again." : "You can switch it on in the settings.").overlay(alignment: .bottom) { UndoWord(.copies, alone: true).padding(.bottom, 10) }.transition(.blurReplace)
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                HStack {
+                HStack(spacing: 12) {
                     Text(Prefs.pasteOnClick && Typist.allowed ? "Click to paste" : "Click to copy again").font(Letters.face(11.5)).foregroundStyle(Color.dim)
                     Spacer()
-                    Button("Clear") { withAnimation(.small) { copies.clear() } }.buttonStyle(Press()).font(Letters.face(11.5, .semibold)).foregroundStyle(Color.dim)
+                    UndoWord(.copies)
+                    Button("Clear") { withAnimation(.gap) { copies.clear() } }.buttonStyle(Press()).font(Letters.face(11.5, .semibold)).foregroundStyle(Color.dim)
                 }
                 ScrollView(.horizontal) {
-                    HStack(spacing: 9) { ForEach(copies.list) { card($0).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.open, value: copies.list.map(\.id))
+                    HStack(spacing: 9) { ForEach(copies.list) { c in card(c).modifier(Swipes(axis: .vertical, length: 128, corner: 18, symbol: "xmark") { take(c) }).contextMenu { menu(c) }.transition(.row) } }.gaps(copies.list.map(\.id))
                 }.scrollIndicators(.never)
             }.transition(.blurReplace)
         }
+    }
+    private func take(_ c: Copy) { withAnimation(.gap) { copies.remove(c) } }
+    @ViewBuilder private func menu(_ c: Copy) -> some View {
+        Button("Copy again") { state.use(c) }
+        Button(copies.pinned.contains(c.id) ? "Don\u{2019}t keep in front" : "Keep in front") { withAnimation(.open) { copies.pin(c) } }
+        Divider()
+        Button("Remove") { take(c) }
     }
     private func card(_ c: Copy) -> some View {
         let done = copies.justCopied == c.id
@@ -691,6 +735,9 @@ struct CopiesPage: View {
             VStack(alignment: .leading, spacing: 6) {
                 if case .image(let d) = c.kind, let i = NSImage(data: d) {
                     Image(nsImage: i).resizable().aspectRatio(contentMode: .fill).frame(width: 112, height: 84).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                } else if case .files(let f) = c.kind, f.count > 1 {
+                    FileStack(files: f, spread: over == c.id, size: 40).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Text(c.words).font(Letters.face(11.5, .medium)).lineLimit(1)
                 } else {
                     Text(c.words).font(Letters.face(11.5, .medium)).lineLimit(5).multilineTextAlignment(.leading).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
@@ -710,7 +757,7 @@ struct CopiesPage: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if over == c.id { Button { withAnimation(.small) { copies.remove(c) } } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 22, height: 22) }.buttonStyle(Press()).padding(6) }
+            if over == c.id { Button { take(c) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 22, height: 22) }.buttonStyle(Press()).padding(6) }
         }
         .animation(.small, value: done)
         .onHover { on in withAnimation(.easeOut(duration: 0.14)) { over = on ? c.id : over == c.id ? nil : over } }
@@ -721,7 +768,9 @@ struct ShelfPage: View {
     @ObservedObject var shelf: Shelf
     var dropping: Bool
     @ObservedObject var sender = Sender.shared
+    @ObservedObject var sorter = Sorter.shared
     @State private var over: URL?
+    @State private var fan = false
     private static func size(_ u: URL) -> String {
         guard let v = try? u.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey]) else { return "Gone" }
         if v.isDirectory == true { let n = (try? FileManager.default.contentsOfDirectory(atPath: u.path).count) ?? 0; return n == 1 ? "1 file" : "\(n) files" }
@@ -730,16 +779,16 @@ struct ShelfPage: View {
     var body: some View {
         Group {
             if sender.on { SenderView().transition(.blurReplace) }
-            else if shelf.files.isEmpty { Empty(symbol: "tray.and.arrow.down", title: dropping ? "Let go to keep it here" : "Drop files here", detail: "Drag them out again wherever you need them.").transition(.blurReplace) }
+            else if shelf.files.isEmpty { Empty(symbol: "tray.and.arrow.down", title: dropping ? "Let go to keep it here" : "Drop files here", detail: "Drag them out again wherever you need them.").overlay(alignment: .bottom) { UndoWord(.shelf, alone: true).padding(.bottom, 14) }.transition(.blurReplace) }
             else {
                 VStack(spacing: 10) {
-                    ScrollView(.horizontal) { HStack(spacing: 10) { ForEach(shelf.files, id: \.self) { file($0).transition(.scale(scale: 0.85).combined(with: .opacity)) } }.animation(.open, value: shelf.files) }.scrollIndicators(.never).frame(height: 104).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    ScrollView(.horizontal) { HStack(spacing: 10) { if shelf.files.count > 1 { all.transition(.row) }; ForEach(shelf.files, id: \.self) { u in file(u).transition(.row) } }.gaps(shelf.files) }.scrollIndicators(.never).frame(height: 104).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     if let t = sender.trouble { Text(t).font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(height: 44).transition(.opacity) }
                     else {
                         HStack(spacing: 10) {
                             small("Phone", "iphone") { sender.start(shelf.files) }.help("Send them to a phone in the same Wi-Fi")
                             small("AirDrop", "dot.radiowaves.left.and.right") { shelf.share() }
-                            small("Clear", "xmark") { withAnimation(.small) { shelf.clear() } }
+                            clear
                         }.transition(.opacity)
                     }
                 }.transition(.blurReplace)
@@ -750,6 +799,17 @@ struct ShelfPage: View {
         .overlay { if shelf.files.isEmpty || dropping || sender.on { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(dropping ? 0.7 : 0.18), style: StrokeStyle(lineWidth: 1.2, dash: shelf.files.isEmpty ? [6, 5] : [])) } }
         .animation(.open, value: shelf.files.isEmpty).animation(.small, value: dropping)
     }
+    /// Clears the tray, and for a moment brings back what went.
+    private var clear: some View { TrayClear { back in small(back ? "Undo" : "Clear", back ? "arrow.uturn.backward" : "xmark") { if back { Undo.shared.back(.shelf) } else { withAnimation(.gap) { shelf.clear() } } } } }
+    /// All of them as one thing to drag.
+    private var all: some View {
+        VStack(spacing: 0) {
+            FileStack(files: shelf.files, spread: fan, size: 40).padding(.bottom, 9)
+            Text("\(shelf.files.count) files").font(Letters.face(12, .semibold))
+            Text("Drag them all").font(Letters.face(11)).foregroundStyle(Color.dim)
+        }.lineLimit(1).frame(width: 99.5, height: 104).modifier(Plate(corner: 18)).overlay { if !Alive.flat { AllGrip(files: shelf.files) } }.onHover { fan = $0 }.accessibilityLabel("All files")
+    }
+    private func take(_ u: URL) { withAnimation(.gap) { shelf.remove(u) } }
     private func small(_ t: String, _ s: String, go: @escaping () -> Void) -> some View {
         Button(action: go) { HStack(spacing: 7) { Image(systemName: s).font(.system(size: 13, weight: .medium)); Text(t).font(Letters.face(13, .semibold)) }.frame(maxWidth: .infinity).frame(height: 44).modifier(Plate(corner: 18)) }.buttonStyle(Press())
     }
@@ -759,11 +819,28 @@ struct ShelfPage: View {
             Text(u.lastPathComponent).font(Letters.face(12, .semibold)).truncationMode(.middle)
             Text(Self.size(u)).font(Letters.face(11)).foregroundStyle(Color.dim)
         }.lineLimit(1).padding(.horizontal, 8).frame(width: 99.5, height: 104).modifier(Plate(corner: 18))
-        .overlay(alignment: .topTrailing) { if over == u { Button { withAnimation(.small) { shelf.remove(u) } } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 14)) }.buttonStyle(Press()).padding(6) } }
+        .overlay(alignment: .topTrailing) { if over == u { Button { take(u) } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 14)) }.buttonStyle(Press()).padding(6) } }
         .onHover { on in withAnimation(.easeOut(duration: 0.14)) { over = on ? u : over == u ? nil : over } }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(u) }
-        .onDrag { NSItemProvider(contentsOf: u) ?? NSItemProvider() }
+        .opacity(sorter.lifted == u ? 0.25 : 1)
+        .onDrag { Sorter.shared.begin([u]); return NSItemProvider(contentsOf: u) ?? NSItemProvider() }
+        .modifier(Swipes(axis: .vertical, length: 104, corner: 18, symbol: "xmark", drags: false) { take(u) })
+        .modifier(Placed(file: u))
+        .contextMenu {
+            Button("Open") { NSWorkspace.shared.open(u) }
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([u]) }
+            Divider()
+            Button("Remove from the tray") { take(u) }
+        }
     }
+}
+
+/// Draws the button that clears the tray anew when there's something to take back.
+private struct TrayClear<C: View>: View {
+    @ViewBuilder var button: (Bool) -> C
+    @ObservedObject private var undo = Undo.shared
+    init(@ViewBuilder button: @escaping (Bool) -> C) { self.button = button }
+    var body: some View { button(undo.can(.shelf)) }
 }
 
 /// Claude's burst of rays, drawn by us. Windows has the same.

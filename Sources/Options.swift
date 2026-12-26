@@ -396,17 +396,16 @@ extension SettingsView {
 struct Segments: View {
     var list: [String]
     @Binding var value: Int
-    @Namespace private var space
     var body: some View {
         HStack(spacing: 0) {
             ForEach(list.indices, id: \.self) { i in
                 let on = value == i
                 Button { withAnimation(.small) { value = i } } label: {
                     Text(list[i]).font(.system(size: 12.5, weight: .semibold)).fixedSize().foregroundStyle(on ? .white : .white.opacity(0.69)).padding(.horizontal, 14).frame(height: 26)
-                        .background { if on { Capsule().fill(.white.opacity(0.24)).shadow(color: .black.opacity(0.3), radius: 2, y: 1).matchedGeometryEffect(id: "on", in: space) } }.contentShape(Capsule())
-                }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
+                        .contentShape(Capsule()).animation(Move.pill, value: on)
+                }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : []).spot(i)
             }
-        }.padding(3).background(Capsule().fill(.white.opacity(0.08)))
+        }.padding(3).pill(value, light: 0.24, shadow: true).background(Capsule().fill(.white.opacity(0.08)))
     }
 }
 

@@ -8,7 +8,7 @@ struct Chip: View {
     init(_ title: String, _ symbol: String? = nil, on: Bool = false, go: @escaping () -> Void) { (self.title, self.symbol, self.on, self.go) = (title, symbol, on, go) }
     var body: some View {
         Button(action: go) {
-            HStack(spacing: 5) { if let symbol { Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold)) }; if !title.isEmpty { Text(title).font(Letters.face(11.5, .semibold)).lineLimit(1).fixedSize() } }
+            HStack(spacing: 5) { if let symbol { Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold)).morphs(symbol) }; if !title.isEmpty { Text(title).font(Letters.face(11.5, .semibold)).lineLimit(1).fixedSize() } }
                 .foregroundStyle(.white).padding(.horizontal, 12).frame(height: 28).background { ZStack { Capsule().fill(.white.opacity(0.13)); Capsule().fill(style.fill).opacity(on ? 1 : 0) } }
                 .animation(.small, value: on).animation(.small, value: title)
         }.buttonStyle(Press())
@@ -18,16 +18,15 @@ struct Chip: View {
 /// The parts of a page, side by side. What's open has a light behind it, which slides to the next one.
 struct Parts: View {
     var names: [String], at: Int, go: (Int) -> Void
-    @Namespace private var space
     var body: some View {
         HStack(spacing: 2) {
             ForEach(names.indices, id: \.self) { i in
-                Button { withAnimation(.open) { go(i) } } label: {
+                Button { Move.turn(i - at); withAnimation(.open) { go(i) } } label: {
                     Text(names[i]).font(Letters.face(11.5, .semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(at == i ? .white : Color.dim).padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: 28)
-                        .background { if at == i { Capsule().fill(.white.opacity(0.18)).matchedGeometryEffect(id: "part", in: space) } }.contentShape(Capsule())
-                }.buttonStyle(Press(grow: 1.01))
+                        .contentShape(Capsule()).animation(Move.pill, value: at == i)
+                }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(at == i ? .isSelected : []).spot(i)
             }
-        }.padding(2).frame(height: 32).background(Capsule().fill(.white.opacity(0.07)))
+        }.padding(2).frame(height: 32).pill(at, light: 0.18).background(Capsule().fill(.white.opacity(0.07)))
     }
 }
 
@@ -188,7 +187,7 @@ struct CalendarPage: View {
         let first = (c.component(.weekday, from: shown) - c.firstWeekday + 7) % 7, count = c.range(of: .day, in: .month, for: shown)!.count, names = c.veryShortStandaloneWeekdaySymbols
         return VStack(spacing: 4) {
             HStack(spacing: 2) {
-                Button { withAnimation(.small) { month = 0 } } label: { Text(Words.month(shown)).font(Letters.face(13, .semibold)) }.buttonStyle(Press()).help("Back to today")
+                Button { Move.turn(-month); withAnimation(Move.page) { month = 0 } } label: { Text(Words.month(shown)).font(Letters.face(13, .semibold)) }.buttonStyle(Press()).help("Back to today")
                 Spacer()
                 arrow("chevron.left", -1); arrow("chevron.right", 1)
             }.frame(height: 22)
@@ -197,11 +196,11 @@ struct CalendarPage: View {
             VStack(spacing: 1) { ForEach(0..<6, id: \.self) { week in HStack(spacing: 2) { ForEach(0..<7, id: \.self) { day in
                     let d = week * 7 + day - first + 1, here = month == 0 && d == c.component(.day, from: today)
                     Text(d > 0 && d <= count ? "\(d)" : "").font(Letters.face(11.5, here ? .bold : .medium)).monospacedDigit().foregroundStyle(.white.opacity(here ? 1 : 0.85)).frame(width: 24, height: 24).background { if here { Circle().fill(style.fill) } }.frame(width: 28.5)
-            } } } }.id(month).transition(.blurReplace)
+            } } } }.id(month).transition(Paging())
         }
     }
     private func arrow(_ s: String, _ by: Int) -> some View {
-        Button { withAnimation(.small) { month += by } } label: { Image(systemName: s).font(.system(size: 10.5, weight: .bold)).foregroundStyle(Color.dim).frame(width: 24, height: 22) }.buttonStyle(Press())
+        Button { Move.turn(by); withAnimation(Move.page) { month += by } } label: { Image(systemName: s).font(.system(size: 10.5, weight: .bold)).foregroundStyle(Color.dim).frame(width: 24, height: 22) }.buttonStyle(Press())
     }
 }
 
@@ -217,6 +216,7 @@ struct NotePage: View {
             if note.text.isEmpty { Text("Write something down. It stays here.").font(Letters.face(14)).foregroundStyle(Color.dim).padding(.leading, 15).padding(.top, 12).allowsHitTesting(false).transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.16), value: here).animation(.easeOut(duration: 0.12), value: note.text.isEmpty)
+        .overlay(alignment: .bottom) { UndoWord(.note, alone: true).padding(.bottom, 12) }
         .onAppear { note.load() }.onDisappear { note.save() }
         .contentShape(Rectangle()).onTapGesture { here = true }
     }
@@ -240,7 +240,7 @@ struct TimerPage: View {
                     Chip(style.focus ? "Focus on" : "Focus", on: style.focus) { flip(\.focus) }.help("No pop-ups while it runs")
                 }
             }.frame(height: 32)
-            Group { if state.timerPart == 0 { countdown } else if state.timerPart == 1 { stopwatch } else { RemindersPart(state: state, reminders: reminders) } }.transition(.blurReplace)
+            Group { if state.timerPart == 0 { countdown } else if state.timerPart == 1 { stopwatch } else { RemindersPart(state: state, reminders: reminders) } }.transition(Paging()).animation(Move.page, value: state.timerPart)
         }
     }
     private func flip(_ k: WritableKeyPath<Style, Bool>) { withAnimation(.small) { Modes.shared.style[keyPath: k].toggle() } }
@@ -254,7 +254,7 @@ struct TimerPage: View {
                         Circle().stroke(.white.opacity(0.14), lineWidth: 7)
                         Circle().trim(from: 0, to: timer.total > 0 ? left / timer.total : 0).stroke(style.accent == 0 ? Color.orange : style.tint, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 0.25), value: left)
                         VStack(spacing: 0) {
-                            Text(Countdown.text(left)).font(Letters.face(24, .semibold)).monospacedDigit().contentTransition(.numericText(countsDown: true)).animation(.small, value: Countdown.text(left))
+                            Text(Countdown.text(left)).font(Letters.face(24, .semibold)).monospacedDigit().rolls(Countdown.text(left))
                         }
                     }.frame(width: 116, height: 116)
                     VStack(spacing: 8) {
@@ -270,7 +270,7 @@ struct TimerPage: View {
                         ForEach(row, id: \.self) { m in
                             Button { withAnimation(.open) { timer.start(Double(m * 60)) } } label: {
                                 Tile { VStack(spacing: -1) { Text("\(m)").font(Letters.face(20, .semibold)); Text("min").font(Letters.face(11)).opacity(0.55) }.frame(maxWidth: .infinity) }.frame(height: 54)
-                            }.buttonStyle(Press())
+                            }.buttonStyle(Press(tile: true))
                         }
                     }
                 }
@@ -301,7 +301,7 @@ struct TimerPage: View {
         }
     }
     private func big(_ t: String, _ s: String, on: Bool = false, go: @escaping () -> Void) -> some View {
-        Button(action: go) { Tile(on: on) { HStack(spacing: 7) { Image(systemName: s).contentTransition(.symbolEffect(.replace)); Text(t).contentTransition(.interpolate) }.font(Letters.face(13, .semibold)).lineLimit(1).frame(maxWidth: .infinity) }.frame(height: 46) }.buttonStyle(Press())
+        Button(action: go) { Tile(on: on) { HStack(spacing: 7) { Image(systemName: s).morphs(s); Text(t).contentTransition(.interpolate) }.font(Letters.face(13, .semibold)).lineLimit(1).frame(maxWidth: .infinity) }.frame(height: 46) }.buttonStyle(Press(tile: true))
     }
 }
 
@@ -321,6 +321,7 @@ struct RemindersPart: View {
             HStack(spacing: 6) {
                 ForEach(Reminder.choices.indices, id: \.self) { i in Chip(Reminder.choices[i]) { if typed.trimmingCharacters(in: .whitespaces).isEmpty { state.did("Write what it's about first", bad: true) } else { add(Reminder.chosen(i, Date())) } } }
                 Spacer(minLength: 0)
+                UndoWord(.reminders).padding(.trailing, 2)
             }
             if !reminders.list.isEmpty {
                 TimelineView(.periodic(from: .now, by: 20)) { t in
@@ -328,15 +329,17 @@ struct RemindersPart: View {
                         VStack(spacing: 4) {
                             ForEach(reminders.list) { r in
                                 HStack(spacing: 10) {
-                                    Button { withAnimation(.open) { reminders.remove(r) } } label: { Image(systemName: "circle").font(.system(size: 15)).foregroundStyle(r.at <= t.date ? style.tint : Color.dim).frame(width: 24, height: 30) }.buttonStyle(Press()).help("Done")
+                                    Button { withAnimation(.gap) { reminders.remove(r) } } label: { Image(systemName: "circle").font(.system(size: 15)).foregroundStyle(r.at <= t.date ? style.tint : Color.dim).frame(width: 24, height: 30) }.buttonStyle(Press()).help("Done")
                                     Text(r.text).font(Letters.face(13, .medium)).lineLimit(1)
                                     Spacer(minLength: 8)
                                     Text(r.when(t.date)).font(Letters.face(11.5, .semibold)).foregroundStyle(r.at <= t.date ? .white : Color.dim)
-                                }.padding(.horizontal, 6).frame(height: 34).transition(.blurReplace)
+                                }.padding(.horizontal, 6).frame(height: 34).contentShape(Rectangle())
+                                    .modifier(Swipes(axis: .horizontal, length: state.openWidth - 40, corner: 12, symbol: "checkmark") { withAnimation(.gap) { reminders.remove(r) } })
+                                    .contextMenu { Button("Done") { withAnimation(.gap) { reminders.remove(r) } } }.transition(.row)
                             }
-                        }
+                        }.gaps(reminders.list.map(\.id))
                     }.scrollIndicators(.never)
-                }.frame(height: Self.height(reminders.list.count) - 8).animation(.open, value: reminders.list.map(\.id)).transition(.blurReplace)
+                }.frame(height: Self.height(reminders.list.count) - 8).gaps(reminders.list.map(\.id)).transition(.blurReplace)
             }
         }
     }

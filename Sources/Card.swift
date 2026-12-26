@@ -186,3 +186,58 @@ struct Leap: ViewModifier {
         content.scaleEffect(still ? 1 : 0.4 + 0.6 * part).onAppear { withAnimation(.spring(response: 0.36, dampingFraction: 0.5).delay(0.06)) { part = 1 } }
     }
 }
+
+// MARK: Several notifications
+
+/// The edges of the notifications behind the first one: up to two, each a little smaller and lower.
+struct PileEdges: View {
+    var shape: NotchShape, count: Int, spread: Bool
+    var body: some View {
+        ZStack(alignment: .top) {
+            ForEach(Array((0..<min(2, count)).reversed()), id: \.self) { i in
+                shape.fill(Color(white: i == 0 ? 0.17 : 0.11)).scaleEffect(x: 0.95 - 0.05 * CGFloat(i), y: 1, anchor: .top)
+                    .offset(y: spread ? 0 : 6 * CGFloat(i + 1)).opacity(spread ? 0 : 1).transition(.opacity)
+            }
+            // Nothing of them shines through a notch of glass.
+            if count > 0 { shape.fill(.black).blendMode(.destinationOut) }
+        }.compositingGroup().allowsHitTesting(false)
+    }
+}
+
+/// The ones behind the first, spread out below it.
+struct Piled: View {
+    @ObservedObject var state: NotchState
+    @State private var out = false
+    init(state: NotchState) { self.state = state }
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(state.pile.enumerated()), id: \.element.key) { i, p in
+                row(p).opacity(out ? 1 : 0).offset(y: out || !Animation.flows ? 0 : -14).animation(.hand(20, 0.9).delay(0.03 * Double(i + 1)), value: out).transition(.row)
+            }
+            Button { state.clearPile() } label: { Text("Clear all").font(Letters.face(11.5, .semibold)).foregroundStyle(.white.opacity(0.77)).padding(.horizontal, 14).frame(height: 24).background(Capsule().fill(.white.opacity(0.12))).contentShape(Capsule()) }
+                .buttonStyle(Press()).padding(.bottom, 8).frame(height: Pile.foot).opacity(out ? 1 : 0)
+        }
+        .frame(width: CardView.width).gaps(state.pile.map(\.key))
+        .onAppear { withAnimation(.hand(20, 0.9)) { out = true } }
+    }
+    private func row(_ p: Pop) -> some View {
+        HStack(spacing: 12) {
+            Group {
+                if let i = p.picture { Image(nsImage: i).resizable().interpolation(.high) } else { Glyph(name: p.symbol, size: 15).foregroundStyle(state.light(p)) }
+            }.frame(width: 30, height: 30).frame(width: 44)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 8) {
+                    Text(p.left).font(Letters.face(13, .semibold))
+                    if !CardView.name(p).isEmpty { Text(CardView.name(p)).font(Letters.face(11, .semibold)).foregroundStyle(state.light(p)).fixedSize() }
+                }
+                if !p.right.isEmpty { Text(p.right).font(Letters.face(12)).foregroundStyle(.white.opacity(0.72)) }
+            }.lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 22).frame(width: CardView.width, height: Pile.row).contentShape(Rectangle())
+        .onTapGesture { state.lead(p) }
+        .modifier(Swipes(axis: .horizontal, length: CardView.width, corner: 16, symbol: "xmark") { state.toss(p) })
+        .contextMenu { Button("Open") { state.lead(p) }; Button("Clear") { state.toss(p) }; Divider(); Button("Clear all") { state.clearPile() } }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+    }
+}

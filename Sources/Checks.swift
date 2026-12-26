@@ -28,7 +28,7 @@ enum SelfTest {
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
         looksKept(); if Edition.notch { do { try desktop() } catch { check(false, "desktop: \(error)") } }
-        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check) }
+        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check); ListsChecks.run(check); MotionChecks.run(check) }
         PermitsChecks.run(check)
         do { try agents() } catch { check(false, "agents: \(error)") }
         check((Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil) == Edition.notch, "music helper is there if there's a notch")
@@ -1303,7 +1303,7 @@ enum Shots {
         s.pop = nil
         s.style = plainStyle
         if Edition.notch { WidgetChecks.pictures(out, s); MovingChecks.pictures(out) }
-        MainActor.assumeIsolated { PermitsChecks.draw(out); if Edition.notch { DockChecks.shots(out) }; sign(out) }
+        MainActor.assumeIsolated { PermitsChecks.draw(out); if Edition.notch { DockChecks.shots(out); ListsChecks.pictures(out); MotionChecks.pictures(out) }; sign(out) }
         n.state.music.stop()
         exit(0)
     }
@@ -1311,7 +1311,7 @@ enum Shots {
     @MainActor private static func sign(_ out: String) {
         let order: [FaceSign.State] = [.looking, .checking, .yes, .no, .resting], times = [0.05, 0.15, 0.25, 0.35, 0.5, 0.8], side = 160
         let cg = CGContext(data: nil, width: times.count * 2 * side, height: order.count * side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        for (half, tight) in [1, 0.68].enumerated() {
+        for (half, tight) in [1, 0.8].enumerated() {
             let l = FaceSign(tight: tight)
             for (row, state) in order.enumerated() {
                 l.state = state

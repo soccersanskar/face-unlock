@@ -131,7 +131,7 @@ final class NotchState: ObservableObject {
     var awayRight = false
     @Published var isOpen = false
     /// The tray is never open itself, only one of its three parts.
-    @Published var page = Page.home { didSet { if page == .tray { page = trayPage } else if page.tab == .tray { lastTray = page } } }
+    @Published var page = Page.home { didSet { if page == .tray { page = trayPage } else if page.tab == .tray { lastTray = page }; Move.turned(oldValue, page, row: row) } }
     private var lastTray = Page.copies
     /// What the tray has in it, and which part of it opens.
     var tray: [Page] { (style.copies ? [.copies] : []) + (style.shelf ? [.shelf] : []) + (style.note ? [.note] : []) }
@@ -145,7 +145,13 @@ final class NotchState: ObservableObject {
     /// Which kind of wallpapers is open.
     @Published var gallery: String?
     @Published var hover = false
-    @Published var pop: Pop? { didSet { if let p = pop, p.kind == .card, p != oldValue { cards += 1 } } }
+    @Published var pop: Pop? { didSet { if let p = pop, p.kind == .card, p != oldValue { cards += 1 }; if pop == nil, !pile.isEmpty { pile = [] } } }
+    /// The notifications behind the one in front, the newest first. Empty unless several came at once.
+    @Published var pile: [Pop] = []
+    /// They were just cleared with the pointer on them, so the notch doesn't open until it has been away.
+    var hush = false
+    /// Goes where a notification of several leads.
+    var lead: (Pop) -> Void = { _ in }
     /// Counts the cards, so that a second one arrives as something new.
     private(set) var cards = 0
     /// The color something lights up in: that of the app, or one that fits what it says.
@@ -217,6 +223,7 @@ final class NotchState: ObservableObject {
     func follow(_ s: NotchState) {
         if style != s.style { style = s.style }
         if pop != s.pop { pop = s.pop }
+        if pile != s.pile { pile = s.pile }
         if told != s.told { told = s.told }
         if lingers != s.lingers { lingers = s.lingers }
         if up != s.up { up = s.up }
@@ -476,9 +483,9 @@ final class NotchState: ObservableObject {
     var size: CGSize {
         let h = place.height
         if showsFace {
-            // Low enough to see, but above the date and clock of the lock screen. The words go below the lock.
-            let words = faceWords, wide = words.map { Glide.width($0, 12.5, .medium) + 48 } ?? 0, high: CGFloat = words == nil ? 88 : 112
-            return CGSize(width: max(176, wide, place.real ? place.width + 28 : 0), height: place.real ? h + high : high + 14)
+            // Low enough to see, but above the date and clock of the lock screen. So the words go beside the lock, not below.
+            let wide = faceWords.map { Glide.width($0, 12.5, .medium) + 104 } ?? 0
+            return CGSize(width: max(150, wide, place.real ? place.width + 28 : 0), height: place.real ? h + 66 : 84)
         }
         if locked { return CGSize(width: place.width, height: place.real && !place.pill ? h : 0) }
         if isOpen {
@@ -506,7 +513,7 @@ final class NotchState: ObservableObject {
             }
             return CGSize(width: openWidth * scale, height: (above + body + (guide == nil ? 0 : Guide.height)) * scale)
         }
-        if pop?.kind == .card { return CGSize(width: max(place.real ? place.width + 150 : 0, CardView.width), height: (place.real ? h - 6 : 6) + CardView.height(pop!)) }
+        if pop?.kind == .card { return CGSize(width: max(place.real ? place.width + 150 : 0, CardView.width), height: (place.real ? h - 6 : 6) + CardView.height(pop!) + (spread ? Pile.height(pile.count) : 0)) }
         let under: CGFloat = line == nil ? 0 : 4
         // With nothing to say, macOS' own island stands there alone.
         if place.pill, wing == 0 { return CGSize(width: place.width, height: 0) }
@@ -576,11 +583,26 @@ final class NotchState: ObservableObject {
         if style.focus, timer.active, !p.pressing { return }
         // Something small doesn't push away what has to be read.
         if pop?.kind == .card, p.kind != .card, !p.pressing { return }
-        withAnimation(.open) { pop = p }
+        withAnimation(.open) { pile = Pile.behind(pop, pile, p); pop = p }
         // What doesn't fit glides past, and that takes a moment.
         let over = p.kind == .card ? CardView.line(p) - CardView.room : 0
-        DispatchQueue.main.asyncAfter(deadline: .now() + (over > 0 ? min(16, max(seconds, Glide.rest + 1 + over / Glide.speed)) : seconds)) { [weak self] in
-            if self?.pop == p { withAnimation(.close) { self?.pop = nil } }
+        fade(p, over > 0 ? min(16, max(seconds, Glide.rest + 1 + over / Glide.speed)) : seconds)
+    }
+    private func fade(_ p: Pop, _ seconds: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, self.pop == p else { return }
+            // Several of them stay as long as somebody points at them.
+            if self.spread || !self.pile.isEmpty && MenuWatch.shared.open { return self.fade(p, 1) }
+            withAnimation(.close) { self.pop = nil }
+        }
+    }
+    /// Takes one out of several. The next one comes to the front.
+    func toss(_ p: Pop) {
+        hush = true
+        withAnimation(.gap) {
+            if p != pop { pile.removeAll { $0.key == p.key }; return }
+            guard let n = pile.first else { pop = nil; return }
+            pile.removeFirst(); pop = n; fade(n, 4)
         }
     }
 }
@@ -678,6 +700,8 @@ final class NotchController {
         if let m = NSEvent.addLocalMonitorForEvents(matching: moves.union(.leftMouseDown), handler: { [weak self] e in
             guard let self else { return e }
             if e.type != .leftMouseDown { self.moved(e); return e }
+            // Several notifications have buttons of their own.
+            if e.window === self.panel, !self.state.isOpen, !self.state.pile.isEmpty { return e }
             // Closed, it only gets a click when it's set to open by one.
             if e.window === self.panel, !self.state.isOpen { if !self.follow() { self.open() }; return nil }
             return e
@@ -715,6 +739,7 @@ final class NotchController {
         listen()
         Weather.shared.start(); Agenda.shared.start(); state.reminders.start(); state.watch.start(); state.monitor.refresh()
         watchMore()
+        _ = MenuWatch.shared; state.lead = { [weak self] p in self?.lead(p) }
         state.music.start(); state.battery.start(); state.copies.start(); state.controls.refresh()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.warm([.home, .controls, .weather, .calendar, .copies, .desktop, .more]) }
     }
@@ -952,7 +977,7 @@ final class NotchController {
     func failed(_ why: String) { if state.isOpen, state.page == .update { offered = Date().addingTimeInterval(10) } else { state.did(why, bad: true) } }
 
     /// A request, a question or an answer stays, even if the mouse is somewhere else.
-    private var holds: Bool { state.guide != nil || (state.page == .update || state.page == .news) && Date() < offered || state.agents.ask != nil && state.page == .claude || state.page == .ask && (byKey || state.ask.holds) || state.page == .search && (byKey || !state.search.typed.isEmpty) || (state.page == .note || state.page == .timer) && keyed && panel.isKeyWindow || byKey && !visited }
+    private var holds: Bool { MenuWatch.shared.open || state.guide != nil || (state.page == .update || state.page == .news) && Date() < offered || state.agents.ask != nil && state.page == .claude || state.page == .ask && (byKey || state.ask.holds) || state.page == .search && (byKey || !state.search.typed.isEmpty) || (state.page == .note || state.page == .timer) && keyed && panel.isKeyWindow || byKey && !visited }
     /// The mouse was in it since it opened by its keys, so from then on it closes like always.
     private var visited = false
 
@@ -1133,18 +1158,28 @@ final class NotchController {
     private func follow() -> Bool {
         guard let p = state.pop, let app = p.app else { return false }
         if !state.watch.pressNotice(), !app.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: app)) }
-        withAnimation(.close) { state.pop = nil }
+        if state.pile.isEmpty { withAnimation(.close) { state.pop = nil } } else { state.toss(p) }
         return true
     }
+
+    /// A click on one of several notifications.
+    private func lead(_ p: Pop) {
+        if p == state.pop { if !follow() { open() }; return }
+        guard let app = p.app else { state.pop = p; open(); return }
+        if !app.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: app)) }
+        state.toss(p)
+    }
+    /// A notification waits for a click, like a banner, and so do several.
+    private var waits: Bool { state.pop?.app != nil || !state.pile.isEmpty }
 
     private func check() {
         let now = pointed
         if now != inside {
-            inside = now; since = Date()
+            inside = now; since = Date(); if !now { state.hush = false }
             if now, !state.isOpen { DispatchQueue.main.asyncAfter(deadline: .now() + Self.rest + 0.005) { [weak self] in if self?.poll != nil { self?.tick() } } }
             withAnimation(.small) { state.hover = now && !state.isOpen }
             if now { visited = true }
-            if Prefs.byClick || state.pop?.app != nil, !state.isOpen { panel.ignoresMouseEvents = !now }
+            if Prefs.byClick || waits, !state.isOpen { panel.ignoresMouseEvents = !now }
             if poll == nil {
                 let t = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tick() }
                 RunLoop.main.add(t, forMode: .common); poll = t
@@ -1159,9 +1194,8 @@ final class NotchController {
         check()
         if inside {
             if state.page == .update, Updates.shared.part != nil { offered = Date().addingTimeInterval(12) }
-            // A notification waits for a click, like a banner.
-            if !state.isOpen, state.pop?.app != nil { panel.ignoresMouseEvents = false; since = Date(); return }
-            if !state.isOpen, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : Self.rest), NSEvent.pressedMouseButtons == 0 { open() }
+            if !state.isOpen, waits { panel.ignoresMouseEvents = false; since = Date(); return }
+            if !state.isOpen, !state.hush, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : Self.rest), NSEvent.pressedMouseButtons == 0 { open() }
         } else if state.isOpen {
             if Date().timeIntervalSince(since) > 0.3, Date().timeIntervalSince(openedAt) > 0.5, !holds, NSEvent.pressedMouseButtons == 0 { close() }
         } else { poll?.invalidate(); poll = nil; panel.ignoresMouseEvents = true }

@@ -124,7 +124,15 @@ final class Reminders: ObservableObject {
         save(); look()
         return nil
     }
-    func remove(_ r: Reminder) { list.removeAll { $0.id == r.id }; save(); look() }
+    func remove(_ r: Reminder) {
+        guard let was = list.first(where: { $0.id == r.id }) else { return }
+        list.removeAll { $0.id == r.id }; save(); look()
+        Undo.shared.keep(.reminders) { [weak self] in
+            guard let self, !self.list.contains(where: { $0.id == was.id }) else { return }
+            self.list.append(was); self.list.sort { $0.at < $1.at }
+            self.save(); self.look()
+        }
+    }
     func look(_ now: Date = Date()) {
         alarm?.invalidate(); alarm = nil
         if !hidden(), let i = list.firstIndex(where: { !$0.said && $0.at <= now }) { list[i].said = true; save(); due?(list[i]) }
@@ -143,11 +151,16 @@ final class Reminders: ObservableObject {
 
 /// Something to jot down. It's kept as plain text, a moment after the last key.
 final class Note: ObservableObject {
-    @Published var text = "" { didSet { if loaded, text != oldValue { later() } } }
+    @Published var text = "" { didSet { if loaded, text != oldValue { later(); if text.isEmpty { cleared(oldValue) } } } }
     static var file: URL { Store.folder.appendingPathComponent("note.txt") }
     private var loaded = false, waiting: DispatchWorkItem?
 
     func load() { if !loaded { text = (try? String(contentsOf: Self.file, encoding: .utf8)) ?? ""; loaded = true } }
+    /// All of it went at once. Taken back, it comes before what was written since.
+    private func cleared(_ old: String) {
+        guard old.count > 1, !old.allSatisfy(\.isWhitespace) else { return }
+        Undo.shared.keep(.note) { [weak self] in guard let self else { return }; self.text = self.text.isEmpty ? old : old + "\n" + self.text }
+    }
     private func later() {
         waiting?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.save() }

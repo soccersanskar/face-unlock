@@ -326,8 +326,24 @@ final class WidgetKeeper: ObservableObject {
         guard w != list[i] else { return }
         list[i] = w; save(); put()
     }
-    func remove(_ id: UUID) { withAnimation(.open) { list.removeAll { $0.id == id } }; save(); put() }
-    func removeAll() { withAnimation(.open) { list = [] }; save(); put() }
+    func remove(_ id: UUID) {
+        let f = panels[id]?.frame, l = panels[id]?.level
+        guard let step = take([id]) else { return }
+        // It can be had back where it was.
+        if let f, let l { UndoPanel(step, at: f, level: l).stay() }
+    }
+    func removeAll() { take(list.map(\.id)) }
+    @discardableResult private func take(_ ids: [UUID]) -> UUID? {
+        let gone = list.enumerated().filter { ids.contains($0.element.id) }.map { (at: $0.offset, one: $0.element) }
+        guard !gone.isEmpty else { return nil }
+        withAnimation(.open) { list.removeAll { ids.contains($0.id) } }
+        save(); put()
+        return Undo.shared.keep(.widgets) { [weak self] in
+            guard let self else { return }
+            self.list = Array(Rows.back(self.list, gone.filter { g in !self.list.contains { $0.id == g.one.id } }).prefix(Self.most))
+            self.save(); self.put()
+        }
+    }
     func lock(_ on: Bool) { guard on != locked else { return }; stopTrip(); withAnimation(.small) { locked = on }; save() }
     /// For all of them, also those that had their own.
     func lay(on s: Surface?) {
