@@ -143,7 +143,7 @@ function buildDemo(host) {
   host.innerHTML = `<div class="n-root n-demo"><div class="n-stage">${scene('dawn')}<div class="n-night"></div><div class="n-flash"></div>
     <div class="n-lock" aria-hidden="true">${scene('night')}<div class="n-dusk"></div><div class="n-when"><span></span><b></b></div></div>
     <div class="n-notch"><div class="n-shape" aria-hidden="true"><i class="n-shadow"></i><div class="n-rim">${pieces}</div><div>${pieces}<i class="n-ear"></i><i class="n-ear"></i></div></div><div class="n-body">
-      <button type="button" class="n-closed" aria-label="Open the notch"><span class="n-c n-c-idle"><span class="n-c-left"></span><b>8:41</b>${battery}</span><span class="n-c n-c-song"><span class="n-c-title"><i class="n-cover" data-song="0"><i></i><i></i><i></i></i><span></span></span>${bars}<span class="n-hair"><i></i></span></span></button>
+      <button type="button" class="n-closed" aria-label="Open the notch"><span class="n-c n-c-idle"><span class="n-c-left"></span><b>8:41</b></span><span class="n-c n-c-song"><span class="n-c-title"><i class="n-cover" data-song="0"><i></i><i></i><i></i></i><span></span></span>${bars}<span class="n-hair"><i></i></span></span></button>
       <div class="n-open"><div class="n-head"><div class="n-tabs" role="tablist" aria-label="Pages of the notch"><span class="n-pillbg"></span>${TABS.map(([k, t], i) => `<button type="button" role="tab" id="n-tab-${k}" aria-controls="n-panel-${k}" aria-label="${t}" title="${t}" aria-selected="${!i}" tabindex="${i ? -1 : 0}">${ico(k)}</button>`).join('')}</div>
         <span class="n-mini">8:41</span>${battery}<button type="button" class="n-close" aria-label="Close the notch" title="Close">${ico('up')}</button></div>
         <div class="n-panels">${TABS.map(([k]) => `<section class="n-panel n-p-${k}" role="tabpanel" id="n-panel-${k}" aria-labelledby="n-tab-${k}">${panels[k]}</section>`).join('')}</div></div>
@@ -431,9 +431,9 @@ function buildDemo(host) {
   function paintClosed() {
     notch.classList.toggle('n-song-on', playing);
     const left = T.end ? (T.end - performance.now()) / 1000 : 0;
-    const el = $('.n-c-left', host), t = left > 0 ? mmss(Math.ceil(left)) : today;
+    const el = $('.n-c-left', host), t = left > 0 ? mmss(Math.ceil(left)) : '';
     if (el.dataset.t !== t) { el.dataset.t = t; el.innerHTML = (left > 0 ? ico('timer') : '') + t; }
-    el.classList.toggle('n-counting', left > 0);
+    el.classList.toggle('n-counting', left > 0); notch.classList.toggle('n-quiet', left <= 0);
   }
 
   /* one clock for everything, stopped when nobody looks */
@@ -481,7 +481,7 @@ function buildLook(host) {
   const seg = (name, label, opts, on) => `<div class="n-line" role="radiogroup" aria-label="${label}"><span aria-hidden="true">${label}</span><div class="n-seg">${opts.map((o, i) => `<label><input type="radio" name="n-${name}" value="${o}" ${i === on ? 'checked' : ''}><span>${o}</span></label>`).join('')}</div></div>`;
   host.innerHTML = `<div class="n-root n-look"><div class="n-lookgrid">
     <div class="n-previews" role="img" aria-label="Preview of the closed and the open notch in your style">
-      <div class="n-stage n-s1">${scene('night')}<div class="n-notch"><div class="n-body"><div class="n-c"><span class="n-c-left">Wed 23</span><b class="n-lclock">8:41</b>${battery}</div></div></div></div>
+      <div class="n-stage n-s1">${scene('night')}<div class="n-notch"><div class="n-body"><div class="n-c"><b class="n-lclock">8:41</b></div></div></div></div>
       <div class="n-stage n-s2">${scene('dawn')}<div class="n-notch"><div class="n-body"><div class="n-head"><div class="n-tabs"><span class="n-pillbg"></span>${['home', 'controls', 'copied', 'shelf', 'timer', 'ai'].map(k => `<span>${ico(k)}</span>`).join('')}</div>${battery}</div>
         <div class="n-top"><div class="n-clock n-lclock">8:41</div><div class="n-date"><b>Wednesday</b><span>December 23</span></div><div class="n-wx"><b>${ico('cloud')}57°</b><span>Partly cloudy</span></div></div>
         <div class="n-lbar"><i></i></div></div></div></div>
