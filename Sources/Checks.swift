@@ -1257,7 +1257,7 @@ enum Shots {
         if !few { cameras(out, s) }
         if few { shot("few-closed") { s.isOpen = false } }
         if !Edition.face {
-            step("few-welcome", .welcome)
+            step("few-welcome", .welcome); shot("few-welcome") {}
             step("few-main", .main)
             Prefs.ai = true; n.state.agents.pretend([], [], claude: false)
             w.orderOut(nil)

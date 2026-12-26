@@ -368,9 +368,9 @@ struct MainWindow: View {
                 Text(said.0).font(.system(size: 30, weight: .semibold)).tracking(-0.6).foregroundStyle(s.wrong ? Self.red : .white).id(said.0).transition(.blurReplace)
                 let detail = s.problem ?? said.1
                 Text(detail.isEmpty ? " " : detail).font(.system(size: 15)).lineSpacing(4).foregroundStyle(s.problem == nil ? Color.white.opacity(0.8) : Self.red).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, minHeight: live ? 44 : 0, alignment: .topLeading).id(detail).transition(.blurReplace)
+                    .frame(maxWidth: .infinity, minHeight: live ? 44 : nil, alignment: .topLeading).id(detail).transition(.blurReplace)
             }.arrives(0).floor()
-            VStack(alignment: .leading, spacing: 10) { buttons }.frame(minHeight: live ? 30 : 0, alignment: .leading)
+            VStack(alignment: .leading, spacing: 10) { buttons }.frame(minHeight: live ? 30 : nil, alignment: .leading)
         }.padding(.horizontal, 36).padding(.bottom, 30).frame(maxWidth: .infinity, alignment: .leading)
     }
     static let red = Color(red: 1, green: 122 / 255, blue: 114 / 255)
