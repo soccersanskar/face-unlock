@@ -167,6 +167,17 @@ jobs:
         if: always()
         with: { name: "part-${{ matrix.what }}", path: out, retention-days: 3 }
   # Two versions against each other on the same machine.
+  start:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'start')
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "${{ needs.plan.outputs.apps || 'apps' }}", path: apps, run-id: "${{ needs.plan.outputs.run }}", github-token: "${{ github.token }}" }
+      - run: bash tools/start.sh
   speed:
     needs: plan
     if: contains(needs.plan.outputs.jobs, 'speed')

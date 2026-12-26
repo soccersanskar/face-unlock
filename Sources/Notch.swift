@@ -622,7 +622,11 @@ final class NotchController {
         if Edition.notch {
             // It comes down from the edge.
             state.up = true; panel.orderFrontRegardless()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in withAnimation(.open) { self?.state.up = false } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+                withAnimation(.open) { self?.state.up = false }
+                Launch.mark("coming down")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { Launch.mark("in sight") }
+            }
         }
     }
     func start() {

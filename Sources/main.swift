@@ -11,6 +11,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private var moving: NSAlert?
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        Launch.mark("app")
         App.shared = self
         if moveToApplications() { return }
         leaveOldPlace()
@@ -27,13 +28,17 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         notch.state.openSettings = { [weak self] in self?.notch.close(); self?.open() }
         notch.state.changed = { [weak self] in self?.changed() }
         notch.appear()
+        Launch.mark("notch made")
         // The notch is there first. What the keychain and the Secure Enclave have to do for the rest comes after.
-        DispatchQueue.main.async { [self] in follow(updated) }
+        // It has the main thread to itself until it has come down.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (Edition.notch && !Typist.isLocked ? 0.45 : 0)) { [self] in follow(updated) }
     }
     private func follow(_ updated: Bool) {
         Vault.shared.load(explain: Self.explain)
+        Launch.mark("keychain")
         if !Edition.face, Leftovers.remove() { Log.add("Took away what face unlock had kept"); DispatchQueue.global(qos: .utility).async { Leftovers.returnPermissions() } }
         notch.start()
+        Launch.mark("rest of notch")
         notch.state.faceReady = Edition.face && Unlocker.missing == nil
         unlocker.onLook = { [weak self] l in self?.notch.show(l) }
         // Also when face unlock is off, the notch has to know that the screen is locked.
@@ -61,6 +66,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
         if Edition.notch { notch.tools.shortcuts(); notch.state.mixer.start(); DeskKeeper.shared.start(notch.state.music); Wallpaper.shared.start() }
         Visitors.shared.tidy()
+        Launch.mark("everything")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Launch.done() }
         if !Prefs.setUp || CommandLine.arguments.contains("--again") { open() } else if Edition.notch, !Prefs.toured { showAround() }
     }
 

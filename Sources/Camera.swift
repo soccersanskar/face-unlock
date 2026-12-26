@@ -4,8 +4,11 @@ import AppKit
 /// Reads the camera on its own queue and says what each frame shows.
 final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private let queue = DispatchQueue(label: "camera", qos: .userInteractive)
+    /// Switching the camera on takes a while and holds up its queue, so that has one of its own.
+    private let control = DispatchQueue(label: "camera control", qos: .userInteractive)
+    private var anew = false, warmed = 0.0, starting = false, got = false
     private let session = AVCaptureSession(), output = AVCaptureVideoDataOutput()
-    private var device: AVCaptureDevice?, began = 0.0, lastPreview = 0.0
+    private var lastPreview = 0.0
     private var onFrame: ((Observation) -> Void)?, onPicture: ((CGImage) -> Void)?
     private(set) var lastFrameAt = 0.0
     private var showing: CVPixelBuffer?
@@ -35,36 +38,51 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     ///   - frame: Called on the camera's queue.
     ///   - failed: Called on the main queue when there is no camera to use.
     func start(picture: ((CGImage) -> Void)? = nil, failed: ((String) -> Void)? = nil, frame: @escaping (Observation) -> Void) {
+        lastFrameAt = Self.now; starting = true; got = false
         queue.async { [self] in
-            onFrame = frame; onPicture = picture; began = Self.now; lastFrameAt = began; lastPreview = 0
-            guard Self.sharedEngine() != nil else { DispatchQueue.main.async { failed?("The face models are missing. Install the app again.") }; return }
-            guard let d = Self.choose() else { DispatchQueue.main.async { failed?("No camera found") }; return }
-            // After sleep a camera can come back as another device, so it's always connected anew.
-            session.beginConfiguration()
-            session.inputs.forEach { session.removeInput($0) }
-            session.sessionPreset = session.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high
-            guard let input = try? AVCaptureDeviceInput(device: d), session.canAddInput(input) else {
-                session.commitConfiguration()
-                DispatchQueue.main.async { failed?("The camera can't be used right now") }
-                return
-            }
-            session.addInput(input)
-            device = d
-            if session.outputs.isEmpty {
-                output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-                output.alwaysDiscardsLateVideoFrames = true
-                output.setSampleBufferDelegate(self, queue: queue)
-                if session.canAddOutput(output) { session.addOutput(output) }
-            }
-            session.commitConfiguration()
-            if !session.isRunning { session.startRunning() }
-            began = Self.now; lastFrameAt = began
+            onFrame = frame; onPicture = picture; lastPreview = 0
+            // While the camera wakes up. After hours the models may have been moved out of memory, and the first look would wait for them.
+            if let e = Self.engine, Self.now - warmed > 60 { e.warmUp() }
+            warmed = Self.now
         }
+        control.async { [self] in
+            guard Self.sharedEngine() != nil else { DispatchQueue.main.async { failed?("The face models are missing. Install the app again.") }; return }
+            if let m = connect() { DispatchQueue.main.async { failed?(m) }; return }
+            if !session.isRunning { session.startRunning() }
+            lastFrameAt = Self.now; starting = false
+        }
+    }
+    /// A camera that was already connected can turn out to be gone, so the first picture isn't waited for as long. Switching on may take its time.
+    var stuck: Bool { Self.now - lastFrameAt > (starting ? 8 : got ? 4 : 2.5) }
+
+    /// Gets everything ready that can be done without switching the camera on.
+    func prepare() { control.async { [self] in if !session.isRunning { _ = connect() } } }
+    /// The next start connects the camera again, whatever was there before.
+    func renew() { control.async { [self] in anew = true } }
+
+    /// Says what went wrong, or nil. After sleep a camera can come back as another device, so this is asked before every start.
+    private func connect() -> String? {
+        guard let d = Self.choose() else { return "No camera found" }
+        if !anew, let i = session.inputs.first as? AVCaptureDeviceInput, i.device === d || i.device.uniqueID == d.uniqueID, i.device.isConnected, !session.outputs.isEmpty { return nil }
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.inputs.forEach { session.removeInput($0) }
+        session.sessionPreset = session.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high
+        guard let input = try? AVCaptureDeviceInput(device: d), session.canAddInput(input) else { return "The camera can't be used right now" }
+        session.addInput(input)
+        if session.outputs.isEmpty {
+            output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+            output.alwaysDiscardsLateVideoFrames = true
+            output.setSampleBufferDelegate(self, queue: queue)
+            if session.canAddOutput(output) { session.addOutput(output) }
+        }
+        anew = false
+        return nil
     }
 
     func stop() {
-        queue.async { [self] in
-            onFrame = nil; onPicture = nil
+        queue.async { [self] in onFrame = nil; onPicture = nil; warmed = Self.now }
+        control.async { [self] in
             if session.isRunning { session.stopRunning() }
         }
     }
@@ -74,7 +92,7 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ o: AVCaptureOutput, didOutput sample: CMSampleBuffer, from c: AVCaptureConnection) {
         guard let onFrame, let buffer = CMSampleBufferGetImageBuffer(sample), let engine = Self.engine else { return }
         let now = Self.now
-        lastFrameAt = now
+        lastFrameAt = now; got = true
         if let onPicture, now - lastPreview > 0.03 {
             lastPreview = now
             let image = CIImage(cvPixelBuffer: buffer), k = min(1, 720 / image.extent.height)
