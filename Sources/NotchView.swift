@@ -77,12 +77,13 @@ struct NotchView: View {
     /// Its left and right edge are this far from where they are in the middle.
     private func notch(_ l: CGFloat, _ r: CGFloat) -> some View {
         let apart = abs(r - l), z = state.size, card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
-        let shape = NotchShape(top: top, bottom: (state.isOpen ? 34 * state.scale : big ? 36 : card ? 24 : min(island ? 16 : 12, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
+        let shape = NotchShape(top: top, bottom: (state.isOpen ? 34 * state.scale : card && !state.isOpen && !state.showsFace ? 24 : big ? 36 : min(island ? 16 : 12, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
         return ZStack(alignment: .top) {
             shape.fill(ground(z))
                 .shadow(color: .black.opacity(big ? 0.45 : 0), radius: big ? 16 : 0, y: big ? 7 : 0).padding(.horizontal, -apart / 2)
             content.frame(width: z.width, height: z.height, alignment: .top)
                 .clipShape(shape.inset(by: top))
+            if let p = state.pop, p.kind == .card, !state.isOpen, !state.locked { CardEdge(shape: shape, tint: state.light(p)).id(state.cards).padding(.horizontal, -apart / 2).transition(.opacity) }
             if let l = state.line { Line(line: l).padding(.horizontal, 18).frame(width: z.width, height: z.height - 2.5, alignment: .bottom).transition(.opacity) }
         }
         .frame(width: z.width + 2 * top, height: z.height)
@@ -279,10 +280,10 @@ struct ClosedView: View {
         if p.kind == .card { card(p) } else {
             switch p.kind {
             case .plain, .card:
-                around(HStack(spacing: 6) { Glyph(name: p.symbol, size: 12.5).foregroundStyle(p.tint); Fit(text: p.left) }.padding(.horizontal, 8).modifier(beside),
+                around(HStack(spacing: 6) { Glyph(name: p.symbol, size: 12.5).foregroundStyle(p.tint).modifier(Hop()); Fit(text: p.left) }.padding(.horizontal, 8).modifier(beside).modifier(Wash(tint: state.light(p))),
                        Fit(text: p.right).monospacedDigit().foregroundStyle(p.tint).padding(.horizontal, 8).modifier(beside))
             case .level(let v):
-                around(HStack(spacing: 6) { Image(systemName: p.symbol).contentTransition(.symbolEffect(.replace)); Text(p.left) }.modifier(beside),
+                around(HStack(spacing: 6) { Image(systemName: p.symbol).contentTransition(.symbolEffect(.replace)).modifier(Hop()); Text(p.left) }.modifier(beside).modifier(Wash(tint: state.style.tint)),
                        ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.2)); Capsule().fill(state.style.tint).frame(width: 62 * max(0, min(1, v))) }.frame(width: 62, height: 5).modifier(beside))
             case .done, .wrong:
                 around(SignMark(bad: p.kind == .wrong, swatch: p.swatch).modifier(beside), Fit(text: p.right).padding(.horizontal, 10).modifier(beside))
@@ -292,19 +293,12 @@ struct ClosedView: View {
             }
         }
     }
-    /// Two lines under the notch, for what has to be read.
+    /// Two lines under the notch, for what has to be read. The next one pushes the last one up.
     private func card(_ p: Pop) -> some View {
-        HStack(spacing: 12) {
-            Group {
-                if let i = p.picture { Image(nsImage: i).resizable().frame(width: 34, height: 34) }
-                else { Glyph(name: p.symbol, size: 15).foregroundStyle(p.tint).frame(width: 34, height: 34).background(Circle().fill(.white.opacity(0.13))) }
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Glide(text: p.left, size: 13.5)
-                if !p.right.isEmpty { Glide(text: p.right, size: 12, weight: .regular).foregroundStyle(Color.dim) }
-            }
-            Spacer(minLength: 0)
-        }.padding(.horizontal, 20).frame(height: 54).padding(.top, state.place.real ? state.place.height - 4 : 6)
+        let up = Animation.motion == 0 || !Animation.flows ? 0.0 : 26
+        return CardView(pop: p, tint: state.light(p)).id(state.cards)
+            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: up)), removal: .opacity.combined(with: .offset(y: -up))))
+            .padding(.top, state.place.real ? state.place.height - 6 : 6)
     }
     private var gap: some View { Color.clear.frame(width: state.place.real ? state.place.width : 12, height: 1) }
     /// Both sides of what's shown, with the camera between them.

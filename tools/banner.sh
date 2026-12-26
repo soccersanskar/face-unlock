@@ -39,7 +39,7 @@ launchctl bootstrap gui/$(id -u) /System/Library/LaunchAgents/com.apple.notifica
 say "First" "Only to wake it up"; sleep 9
 t/where close; sleep 2; say "Look" "All of it"; sleep 2; t/where full; sleep 8; t/where close; sleep 2
 turn 1-without "Anna" "Lunch at one?"
-defaults write $id style -data "$(printf '{"alerts":true,"onlyHere":true}' | xxd -p | tr -d '\n')"
+defaults write $id style -data "$(printf '{"alerts":false}' | xxd -p | tr -d '\n')"
 ("$app/Contents/MacOS/FaceNotch" --quiet > out/app.txt 2>&1 &); sleep 8; echo "allowed: $(sudo sqlite3 "$db" "SELECT service,client,auth_value FROM access WHERE client LIKE '%aceNotch%' OR client='$id'" | tr "\n" " ")"; defaults read $id 2>/dev/null | head -20
 turn 2-only-in-the-notch "Ben" "See you at noon"
 say "Cara" "And one more"; sleep 1.5; osascript -e 'tell application "System Events" to tell process "ControlCenter" to click (first menu bar item of menu bar 1 whose description is "Clock")' ; sleep 2; echo " list opened"; t/where full; screencapture -x out/3-list.png

@@ -275,6 +275,16 @@ enum SelfTest {
         // What an older version saved still opens.
         let old = #"{"closed":1,"copies":false,"shelf":true,"timer":true,"songPop":false,"powerPop":true}"#, s = try JSONDecoder().decode(Style.self, from: Data(old.utf8))
         check(s.closed == 1 && !s.copies && !s.songPop && s.claude, "a look from version 1.1 opens")
+        // Until 3.4 it was off. It comes on once, and whoever switches it off again keeps it that way.
+        var kept = try JSONDecoder().decode(Style.self, from: Data(#"{"alerts":false,"onlyHere":false}"#.utf8))
+        check(kept.alerts && kept.onlyHere, "notifications come to the notch with 3.5")
+        kept.onlyHere = false; kept.alerts = false
+        let again = try JSONDecoder().decode(Style.self, from: JSONEncoder().encode(kept))
+        check(!again.alerts && !again.onlyHere, "and stay off once they're switched off")
+        func block(_ c: NSColor) -> Color { IconTint.strongest(NSImage(size: NSSize(width: 64, height: 64), flipped: false) { r in c.setFill(); r.fill(); return true }) }
+        let blue = NSColor(block(NSColor(srgbRed: 0.1, green: 0.2, blue: 0.9, alpha: 1))).usingColorSpace(.sRGB)!
+        check(blue.blueComponent > 0.85 && blue.blueComponent > blue.redComponent + 0.2, "finds the color of an icon: \(blue)")
+        check(block(.darkGray) == .white, "a grey icon gives white")
         let files = FileManager.default, folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString), file = folder.appendingPathComponent("settings.json")
         check((try? Claude.connect(true, exe: "/x/FaceNotch", file: file)) == nil, "says so when Claude Code isn't there")
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -957,7 +967,20 @@ enum Shots {
         s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 47, free: 212_000_000_000), []); Agenda.shared.pretend([])
         shot("97-volume") { s.pop = Pop(symbol: "speaker.wave.2.fill", left: "Volume", kind: .level(0.6)) }
         shot("97b-caps") { s.pop = Pop(symbol: "capslock.fill", left: "Caps Lock", right: "On") }
-        shot("97c-notice") { s.pop = Pop(symbol: "bell.fill", left: "Anna", right: "Lunch at noon?", kind: .card, picture: NSWorkspace.shared.icon(forFile: "/System/Applications/Mail.app")) }
+        shot("97c-notice") { s.pop = Pop(symbol: "bell.fill", left: "Anna", right: "Lunch at noon?", kind: .card, picture: NSWorkspace.shared.icon(forFile: "/System/Applications/Mail.app"), from: "Mail", light: IconTint.of(NSWorkspace.shared.icon(forFile: "/System/Applications/Mail.app"), key: "x")) }
+        shot("97c-notice-long") { s.pop = Pop(symbol: "bell.fill", left: "Anna and four others", right: "The train leaves at 9:40, so let's meet at the station at half past", kind: .card, picture: NSWorkspace.shared.icon(forFile: "/System/Applications/Messages.app"), from: "Messages", light: IconTint.of(NSWorkspace.shared.icon(forFile: "/System/Applications/Messages.app"), key: "m")) }
+        shot("97d-rain") { s.pop = Pop(symbol: "cloud.rain.fill", left: "Rain is on its way", right: "Around 16:00 in Berlin", kind: .card, page: .weather) }
+        // On its way in, and one that takes the place of another.
+        for (tag, app) in [("in", "Mail"), ("next", "Calendar")] {
+            for (i, at) in [0.02, 0.1, 0.2, 0.35, 0.55].enumerated() {
+                let icon = NSWorkspace.shared.icon(forFile: "/System/Applications/\(app).app")
+                s.pop = tag == "in" ? nil : Pop(left: "Ben", right: "See you at noon", kind: .card, picture: icon); wait(1.2)
+                withAnimation(.open) { s.pop = Pop(left: "Anna", right: "Lunch at noon?", kind: .card, picture: icon, from: app, light: IconTint.of(icon, key: app)) }
+                let path = "\(out)/97e-\(tag)-\(i).png"
+                DispatchQueue.global().asyncAfter(deadline: .now() + at) { capture(path) }
+                wait(1.2)
+            }
+        }
         shot("97d-meeting") { s.pop = Pop(symbol: "calendar", left: "Design review", right: "Starts in 5 min. Point here to join", kind: .card, page: .calendar) }
         shot("97e-card-no-notch") { s.place = bar }
         s.pop = nil; s.place = real

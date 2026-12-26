@@ -213,10 +213,11 @@ struct SettingsPage: View {
         toggle("Volume", style(\.volumePop))
         toggle("Bluetooth devices", style(\.gadgetPop))
         toggle("Charging and low battery", style(\.powerPop))
-        toggle("Notifications of other apps", Typist.allowed ? nil : "needs Accessibility", style(\.alerts)) { on in if on { reading() } else { modes.style.onlyHere = false } }
-        toggle("Only in the notch", "no banner at the side", style(\.onlyHere)) { on in if on { modes.style.alerts = true; reading() } }
+        toggle("Notifications of other apps", Typist.allowed ? nil : "needs Accessibility", allowed(\.alerts)) { on in if on { reading() } else { modes.style.onlyHere = false } }
+        toggle("Only in the notch", "no banner at the side", allowed(\.onlyHere)) { on in if on { modes.style.alerts = true; reading() } }
         if Edition.ai { toggle("Only those from Claude", style(\.onlyClaude)) }
         toggle("Show what notifications say", style(\.alertText))
+        toggle("Color of the app", "lights up in it", style(\.appColour))
         toggle("Calendar, 30 minutes before", style(\.meetingPop))
         toggle("Finished downloads", style(\.downloadPop))
         toggle("Rain on its way", style(\.rainPop))
@@ -270,6 +271,8 @@ struct SettingsPage: View {
             control()
         }.lineLimit(1).frame(height: 36)
     }
+    /// On only counts with the permission. Without it, the switch asks for it.
+    private func allowed(_ k: WritableKeyPath<Style, Bool>) -> Binding<Bool> { let b = style(k); return Binding(get: { b.wrappedValue && Typist.allowed }, set: { b.wrappedValue = $0 }) }
     /// macOS lets an app read the banners of others only with this.
     private func reading() { if !Typist.allowed { Typist.ask(); Typist.openSettings() } }
     private func toggle(_ t: String, _ v: Binding<Bool>, _ change: @escaping (Bool) -> Void = { _ in }) -> some View { toggle(t, nil, v, change) }

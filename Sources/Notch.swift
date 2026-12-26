@@ -105,6 +105,8 @@ struct Pop: Equatable {
     var app: String?
     /// Has to be seen, even during a focus timer.
     var pressing = false
+    /// Who a card comes from, and the color it's lit in. Without one it's the tint, or the color of the notch.
+    var from = "", light: Color?
 }
 /// A tick or a cross in the open notch.
 struct Mark: Equatable { let id = UUID(); var words: String; var bad: Bool; var swatch: Color?; var says = false }
@@ -141,7 +143,18 @@ final class NotchState: ObservableObject {
     /// Which kind of wallpapers is open.
     @Published var gallery: String?
     @Published var hover = false
-    @Published var pop: Pop?
+    @Published var pop: Pop? { didSet { if let p = pop, p.kind == .card, p != oldValue { cards += 1 } } }
+    /// Counts the cards, so that a second one arrives as something new.
+    private(set) var cards = 0
+    /// The color something lights up in: that of the app, or one that fits what it says.
+    func light(_ p: Pop) -> Color {
+        if !style.appColour { return .white }
+        if let l = p.light { return l }
+        if p.tint != .white { return p.tint }
+        if p.page == .discord { return Color(red: 0.43, green: 0.49, blue: 1) }
+        if p.symbol == "sparkle" { return Color(red: 0.85, green: 0.47, blue: 0.34) }
+        return ["calendar", "arrow.down", "cloud.rain.fill"].contains(p.symbol) ? Color(red: 0.35, green: 0.67, blue: 1) : .white
+    }
     @Published var look = Unlocker.Look.off
     @Published var locked = false
     @Published var dropping = false
@@ -488,7 +501,7 @@ final class NotchState: ObservableObject {
             // The row of tabs needs its height too, where the notch is lower than that.
             return CGSize(width: openWidth * scale, height: max(h, 30 * scale) + (body + (guide == nil ? 0 : Guide.height)) * scale)
         }
-        if pop?.kind == .card { return CGSize(width: max(place.real ? place.width + 150 : 0, 370), height: (place.real ? h : 12) + 54) }
+        if pop?.kind == .card { return CGSize(width: max(place.real ? place.width + 150 : 0, CardView.width), height: (place.real ? h - 6 : 6) + CardView.height(pop!)) }
         let under: CGFloat = line == nil ? 0 : 4
         // With nothing to say, macOS' own island stands there alone.
         if place.pill, wing == 0 { return CGSize(width: place.width, height: 0) }
@@ -560,7 +573,7 @@ final class NotchState: ObservableObject {
         if pop?.kind == .card, p.kind != .card, !p.pressing { return }
         withAnimation(.open) { pop = p }
         // What doesn't fit glides past, and that takes a moment.
-        let over = p.kind == .card ? max(Glide.width(p.left, 13.5, .semibold), Glide.width(p.right, 12, .regular)) - 285 : 0
+        let over = p.kind == .card ? CardView.line(p) - CardView.room : 0
         DispatchQueue.main.asyncAfter(deadline: .now() + (over > 0 ? min(16, max(seconds, Glide.rest + 1 + over / Glide.speed)) : seconds)) { [weak self] in
             if self?.pop == p { withAnimation(.close) { self?.pop = nil } }
         }
@@ -740,7 +753,7 @@ final class NotchController {
             let from = NSWorkspace.shared.runningApplications.first { $0.localizedName == n.app }?.bundleURL?.path ?? (n.app.isEmpty ? nil : NSWorkspace.shared.fullPath(forApplication: n.app))
             let icon = from.map { NSWorkspace.shared.icon(forFile: $0) }
             let told = s.style.alertText
-            s.show(Pop(symbol: "bell.fill", left: told ? n.title : n.app.isEmpty ? "Notification" : n.app, right: told ? n.text : "New notification", kind: .card, picture: icon, app: from ?? ""), for: 6)
+            s.show(Pop(symbol: "bell.fill", left: told ? n.title : n.app.isEmpty ? "Notification" : n.app, right: told ? n.text : "New notification", kind: .card, picture: icon, app: from ?? "", from: n.app, light: icon.map { IconTint.of($0, key: from ?? "") }), for: 6)
             return s.pop?.app != nil
         }
         Agenda.shared.ticked = { [weak self] in self?.tellAhead() }
@@ -755,6 +768,10 @@ final class NotchController {
             state.$page.combineLatest(state.$isOpen).map { $0 == .mirror && $1 }.removeDuplicates().sink { [weak self] on in self?.state.mirror.follow(on) },
             state.$page.combineLatest(state.$isOpen).map { $0 == .search && $1 }.removeDuplicates().sink { [weak self] on in if on { self?.state.search.begin() } },
         ]
+        // macOS says so when someone allows it under Accessibility, but a moment too early.
+        DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.accessibility.api"), object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self?.readers(); self?.state.objectWillChange.send() }
+        }
         readers()
     }
     /// What depends on a setting.

@@ -10,12 +10,14 @@ struct Style: Codable, Equatable {
     var left = 0, middle = 1, right = 0
     /// Until 3.2 the date, the time and the battery stood there. Whoever never changed that gets the calmer one, once.
     private var calmer = true
+    /// Until 3.4 the notifications of other apps were off. They're switched on once, and then it's up to the person.
+    private var noticed = true
     /// Music comes first: while it plays, the time leaves too, unless someone wants to keep it.
     var songTitle = true, songLine = true, keepTime = false, realBars = false, strip = false
     var split = true, sensors = true, gadgetSign = true, progress = true
     var copies = true, shelf = true, timer = true, songPop = true, powerPop = true
     var claude = true, calendar = true, note = true, search = true
-    var volumePop = true, gadgetPop = true, alerts = false, onlyClaude = false, onlyHere = false, alertText = true, meetingPop = true, downloadPop = true, rainPop = true, capsPop = true
+    var volumePop = true, gadgetPop = true, alerts = true, onlyClaude = false, onlyHere = true, alertText = true, appColour = true, meetingPop = true, downloadPop = true, rainPop = true, capsPop = true
     var sunrisePop = true, sunsetPop = true, dawnPop = false, duskPop = false
     var focus = false, dropTools = true
     /// 0 is the home page, 1 the last page, and after that Copies, Shelf, Timer, Calendar, Note and Search.
@@ -74,7 +76,7 @@ extension Style {
         }
         try get(.songTitle, &songTitle); try get(.songLine, &songLine); try get(.keepTime, &keepTime); try get(.strip, &strip); try get(.realBars, &realBars)
         try get(.split, &split); try get(.sensors, &sensors); try get(.gadgetSign, &gadgetSign); try get(.progress, &progress); try get(.calendar, &calendar); try get(.note, &note); try get(.search, &search)
-        try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.alerts, &alerts); try get(.onlyClaude, &onlyClaude); try get(.onlyHere, &onlyHere); try get(.alertText, &alertText); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
+        try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.onlyClaude, &onlyClaude); if c.contains(.noticed) { try get(.alerts, &alerts); try get(.onlyHere, &onlyHere) }; try get(.alertText, &alertText); try get(.appColour, &appColour); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
         try get(.sunrisePop, &sunrisePop); try get(.sunsetPop, &sunsetPop); try get(.dawnPop, &dawnPop); try get(.duskPop, &duskPop)
         try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
         try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
