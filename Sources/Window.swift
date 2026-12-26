@@ -425,7 +425,7 @@ struct MainPage: View, Rows {
     /// The face, and what there is to know in one line.
     private func head(_ t: String, _ d: String, awake: Bool) -> some View {
         VStack(spacing: 0) {
-            LensView(state: awake ? .looking : .asleep, size: 76).frame(width: 84, height: 84).modifier(Slab(corner: 26)).padding(.top, 44)
+            Badge(size: 96).saturation(awake ? 1 : 0.4).opacity(awake ? 1 : 0.6).animation(.small, value: awake).padding(.top, 44)
             Text(t).font(.system(size: 24, weight: .semibold)).tracking(-0.4).turns(t).padding(.top, 16)
             Text(d).font(.system(size: 13.5)).foregroundStyle(Color.dim).multilineTextAlignment(.center).turns(d).padding(.top, 5)
         }.frame(width: 388)

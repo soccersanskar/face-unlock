@@ -25,6 +25,42 @@ extension View {
     func turns<V: Hashable>(_ v: V) -> some View { id(v).transition(.blurReplace) }
 }
 
+/// Only for the icon of the app.
+struct Eyes: View, Animatable {
+    /// 1 is wide awake, 0 has its eyes closed.
+    var open = 1.0
+    /// 1 smiles, 0 is neutral, below that it's sad.
+    var smile = 1.0
+    var lookX = 0.0
+    var colour = Color.white
+
+    var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
+        get { .init(open, .init(smile, lookX)) }
+        set { open = newValue.first; smile = newValue.second.first; lookX = newValue.second.second }
+    }
+
+    var body: some View {
+        Canvas { g, size in
+            let u = min(size.width, size.height) / 50, cx = size.width / 2 + lookX * 6 * u, ey = size.height / 2 - 5 * u
+            for s in [-1.0, 1.0] {
+                let x = cx + s * 11 * u
+                var p = Path()
+                if open < 0.12 {
+                    p.move(to: CGPoint(x: x - 4.5 * u, y: ey)); p.addQuadCurve(to: CGPoint(x: x + 4.5 * u, y: ey), control: CGPoint(x: x, y: ey + 5 * u))
+                    g.stroke(p, with: .color(colour), style: StrokeStyle(lineWidth: 3.2 * u, lineCap: .round))
+                } else {
+                    p.move(to: CGPoint(x: x, y: ey - 5.5 * u * open)); p.addLine(to: CGPoint(x: x, y: ey + 5.5 * u * open))
+                    g.stroke(p, with: .color(colour), style: StrokeStyle(lineWidth: 5.6 * u, lineCap: .round))
+                }
+            }
+            let my = size.height / 2 + 11 * u, w = 8 * u, b = smile * 6.5 * u, mx = cx - lookX * 1.5 * u
+            var m = Path()
+            m.move(to: CGPoint(x: mx - w, y: my - b * 0.35)); m.addQuadCurve(to: CGPoint(x: mx + w, y: my - b * 0.35), control: CGPoint(x: mx, y: my + b))
+            g.stroke(m, with: .color(colour), style: StrokeStyle(lineWidth: 3.6 * u, lineCap: .round))
+        }
+    }
+}
+
 struct Tick: Shape {
     var part = 1.0
     var animatableData: Double { get { part } set { part = newValue } }

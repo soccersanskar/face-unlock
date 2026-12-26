@@ -73,7 +73,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             withAnimation(.open) { s.objectWillChange.send() }
             self.notch.tools.letters(); self.fillMenu()
         }
-        if Edition.notch { notch.tools.shortcuts(); notch.state.mixer.start(); DeskKeeper.shared.start(notch.state.music); Wallpaper.shared.start(); desktop(); Moving.shared.start() }
+        if Edition.notch { notch.tools.shortcuts(); notch.state.mixer.start(); DeskKeeper.shared.start(notch.state.music); Wallpaper.shared.start(); widgets(); Moving.shared.start() }
         DockKeeper.shared.start(notch.state)
         if Edition.notch { offers() }
         Visitors.shared.tidy()
@@ -86,7 +86,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
     private var dock: AnyCancellable?
     /// The widgets, which get out of the way of our dock.
-    private func desktop() {
+    private func widgets() {
         let k = WidgetKeeper.shared
         k.connect(notch.state)
         k.open = { [weak self] p, part in
@@ -157,17 +157,18 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         return false
     }
 
-    /// The lens in the menu bar's own color, with the light that runs round it.
+    /// The app's face in the menu bar's own color.
     static func mark(_ side: CGFloat = 18) -> NSImage {
-        let i = NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
-            let u = side / 18, c = NSPoint(x: r.midX, y: r.midY)
-            NSColor.black.setStroke()
-            func arc(_ radius: CGFloat, _ from: CGFloat, _ to: CGFloat, _ width: CGFloat) {
-                let p = NSBezierPath()
-                p.lineCapStyle = .round; p.lineWidth = width * u
-                p.appendArc(withCenter: c, radius: radius * u, startAngle: from, endAngle: to, clockwise: true); p.stroke()
-            }
-            arc(7.6, -40, 42, 1.5); arc(3.7, 90, -270, 2)
+        let i = NSImage(size: NSSize(width: side, height: side), flipped: true) { r in
+            let u = side / 18
+            NSColor.black.setFill(); NSColor.black.setStroke()
+            NSBezierPath(roundedRect: r.insetBy(dx: 1 * u, dy: 1 * u), xRadius: 4.4 * u, yRadius: 4.4 * u).fill()
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            let p = NSBezierPath()
+            p.lineCapStyle = .round; p.lineWidth = 1.7 * u
+            for x in [6.0, 12.0] { p.move(to: NSPoint(x: x * u, y: 5.8 * u)); p.line(to: NSPoint(x: x * u, y: 8.2 * u)) }
+            p.move(to: NSPoint(x: 6 * u, y: 11.6 * u)); p.curve(to: NSPoint(x: 12 * u, y: 11.6 * u), controlPoint1: NSPoint(x: 7.6 * u, y: 13.7 * u), controlPoint2: NSPoint(x: 10.4 * u, y: 13.7 * u))
+            p.stroke()
             return true
         }
         i.isTemplate = true; i.accessibilityDescription = "FaceNotch"
@@ -423,6 +424,7 @@ Prefs.start()
 if let n = DockChecks.asked() { exit(n) }
 if CommandLine.arguments.contains("--test") { exit(SelfTest.run()) }
 let app = NSApplication.shared
+if CommandLine.arguments.contains("--icon") { MainActor.assumeIsolated { Icon.write() } }
 if CommandLine.arguments.contains("--cover") { MainActor.assumeIsolated { Icon.cover() } }
 if CommandLine.arguments.contains("--speed") { Speed.start() }
 if CommandLine.arguments.contains("--shots") { Shots.start() } else {

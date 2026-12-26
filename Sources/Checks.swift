@@ -1303,30 +1303,24 @@ enum Shots {
         s.pop = nil
         s.style = plainStyle
         if Edition.notch { WidgetChecks.pictures(out, s); MovingChecks.pictures(out) }
-        MainActor.assumeIsolated { PermitsChecks.draw(out); if Edition.notch { DockChecks.shots(out) }; lens(out) }
+        MainActor.assumeIsolated { PermitsChecks.draw(out); if Edition.notch { DockChecks.shots(out) } }
         n.state.music.stop()
         exit(0)
     }
-    /// The lens in every state, and on its way from one to the next.
-    @MainActor private static func lens(_ out: String) {
-        let l = Lens(), order: [Lens.State] = [.asleep, .resting, .looking, .checking, .yes, .no], times = [0.05, 0.15, 0.3, 0.6, 1.2]
-        for _ in 0..<60 { l.step(1 / 60, still: false) }
-        guard let c = CGContext(data: nil, width: times.count * 200, height: order.count * 200, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
-        for (row, state) in order.enumerated() {
-            l.state = state; l.look = CGVector(dx: state == .looking ? 0.85 : 0, dy: 0)
-            var at = 0.0
-            for (n, t) in times.enumerated() {
-                while at < t { l.step(1 / 120, still: false); at += 1 / 120 }
-                let r = ImageRenderer(content: Canvas { g, z in l.draw(g, CGPoint(x: z.width / 2, y: z.height / 2), 2) }.frame(width: 200, height: 200).background(Circle().fill(.black).padding(24)).background(Color(white: 0.3)))
-                if let i = r.cgImage { c.draw(i, in: CGRect(x: n * 200, y: (order.count - 1 - row) * 200, width: 200, height: 200)) }
-            }
-        }
-        if let i = c.makeImage() { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/lens.png")) }
-    }
 }
 
-/// Pictures for the disk image.
+/// Draws the icon of the app, with --icon and a folder.
 enum Icon {
+    struct Art: View {
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 185, style: .continuous)
+            ZStack {
+                shape.fill(LinearGradient(colors: [Color(white: 0.24), Color(white: 0.09), .black], startPoint: .top, endPoint: .bottom))
+                    .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 6))
+                Eyes().frame(width: 760, height: 760)
+            }.frame(width: 824, height: 824).shadow(color: .black.opacity(0.35), radius: 14, y: 12).frame(width: 1024, height: 1024)
+        }
+    }
     /// What's behind the app in the disk image. macOS doesn't know who made the app, so the way past that is on it.
     struct Cover: View {
         private func step(_ n: Int, _ t: Text) -> some View {
@@ -1359,6 +1353,19 @@ enum Icon {
             let r = ImageRenderer(content: Cover()); r.scale = Double(k)
             guard let c = r.cgImage else { exit(1) }
             try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/cover\(k == 2 ? "@2x" : "").png"))
+        }
+        exit(0)
+    }
+    @MainActor static func write() {
+        let a = CommandLine.arguments, out = a[a.firstIndex(of: "--icon")! + 1]
+        guard let art = ImageRenderer(content: Art()).cgImage else { exit(1) }
+        for n in [16, 32, 128, 256, 512] {
+            for k in [1, 2] {
+                let side = n * k, g = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                g.interpolationQuality = .high
+                g.draw(art, in: CGRect(x: 0, y: 0, width: side, height: side))
+                try? NSBitmapImageRep(cgImage: g.makeImage()!).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/icon_\(n)x\(n)\(k == 2 ? "@2x" : "").png"))
+            }
         }
         exit(0)
     }

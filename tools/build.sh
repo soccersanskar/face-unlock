@@ -36,8 +36,8 @@ if [ ! -d build/adapter/MediaRemoteAdapter.framework ]; then
 fi
 
 app="build/FaceNotch.app"
-rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Models" "$app/Contents/Frameworks"
+rm -rf "$app" build/AppIcon.iconset
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Models" "$app/Contents/Frameworks" build/AppIcon.iconset
 cp build/faceunlock "$app/Contents/MacOS/FaceNotch"
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/scene/*.jpg "$app/Contents/Resources/"
@@ -49,7 +49,8 @@ mkdir "$app/Contents/Resources/walls"; cp Resources/walls/*.webp Resources/walls
 [ -z "${GOOGLE_CLIENT:-}" ] || printf %s "$GOOGLE_CLIENT" > "$app/Contents/Resources/google.json"
 ditto build/adapter/MediaRemoteAdapter.framework "$app/Contents/Frameworks/MediaRemoteAdapter.framework"
 for m in yunet sface minifasnet minifasnet_se minifas_se; do xcrun coremlc compile build/models/$m.mlpackage "$app/Contents/Resources/Models" >/dev/null; done
-iconutil -c icns Resources/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
+build/faceunlock --icon build/AppIcon.iconset
+iconutil -c icns build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 
 # Xcode's tools leave marks on some files, and nothing but the app should travel.
 xattr -cr "$app"

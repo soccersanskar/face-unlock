@@ -29,8 +29,8 @@ final class Weight {
 }
 
 /// The picture that fills the window, behind the words and buttons. A landscape lies in the night while the Mac is
-/// locked, and the sun comes up over it when a face opens it. The lens that watches at the lock screen sits in it
-/// too (see Lens). When the camera starts, it opens up until the whole window is a mirror. A row of fine marks curves
+/// locked, and the sun comes up over it when a face opens it. The sign for face unlock sits in it too (see FaceSign).
+/// When the camera starts, it opens up until the whole window is a mirror. A row of fine marks curves
 /// under the chin: they lengthen where the head points, and stay lit where it has been. When it worked, the mirror
 /// closes again to a small portrait. Windows draws the same with the same numbers.
 final class Landscape: ObservableObject {
@@ -61,12 +61,12 @@ final class Landscape: ObservableObject {
     var sun = 0.0
     /// A screen with few words can stay light.
     var bright = false
-    /// The lens looks at the pointer, or rests.
+    /// The sign is on, or rests.
     var awake = true { didSet { if awake != oldValue { wake() } } }
     var eyes = CGVector.zero { didSet { if eyes != oldValue { wake() } } }
     /// Where the words begin. It gets darker there, so that they can be read.
     var floor = 520.0 { didSet { if floor != oldValue { wake() } } }
-    /// On a page that scrolls, the lens sticks to the words.
+    /// On a page that scrolls, the sign sticks to the words.
     var follows = false
     var still = false
 
@@ -76,13 +76,13 @@ final class Landscape: ObservableObject {
     private var movedAt = 0.0
     private func wake() { movedAt = Self.now; if rest { rest = false } }
     private var last = 0.0, changedAt = 0.0, doneAt = -10.0, demoAt = 0.0, redUntil = -10.0, ran = 0.0, begun = false
-    // The door: the shape that is the lens, the mirror and the portrait in turn.
+    // The door: the shape that is the sign, the mirror and the portrait in turn.
     private let x = Weight(230, 0.55, 0.9), y = Weight(74, 0.55, 0.9), w = Weight(54, 0.55, 0.9), h = Weight(54, 0.55, 0.9), round = Weight(1, 0.5, 1, fades: true)
     private let appear = Weight(0, 0.8, 1, fades: true), light = Weight(0, 1.7, 1, fades: true), shade = Weight(0.4, 0.6, 1, fades: true), ground = Weight(520, 0.6, 1)
     private let filled = Weight(0, 0.4, 1, fades: true), glass = Weight(1, 0.3, 1, fades: true), dial = Weight(0, 0.4, 1, fades: true), check = Weight(0, 0.3, 1, fades: true), clock = Weight(0, 0.5, 1, fades: true)
     private let gone = Weight(0, 0.3, 1, fades: true), come = Weight(0, 0.3, 1, fades: true), points = Weight(0, 0.28, 0.8), middle = Weight(0, 0.4, 1, fades: true)
     private let panX = Weight(0.5, 0.9, 1), panY = Weight(0.5, 0.9, 1), zoom = Weight(1, 1.1, 1)
-    private let lens = Lens()
+    private let sign = FaceSign()
     private let driftX = Weight(0, 0.9, 1), driftY = Weight(0, 0.9, 1)
     private let wrong = Weight(0, 0.3, 1, fades: true), shaking = Weight(0, 0.15, 0.2), hop = Weight(1, 0.4, 0.5)
 
@@ -155,11 +155,11 @@ final class Landscape: ObservableObject {
         to(wrong, isRed ? 1 : 0)
         // It looks around only while it's meant to look for someone. Otherwise it follows the pointer and rests with it.
         let calm = mode == .demo || mode == .waiting
-        lens.look = calm ? CGVector(dx: still ? 0 : 0.7 * Lens.glance(mode == .demo ? max(0, demo - Self.seesAt) : now - changedAt), dy: 0) : eyes
-        if isRed { lens.state = .no }
-        else if mode == .demo { lens.state = demo < Self.seesAt || demo > Self.shutAt ? .asleep : demo < Self.checksAt ? .looking : demo < Self.yesAt ? .checking : .yes }
-        else { lens.state = mode == .waiting ? .checking : awake ? .looking : .asleep }
-        lens.step(dt, still: still)
+        sign.look = calm ? CGVector(dx: still ? 0 : 0.7 * FaceSign.glance(mode == .demo ? max(0, demo - Self.seesAt) : now - changedAt), dy: 0) : eyes
+        if isRed { sign.state = .no }
+        else if mode == .demo { sign.state = demo < Self.seesAt || demo > Self.shutAt ? .asleep : demo < Self.checksAt ? .looking : demo < Self.yesAt ? .checking : .yes }
+        else { sign.state = mode == .waiting ? .checking : awake ? .looking : .asleep }
+        sign.step(dt, still: still)
         to(driftX, eyes.dx); to(driftY, eyes.dy)
 
         if let photo, live || done && since < 0.2 {
@@ -197,7 +197,7 @@ final class Landscape: ObservableObject {
         if glass.part > 0.01 {
             let c = CGPoint(x: door.midX, y: door.midY)
             ring(g, c, w / 2, .white, 0.16 * glass.part, 1)
-            lens.draw(g, c, min(w, 90) / 76, glass.part)
+            sign.draw(g, c, min(w, 90) / 76, glass.part)
         }
         if dial.part > 0.01 { scale(g, all) }
         if mode == .done { portrait(g, door, now - doneAt) }
