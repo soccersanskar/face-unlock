@@ -271,7 +271,7 @@ struct SettingsView: View {
             Spacer(minLength: 0)
             r.control().layoutPriority(1)
         }
-        .font(.system(size: 14, weight: .medium)).padding(.horizontal, 18).frame(height: r.detail == nil ? 48 : 54)
+        .font(.system(size: 14, weight: .medium)).padding(.horizontal, 18).frame(minHeight: r.detail == nil ? 48 : 54)
         .background { glow(r, 0) }
         .overlay(alignment: .bottom) { if !last { Rectangle().fill(.white.opacity(0.09)).frame(height: 0.5).padding(.horizontal, 18) } }
     }
@@ -333,7 +333,7 @@ struct Steps: View {
                         .background(Capsule().fill(on ? .white : .white.opacity(0.09))).contentShape(Capsule())
                 }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
             }
-        }.frame(width: 400, alignment: .trailing).padding(.vertical, 3)
+        }.frame(width: 400, alignment: .trailing).padding(.vertical, 10)
     }
 }
 /// The scroll bar lies on the page and fades, also with a mouse. Otherwise it would take room from the rows.

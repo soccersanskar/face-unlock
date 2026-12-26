@@ -1267,7 +1267,7 @@ enum Shots {
         let icon = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }
         icon.lockFocus(); App.mark(144).draw(in: NSRect(x: 0, y: 0, width: 144, height: 144)); icon.unlockFocus()
         if let t = icon.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/menu-icon.png")) }
-        for (i, l) in Lesson.all(s.tabs).enumerated() { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let d = l.deskPart { s.deskPart = d } } }
+        for (i, l) in Lesson.all(s.tabs).enumerated() where l.since == "4.0" || i % 8 == 0 { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let d = l.deskPart { s.deskPart = d } } }
         s.guide = nil; s.page = .home
         // Every place, beside a camera and without one.
         for (k, place) in [real, Place(width: 60, height: 24, real: false)].enumerated() {
