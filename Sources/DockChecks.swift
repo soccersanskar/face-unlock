@@ -39,19 +39,19 @@ enum DockChecks {
             let r = row(n), m = DockLook.all[n], real = r.cells.filter { !$0.id.hasPrefix("|line") }
             check(zip(r.cells, r.cells.dropFirst()).allSatisfy { $1.at >= $0.at + $0.long } && r.cells.last.map { $0.at + $0.long <= r.total } == true, "\(m.name): one after the other")
             var want: [String] = icons + ["trash"]
-            if m.parts { want.insert(DockRow.song, at: n == 1 || n == 2 ? 0 : 4); want.append(DockRow.signs); want.append(DockRow.time) }
+            if m.parts { want.insert(DockRow.song, at: m.kind == .bar || m.kind == .islands ? 0 : 4); want.append(DockRow.signs); want.append(DockRow.time) }
             check(real.map(\.id) == want, "\(m.name): what's in it")
             check(m.full ? r.total == 1400 : r.total < 600, "\(m.name): how long it is")
             check(real.allSatisfy { r.hit($0.at + $0.long / 2)?.id == $0.id }, "\(m.name): each one can be clicked")
         }
-        let bar = row(1), first = bar.cells.first { $0.id == "a" }, end = bar.cells.first { $0.id == "trash" }
+        let bar = row(2), first = bar.cells.first { $0.id == "a" }, end = bar.cells.first { $0.id == "trash" }
         check(first != nil && end != nil && near((first!.at + end!.at + end!.long) / 2, 700), "the icons of the bar are in the middle")
-        let isles = row(2), mid = isles.cells.first { $0.id == "b" }!, grown = isles.spread(mid.at + 20, 1)
+        let isles = row(3), mid = isles.cells.first { $0.id == "b" }!, grown = isles.spread(mid.at + 20, 1)
         check(isles.plates.count == 3 && isles.main == 1 && grown.plates[0] == isles.plates[0] && grown.plates[2] == isles.plates[2] && grown.plates[1].upperBound > isles.plates[1].upperBound, "only the island with the icons grows")
-        check(DockRow(apps: icons, look: DockLook.all[2], room: 1400).plates.count == 1, "an island with nothing on it isn't there")
-        let named = row(3, ["b": 60])
+        check(DockRow(apps: icons, look: DockLook.all[3], room: 1400).plates.count == 1, "an island with nothing on it isn't there")
+        let named = row(4, ["b": 60])
         check(named.cells[1].word == 60 && named.cells[1].long == 98 && named.cells[2].at == named.cells[1].at + 116, "the name of an open app has room beside it")
-        check(row(1, [:], 300).need > 300 && row(1, [:], 300).total == row(1, [:], 300).need, "and it says when there isn't enough room")
+        check(row(2, [:], 300).need > 300 && row(2, [:], 300).total == row(2, [:], 300).need, "and it says when there isn't enough room")
         check(DockRow().total == 0 && DockRow().hit(0) == nil, "an empty one is nothing")
     }
 
@@ -65,8 +65,12 @@ enum DockChecks {
         let b = try? JSONDecoder().decode(DockBook.self, from: Data(#"{"on":true,"side":7,"size":500}"#.utf8))
         check(b?.on == true && b?.side == 2 && b?.size == 140 && b?.names == true && b?.design == 0 && b?.apps == nil, "an older dock opens, and nonsense is put right")
         check(DockBook().on == false && DockBook().firm == false, "off until someone switches it on")
-        let t = Track(title: "Paper Boats", artist: "Nora Lind"), all = DockParts.sizes(DockBook(), t, true, Style(), false, 1)
-        check(all.map(\.0) == [DockRow.song, DockRow.signs, DockRow.time] && DockParts.sizes(DockBook(), nil, false, Style(), true, 1).map(\.0) == [DockRow.signs, DockRow.time], "the song is only there while there's one")
+        let t = Track(title: "Paper Boats", artist: "Nora Lind"), all = DockParts.sizes(DockBook(), t, true, Style(), false, 1, bell: false)
+        check(all.map(\.0) == [DockRow.song, DockRow.signs, DockRow.time] && DockParts.sizes(DockBook(), nil, false, Style(), true, 1, bell: false).map(\.0) == [DockRow.signs, DockRow.time], "the song is only there while there's one")
+        check(DockParts.sizes(DockBook(), nil, true, Style(), false, 1, bell: true).last?.0 == DockRow.bell, "the bell is at the end")
+        let flat = DockShape(side: 0, corner: 18, flare: 12, at: 150, high: 0, half: 72, room: 11), up = DockShape(side: 0, corner: 18, flare: 12, at: 150, high: 11, half: 72, room: 11), box = CGRect(x: 0, y: 0, width: 324, height: 67)
+        check(abs(flat.path(in: box).boundingRect.minY - 11) < 0.1 && up.path(in: box).boundingRect.minY < 0.2 && up.path(in: box).contains(CGPoint(x: 162, y: 3)) && !up.path(in: box).contains(CGPoint(x: 60, y: 8)), "the edge rises only where the pointer is")
+        check(NotchController.front([.init(layer: 0, box: CGRect(x: 0, y: 0, width: 50, height: 50)), .init(layer: 0, box: CGRect(x: 10, y: 10, width: 500, height: 500))], CGRect(x: 0, y: 0, width: 1000, height: 800))?.width == 500, "the window in front")
         check(DockParts.battery(Power(percent: 82, charging: false, plugged: false, minutes: nil)) == "battery.75percent" && DockParts.battery(Power(percent: 4, charging: true, plugged: true, minutes: nil)) == "battery.100percent.bolt", "the battery's symbol")
         for n in [0, 25, 50, 75, 100] { check(NSImage(systemSymbolName: "battery.\(n)percent", accessibilityDescription: nil) != nil, "macOS has a battery at \(n)") }
     }
@@ -152,14 +156,15 @@ enum DockChecks {
         let trash = DockItem(id: DockItem.trash, path: "", name: "Trash", kind: .trash)
         icons[trash.id] = NSImage(named: NSImage.trashFullName).flatMap { DockIcons.picture($0, 150) }
         s.battery.power = Power(percent: 82, charging: false, plugged: false, minutes: 312); s.controls.volume = 0.6; s.controls.pretend(wifi: true)
-        var book = DockBook(); book.on = true
+        var book = DockBook(); book.on = true; book.design = 1
+        DockBell.pretend = true; defer { DockBell.pretend = false }
         let mail = apps.dropFirst(2).first?.id ?? ""
         func save(_ v: some View, _ name: String) {
             let r = ImageRenderer(content: v); r.scale = 2
             if let i = r.cgImage { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/dock-\(name).png")) }
         }
         func shot(_ name: String, _ z: CGSize = CGSize(width: 1200, height: 220), opening: Set<String> = [], _ f: (DockHand) -> Void = { _ in }) {
-            k.pretend(book, apps: apps, folders: [trash], front: "", badges: [mail: "3"], icons: icons); k.pretend(opening: opening)
+            k.pretend(book, apps: apps, folders: [trash], front: apps.first?.id ?? "", badges: [mail: "3"], icons: icons); k.pretend(opening: opening)
             let h = DockHand(); h.side = book.side; h.out = true
             h.row = DockRow.of(book, apps, [trash], s.music.track, true, Modes.shared.style, book.side != 0, book.side != 0 ? z.height : z.width)
             f(h)
@@ -178,9 +183,9 @@ enum DockChecks {
         for (n, d) in DockLook.all.enumerated() {
             book.design = n
             shot("design-\(n)", CGSize(width: 1512, height: 190)) { h in point(h, h.row.cells.firstIndex { $0.id == mail } ?? 0) }
-            if d.full { book.side = 1; shot("design-\(n)-left", CGSize(width: 260, height: 900)); book.side = 0 }
+            if d.full || n == 0 { book.side = 1; shot("design-\(n)-left", CGSize(width: 260, height: 900)); book.side = 0 }
         }
-        book.design = 0; book.song = false; book.signs = false; book.time = false; shot("bare")
+        book.design = 1; book.song = false; book.signs = false; book.time = false; shot("bare")
         let i = apps.first, peek = DockPeek.shared
         peek.pretend(i, [DockWindow(id: 1, title: ""), DockWindow(id: 2, title: "")]); save(DockCards(peek: peek).frame(width: 292, height: 222).background(.indigo), "windows-blind")
         peek.pretend(i, [DockWindow(id: 1, title: "Downloads"), DockWindow(id: 2, title: "A long name of a window that doesn't fit")]); save(DockCards(peek: peek).frame(width: 522, height: 222).background(.indigo), "windows-named")

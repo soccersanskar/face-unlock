@@ -17,9 +17,9 @@ struct DockOptions: View {
         .animation(.open, value: book.on)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in seen = DockWindows.seen }
     }
-    /// Six small pictures, all of them in sight.
+    /// Seven small pictures, all of them in sight.
     private var designs: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3), spacing: 14) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 14) {
             ForEach(DockLook.all.indices, id: \.self) { n in
                 let on = book.design == n
                 Button { keeper.change { $0.design = n } } label: {
@@ -38,7 +38,9 @@ struct DockOptions: View {
             choice("Place", ["Bottom", "Left", "Right"], at(\.side)); line
             if keeper.screens > 1 { choice("Screen", Desk.places(keeper.screens), screen); line }
             size; line
-            toggle("Hide by itself", "It comes back when you go to the edge.", \.hides)
+            if DockLook.all[book.design].grow > 0 { toggle("Icons grow under the pointer", nil, \.grows); line }
+            if !book.hides { toggle("Hide behind windows", "While one reaches over its place. It comes back when you go to the edge.", \.clears); line }
+            toggle("Always hide by itself", "It comes back when you go to the edge.", \.hides)
         }
     }
     private var shows: some View {
@@ -53,7 +55,8 @@ struct DockOptions: View {
                 line
                 toggle("What's playing", nil, \.song); line
                 toggle("Wi-Fi, sound and battery", nil, \.signs); line
-                toggle("Time", nil, \.time)
+                toggle("Time", nil, \.time); line
+                toggle("Bell for the notifications", DockBell.there ? nil : "Needs Accessibility", \.bell)
             }
         }
     }
@@ -64,7 +67,7 @@ struct DockOptions: View {
         }
     }
     private var hint: some View {
-        Text("macOS keeps no room for our dock, so a window that fills the screen reaches under it. Hide by itself helps. Drag an app onto the dock to add it, and off the dock to take it out.")
+        Text("macOS keeps no room for our dock, so it makes way for windows instead. Drag an app onto the dock to add it, and off the dock to take it out.")
             .font(.system(size: 12)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16)
     }
 
@@ -104,10 +107,10 @@ struct DockOptions: View {
 /// A design at the lower edge of a small desktop, with the same numbers as the real one.
 private struct DockSketch: View {
     var look: DockLook
-    private static let tints: [Color] = [.cyan, .blue, .green, .orange, .pink, .purple]
+    private static let tints: [Color] = [.cyan, .green, .orange, .purple]
     var body: some View {
         GeometryReader { g in
-            let k: CGFloat = 0.42, ids = Self.tints.indices.map { "\($0)" }
+            let k: CGFloat = 0.3, ids = Self.tints.indices.map { "\($0)" }
             let words: [String: CGFloat] = look.kind == .classic ? ["0": 46 * k, "1": 34 * k] : [:]
             let parts: [(String, CGFloat)] = [(DockRow.song, (look.cover + 44) * k), (DockRow.time, 40 * k)]
             let r = DockRow(apps: ids, parts: parts, words: words, look: look, room: g.size.width - 2 * look.edge * k, k: k)
@@ -117,7 +120,9 @@ private struct DockSketch: View {
                 if look.ground {
                     ForEach(r.plates.indices, id: \.self) { n in
                         let p = r.plates[n], long = p.upperBound - p.lowerBound
-                        RoundedRectangle(cornerRadius: look.corner * k, style: .continuous).fill(.black).frame(width: long, height: look.tall * k).position(x: from + p.lowerBound + long / 2, y: mid)
+                        if look.flare > 0 {
+                            DockShape(side: 0, corner: look.corner * k, flare: look.flare * k, at: 0, high: 0, half: 1, room: 0).fill(.black).frame(width: long + 2 * look.flare * k, height: look.tall * k).position(x: from + p.lowerBound + long / 2, y: mid)
+                        } else { RoundedRectangle(cornerRadius: look.corner * k, style: .continuous).fill(.black).frame(width: long, height: look.tall * k).position(x: from + p.lowerBound + long / 2, y: mid) }
                     }
                 }
                 ForEach(r.cells) { c in piece(c, k).position(x: from + c.at + c.long / 2, y: mid) }

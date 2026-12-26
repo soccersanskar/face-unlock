@@ -150,11 +150,11 @@ struct HomePage: View {
             if let t = music.track, state.style.player {
                 Player(music: music, track: t) { flip(false) }.frame(height: 156, alignment: .top).transition(.blurReplace)
             } else {
-                HStack(spacing: 10) { clock; if state.style.homeWeather { sky } }.frame(height: 112).transition(.blurReplace)
+                HStack(spacing: 10) { clock; if state.style.homeWeather { sky.aim("sky") } }.frame(height: 112).transition(.blurReplace)
                 if let t = music.track { MusicRow(music: music, track: t) { flip(true) }.transition(.blurReplace) } else { glimpses.transition(.blurReplace) }
             }
             if let t = music.track, Self.words(state) { Singing(track: t).transition(.opacity) }
-            CallRow(state: state)
+            CallRow(state: state).aim("call")
         }.animation(.open, value: music.track == nil).animation(.open, value: state.style.player)
     }
     private func flip(_ large: Bool) { withAnimation(.open) { Modes.shared.style.player = large } }
@@ -278,12 +278,14 @@ struct ControlsPage: View {
         VStack(spacing: Self.gap) {
             HStack(spacing: Self.gap) {
                 connections
-                if let b = c.brightness { Pillar(value: Double(b), symbol: "sun.max.fill") { c.setBrightness(Float($0)) }.frame(width: 90).help("Brightness") }
-                Pillar(value: c.muted ? 0 : Double(c.volume), symbol: c.muted || c.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tap: { c.toggleMute() }, hold: Mixer.able ? { Move.tile = CGRect(x: state.openWidth - 2 * NotchState.inset - 90, y: 0, width: 90, height: 156); state.go(.mixer) } : nil) { c.setVolume(Float($0)) }.frame(width: 90).help("Volume. Hold it for each app.")
+                HStack(spacing: Self.gap) {
+                    if let b = c.brightness { Pillar(value: Double(b), symbol: "sun.max.fill") { c.setBrightness(Float($0)) }.frame(width: 90).help("Brightness") }
+                    Pillar(value: c.muted ? 0 : Double(c.volume), symbol: c.muted || c.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", tap: { c.toggleMute() }, hold: Mixer.able ? { Move.tile = CGRect(x: state.openWidth - 2 * NotchState.inset - 90, y: 0, width: 90, height: 156); state.go(.mixer) } : nil) { c.setVolume(Float($0)) }.frame(width: 90).help("Volume. Hold it for each app.")
+                }.fixedSize(horizontal: true, vertical: false).aim("sliders")
             }.frame(height: 156)
             if let t = music.track { MusicRow(music: music, track: t) { Modes.shared.style.player = true; state.go(.home) }.transition(.blurReplace) }
-            DiscordRow(state: state)
-            knobs
+            DiscordRow(state: state).aim("discord")
+            knobs.aim("knobs")
             if state.editing { spare.transition(.opacity) }
             Button { withAnimation(.open) { state.editing.toggle() } } label: { Text(state.editing ? "Done" : "Edit").font(Letters.face(12, .semibold)).foregroundStyle(state.editing ? .white : Color.dim).padding(.horizontal, 14).frame(height: 22).contentShape(Rectangle()) }.buttonStyle(Press()).frame(height: 20)
         }.animation(.open, value: music.track == nil)

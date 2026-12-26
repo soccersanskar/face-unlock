@@ -16,7 +16,11 @@ struct DockBook: Codable, Equatable {
     /// In percent.
     var size = 100
     var names = true, previews = true, badges = true
-    var song = true, signs = true, time = true
+    var song = true, signs = true, time = true, bell = true
+    /// Icons grow under the pointer, and the dock's edge rises with them.
+    var grows = true
+    /// Makes room while a window reaches over its place.
+    var clears = true
     /// Apple's Dock doesn't even come out when the pointer touches the edge. For that it has to restart once.
     var firm = false
     /// What's kept in it, as paths. Nil until it was on for the first time, then it begins with what's in Apple's Dock.
@@ -29,6 +33,7 @@ extension DockBook {
         func get<T: Decodable>(_ k: CodingKeys, _ v: inout T) throws { v = try c.decodeIfPresent(T.self, forKey: k) ?? v }
         try get(.on, &on); try get(.design, &design); try get(.side, &side); try get(.hides, &hides); try get(.screen, &screen); try get(.size, &size)
         try get(.names, &names); try get(.previews, &previews); try get(.badges, &badges); try get(.song, &song); try get(.signs, &signs); try get(.time, &time); try get(.firm, &firm)
+        try get(.bell, &bell); try get(.grows, &grows); try get(.clears, &clears)
         apps = try c.decodeIfPresent([String].self, forKey: .apps); folders = try c.decodeIfPresent([String].self, forKey: .folders)
         side = max(0, min(2, side)); design = max(0, min(DockLook.all.count - 1, design)); size = max(70, min(140, size)); screen = max(0, screen)
     }
@@ -58,12 +63,17 @@ struct DockLook: Equatable {
     var grow: CGFloat = 1
     /// Whether the song, the signs and the time have a place, how large the cover is, and whether there's a ground.
     var parts = true, cover: CGFloat = 40, ground = true
+    /// How far it curves outwards where it meets the edge of the screen, and whether its other edge rises under the pointer.
+    var flare: CGFloat = 0, rises = false
+    static let hump: CGFloat = 11
     var pad: CGFloat { (tall - icon) / 2 }
     var line: CGFloat { max(28, tall - 36) }
     /// From one end of the screen to the other.
     var full: Bool { kind != .one }
+    static let dock = DockLook(name: "Dock", rises: true)
     static let all = [
-        DockLook(name: "Dock"),
+        DockLook(name: "Notch", tall: 56, icon: 40, gap: 8, corner: 18, edge: 0, grow: 0.7, cover: 36, flare: 12, rises: true),
+        dock,
         DockLook(name: "Bar", kind: .bar, tall: 50, icon: 36, gap: 8, corner: 0, edge: 0, air: 16, grow: 0, cover: 36),
         DockLook(name: "Islands", kind: .islands, tall: 56, icon: 40, gap: 8, corner: 22, edge: 12, air: 12, grow: 0.7),
         DockLook(name: "Classic", kind: .classic, tall: 48, icon: 30, gap: 8, corner: 0, edge: 0, air: 14, grow: 0, cover: 34),
@@ -75,8 +85,8 @@ struct DockLook: Equatable {
 struct DockRow: Equatable {
     /// `word` is the room for a name beside the icon.
     struct Cell: Equatable, Identifiable { var id: String, at: CGFloat, long: CGFloat, grows: Bool, word: CGFloat = 0 }
-    static let song = "|song", signs = "|signs", time = "|time"
-    private(set) var cells: [Cell] = [], total: CGFloat = 0, k: CGFloat = 1, look = DockLook.all[0]
+    static let song = "|song", signs = "|signs", time = "|time", bell = "|bell"
+    private(set) var cells: [Cell] = [], total: CGFloat = 0, k: CGFloat = 1, look = DockLook.dock
     /// The room it needs at least. More than there is means it has to be smaller.
     private(set) var need: CGFloat = 0
     /// Where each ground begins and ends, and which of them grows, with its cells.
@@ -87,7 +97,7 @@ struct DockRow: Equatable {
     /// - Parameters:
     ///   - words: How wide the names beside the apps are, for the design that has them.
     ///   - room: How long it is when it goes from one end to the other.
-    init(apps: [String] = [], folders: [String] = [], parts: [(String, CGFloat)] = [], words: [String: CGFloat] = [:], look m: DockLook = DockLook.all[0], room: CGFloat = 0, k: CGFloat = 1) {
+    init(apps: [String] = [], folders: [String] = [], parts: [(String, CGFloat)] = [], words: [String: CGFloat] = [:], look m: DockLook = DockLook.dock, room: CGFloat = 0, k: CGFloat = 1) {
         self.k = k; look = m
         var icons: [Piece] = [], song: [Piece] = [], rest: [Piece] = []
         for a in apps {
@@ -100,8 +110,8 @@ struct DockRow: Equatable {
             icons.append((f, m.icon * k, i == 0 && !m.full ? m.air : after ? m.gap + 10 : m.gap, true, 0))
         }
         for (i, p) in parts.enumerated() where m.parts {
-            // The time belongs to the signs beside it.
-            let line = !(i > 0 && p.0 == Self.time && parts[i - 1].0 == Self.signs)
+            // The time and the bell belong to the signs beside them.
+            let line = i == 0 || p.0 == Self.song || p.0 == Self.signs || parts[i - 1].0 == Self.song
             let apart = p.0 == Self.song && m.full && m.kind != .classic
             if apart { song.append((p.0, p.1, m.air, false, 0)); continue }
             if line, m.kind == .one || (m.kind == .classic && !rest.isEmpty) { rest.append(("|line" + p.0, 1, m.air, false, 0)) }
@@ -132,7 +142,8 @@ struct DockRow: Equatable {
     }
     /// All of it for a screen, with the names only while there's room for them, and a little smaller when the screen isn't large enough.
     static func of(_ b: DockBook, _ apps: [DockItem], _ folders: [DockItem], _ track: Track?, _ battery: Bool, _ style: Style, _ upright: Bool, _ side: CGFloat) -> DockRow {
-        let m = DockLook.all[b.design], room = m.full ? side - 2 * m.edge : side - 100, k = CGFloat(b.size) / 100
+        var m = DockLook.all[b.design]; if !b.grows { m.grow = 0 }
+        let room = m.full ? side - 2 * m.edge : side - 100, k = CGFloat(b.size) / 100
         func make(_ k: CGFloat, _ named: Bool) -> DockRow {
             var w: [String: CGFloat] = [:]
             if named { for a in apps where a.open { w[a.id] = Self.wide(a.name) * k } }
@@ -257,6 +268,7 @@ final class DockKeeper: ObservableObject {
     private(set) var state: NotchState?
     private let guardian = DockGuard()
     private var docks: [CGDirectDisplayID: DockScreen] = [:], watching: [(NotificationCenter, NSObjectProtocol)] = [], links: [AnyCancellable] = [], list: NSKeyValueObservation?
+    private var cover: Timer?
     private var started = false, soon = false, asked = Date.distantPast, px = 0
 
     // MARK: What others use
@@ -335,6 +347,7 @@ final class DockKeeper: ObservableObject {
             guard let self else { return }
             if let id { self.calm(id); if id != self.front { self.front = id } }
             self.look(); self.ask()
+            if self.cover != nil { self.uncover() }
         }
         hear(NSWorkspace.didWakeNotification) { [weak self] _ in guard let self, self.book.on else { return }; self.guardian.hide(firm: self.book.firm); self.ask() }
         // An app without an icon that gets one doesn't launch again, but the list changes.
@@ -352,6 +365,7 @@ final class DockKeeper: ObservableObject {
         links = []; list = nil; opening = []
         DockPeek.shared.close(now: true)
         docks.values.forEach { $0.leave(now: quiet) }; docks = [:]
+        cover?.invalidate(); cover = nil
         guardian.show()
     }
     private func away() { DockPeek.shared.close(now: true); docks.values.forEach { $0.leave(now: true) }; docks = [:] }
@@ -364,7 +378,27 @@ final class DockKeeper: ObservableObject {
             if let d = docks[id] { d.on = all[i]; d.fit(); d.rest() } else { let d = DockScreen(all[i], self); docks[id] = d; d.fit(); d.come() }
         }
         for (id, d) in left { d.leave(now: true); docks[id] = nil }
-        paint()
+        paint(); watch()
+    }
+    /// macOS tells nobody when a window is moved or made larger, so it's looked at once a second, and only while that matters.
+    private func watch() {
+        guard book.clears, !book.hides else { cover?.invalidate(); cover = nil; docks.values.forEach { $0.covered = false }; return }
+        if cover == nil {
+            let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.uncover() }
+            t.tolerance = 0.3; RunLoop.main.add(t, forMode: .common); cover = t
+        }
+        uncover()
+    }
+    private func uncover() {
+        guard let first = NSScreen.screens.first, state?.locked != true else { return }
+        let all = docks.values.map { d -> (DockScreen, CGRect, CGRect) in
+            func flip(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: first.frame.maxY - r.maxY, width: r.width, height: r.height) }
+            return (d, flip(d.on.frame), flip(d.ground))
+        }
+        DispatchQueue.global(qos: .utility).async {
+            let l = NotchController.windows(), over = all.map { NotchController.front(l, $0.1)?.intersects($0.2) == true }
+            DispatchQueue.main.async { for (a, o) in zip(all, over) { a.0.covered = o } }
+        }
     }
 
     // MARK: What's in it

@@ -1107,16 +1107,17 @@ final class NotchController {
     }
     struct Seen { var layer: Int, box: CGRect }
     /// The windows of other apps, from front to back.
-    private static func windows() -> [Seen] {
+    static func windows() -> [Seen] {
         let me = Int(ProcessInfo.processInfo.processIdentifier), l = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         return l.compactMap { w in
             guard w[kCGWindowOwnerPID as String] as? Int != me, w[kCGWindowAlpha as String] as? Double ?? 1 > 0, let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b) else { return nil }
             return Seen(layer: w[kCGWindowLayer as String] as? Int ?? 0, box: r)
         }
     }
+    static func front(_ l: [Seen], _ screen: CGRect) -> CGRect? { l.first { $0.layer == 0 && $0.box.width > 120 && $0.box.height > 80 && screen.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }?.box }
     /// Whether the front window of a screen takes all of it. A tiled one keeps a small margin.
     static func fills(_ l: [Seen], _ screen: CGRect, _ room: CGSize) -> Bool {
-        guard let w = l.first(where: { $0.layer == 0 && $0.box.width > 120 && $0.box.height > 80 && screen.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) })?.box else { return false }
+        guard let w = front(l, screen) else { return false }
         return w.width >= room.width - 24 && w.height >= room.height - 24
     }
 

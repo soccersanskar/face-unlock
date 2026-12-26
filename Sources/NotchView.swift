@@ -504,7 +504,7 @@ struct OpenView: View {
         }
         .buttonStyle(Press()).accessibilityLabel(p.name).help(p.name)
         .onHover { h in withAnimation(.small) { if h { over = p } else if over == p { over = nil } } }
-        .spot(p).fontDesign(nil).fontWidth(nil).transition(.blurReplace)
+        .spot(p).aim("tab " + p.rawValue).fontDesign(nil).fontWidth(nil).transition(.blurReplace)
     }
 
     /// The tabs, and at the right the time, what's being done, and the settings.
@@ -519,7 +519,7 @@ struct OpenView: View {
         let words = state.mark.flatMap { $0.bad || $0.says ? $0.words : nil }.map { Glide.width($0, 12, .semibold) + 1 }
         let covers = tabs + taped + (words ?? 0) + 8 > room && words != nil, free = room - (covers ? 0 : tabs) - taped - 8
         return HStack(spacing: 0) {
-            if !covers { HStack(spacing: 2) { ForEach(l) { tab($0) } }.pill(page.tab).animation(Move.pill, value: page.tab).transition(.blurReplace) }
+            if !covers { HStack(spacing: 2) { ForEach(l) { tab($0) } }.pill(page.tab).aim("tabs").animation(Move.pill, value: page.tab).transition(.blurReplace) }
             Spacer(minLength: 0)
             if state.taping {
                 Button { state.tool(.record) } label: {
@@ -551,7 +551,7 @@ struct OpenView: View {
                 Button { state.settings() } label: {
                     Image(systemName: "gearshape").font(.system(size: 15, weight: .medium)).foregroundStyle(gear ? .white : .white.opacity(0.66)).frame(width: 30, height: 30)
                         .background { if gear { Capsule().fill(.white.opacity(0.08)) } }.contentShape(Capsule())
-                }.buttonStyle(Press()).help("Settings").onHover { h in withAnimation(.small) { gear = h } }
+                }.buttonStyle(Press()).help("Settings").aim("gear").onHover { h in withAnimation(.small) { gear = h } }
             }
         }.padding(.horizontal, NotchState.inset).frame(height: 30).animation(.small, value: covers)
     }
@@ -559,7 +559,7 @@ struct OpenView: View {
     /// Copies, files and the note. The parts above them stay where they are.
     @ViewBuilder private var tray: some View {
         switch page {
-        case .shelf: ShelfPart(state: state)
+        case .shelf: ShelfPart(state: state).aim("files")
         case .note: NotePage(note: state.note)
         default: CopiesPage(state: state, copies: state.copies)
         }
@@ -567,32 +567,38 @@ struct OpenView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            bar.padding(.top, state.above - 34)
-            Group {
-                switch page {
-                case .home: HomePage(state: state, music: music, battery: battery, timer: timer)
-                case .controls: ControlsPage(state: state, c: state.controls, recorder: recorder, monitor: state.monitor, music: music, timer: timer)
-                case .health: HealthPage(monitor: state.monitor) { state.go(.controls) }
-                case .more: MorePage(state: state)
-                case .weather: WeatherPage { state.settings(.pages) }
-                case .mixer: MixerPage(mixer: state.mixer) { state.page = .controls }
-                case .discord: DiscordPage(call: .shared) { state.page = .controls }
-                case .desktop: DesktopPage(state: state) { state.page = .controls }
-                case .tray, .copies, .shelf, .note: TrayPart(state: state) { tray.transition(Paging()) }.animation(Move.page, value: page)
-                case .timer: TimerPage(state: state, timer: timer, lapse: state.lapse, reminders: state.reminders)
-                case .search: SearchPage(search: state.search) { state.open($0) }
-                case .calendar: CalendarPage(state: state)
-                case .mirror: MirrorPage(mirror: state.mirror) { state.page = .controls }
-                // These two measure their words to be sure that all of them can be seen, so they keep the normal letters.
-                case .claude: AgentsPage(state: state, agents: state.agents, ask: state.ask).fontDesign(nil).fontWidth(nil)
-                case .ask: AskPage(state: state, ask: state.ask).fontDesign(nil).fontWidth(nil)
-                case .update: UpdatePage(u: updates, later: state.later)
-                case .news: NewsPage(lessons: state.news, show: { state.walk(state.news) }, later: state.later)
+            VStack(spacing: 0) {
+                bar.padding(.top, state.above - 34)
+                Group {
+                    switch page {
+                    case .home: HomePage(state: state, music: music, battery: battery, timer: timer)
+                    case .controls: ControlsPage(state: state, c: state.controls, recorder: recorder, monitor: state.monitor, music: music, timer: timer)
+                    case .health: HealthPage(monitor: state.monitor) { state.go(.controls) }
+                    case .more: MorePage(state: state)
+                    case .weather: WeatherPage { state.settings(.pages) }
+                    case .mixer: MixerPage(mixer: state.mixer) { state.page = .controls }
+                    case .discord: DiscordPage(call: .shared) { state.page = .controls }
+                    case .desktop: DesktopPage(state: state) { state.page = .controls }
+                    case .tray, .copies, .shelf, .note: TrayPart(state: state) { tray.transition(Paging()) }.animation(Move.page, value: page)
+                    case .timer: TimerPage(state: state, timer: timer, lapse: state.lapse, reminders: state.reminders)
+                    case .search: SearchPage(search: state.search) { state.open($0) }
+                    case .calendar: CalendarPage(state: state)
+                    case .mirror: MirrorPage(mirror: state.mirror) { state.page = .controls }
+                    // These two measure their words to be sure that all of them can be seen, so they keep the normal letters.
+                    case .claude: AgentsPage(state: state, agents: state.agents, ask: state.ask).fontDesign(nil).fontWidth(nil)
+                    case .ask: AskPage(state: state, ask: state.ask).fontDesign(nil).fontWidth(nil)
+                    case .update: UpdatePage(u: updates, later: state.later)
+                    case .news: NewsPage(lessons: state.news, show: { state.walk(state.news) }, later: state.later)
+                    }
                 }
+                .coordinateSpace(.named("page")).transition(Paging())
+                .padding(.horizontal, NotchState.inset).padding(.top, 14).padding(.bottom, 20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).animation(Move.paging, value: page)
             }
-            .coordinateSpace(.named("page")).transition(Paging())
-            .padding(.horizontal, NotchState.inset).padding(.top, 14).padding(.bottom, 20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).animation(Move.paging, value: page)
+            .environment(\.aims, state.guide?.aims ?? [])
+            .overlayPreferenceValue(AimSpots.self) { l in
+                if state.guide != nil { GeometryReader { g in AimRing(at: l.map { g[$0] }.first { $0.height > 4 }) } }
+            }
             if let g = state.guide { GuideBar(state: state, guide: g).transition(.opacity.combined(with: .move(edge: .bottom))) }
         }
     }
@@ -705,7 +711,7 @@ struct TrayPart<C: View>: View {
     var body: some View {
         VStack(spacing: 10) {
             if state.tray.count > 1 {
-                Parts(names: state.tray.map(\.name), at: state.tray.firstIndex(of: state.page) ?? 0) { state.page = state.tray[$0] }
+                Parts(names: state.tray.map(\.name), at: state.tray.firstIndex(of: state.page) ?? 0) { state.page = state.tray[$0] }.aim("parts")
             }
             content
         }

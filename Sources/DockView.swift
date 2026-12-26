@@ -32,6 +32,11 @@ final class DockScreen {
     private var going: DispatchWorkItem?, gone = false
     /// Something is open that belongs to it, so it doesn't go away.
     private var busy = false
+    /// A window reaches over its place.
+    var covered = false { didSet { if covered != oldValue, !gone { rest() } } }
+    private var shy: Bool { keeper.book.hides || covered }
+    /// The part of the screen it takes.
+    var ground: CGRect { band(0, m.edge + m.tall * k, hand.row.total) }
 
     init(_ s: NSScreen, _ k: DockKeeper) {
         (on, keeper) = (s, k)
@@ -113,11 +118,11 @@ final class DockScreen {
     /// Whether it should go away by itself, or be there again after the setting changed.
     func rest() {
         going?.cancel()
-        if !keeper.book.hides { show(true); return }
+        if !shy { show(true); return }
         guard hand.out, hand.at == nil, hand.held == nil, !busy else { return }
         let w = DispatchWorkItem { [weak self] in
             // While the windows of an app are shown it stays, and they ask again when they go.
-            guard let self, self.keeper.book.hides, self.hand.at == nil, !self.busy, !DockPeek.shared.here(self) else { return }
+            guard let self, self.shy, self.hand.at == nil, !self.busy, !DockPeek.shared.here(self) else { return }
             self.show(false)
         }
         going = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: w)
@@ -187,6 +192,7 @@ final class DockScreen {
         guard let s = keeper.state else { return }
         switch id {
         case DockRow.song: s.music.toggle()
+        case DockRow.bell: if !DockBell.press() { s.did("The notifications didn't open", bad: true) }
         case DockRow.time: App.shared?.notch.toggle(s.has(.calendar) ? .calendar : .home)
         default: App.shared?.notch.toggle(.controls)
         }
@@ -339,13 +345,63 @@ private final class DockEar: NSView {
 
 // MARK: What it looks like
 
+/// The list of notifications, which macOS opens with a click on the clock in the menu bar. It needs Accessibility, so without that there's no bell.
+enum DockBell {
+    static var pretend = false
+    static var there: Bool { pretend || Typist.allowed }
+    static func press() -> Bool {
+        guard let c = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.controlcenter").first else { return false }
+        func get(_ e: AXUIElement, _ n: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, n as CFString, &v) == .success ? v : nil }
+        let app = AXUIElementCreateApplication(c.processIdentifier)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        guard let b = get(app, "AXExtrasMenuBar"), CFGetTypeID(b) == AXUIElementGetTypeID(), let l = get(b as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement],
+              let clock = l.first(where: { (get($0, "AXIdentifier") as? String)?.hasSuffix(".clock") == true }) else { return false }
+        return AXUIElementPerformAction(clock, kAXPressAction as CFString) == .success
+    }
+}
+
+/// The ground of a dock: at the edge of the screen with a curve outwards, or free with four round corners. Under the pointer its other edge rises.
+struct DockShape: Shape {
+    /// `at` is where the pointer is, from the beginning of the ground, `high` how far it rises there, and `half` how far to both sides.
+    var side: Int, corner: CGFloat, flare: CGFloat, at: CGFloat, high: CGFloat, half: CGFloat, room: CGFloat
+    static func rise(_ x: CGFloat) -> CGFloat { abs(x) >= 1 ? 0 : pow(cos(x * .pi / 2), 2) }
+    func path(in r: CGRect) -> Path {
+        let long = side == 0 ? r.width : r.height, tall = (side == 0 ? r.height : r.width) - room, c = min(corner, tall / 2, long / 4), f = flare, bend = c * 0.36
+        func pt(_ a: CGFloat, _ t: CGFloat) -> CGPoint {
+            switch side { case 1: return CGPoint(x: r.minX + t, y: r.minY + a); case 2: return CGPoint(x: r.maxX - t, y: r.minY + a); default: return CGPoint(x: r.minX + a, y: r.maxY - t) }
+        }
+        var p = Path()
+        if f > 0 { p.move(to: pt(0, 0)); p.addQuadCurve(to: pt(f, f), control: pt(f, 0)) }
+        else { p.move(to: pt(c, 0)); p.addCurve(to: pt(0, c), control1: pt(bend, 0), control2: pt(0, bend)) }
+        p.addLine(to: pt(f, tall - c))
+        p.addCurve(to: pt(f + c, tall), control1: pt(f, tall - bend), control2: pt(f + bend, tall))
+        let from = f + c, to = long - f - c
+        if high > 0.05, to > from {
+            // Beside the corners it stays flat, or they'd get an edge.
+            let a = max(from, at + f - half), b = min(to, at + f + half)
+            var x = a
+            while x < b {
+                let near = min(1, max(0, min(x - from, to - x) / 24)), soft = near * near * (3 - 2 * near)
+                p.addLine(to: pt(x, tall + high * Self.rise((x - at - f) / half) * soft)); x += 2
+            }
+        }
+        p.addLine(to: pt(to, tall))
+        p.addCurve(to: pt(long - f, tall - c), control1: pt(long - f - bend, tall), control2: pt(long - f, tall - bend))
+        if f > 0 { p.addLine(to: pt(long - f, f)); p.addQuadCurve(to: pt(long, 0), control: pt(long - f, 0)) }
+        else { p.addLine(to: pt(long, c)); p.addCurve(to: pt(long - c, 0), control1: pt(long, bend), control2: pt(long - bend, 0)) }
+        p.closeSubpath()
+        return p
+    }
+}
+
 /// The parts at the right, and how much room they need.
 enum DockParts {
-    static func sizes(_ b: DockBook, _ track: Track?, _ battery: Bool, _ look: Style, _ upright: Bool, _ k: CGFloat) -> [(String, CGFloat)] {
+    static func sizes(_ b: DockBook, _ track: Track?, _ battery: Bool, _ look: Style, _ upright: Bool, _ k: CGFloat, bell: Bool = DockBell.there) -> [(String, CGFloat)] {
         var l: [(String, CGFloat)] = []; let cover = DockLook.all[b.design].cover
         if b.song, let t = track { l.append((DockRow.song, upright ? cover * k : (cover + 10 + words(t)) * k)) }
         if b.signs { l.append((DockRow.signs, (battery ? 84 : 54) * k)) }
         if b.time { l.append((DockRow.time, upright ? 34 * k : (max(Letters.wide("88:88", 13, .semibold), Letters.wide("88/88", 11.5, .regular)) + 2) * k)) }
+        if b.bell, bell { l.append((DockRow.bell, 20 * k)) }
         return l
     }
     static func words(_ t: Track) -> CGFloat { min(118, max(Letters.wide(t.title, 13, .semibold), Letters.wide(t.artist, 11.5, .regular)) + 2) }
@@ -410,9 +466,19 @@ private struct DockShelf: View, Animatable {
     @ViewBuilder private func ground(_ from: CGFloat, _ to: CGFloat) -> some View {
         if m.ground {
             let long = max(1, to - from), tall = m.tall * k
-            Color.clear.frame(width: side == 0 ? long : tall, height: side == 0 ? tall : long)
-                .ground(look.surface, corner: m.corner * k, song: music.track != nil && music.cover != nil ? music.tints : nil)
-                .position(point((from + to) / 2, tall / 2))
+            let song = music.track != nil && music.cover != nil ? music.tints : nil
+            if m.rises {
+                let up = DockLook.hump * k, whole = long + 2 * m.flare * k, at = max(from, min(to, hand.at ?? hand.last)) - from
+                let shape = DockShape(side: side, corner: m.corner * k, flare: m.flare * k, at: at, high: m.grow > 0 ? up * much : 0, half: 1.5 * (m.icon + m.gap) * k, room: up)
+                Color.clear.frame(width: side == 0 ? whole : tall + up, height: side == 0 ? tall + up : whole)
+                    .background { Ground(surface: look.surface, corner: 0, song: song).clipShape(shape).shadow(color: .black.opacity(0.4), radius: 14, y: side == 0 ? 4 : 0) }
+                    .overlay { shape.stroke(.white.opacity(look.surface.rim), lineWidth: 1) }
+                    .position(point((from + to) / 2, (tall + up) / 2))
+            } else {
+                Color.clear.frame(width: side == 0 ? long : tall, height: side == 0 ? tall : long)
+                    .ground(look.surface, corner: m.corner * k, song: song)
+                    .position(point((from + to) / 2, tall / 2))
+            }
         }
     }
 
@@ -422,6 +488,7 @@ private struct DockShelf: View, Animatable {
             Rectangle().fill(.white.opacity(0.16)).frame(width: side == 0 ? 1 : m.line * k, height: side == 0 ? m.line * k : 1).position(point(mid, half)).transition(.opacity)
         } else if c.id == DockRow.song { if let t = music.track { song(t).position(point(mid, half)).transition(.opacity) } }
         else if c.id == DockRow.signs { signs.position(point(mid, half)).transition(.opacity) }
+        else if c.id == DockRow.bell { sign("bell.fill").opacity(hand.down == DockRow.bell ? 0.6 : 1).accessibilityElement().accessibilityLabel("Notifications").accessibilityAddTraits(.isButton).accessibilityAction { _ = DockBell.press() }.position(point(mid, half)).transition(.opacity) }
         else if c.id == DockRow.time { DockTime(look: look, k: k, upright: side != 0, dim: dim).frame(width: side == 0 ? c.long : nil, alignment: .trailing).position(point(mid, half)).transition(.opacity) }
         else if let i = keeper.item(c.id) { icon(i, c, s) }
     }
@@ -440,7 +507,11 @@ private struct DockShelf: View, Animatable {
                 .position(point(c.at + (m.icon + 8) * k + c.word / 2, m.tall * k / 2)).transition(.opacity).accessibilityHidden(true)
         }
         let to = point(held ? hand.spot.x : mid, away)
-        if i.open, !held { Circle().fill(.white.opacity(0.9)).frame(width: 4 * k, height: 4 * k).position(point(mid, m.pad * k * 0.42)).shadow(color: .black.opacity(m.ground ? 0 : 0.6), radius: 1.5).transition(.opacity) }
+        if i.open, !held {
+            // A short line for what's open, a long one for what's in front.
+            let front = keeper.front == i.id, line = (front ? 16 : 6) * k
+            Capsule().fill(.white.opacity(front ? 1 : 0.6)).frame(width: side == 0 ? line : 3 * k, height: side == 0 ? 3 * k : line).animation(.small, value: front).position(point(mid, m.pad * k * 0.42)).shadow(color: .black.opacity(m.ground ? 0 : 0.6), radius: 1.5).transition(.opacity)
+        }
         DockIcon(item: i, image: keeper.icons[i.kind == .trash && keeper.trashFull ? "trash full" : i.id], wide: wide, badge: keeper.book.badges ? keeper.badges[i.id] : nil,
                  down: hand.down == i.id && !held, hops: keeper.opening.contains(i.id), side: side, high: 22 * k) { keeper.press(i) }
             .opacity(held && hand.far ? 0.6 : 1).shadow(color: .black.opacity(held ? 0.45 : 0), radius: 10, y: 4)

@@ -24,7 +24,7 @@ struct Parts: View {
                 Button { Move.turn(i - at); withAnimation(.open) { go(i) } } label: {
                     Text(names[i]).font(Letters.face(11.5, .semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(at == i ? .white : Color.dim).padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: 28)
                         .contentShape(Capsule()).animation(Move.pill, value: at == i)
-                }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(at == i ? .isSelected : []).spot(i)
+                }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(at == i ? .isSelected : []).spot(i).aim("part \(i)")
             }
         }.padding(2).frame(height: 32).pill(at, light: 0.18).background(Capsule().fill(.white.opacity(0.07)))
     }
@@ -43,7 +43,7 @@ struct Box: View {
             if !text.isEmpty { Button { text = ""; here = true } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(Color.dim) }.buttonStyle(Press()).transition(.scale(scale: 0.6).combined(with: .opacity)) }
         }
         .animation(.small, value: text.isEmpty).animation(.easeOut(duration: 0.16), value: here)
-        .padding(.horizontal, 13).frame(height: 38).background(Capsule().fill(.white.opacity(here ? 0.15 : 0.1))).contentShape(Capsule()).onTapGesture { here = true }
+        .padding(.horizontal, 13).frame(height: 38).background(Capsule().fill(.white.opacity(here ? 0.15 : 0.1))).contentShape(Capsule()).onTapGesture { here = true }.aim("box")
         .onAppear { if take { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { here = true } } }
     }
 }
@@ -108,7 +108,7 @@ struct CalendarPage: View {
                             Chip(agenda.google == nil ? "This Mac\u{2019}s calendars" : "This Mac\u{2019}s", on: agenda.google == nil) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
                             if agenda.google == nil, state.errand != .calendar { Chip("Connect Google") { state.fetch(.calendar) } }
                         }
-                    }.padding(.top, 4)
+                    }.aim("connect").padding(.top, 4)
                     if agenda.link == .waiting || state.errand == .calendar { google.padding(.top, 4) }
                     else if agenda.google != nil { address.padding(.top, 2) }
                     Spacer(minLength: 0)
