@@ -52,3 +52,7 @@
 
 - Gradients (9): calculated by our own program
 - Dreams, Retro, Nature and Library (9 each): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+
+## New in the 4.0 list
+
+15 more pictures made for FaceNotch (anime-butterflies, anime-headphones, anime-kimono, anime-moonlight, anime-neon-city, anime-red-moon, anime-seaside, anime-snowfall, anime-stargazer, calm-red-sun, cars-full-moon, cars-night-drive, space-astronaut, space-ringed-planet, space-twin-planets), free to use under CC0 1.0. The people and places in them do not exist. Made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN.
