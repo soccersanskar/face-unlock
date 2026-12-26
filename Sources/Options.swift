@@ -188,7 +188,7 @@ extension SettingsView {
     private static let places: [(Int, String)] = [(0, "Nothing"), (1, "Clock"), (2, "Date"), (3, "Battery"), (4, "Weather"), (8, "Date and time")] + (Edition.ai ? [(5, "Claude limit")] : []) + [(7, "Next meeting")]
     private func place(_ t: String, _ k: WritableKeyPath<Style, Int>) -> Setting {
         let v = style(k)
-        return steps(t, Self.places.map(\.1), Binding(get: { Self.places.firstIndex { $0.0 == v.wrappedValue } ?? 0 }, set: { v.wrappedValue = Self.places[$0].0 }), words: "clock date battery weather meeting")
+        return steps(t, Self.places.map(\.1), Binding(get: { Self.places.firstIndex { $0.0 == v.wrappedValue } ?? 0 }, set: { i in withAnimation(.open) { modes.style.put(Self.places[i].0, k) } }), words: "clock date battery weather meeting")
     }
 
     // MARK: Pages

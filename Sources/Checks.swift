@@ -575,6 +575,26 @@ enum SelfTest {
         s.style.keepTime = true; check(s.shows(1) && !s.shows(3), "but the time can stay"); s.style.keepTime = false
         s.lapse.toggle(); check(s.second == .watch, "a stopwatch gets the bubble"); s.timer.start(600); check(s.second == .timer, "a timer goes before it"); s.recorder.state = .on; check(s.second == .tape, "and a recording before that")
         s.recorder.state = .no; s.timer.stop(); s.lapse.reset(); s.music.track = nil; check(s.second == nil && s.sign == nil, "and then it's calm again")
+        // What stands where in the closed notch.
+        s.style = Style(); s.style.sensors = true; s.watch.pretend(mic: false, camera: false, loading: nil); s.battery.power = Power(percent: 80, charging: false, plugged: false, minutes: 100)
+        func set(_ l: Int, _ m: Int, _ r: Int) { (s.style.left, s.style.middle, s.style.right) = (l, m, r) }
+        for real in [false, true] {
+            s.place = Place(width: real ? 187 : 60, height: 28, real: real); s.watch.pretend(mic: false, camera: false, loading: nil)
+            set(2, 3, 3); check(s.row == [[.slot(2)], [.slot(3)]], "the same thing twice shows once, and nothing goes missing")
+            set(1, 2, 2); check(s.row == [[.slot(1)], [.slot(2)]], "also the date"); set(8, 2, 3); check(s.row == [[.slot(8)], [.slot(3)]], "also next to the date and the time together")
+            set(2, 1, 3); check(s.row == (real ? [[.slot(2)], [.slot(1), .slot(3)]] : [[.slot(2)], [.slot(1)], [.slot(3)]]), "three things")
+            set(0, 1, 0); check(s.row == (real ? [[], [.slot(1)]] : [[.slot(1)]]), "one thing")
+            s.watch.pretend(mic: true, camera: false, loading: nil); check(s.row == (real ? [[.dot], [.slot(1)]] : [[.dot, .slot(1)]]), "the dot belongs to it")
+            set(0, 0, 0); check(s.row == (real ? [[], [.dot]] : [[.dot]]) && s.size.height >= 28, "by itself it's in the middle: \(s.size)")
+            s.style.closed = 2; check(s.row == (real ? [[], [.dot]] : [[.dot]]) && s.size.height >= 28, "also when nothing else may show"); s.watch.pretend(mic: false, camera: false, loading: nil); check(s.row.isEmpty, "and then it's gone"); s.style.closed = 0
+            // An app that starts while a song plays.
+            let fresh = NotchState(); fresh.style = s.style; fresh.place = s.place; let long = Track(title: "A made-up song with quite a long title", artist: "x", app: "", playing: true, length: 100, at: 1)
+            fresh.music.track = long; s.music.track = long; check(fresh.size == s.size && fresh.row == [[.sign, .title], [.bars]], "music from the start looks the same: \(fresh.size), \(s.size)")
+            if !real { check(s.size.width >= 13 + 27 + 180 + 12 + 18 + 13, "and a long title gets the room: \(s.size.width)") }
+            s.music.track = nil
+        }
+        var y = Style(); (y.left, y.middle, y.right) = (2, 1, 3); y.put(3, \.middle); check((y.left, y.middle, y.right) == (2, 3, 1), "two places change over")
+        y.put(8, \.middle); check((y.left, y.middle, y.right) == (3, 8, 0), "the date and the time take both: \(y.left) \(y.middle) \(y.right)")
         s.style = was
     }
 
@@ -957,6 +977,20 @@ enum Shots {
         shot("95g-mic") { s.watch.pretend(mic: true, camera: false, loading: nil) }
         s.music.track = nil
         shot("96-mic") {}
+        // The places, without a camera and with one.
+        for (n, p) in [("plain", bar), ("camera", real)] {
+            shot("97-\(n)-dot") { s.place = p; s.watch.pretend(mic: true, camera: false, loading: nil); (s.style.left, s.style.middle, s.style.right) = (0, 0, 0) }
+            shot("97-\(n)-dot-battery") { s.style.right = 3 }
+            shot("97-\(n)-dot-date") { (s.style.left, s.style.middle, s.style.right) = (1, 2, 2) }
+            shot("97-\(n)-same") { s.watch.pretend(mic: false, camera: false, loading: nil); (s.style.left, s.style.middle, s.style.right) = (2, 3, 3) }
+            shot("97-\(n)-three") { (s.style.left, s.style.middle, s.style.right) = (2, 1, 3) }
+            shot("97-\(n)-one") { (s.style.left, s.style.middle, s.style.right) = (0, 1, 0) }
+            shot("97-\(n)-song") { s.music.track = song }
+            shot("97-\(n)-song-long") { s.music.track = Track(title: "With The Engine Running All Night Long", artist: "x", app: "", playing: true, length: 243, at: 91) }
+            shot("97-\(n)-song-mic") { s.watch.pretend(mic: true, camera: false, loading: nil) }
+            s.watch.pretend(mic: false, camera: false, loading: nil); s.music.track = nil
+        }
+        s.style = plain; s.place = real
         shot("96b-loading") { s.watch.pretend(mic: false, camera: false, loading: 0.42) }
         s.watch.pretend(mic: false, camera: false, loading: nil)
         shot("96c-stopwatch") { s.lapse.toggle(now.addingTimeInterval(-83)) }
@@ -1105,8 +1139,9 @@ enum Shots {
         shot("06h-more") { s.page = .more }
         shot("06h-timer") { s.page = .timer }
         shot("06h-controls-music") { s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91); s.music.cover = cover; s.music.tint = .orange; s.page = .controls }
-        shot("06h-home-music") { s.page = .home }
+        shot("06h-home-music") { s.style.player = false; s.page = .home }
         shot("06h-home-player") { s.style.player = true }
+        shot("06h-home-paused") { s.music.track?.playing = false }
         s.style.player = false; s.music.track = nil; Wallpaper.shared.drawNow()
         for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 1; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130; $0.tint = [0, 4, 9, 0][i] } } }
         shot("06j-screens-two") { DeskKeeper.shared.pretend(screens: 2) { $0.screen = 0 } }

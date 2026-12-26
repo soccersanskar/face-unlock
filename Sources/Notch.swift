@@ -403,6 +403,9 @@ final class NotchState: ObservableObject {
         if m == 8, place.real { m = 1; if l == 0 { l = 2 } }
         // A battery that's nearly empty shows up by itself.
         if r == 0, l != 3, m != 3, let p = battery.power, p.percent <= 20, !p.plugged, !p.charging { r = 3 }
+        // Nothing is said twice.
+        if Style.same(m, l) { m = 0 }
+        if Style.same(r, l) || Style.same(r, m) { r = 0 }
         return (l, m, r)
     }
 
@@ -445,21 +448,59 @@ final class NotchState: ObservableObject {
     }
     /// Headphones that are about to go quiet are worth a sign even next to music.
     var lowGadget: Bool { style.gadgetSign && monitor.gadgets.contains { $0.worn && ($0.battery ?? 100) <= 15 } }
-    /// How long each side of the closed notch is in the letters that were chosen.
-    private var sides: (CGFloat, CGFloat) {
-        let now = Date(), dot: CGFloat = style.sensors && (watch.mic || watch.camera) ? 6 : 0
-        func add(_ l: [CGFloat]) -> CGFloat { let k = l.filter { $0 > 0 }; return k.reduce(0, +) + 7 * CGFloat(max(0, k.count - 1)) }
-        if sign == .song {
-            return (add([20, style.songTitle && closedStyle == 0 ? min(100, Glide.width(music.track?.title ?? "", 12.5, .semibold)) : 0]), add([style.keepTime ? wide(1, now) : 0, lowGadget ? 16 : 0, 18, dot]))
-        }
-        let s: CGFloat = sign == nil ? 0 : sign == .weather ? 23 + Letters.wide(Weather.shared.degrees(Weather.shared.now?.degrees ?? 0), 12.5, .semibold) : 18
-        // A number that runs takes the place of the time.
-        let middle = count > 0 ? count : wide(slots.1, now)
-        return (add([dot, s, wide(slots.0, now)]), add([middle, wide(slots.2, now)]))
-    }
+    /// Some app uses the microphone or the camera, and the dot for it is wanted.
+    var inUse: Bool { style.sensors && (watch.mic || watch.camera) }
+    private var bare: Bool { closedStyle == 2 && !taping }
 
-    /// One thing in the middle and nothing beside it.
-    private var narrow: Bool { sign == nil && closedStyle == 0 && !shows(slots.0) && !shows(slots.2) && !(style.sensors && (watch.mic || watch.camera)) }
+    /// One thing in the closed notch.
+    enum Piece: Hashable { case dot, sign, title, gadget, bars, count, slot(Int) }
+    /// What really shows in the closed notch, in up to three groups from left to right. Beside a camera it's two, one at each side of it.
+    /// A single thing stands in the middle, two stand at the ends, and with three the second one is exactly in the middle.
+    var row: [[Piece]] {
+        if bare { return inUse ? (place.real ? [[], [.dot]] : [[.dot]]) : [] }
+        if sign == .song {
+            return [[.sign] + (style.songTitle && closedStyle == 0 ? [.title] : []), (style.keepTime ? [.slot(1)] : []) + (lowGadget ? [.gadget] : []) + (inUse ? [.dot] : []) + [.bars]]
+        }
+        let s = slots
+        // A number that runs takes the place of the time.
+        var l = [(sign == nil ? [] : [.sign]) + (shows(s.0) ? [.slot(s.0)] : []), count > 0 ? [.count] : shows(s.1) ? [.slot(s.1)] : [], shows(s.2) ? [.slot(s.2)] : []].filter { !$0.isEmpty }
+        guard place.real else {
+            // The dot belongs to the first thing. By itself it's in the middle.
+            if inUse { if l.isEmpty { l = [[.dot]] } else { l[0].insert(.dot, at: 0) } }
+            return l
+        }
+        switch l.count {
+        case 0: return inUse ? [[], [.dot]] : []
+        case 1: return l[0].contains(.sign) ? [l[0], inUse ? [.dot] : []] : [inUse ? [.dot] : [], l[0]]
+        default: if inUse { l[0].insert(.dot, at: 0) }; return [l[0], l[1] + (l.count > 2 ? l[2] : [])]
+        }
+    }
+    /// How long a title may make the notch before it glides. Beside a camera there's less room.
+    private var longest: CGFloat { place.real ? 118 : 180 }
+    static let edge: CGFloat = 14, between: CGFloat = 7, apart: CGFloat = 20
+    private func wide(_ l: [Piece], _ now: Date) -> CGFloat {
+        l.reduce(0) { sum, p in
+            switch p {
+            case .dot: return sum + 6
+            case .sign: return sum + (sign == .song ? 20 : sign == .weather ? 23 + Letters.wide(Weather.shared.degrees(Weather.shared.now?.degrees ?? 0), 12.5, .semibold) : 18)
+            case .title: return sum + min(longest, ceil(Glide.width(music.track?.title ?? "", 12.5, .semibold)) + 1)
+            case .gadget: return sum + 16
+            case .bars: return sum + 18
+            case .count: return sum + count
+            case .slot(let n): return sum + wide(n, now)
+            }
+        } + Self.between * CGFloat(max(0, l.count - 1))
+    }
+    /// How wide the closed notch is where there's no camera.
+    private var across: CGFloat {
+        let now = Date(), w = row.map { wide($0, now) }, all = closedStyle == 0
+        switch w.count {
+        case 0: return 90
+        case 1: return max(row[0] == [.dot] ? 90 : 112, w[0] + 60)
+        case 2: return max(!all ? 130 : sign == .song ? 220 : 180, w[0] + w[1] + Self.apart + 2 * Self.edge)
+        default: return max(220, 2 * max(w[0], w[2]) + w[1] + 2 * Self.apart + 2 * Self.edge)
+        }
+    }
 
     /// How much is shown at each side of a real notch while it's closed. Both sides are equal, or it would sit crooked.
     var wing: CGFloat {
@@ -472,9 +513,9 @@ final class NotchState: ObservableObject {
             case .done, .wrong: return min(190, max(64, Glide.width(p.right, 12.5, .semibold) + 26))
             }
         }
-        if closedStyle == 2 && (!taping || !place.real) || thin { return 0 }
-        let s = sides, most = max(s.0, s.1)
-        return most == 0 ? 0 : min(172, max(44, most + 26))
+        if closedStyle == 2 && !inUse && (!taping || !place.real) || thin { return 0 }
+        let now = Date(), r = row, most = r.map { wide($0, now) }.max() ?? 0
+        return most == 0 ? 0 : r == [[], [.dot]] ? 26 : min(172, max(44, most + Self.edge + 12))
     }
 
     /// The thin line under the closed notch: how far the song is, the timer, or a download.
@@ -529,10 +570,8 @@ final class NotchState: ObservableObject {
         if place.real { return CGSize(width: place.width + 2 * wing, height: h + under + (hover ? 3 : 0)) }
         if pop != nil { return CGSize(width: max(300, 2 * wing + 30), height: max(h, 38)) }
         if thin { return hover ? CGSize(width: 112, height: 10) : CGSize(width: 104, height: 7) }
-        if closedStyle == 2, !taping { return CGSize(width: 90, height: hover ? 8 : 4) }
-        let s = sides
-        if s.0 + s.1 == 0 { return CGSize(width: 90, height: hover ? 8 : 4) }
-        return CGSize(width: narrow ? max(112, s.1 + 60) : max(closedStyle == 0 && (sign == nil || sign == .song) ? 220 : 130, max(s.0, s.1) * 2 + 60), height: h + under + (hover ? 2 : 0))
+        if row.isEmpty { return CGSize(width: 90, height: hover ? 8 : 4) }
+        return CGSize(width: across, height: h + under + (hover ? 2 : 0))
     }
 
     func go(_ p: Page) { withAnimation(.open) { page = p } }

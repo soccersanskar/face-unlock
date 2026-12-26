@@ -120,11 +120,11 @@ struct Player: View {
             }.frame(height: 108)
             TimelineView(.periodic(from: .now, by: 0.5)) { now in
                 let at = track.position(now.date)
-                VStack(spacing: 6) {
-                    Slide(value: track.length > 0 ? at / track.length : 0, tint: music.tint, height: 5, live: false) { music.seek($0 * track.length) }.frame(height: 9).disabled(track.length <= 0)
+                VStack(spacing: 4) {
+                    Slide(value: track.length > 0 ? at / track.length : 0, tint: music.tint, height: 5, live: false, wave: track.playing) { music.seek($0 * track.length) }.frame(height: 14).disabled(track.length <= 0)
                     HStack { Text(Self.clock(at)); Spacer(); if track.length > 0 { Text("-" + Self.clock(track.length - at)) } }.font(Letters.face(11.5)).monospacedDigit().foregroundStyle(Color.dim)
                 }
-            }.padding(.top, 16)
+            }.padding(.top, 13)
         }.animation(.small, value: track.title + track.artist).animation(.small, value: music.tint)
     }
     private func quiet(_ s: String, _ on: Bool, _ help: String, _ go: @escaping () -> Void) -> some View {

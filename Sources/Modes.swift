@@ -12,6 +12,8 @@ struct Style: Codable, Equatable {
     private var calmer = true
     /// Until 3.4 the notifications of other apps were off. They're switched on once, and then it's up to the person.
     private var noticed = true
+    /// Since 4.0 the song fills the home page while there is one. Turned on once for everybody.
+    private var songFirst = true
     /// Music comes first: while it plays, the time leaves too, unless someone wants to keep it.
     var songTitle = true, songLine = true, keepTime = false, realBars = false, strip = false
     var split = true, sensors = true, gadgetSign = true, progress = true
@@ -39,9 +41,19 @@ struct Style: Codable, Equatable {
     var seconds = 0
     var clockColour = false
     // The pages: which of them are in the row, the buttons under Controls, and whether the song on the home page is large
-    var row = ["home", "controls", "tray", "calendar", "desktop"], knobs = Knob.first, player = false
+    var row = ["home", "controls", "tray", "calendar", "desktop"], knobs = Knob.first, player = true
     /// What the notch is made of, see Surface. Its gradient, two colors of one's own, and how much darker than needed a glass is, in percent.
     var surface = Surface.black, gradient = 0, gradientOne = 0x5B3DF5, gradientTwo = 0xFF5FA2, shade = 0
+
+    /// Two of the three places say the same. The date and the time together are both of them.
+    static func same(_ a: Int, _ b: Int) -> Bool { a != 0 && (a == b || a == 8 && (b == 1 || b == 2) || b == 8 && (a == 1 || a == 2)) }
+    /// Puts something at one of the three places. If it already stands at another one, the two change places.
+    mutating func put(_ x: Int, _ at: WritableKeyPath<Style, Int>) {
+        var old = self[keyPath: at]; self[keyPath: at] = x
+        for k in [\Style.left, \Style.middle, \Style.right] where k != at && Style.same(x, self[keyPath: k]) {
+            self[keyPath: k] = Style.same(x, old) ? 0 : old; old = 0
+        }
+    }
 
     /// What stands there while nothing goes on: only the time, the date with it, or the battery too. -1 is a layout of one's own.
     var idle: Int {
@@ -84,7 +96,7 @@ extension Style {
         try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.onlyClaude, &onlyClaude); if c.contains(.noticed) { try get(.alerts, &alerts); try get(.onlyHere, &onlyHere) }; try get(.alertText, &alertText); try get(.appColour, &appColour); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
         try get(.sunrisePop, &sunrisePop); try get(.sunsetPop, &sunsetPop); try get(.dawnPop, &dawnPop); try get(.duskPop, &duskPop)
         try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
-        try get(.surface, &surface); try get(.gradient, &gradient); try get(.gradientOne, &gradientOne); try get(.gradientTwo, &gradientTwo); try get(.shade, &shade); try get(.row, &row); try get(.knobs, &knobs); try get(.player, &player); try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
+        try get(.surface, &surface); try get(.gradient, &gradient); try get(.gradientOne, &gradientOne); try get(.gradientTwo, &gradientTwo); try get(.shade, &shade); try get(.row, &row); try get(.knobs, &knobs); if c.contains(.songFirst) { try get(.player, &player) }; try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
     }
 }
 

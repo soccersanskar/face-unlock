@@ -97,7 +97,7 @@ struct NotchView: View {
             content.frame(width: z.width, height: z.height, alignment: .top)
                 .clipShape(shape.inset(by: top))
             if let p = state.pop, p.kind == .card, !state.isOpen, !state.locked { CardEdge(shape: shape, tint: state.light(p)).id(state.cards).padding(.horizontal, -apart / 2).transition(.opacity) }
-            if let l = state.line { Line(line: l).padding(.horizontal, 18).frame(width: z.width, height: z.height - 2.5, alignment: .bottom).transition(.opacity) }
+            if let l = state.line { Line(line: l).padding(.horizontal, NotchState.edge).frame(width: z.width, height: z.height - 2.5, alignment: .bottom).transition(.opacity) }
         }
         .frame(width: z.width + 2 * top, height: z.height)
         .overlay(alignment: .topTrailing) {
@@ -230,30 +230,26 @@ struct ClosedView: View {
         TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: exact ? 1 : state.next == nil ? 60 : 20)) { t in
             if let p = state.pop { pop(p) }
             else if state.size.height > 12, !real || state.wing > 0 {
-                let left = HStack(spacing: 7) {
-                    if !song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted == true) }
-                    if let s = state.sign { mark(s).transition(.blurReplace) }
-                    if song { if state.style.songTitle, state.closedStyle == 0, let m = music.track { Glide(text: m.title, size: 12.5) } } else { slot(state.slots.0, t.date) }
-                }
-                let right = HStack(spacing: 7) {
-                    if song { if state.style.keepTime { slot(1, t.date) }; if state.lowGadget { SignOf(sign: .device, state: state).font(.system(size: 11.5)) }; Bars(tint: music.tint, real: state.style.realBars, still: music.track?.playing != true) }
-                    else {
-                        if real { middle(t.date) }
-                        slot(state.slots.2, t.date)
-                    }
-                    if song { InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted == true) }
-                }
+                let row = state.row, last = row.last ?? []
                 if real {
+                    let left = row.first ?? []
                     if song {
                         // The cover and the bars sit at the outer ends, like in the Dynamic Island.
-                        around(left.padding(.leading, 12).frame(width: state.wing, alignment: .leading), right.padding(.trailing, 12).frame(width: state.wing, alignment: .trailing))
+                        around(group(left, t.date).padding(.leading, NotchState.edge).padding(.trailing, 8).frame(width: state.wing, alignment: .leading), group(last, t.date).padding(.trailing, NotchState.edge).frame(width: state.wing, alignment: .trailing))
                     } else {
                         // Each side sits in the middle of its wing, so the space left and right of it is the same.
-                        around(left.padding(.horizontal, 6).frame(width: state.wing), right.padding(.horizontal, 6).frame(width: state.wing)).minimumScaleFactor(0.7)
+                        around(group(left, t.date).padding(.horizontal, 6).frame(width: state.wing), group(last, t.date).padding(.horizontal, 6).frame(width: state.wing)).minimumScaleFactor(0.7)
                     }
+                } else if song {
+                    // The title gets all the room up to the bars.
+                    HStack(spacing: 12) { group(row[0], t.date).frame(maxWidth: .infinity, alignment: .leading); group(last, t.date) }.padding(.horizontal, NotchState.edge)
                 } else {
-                    // The same gap on both sides of the time, however long the date is.
-                    HStack(spacing: 0) { left; Spacer(minLength: 6); if !song { middle(t.date); Spacer(minLength: 6) }; right }.padding(.horizontal, 13)
+                    // In layers, so that the middle is the middle however long the sides are.
+                    ZStack {
+                        if row.count != 1, let l = row.first { group(l, t.date).frame(maxWidth: .infinity, alignment: .leading) }
+                        if row.count != 2, !row.isEmpty { group(row[row.count / 2], t.date) }
+                        if row.count > 1 { group(last, t.date).frame(maxWidth: .infinity, alignment: .trailing) }
+                    }.padding(.horizontal, NotchState.edge)
                 }
             }
         }
@@ -261,6 +257,18 @@ struct ClosedView: View {
         .frame(height: state.pop?.kind == .card ? nil : state.place.height)
     }
 
+    private func group(_ l: [NotchState.Piece], _ now: Date) -> some View { HStack(spacing: NotchState.between) { ForEach(l, id: \.self) { piece($0, now) } } }
+    @ViewBuilder private func piece(_ p: NotchState.Piece, _ now: Date) -> some View {
+        switch p {
+        case .dot: InUse(watch: state.watch, on: state.style.sensors, muted: state.controls.micMuted == true)
+        case .sign: if let s = state.sign { mark(s).transition(.blurReplace) }
+        case .title: if let m = music.track { Glide(text: m.title, size: 12.5) }
+        case .gadget: SignOf(sign: .device, state: state).font(.system(size: 11.5))
+        case .bars: Bars(tint: music.tint, real: state.style.realBars, still: music.track?.playing != true)
+        case .count: middle(now)
+        case .slot(let n): slot(n, now)
+        }
+    }
     /// The time, or what counts at the moment in its place.
     @ViewBuilder private func middle(_ now: Date) -> some View {
         switch state.sign {
@@ -601,16 +609,22 @@ struct Line: View {
 struct Slide: View {
     var value: Double, tint: Color?, height: CGFloat = 6, live = true, hold: ((Bool) -> Void)?, change: (Double) -> Void
     @Environment(\.style) private var style
-    init(value: Double, tint: Color? = nil, height: CGFloat = 6, live: Bool = true, hold: ((Bool) -> Void)? = nil, change: @escaping (Double) -> Void) { (self.value, self.tint, self.height, self.live, self.hold, self.change) = (value, tint, height, live, hold, change) }
+    init(value: Double, tint: Color? = nil, height: CGFloat = 6, live: Bool = true, wave: Bool? = nil, hold: ((Bool) -> Void)? = nil, change: @escaping (Double) -> Void) { (self.value, self.tint, self.height, self.live, self.wave, self.hold, self.change) = (value, tint, height, live, wave, hold, change) }
+    /// For a song: whether it plays. It gets a wave instead of a straight line then.
+    var wave: Bool?
     @State private var held: Double?
     var body: some View {
         GeometryReader { g in
             let v = max(0, min(1, held ?? value))
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.18))
-                Capsule().fill(tint ?? style.tint).frame(width: max(held == nil ? 0 : height, g.size.width * v))
+            Group {
+                if let wave { Wave(part: v, tint: tint ?? style.tint, rolls: wave && held == nil) } else {
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.18))
+                        Capsule().fill(tint ?? style.tint).frame(width: max(held == nil ? 0 : height, g.size.width * v))
+                    }.frame(height: held == nil ? height : height + 3)
+                }
             }
-            .frame(height: held == nil ? height : height + 3).frame(maxHeight: .infinity).contentShape(Rectangle())
+            .frame(maxHeight: .infinity).contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { e in let n = max(0, min(1, e.location.x / g.size.width)); if held == nil { hold?(true) }; held = n; if live { change(n) } }
                 .onEnded { e in let n = max(0, min(1, e.location.x / g.size.width)); change(n); held = nil; hold?(false) })
