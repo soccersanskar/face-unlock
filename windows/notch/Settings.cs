@@ -164,6 +164,8 @@ public sealed class Settings
     public bool OpenKeys { get; set; } = true;
     public bool Tray { get; set; } = true;
     public bool OnlyClaude { get; set; }
+    /// <summary>A call has a bubble of its own beside the closed notch, and a row on the home page.</summary>
+    public bool DiscordCall { get; set; } = true;
     /// <summary>The clock on the desktop.</summary>
     public bool Desk { get; set; }
     public int DeskStyle { get; set; }          // one of DeskClock.Styles
@@ -361,6 +363,7 @@ public sealed class Settings
         Switch("Pages", "Note", s => s.Note, (s, v) => s.Note = v),
         Switch("Pages", "Quick controls", s => s.Quick, (s, v) => s.Quick = v),
         Switch("Pages", "Discord in the controls while it runs", s => s.Discord, (s, v) => s.Discord = v),
+        Switch("Pages", "Discord call beside the notch", s => s.DiscordCall, (s, v) => s.DiscordCall = v),
 
         .. Edition.Ai ? OfAi : [],
 

@@ -465,7 +465,8 @@ sealed partial class Shell(Settings settings)
 
     void Live()
     {
-        if (!settings.Sensors) _view.InUse = default;
+        // A call is known by its microphone too, so that is looked at even without the dot.
+        if (!settings.Sensors && !(settings.Discord && settings.DiscordCall)) (_view.InUse, _view.DiscordTalks) = (default, false);
         else if (Now >= _sensorsAt && !_sensing)
         {
             _sensorsAt = Now + 1;
@@ -474,7 +475,7 @@ sealed partial class Shell(Settings settings)
             {
                 var use = Sensors.Read();
                 bool? muted = use.Mic != null || _view.MicMuted || _view.Open ? Microphones.Muted : false;
-                Later(() => { _sensing = false; _view.InUse = use; _view.MicMuted = muted ?? false; }, use != _view.InUse || (muted ?? false) != _view.MicMuted);
+                Later(() => { _sensing = false; (_view.InUse, _view.DiscordTalks) = ((use.Mic, use.Camera), use.Discord); _view.MicMuted = muted ?? false; }, (use.Mic, use.Camera) != _view.InUse || use.Discord != _view.DiscordTalks || (muted ?? false) != _view.MicMuted);
             });
         }
         if (Now >= _agendaAt) { _agendaAt = Now + 300; ReadAgenda(); }
@@ -773,7 +774,7 @@ sealed partial class Shell(Settings settings)
     // ---- opening and closing ----
 
     /// <summary>The page it opens on when it's pointed at.</summary>
-    Page StartPage => _view.Tape != Taping.No && settings.Quick ? Page.Quick : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Discord or Page.Desktop ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, _ => Page.Home };
+    Page StartPage => _view.InCall ? Page.Home : _view.Tape != Taping.No && settings.Quick ? Page.Quick : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Discord or Page.Desktop ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, _ => Page.Home };
 
     void Open(Page? page = null, double hold = 0)
     {
@@ -793,6 +794,7 @@ sealed partial class Shell(Settings settings)
     void OpenHere()
     {
         if (_view.OverBubble && _view.LightBubble) Open(Page.Claude);
+        else if (_view.OverBubble && _view.CallBubble) { Open(Page.Discord); FindFaces(); }
         else if (_view.OverBubble && !_view.TapeBubble && settings.Timer) { _view.FollowBubble(); Open(Page.Timer); } else Open(StartPage);
     }
 

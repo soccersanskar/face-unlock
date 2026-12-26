@@ -12,6 +12,7 @@ public sealed partial class NotchView
         (Settings, Clock, Power, Calm, Track, Weather, Gadgets, _limits, Meetings) = (of.Settings, of.Clock, of.Power, of.Calm, of.Track, of.Weather, of.Gadgets, of._limits, of.Meetings);
         (Sessions, Volume, InUse, MicMuted, Downloading, Beat, CanTape, Tape, TapeSince) = (of.Sessions, of.Volume, of.InUse, of.MicMuted, of.Downloading, of.Beat, of.CanTape, of.Tape, of.TapeSince);
         (Timer, Watch) = (of.Timer, of.Watch);
+        (DiscordHere, DiscordLinked, DiscordTalks, Voice) = (of.DiscordHere, of.DiscordLinked, of.DiscordTalks, of.Voice);
         (_time, _lookedAt, _doneUntil, _failUntil, _faceAt, _faceSkips) = (of._time, of._lookedAt, of._doneUntil, of._failUntil, of._faceAt, of._faceSkips);
         (_noteText, _noteBad, _noteVolume, _noteAt, _noteFor, _noteIcon, _noteGadget, _noteCame) = (of._noteText, of._noteBad, of._noteVolume, of._noteAt, of._noteFor, of._noteIcon, of._noteGadget, of._noteCame);
         (_alert, _alertHit, _noteSign, _noteColor) = (of._alert, of._alertHit, of._noteSign, of._noteColor);

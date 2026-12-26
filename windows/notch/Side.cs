@@ -8,7 +8,7 @@ public sealed partial class NotchView
     // ---- the bubble ----
 
     public Lapse Watch { get; private set; } = new();
-    enum Ticks { None, Tape, Timer, Watch, Light }
+    enum Ticks { None, Tape, Timer, Watch, Light, Call }
     /// <summary>What runs, the most important first. A recording must never be forgotten.</summary>
     Ticks Running(int nth) => new[] { Tape == Taping.On ? Ticks.Tape : Ticks.None, Timer.Active ? Ticks.Timer : Ticks.None, Watch.Active ? Ticks.Watch : Ticks.None }.Where(t => t != Ticks.None).ElementAtOrDefault(nth);
 
@@ -18,8 +18,8 @@ public sealed partial class NotchView
     Ticks Second => Running(RestMusic ? 0 : 1);
     /// <summary>What is in the bubble at the right. The light of Claude always has its place there, whatever else goes on.</summary>
     Ticks Bubbled => !Apart ? Ticks.None : Light != null ? Ticks.Light : Second;
-    /// <summary>Only while Claude has the right, a second time has a bubble at the left.</summary>
-    Ticks BubbledLeft => Apart && Light != null ? Second : Ticks.None;
+    /// <summary>A call has the bubble at the left. Without one, a second time is there while Claude has the right. Only a recording is more important than a call.</summary>
+    Ticks BubbledLeft => Apart && Light != null && Second is var second && (second == Ticks.Tape || !InCall) ? second : InCall ? Ticks.Call : Ticks.None;
     bool Apart => Settings.Split;
     bool BubblesOut => !Open && !Hidden && !Slim && !InFace && !InNote;
 
@@ -40,6 +40,9 @@ public sealed partial class NotchView
     public bool OverBubble => Under != Ticks.None;
     public bool TapeBubble => Under == Ticks.Tape;
     public bool LightBubble => Under == Ticks.Light;
+    public bool CallBubble => Under == Ticks.Call;
+    /// <summary>Whether the call has its bubble now.</summary>
+    public bool CallOut => BubblesOut && BubbledLeft == Ticks.Call;
     /// <summary>Whether Claude's light has its own bubble now.</summary>
     public bool LightOut => BubblesOut && Bubbled == Ticks.Light;
     /// <summary>Opens the timer page at what the bubble shows.</summary>
@@ -84,6 +87,7 @@ public sealed partial class NotchView
         var utc = Clock.ToUniversalTime();
         const float cy = 16, r = 11;
         if (d.Inside == Ticks.Light) DrawLight(g, 0, a, 1);
+        else if (d.Inside == Ticks.Call) DrawCall(g, cy, r, a);
         else if (d.Inside == Ticks.Tape)
         {
             Dial(TapeSeconds % 60 / 60, Red, false);

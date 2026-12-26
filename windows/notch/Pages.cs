@@ -41,7 +41,7 @@ public sealed partial class NotchView
     readonly List<(SKRect Area, Hot Hot)> _hot = [];
     double _volume = 0.5, _cpu, _memory, _gpu, _disk;
 
-    double PageHeight => Page switch { Page.Home => (Music != null ? 224 + LyricsRoom * (Sings ? 1 : 0) : 184) + (Soon != null ? CardRoom : 0) + NewerLine, Page.Settings => 284 + Peek, Page.Welcome => WelcomeStep == 0 ? 236 : 254 + Peek, Page.Calendar => 262 + (Next != null ? CardRoom : 0), Page.Note => 214 + TrayLow, Page.Timer => TimerHeight, Page.Mirror => 314, Page.Mixer => MixerHeight, Page.Discord => DiscordHeight, Page.Desktop => DeskHeight, Page.Weather => SkyHeight, Page.Find => FindHeight, Page.Shelf when PhoneThere => 206 + TrayLow, Page.Copy or Page.Shelf => 190 + TrayLow,
+    double PageHeight => Page switch { Page.Home => (Music != null ? 224 + LyricsRoom * (Sings ? 1 : 0) : 184) + (Soon != null ? CardRoom : 0) + (InCall ? CardRoom : 0) + NewerLine, Page.Settings => 284 + Peek, Page.Welcome => WelcomeStep == 0 ? 236 : 254 + Peek, Page.Calendar => 262 + (Next != null ? CardRoom : 0), Page.Note => 214 + TrayLow, Page.Timer => TimerHeight, Page.Mirror => 314, Page.Mixer => MixerHeight, Page.Discord => DiscordHeight, Page.Desktop => DeskHeight, Page.Weather => SkyHeight, Page.Find => FindHeight, Page.Shelf when PhoneThere => 206 + TrayLow, Page.Copy or Page.Shelf => 190 + TrayLow,
         Page.Claude when Ask != null => 154 + 18 * Math.Clamp(LinesOf(Ask.Detail).Count, 1, MaxAskLines),
         Page.Claude when Reading is { } r => 154 + 18 * Math.Clamp(LinesOf(r.Line).Count, 1, MaxAskLines),
         Page.Quick => ControlsHeight, Page.Claude when Agents && LimitRows > 0 => 190 + 24 * LimitRows, _ => 190 };
@@ -445,7 +445,10 @@ public sealed partial class NotchView
         Turn(g, "date", date, a, new SKRect(x - 4, 76, x + room, 106), (words, k) => Text.Draw(g, words, x, 98.5f, size, White, k * 0.6, room: room, family: DateFont));
         if (Music == null) Glancing(g, a);
         NewerRow(g, a);
-        if (Soon is { } m) MeetingCard(g, m, Music == null ? 174 : 218 + (float)(LyricsRoom * _sings), a);
+        float cards = Music == null ? 174 : 218 + (float)(LyricsRoom * _sings);
+        double call = Seen("home call", InCall);
+        if (InCall) CallCard(g, cards, a * call);
+        if (Soon is { } m) MeetingCard(g, m, cards + (float)(CardRoom * call), a);
     }
 
     /// <summary>The weather in two lines at the right, on the same lines as the date. Returns how wide it is.</summary>

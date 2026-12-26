@@ -22,6 +22,11 @@ public sealed partial class NotchView
     /// <summary>Pictures of people, by the address they came from.</summary>
     public Dictionary<string, SKImage> Faces { get; } = [];
 
+    /// <summary>Discord holds the microphone. That is how a call is known without having connected anything.</summary>
+    public bool DiscordTalks { get; set; }
+    /// <summary>In a call, and it may be shown outside its own page. Discord's own answer counts more than the microphone.</summary>
+    public bool InCall => Settings.Discord && Settings.DiscordCall && DiscordHere && (DiscordLinked && Voice is { } now ? now.Room != null : DiscordTalks);
+
     const float VoiceTop = 70, FaceR = 20;
     const int MostTalkers = 6;
     static readonly SKColor Speaks = new(48, 209, 88);
@@ -79,7 +84,7 @@ public sealed partial class NotchView
         else
         {
             var room = DiscordLinked ? Voice?.Room : null;
-            var title = room != null ? room.Name : !DiscordLinked ? "Discord" : Voice != null ? "Not in a call" : DiscordHere ? "Connecting to Discord" : "Discord isn't running";
+            var title = room != null ? room.Name : !DiscordLinked ? InCall ? "In a Discord call" : "Discord" : Voice != null ? "Not in a call" : DiscordHere ? "Connecting to Discord" : "Discord isn't running";
             Text.Draw(g, title, L + 2, VoiceTop, 15, White, a, Semi, R - L - 4);
             if (room != null) People(g, a);
             float top = room != null ? 160 : 86;
@@ -139,6 +144,50 @@ public sealed partial class NotchView
         Text.Draw(g, name, from + 26, at.MidY + 4.5f, 12.5f, ink, a, Semi);
         g.Restore();
         Spot(at, Do.Discord, which);
+    }
+
+    // ---- a call, outside the page ----
+
+    string CallIcon => Voice is { Deaf: true } ? "deaf" : Voice is { Muted: true } ? "micoff" : "headphones";
+    int CallLooks => HashCode.Combine(Voice == null, Voice?.Room?.Name, Voice?.Muted, Voice?.Deaf);
+
+    /// <summary>In the bubble at the left: headphones, or what is off in red, in a ring that is green while someone talks.</summary>
+    void DrawCall(SKCanvas g, float cy, float r, double a)
+    {
+        double talks = Seen("call talks", Voice?.Room?.People.Any(p => p.Talking) == true, 16);
+        using (var ring = Line(Mix(White, Speaks, talks), a * Lerp(0.2, 1, talks), 2.2)) g.DrawCircle(0, cy, r, ring);
+        Turn(g, "call", CallIcon, a, new SKRect(-r, cy - r, r, cy + r), (icon, k) => Icon(g, icon, 0, cy, 13, icon == "headphones" ? White : Red, k));
+    }
+
+    /// <summary>The call on the home page, with its buttons right there. A click on its name goes to the page.</summary>
+    void CallCard(SKCanvas g, float y, double a)
+    {
+        var at = SKRect.Create(L, y, R - L, 36);
+        bool known = DiscordLinked && Voice?.Room != null;
+        Push(g, at, Do.Discord, VoicePage);
+        Tile(g, at, 12, a, 0.1 + 0.05 * Hover(Do.Discord, VoicePage));
+        Turn(g, "call card", CallIcon, a, SKRect.Create(L + 6, y + 4, 26, 28), (icon, k) => Icon(g, icon, L + 19, at.MidY, 17, icon == "headphones" ? Accent : Red, k));
+        float x = R - 5;
+        void Round(string icon, int which, bool on)
+        {
+            x -= 38;
+            var button = SKRect.Create(x, y + 5, 38, 26);
+            double lit = Seen("call " + which, on);
+            var ink = which == VoiceLeave ? Red : White;
+            Push(g, button, Do.Discord, which);
+            using (var back = Ink(Mix(ink, Red, lit), a * Lerp(which == VoiceLeave ? 1 : 0.14 + 0.1 * Hover(Do.Discord, which), 1, lit))) g.DrawRoundRect(button, 13, 13, back);
+            Turn(g, "call button " + which, icon, a, button, (name, k) => Icon(g, name, button.MidX, button.MidY + Hop(Do.Discord, which), which == VoiceLeave ? 20 : 15, White, k));
+            g.Restore();
+            x -= 6;
+        }
+        if (known) Round("hangup", VoiceLeave, false);
+        Round(known && Voice!.Deaf ? "deaf" : "headphones", VoiceDeafen, known && Voice!.Deaf);
+        Round(known && Voice!.Muted ? "micoff" : "mic", VoiceMute, known && Voice!.Muted);
+        Text.Draw(g, known ? Voice!.Room!.Name : "In a Discord call", L + 36, at.MidY + 4.6f, 13, White, a, Semi, x - 6 - (L + 36));
+        g.Restore();
+        Spot(new SKRect(L, y, x, y + 36), Do.Discord, VoicePage);
+        x = R - 5;
+        foreach (int which in known ? [VoiceLeave, VoiceDeafen, VoiceMute] : new[] { VoiceDeafen, VoiceMute }) { x -= 38; Spot(SKRect.Create(x - 3, y, 44, 36), Do.Discord, which); x -= 6; }
     }
 
     void People(SKCanvas g, double a)

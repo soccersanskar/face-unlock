@@ -57,7 +57,7 @@ public sealed partial class NotchView
             switch (Page)
             {
                 case Page.Home:
-                    Of(Music == null, Music?.CanNext, Music?.CanPrevious, Music?.CanSeek, Weather == null, Weather?.Icon, Settings.HomeWeather, Newer, Soon, Soon is { } m ? Agenda.When(m, Clock) : "", Sung == null);
+                    Of(Music == null, Music?.CanNext, Music?.CanPrevious, Music?.CanSeek, Weather == null, Weather?.Icon, Settings.HomeWeather, Newer, InCall, InCall ? CallLooks : 0, Soon, Soon is { } m ? Agenda.When(m, Clock) : "", Sung == null);
                     if (Music == null) foreach (var card in Glimpses) Of(card.Page, card.Bad, card.Ring);
                     break;
                 case Page.Calendar: Of(Next, Next is { } n ? Agenda.When(n, Clock) : "", Settings.Agenda == "", AgendaState, Awaited, SigningIn, DateOnly.FromDateTime(Clock)); break;

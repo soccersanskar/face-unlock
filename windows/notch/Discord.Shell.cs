@@ -81,7 +81,7 @@ sealed partial class Shell
         Discord? it = null;
         bool Mine() => _following == stop;
         it = new Discord(Discord.Pipe,
-            now => Later(() => { if (Mine()) { _view.Voice = now; FindFaces(); } }, changed: _view.Open),
+            now => Later(() => { if (Mine()) { _view.Voice = now; FindFaces(); } }, changed: _view.Open || _view.CallOut || now.Room != null != _view.InCall),
             // Never without a check: after disconnecting, an answer that was still on its way must not bring it back.
             kept => Later(() => { if (Mine()) { DiscordKept = kept; _view.DiscordLinked = true; } }));
         _discord = it;

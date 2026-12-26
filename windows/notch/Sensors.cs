@@ -4,34 +4,78 @@ using Microsoft.Win32;
 
 namespace FaceUnlock.Notch;
 
-/// <summary>Which apps are using the microphone and the camera, from the list Windows keeps for its privacy settings.</summary>
+/// <summary>
+/// Which apps are using the microphone and the camera. Windows kept a list of that for its privacy settings, but newer versions of
+/// Windows 11 no longer write it. So the recordings that run now and the cameras' own reports are asked as well.
+/// </summary>
 static class Sensors
 {
     const string Store = @"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\";
 
-    public static (string? Mic, string? Camera) Read() => (User("microphone"), User("webcam"));
+    /// <param name="Discord">Whether Discord is in a call.</param>
+    public readonly record struct Use(string? Mic, string? Camera, bool Discord);
 
-    static string? User(string what)
+    public static Use Read()
     {
+        var mic = Recordings.Now().Concat(User("microphone")).ToList();
+        string? camera = Cameras.Now().Concat(User("webcam")).Select(Named).FirstOrDefault();
+        // Discord is named last, because in a call the notch shows that anyway.
+        return new(mic.OrderBy(IsDiscord).Select(Named).FirstOrDefault(), camera, Calls(mic.Any(IsDiscord)));
+    }
+
+    static bool _calls;
+    static int _missed;
+
+    /// <summary>
+    /// A call begins when Discord records. It may let go of the microphone while it's muted, so the call goes on for as long as it still
+    /// plays something. It's over after two looks without either, because changing the channel takes a moment.
+    /// </summary>
+    static bool Calls(bool records)
+    {
+        if (records || _calls && Recordings.Now(0).Any(IsDiscord)) _missed = 0;
+        else if (!_calls || ++_missed >= 2) return _calls = false;
+        return _calls = true;
+    }
+
+    static bool IsDiscord(string path) => Path.GetFileNameWithoutExtension(path) is "Discord" or "DiscordPTB" or "DiscordCanary";
+    /// <summary>The mirror and the face unlock are our own.</summary>
+    static bool Ours(string path) => Path.GetFileNameWithoutExtension(path) is var name && (name.Equals("FaceUnlockNotch", StringComparison.OrdinalIgnoreCase) || name.Equals("FaceUnlock", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The program of a process, unless it's ours or can't be found out.</summary>
+    public static string? ProgramOf(int process)
+    {
+        if (process <= 0) return null;
+        var path = Apps.Program(process).Path;
+        if (path == "")
+            try { using var p = Process.GetProcessById(process); path = p.ProcessName; }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return null; }
+        return Ours(path) ? null : path;
+    }
+
+    /// <summary>From the list for the privacy settings: programs by their path, and apps of the store by their name.</summary>
+    static List<string> User(string what)
+    {
+        var found = new List<string>();
         try
         {
             using var all = Registry.CurrentUser.OpenSubKey(Store + what);
-            if (all == null) return null;
-            foreach (var name in all.GetSubKeyNames())
+            foreach (var name in all?.GetSubKeyNames() ?? [])
             {
                 if (name == "NonPackaged")
                 {
-                    using var desktop = all.OpenSubKey(name);
-                    foreach (var path in desktop?.GetSubKeyNames() ?? [])
+                    using var desktop = all!.OpenSubKey(name);
+                    foreach (var key in desktop?.GetSubKeyNames() ?? [])
+                    {
                         // The key is the program's path. An entry stays open when a program crashes, so it has to be running too.
-                        // The mirror is the notch's own.
-                        if (InUse(desktop!, path) && path.Split('#')[^1] is var file && !file.Equals("FaceUnlockNotch.exe", StringComparison.OrdinalIgnoreCase) && Running(Path.GetFileNameWithoutExtension(file))) return Named(path.Replace('#', '\\'), file);
+                        var path = key.Replace('#', '\\');
+                        if (InUse(desktop!, key) && !Ours(path) && Running(Path.GetFileNameWithoutExtension(path))) found.Add(path);
+                    }
                 }
-                else if (InUse(all, name)) return name.Split('_')[0].Split('.')[^1];
+                else if (InUse(all!, name)) found.Add(name.Split('_')[0].Split('.')[^1]);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
-        return null;
+        return found;
     }
 
     static bool InUse(RegistryKey parent, string name)
@@ -47,12 +91,13 @@ static class Sensors
         return all.Length > 0;
     }
 
-    static string Named(string path, string file)
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> Names = new();
+    static string Named(string path) => Names.GetOrAdd(path, static path =>
     {
-        try { if (FileVersionInfo.GetVersionInfo(path).FileDescription is { Length: > 0 } words) return words; }
-        catch (Exception e) when (e is IOException or ArgumentException) { }
-        return Path.GetFileNameWithoutExtension(file);
-    }
+        try { if (path.Contains('\\') && FileVersionInfo.GetVersionInfo(path).FileDescription?.Trim() is { Length: > 0 } words) return words; }
+        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { }
+        return path.Contains('\\') ? Path.GetFileNameWithoutExtension(path) : path;
+    });
 }
 
 /// <summary>All microphones at once, because each app picks its own.</summary>

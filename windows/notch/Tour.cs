@@ -21,6 +21,7 @@ public sealed partial class NotchView
         new("1.0", Page.Home, "This is your notch", "Point at the top of the screen to open it. Move away to close it."),
         new("2.2", Page.Home, "Everything moves now", "What changes fades, rolls or slides into place, on every page.", OnlyNew: true),
         new("1.0", Page.Home, "Everything has a tab", "Point at a picture above to see its name. Click it to go there."),
+        new("3.2", Page.Home, "Your Discord call, right here", "In a call it's beside the notch, and here with mute and deafen.", If: s => s.Discord && s.DiscordCall),
         new("1.0", Page.Quick, "Controls", "Volume, Wi-Fi and Bluetooth, tools like screenshots, and your PC."),
         new("3.0", Page.Quick, "Controls, tidied up", "Three small parts at the top: Main, Tools and PC.", OnlyNew: true),
         new("3.0", Page.Quick, "Discord", "While Discord runs, mute, deafen and see your call under Tools.", If: s => s.Discord, Part: 1),

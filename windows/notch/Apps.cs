@@ -30,7 +30,7 @@ sealed class Apps(Action<List<AppVolume>> changed)
         [PreserveSig] int GetSession(int i, [MarshalAs(UnmanagedType.IUnknown)] out object session);
     }
     [ComImport, Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IControl
+    internal interface IControl
     {
         [PreserveSig] int GetState(out int state);
         [PreserveSig] int GetDisplayName(out nint name);
@@ -55,7 +55,7 @@ sealed class Apps(Action<List<AppVolume>> changed)
         [PreserveSig] int GetMute(out int mute);
     }
 
-    const int Playing = 1, Over = 2;
+    internal const int Playing = 1; const int Over = 2;
 
     readonly object _gate = new();
     readonly Dictionary<string, double> _levels = [];
@@ -132,16 +132,15 @@ sealed class Apps(Action<List<AppVolume>> changed)
         _shares.Clear();
     }
 
-    List<AppVolume> Read()
+    /// <summary>Goes through what plays (0) or records (1), on every device. What it returns tells whether the session is kept.</summary>
+    internal static void EachSession(int way, Func<object, bool> does)
     {
-        Release();
-        var found = new Dictionary<string, (string Name, SKImage? Icon, double Level, bool Muted, bool Playing)>();
         var all = (Sound.IEnumerator)new Sound.Enumerator();
-        if (all.EnumAudioEndpoints(0, 1, out nint made) != 0) return [];
+        if (all.EnumAudioEndpoints(way, 1, out nint made) != 0) return;
         var devices = (IDevices)Marshal.GetObjectForIUnknown(made);
         Marshal.Release(made);
-        devices.GetCount(out int speakers);
-        for (int i = 0; i < speakers; i++)
+        devices.GetCount(out int count);
+        for (int i = 0; i < count; i++)
         {
             if (devices.Item(i, out var device) != 0) continue;
             if (device.Activate(typeof(IManager).GUID, 23, 0, out var o) == 0)
@@ -150,7 +149,7 @@ sealed class Apps(Action<List<AppVolume>> changed)
                 if (manager.GetSessionEnumerator(out var sessions) == 0)
                 {
                     sessions.GetCount(out int n);
-                    for (int j = 0; j < n; j++) if (sessions.GetSession(j, out var session) == 0) Add(session);
+                    for (int j = 0; j < n; j++) if (sessions.GetSession(j, out var session) == 0 && !does(session)) Marshal.ReleaseComObject(session);
                     Marshal.ReleaseComObject(sessions);
                 }
                 Marshal.ReleaseComObject(manager);
@@ -159,30 +158,35 @@ sealed class Apps(Action<List<AppVolume>> changed)
         }
         Marshal.ReleaseComObject(devices);
         Marshal.ReleaseComObject(all);
+    }
+
+    List<AppVolume> Read()
+    {
+        Release();
+        var found = new Dictionary<string, (string Name, SKImage? Icon, double Level, bool Muted, bool Playing)>();
+        EachSession(0, Add);
         return [.. found.Select(f => new AppVolume(f.Key, f.Value.Name, f.Value.Level, f.Value.Muted, f.Value.Playing, f.Value.Icon))];
 
-        void Add(object session)
+        bool Add(object session)
         {
-            bool kept = false;
             try
             {
-                if (session is not IControl control || session is not IShare share) return;
-                if (control.GetState(out int state) != 0 || state == Over) return;
+                if (session is not IControl control || session is not IShare share) return false;
+                if (control.GetState(out int state) != 0 || state == Over) return false;
                 bool system = control.IsSystemSoundsSession() == 0;
                 int process = 0;
-                if (!system && (control.GetProcessId(out process) < 0 || process == 0 || process == Environment.ProcessId)) return;
-                if (share.GetMasterVolume(out float level) != 0 || share.GetMute(out int mute) != 0) return;
+                if (!system && (control.GetProcessId(out process) < 0 || process == 0 || process == Environment.ProcessId)) return false;
+                if (share.GetMasterVolume(out float level) != 0 || share.GetMute(out int mute) != 0) return false;
                 var (id, name, icon) = system ? ("", "System sounds", null) : Who(process);
-                if (name == "") return;
+                if (name == "") return false;
                 // Several streams of one app count as the loudest of them.
                 var was = found.GetValueOrDefault(id, (name, icon, 0, true, false));
                 found[id] = (name, icon, Math.Max(was.Level, level), was.Muted && mute != 0, was.Playing || state == Playing);
                 if (!_shares.TryGetValue(id, out var shares)) _shares[id] = shares = [];
                 shares.Add(share);
-                kept = true;
+                return true;
             }
-            catch (Exception) { } // one that can't be read doesn't stop the others
-            finally { if (!kept) Marshal.ReleaseComObject(session); }
+            catch (Exception) { return false; } // one that can't be read doesn't stop the others
         }
     }
 
@@ -198,7 +202,7 @@ sealed class Apps(Action<List<AppVolume>> changed)
     [DllImport("kernel32.dll")] static extern bool Process32FirstW(nint all, ref Entry e);
     [DllImport("kernel32.dll")] static extern bool Process32NextW(nint all, ref Entry e);
 
-    static unsafe (string Path, string Package) Program(int id)
+    internal static unsafe (string Path, string Package) Program(int id)
     {
         nint process = OpenProcess(0x1000, false, id); // enough to ask for its name, also when it runs as administrator
         if (process == 0) return ("", "");
