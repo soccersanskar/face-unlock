@@ -277,8 +277,9 @@ final class Notices {
         func walk(_ e: AXUIElement, _ deep: Int) {
             left -= 1
             if left < 0 || deep > 9 { return }
-            if (Self.get(e, kAXIdentifierAttribute) as? String)?.hasPrefix("widget") == true { list = true; return }
-            if let s = Self.get(e, kAXSubroleAttribute) as? String, s.hasPrefix("AXNotificationCenter"), s.contains("Banner") || s.contains("Alert") { banners += 1; return }
+            // The place for the widgets is always there, and empty while the list is closed.
+            if let id = Self.get(e, kAXIdentifierAttribute) as? String, id.hasPrefix("widget"), id != "widgets-overlay-view" || !Self.inside(e).isEmpty { list = true; return }
+            if let s = Self.get(e, kAXSubroleAttribute) as? String, s.hasPrefix("AXNotificationCenter"), s.contains("Banner") || s.contains("Alert") { banners += 1; if s.contains("Stack") { list = true }; return }
             for c in Self.inside(e) { walk(c, deep + 1) }
         }
         walk(a.window, 0)

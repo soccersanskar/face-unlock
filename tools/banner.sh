@@ -31,7 +31,7 @@ S
 swiftc t/where.swift -o t/where
 say() { osascript -e "display notification \"$2\" with title \"$1\""; }
 turn() { # name, words
-    echo "$1"; say "$2" "$3"; for k in 1 2 3; do sleep 0.8; echo " after $k"; t/where; screencapture -x "out/$1-$k.png"; done; sleep 8; echo " later"; t/where
+    echo "$1"; say "$2" "$3"; for k in a b c; do screencapture -x "out/$1-$k.png"; done; for k in 1 2 3; do sleep 0.8; echo " after $k"; t/where; screencapture -x "out/$1-$k.png"; done; sleep 8; echo " later"; t/where
 }
 # These Macs have it switched off.
 pgrep -lf notificationcenterui || echo "no Notification Center"; launchctl enable gui/$(id -u)/com.apple.notificationcenterui.agent; ls /System/Library/LaunchAgents | grep -i notificationcenter
@@ -42,7 +42,7 @@ turn 1-without "Anna" "Lunch at one?"
 defaults write $id style -data "$(printf '{"alerts":true,"onlyHere":true}' | xxd -p | tr -d '\n')"
 ("$app/Contents/MacOS/FaceNotch" --quiet > out/app.txt 2>&1 &); sleep 8; echo "allowed: $(sudo sqlite3 "$db" "SELECT service,client,auth_value FROM access WHERE client LIKE '%aceNotch%' OR client='$id'" | tr "\n" " ")"; defaults read $id 2>/dev/null | head -20
 turn 2-only-in-the-notch "Ben" "See you at noon"
-say "Cara" "And one more"; sleep 1.5; osascript -e 'tell application "System Events" to tell process "ControlCenter" to click (first menu bar item of menu bar 1 whose description is "Clock")' ; sleep 2; echo " list opened"; t/where; screencapture -x out/3-list.png
+say "Cara" "And one more"; sleep 1.5; osascript -e 'tell application "System Events" to tell process "ControlCenter" to click (first menu bar item of menu bar 1 whose description is "Clock")' ; sleep 2; echo " list opened"; t/where full; screencapture -x out/3-list.png
 osascript -e 'tell application "System Events" to key code 53'; sleep 7
 say "Dan" "Just before it quits"; sleep 1.5; pkill -9 -f "$app"; sleep 8; echo " after a crash"; t/where
 turn 4-after "Eva" "Back at the side"

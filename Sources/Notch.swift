@@ -737,9 +737,10 @@ final class NotchController {
         }
         w.onNotice = { [weak self] n in
             guard let s = self?.state, s.style.alerts, !n.app.hasPrefix("FaceNotch"), !s.style.onlyClaude || n.fromClaude else { return false }
-            let from = NSWorkspace.shared.runningApplications.first { $0.localizedName == n.app }, icon = from?.icon
+            let from = NSWorkspace.shared.runningApplications.first { $0.localizedName == n.app }?.bundleURL?.path ?? (n.app.isEmpty ? nil : NSWorkspace.shared.fullPath(forApplication: n.app))
+            let icon = from.map { NSWorkspace.shared.icon(forFile: $0) }
             let told = s.style.alertText
-            s.show(Pop(symbol: "bell.fill", left: told ? n.title : n.app.isEmpty ? "Notification" : n.app, right: told ? n.text : "New notification", kind: .card, picture: icon, app: from?.bundleURL?.path ?? ""), for: 6)
+            s.show(Pop(symbol: "bell.fill", left: told ? n.title : n.app.isEmpty ? "Notification" : n.app, right: told ? n.text : "New notification", kind: .card, picture: icon, app: from ?? ""), for: 6)
             return s.pop?.app != nil
         }
         Agenda.shared.ticked = { [weak self] in self?.tellAhead() }
