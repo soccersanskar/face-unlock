@@ -106,7 +106,7 @@ final class Wallpaper: ObservableObject {
             let whole = (a as? HTTPURLResponse)?.statusCode == 200 ? d : nil
             self?.queue.async {
                 let ok = whole.map { s.right($0) && Self.jpeg($0, u) } ?? false
-                DispatchQueue.main.async { if ok { use() } else { end(whole == nil ? "Couldn't load it. Check your internet." : "Couldn't load it") } }
+                DispatchQueue.main.async { if ok { use() } else { end(whole == nil ? "Check your internet" : "Couldn't load it") } }
             }
         }
         following = t.progress.observe(\.fractionCompleted) { [weak self] p, _ in

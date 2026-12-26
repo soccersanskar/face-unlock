@@ -1100,6 +1100,15 @@ enum Shots {
         shot("06j-screens-one") { DeskKeeper.shared.pretend(screens: 1) { $0.screen = 3 } }
         shot("06k-wallpapers") { s.deskPart = 1 }
         for k in Scenery.sections { shot("06k-wallpapers-\(k.lowercased())") { s.gallery = k } }
+        s.gallery = nil; wait(1)
+        // On its way into a section.
+        for (i, at) in [0.05, 0.12, 0.2, 0.32].enumerated() {
+            s.gallery = nil; wait(1)
+            withAnimation(.open) { s.gallery = "Cars" }
+            let path = "\(out)/06k-flight-\(i).png"
+            DispatchQueue.global().asyncAfter(deadline: .now() + at) { capture(path) }
+            wait(1)
+        }
         s.gallery = nil
         if let f = Bundle.main.url(forResource: Scenery.all[4].id, withExtension: "webp", subdirectory: "walls") { shot("06k-wallpapers-own") { print("own picture: \(Wallpaper.shared.take(f))"); wait(2) }; Wallpaper.shared.putBack(); wait(2) }
         DeskKeeper.shared.pretend { $0 = Desk() }; s.deskPart = 0
