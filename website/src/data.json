@@ -18,7 +18,7 @@
       "group": "Every day",
       "items": [
         [
-          "Music player"
+          "Music page with shuffle, repeat and the songs from before"
         ],
         [
           "Copied text and pictures"
@@ -112,13 +112,22 @@
       "group": "For your desktop",
       "items": [
         [
+          "Widgets for weather, calendar, batteries, music, to-dos and more"
+        ],
+        [
+          "A dock in seven designs that hides when a window needs the room"
+        ],
+        [
+          "Moving wallpapers, and your own video"
+        ],
+        [
           "Clock in four styles, any color and size"
         ],
         [
           "The clock on one screen or on all of them"
         ],
         [
-          "36 wallpapers in four kinds: Calm, Anime, Space and Cars"
+          "54 wallpapers in six kinds"
         ],
         [
           "Your own picture as wallpaper"
@@ -129,13 +138,22 @@
       "group": "Your own look",
       "items": [
         [
+          "Six surfaces: black, graphite, frosted glass, liquid glass, gradient, colors of your music"
+        ],
+        [
+          "Looks: change everything together, and save your own"
+        ],
+        [
+          "Choose which pages and buttons the notch has"
+        ],
+        [
           "Fonts and clock styles"
         ],
         [
-          "Your own colors"
+          "Your own colors, or those of your wallpaper"
         ],
         [
-          "Size, corners and see-through"
+          "Size, corners and tint of the glass"
         ],
         [
           "On the screen you choose, or on all of them"
@@ -190,8 +208,8 @@
           "Windows 10 or 11, 64-bit, with an Intel or AMD processor. Macs with Apple silicon and macOS 14 or newer."
         ],
         [
-          "Which download should I take?",
-          "Take Full if you aren't sure. Full, no AI features leaves out the parts for Claude and Codex. Only notch has no face unlock and never asks for your password, and there is one with no AI features too. Only face unlock has no notch."
+          "Which version should I choose?",
+          "There is one download for Windows and one for Mac, and the setup asks you this. Take Full if you aren't sure. Full, no AI features leaves out the parts for Claude and Codex. Only notch has no face unlock and never asks for your password, and there is one with no AI features too. Only face unlock has no notch."
         ],
         [
           "Does my Mac need a real notch?",
@@ -261,7 +279,7 @@
       "items": [
         [
           "How do I connect my calendar?",
-          "Open the calendar page in the notch, choose Sign in and pick your Google account. This is new in version 2.3. If you'd rather not sign in, choose Use an address (on a Mac: Use a calendar address) and copy your calendar's secret address."
+          "Open the calendar page in the notch, choose Sign in and pick your Google account. If you'd rather not sign in, choose Use an address (on a Mac: Use a calendar address) and copy your calendar's secret address."
         ],
         [
           "Why does Google say it hasn't verified this app?",
@@ -282,8 +300,16 @@
       "group": "Desktop, phone and Discord",
       "items": [
         [
-          "Where is the desktop clock?",
-          "Open the Desktop tab in the notch, pick a style and switch on Clock on the desktop. It's off until you do. With more than one screen, you choose there which ones show it. It came with version 3.0. On a Mac it needs version 3.3 or newer."
+          "Where are the widgets and the desktop clock?",
+          "In FaceNotch's settings, under Widgets. Click one to put it on your desktop, then drag it where you like. They're off until you do. With more than one screen, you choose which ones show the clock."
+        ],
+        [
+          "My taskbar or Dock is gone",
+          "FaceNotch's own dock takes its place while it's switched on. On Windows, press Ctrl+Alt+D to get the taskbar back. On a Mac, switch the dock off in FaceNotch's settings, or quit FaceNotch. The dock is off until you turn it on."
+        ],
+        [
+          "What does the glass see?",
+          "To look like glass, it needs a small picture of your wallpaper, and on Windows 11 also of the windows right behind it. That happens on your computer and only with a glass surface. Nothing is saved or sent."
         ],
         [
           "My phone can't get the file",
@@ -313,17 +339,23 @@
         ],
         [
           "Can I switch to another edition later?",
-          "Yes, install the other one over it. The two without face unlock remove your saved faces and password, the others keep them."
+          "Yes. Download FaceNotch again, run its setup and choose the other one. The two without face unlock remove your saved faces and password, the others keep them."
         ],
         [
           "How do I remove it?",
-          "On Windows, uninstall it under Settings, Apps. On a Mac, switch off Claude Code in FaceNotch if you connected it, choose Delete my data, then move the app to the Trash."
+          "Open FaceNotch's settings and choose Uninstall at the bottom left. It asks once, then removes the app, your saved face and your password. On Windows, you can also uninstall it under Settings, Apps."
         ]
       ]
     }
   ],
   "versions": {
     "windows": [
+      {
+        "tag": "v4.1",
+        "version": "4.1",
+        "title": "One download, a new setup, widgets and a dock",
+        "notes": "**New**\n- **One download.** `FaceUnlockSetup.exe` first asks which of the five versions you want, says what each is, and gets that one from this page.\n- **Setup says plainly what each permission is for,** what stays on your PC, and what you can skip. Connecting Google Calendar or Claude shows the steps first.\n- **A cleaner notch** with a Music page, a Calendar tab, a Weather page with hours and days together, and Controls you can arrange. Hover the mic button to see which apps use your mic or camera.\n- **Click a notification to go where it came from,** where the app allows it.\n- **A dock for your apps** in place of the taskbar, in your own order, which hides when a window needs the room. **Ctrl+Alt+D** brings the taskbar back. It's off until you switch it on.\n- **Our own search panel** from the dock's Start and search buttons.\n- **Surfaces:** black, graphite, frosted, liquid glass with a color of your choice, gradients, your music or your wallpaper.\n- **Desktop clock and widgets,** with one font for everything.\n- **Wallpapers,** still and animated, or your own picture or video.\n- **Face unlock can use another camera.** The unlock screen shows a lock that opens when it knows you.\n- **Power mode lights the notch:** red for Performance, white for Balanced, green for Efficiency.\n- A new icon, Settings in a window of their own, and **Uninstall** and **Suggestions and bugs** at the bottom left.\n\n**To know**\n- This is a beta. The dock, the search panel, the glass, notification clicks and the widgets have hardly been tried on real PCs, with several screens, or on Windows 10.\n- If the taskbar should ever stay away: start FaceNotch and press Ctrl+Alt+D, or restart *Windows Explorer* in the Task Manager.\n- Windows does not let one app press another's pop-up, so some apps only open when you click their notification.\n- A picture or video is loaded from GitHub when you pick it, and GitHub sees your internet address then. Most were made for FaceNotch, many with an image AI. Some are photos under CC0.\n- **Not tried on a real PC yet:** the fixes for the dock crash and for the dock staying hidden, the search panel and notification clicks.\n- Face unlock is handy, but a photo of you can fool it.\n- The setup isn't signed, so Windows may warn: **More info**, then **Run anyway**.\n- If something doesn't work, please tell us with *Suggestions and bugs*, or open an issue."
+      },
       {
         "tag": "v3.4",
         "version": "3.4",
@@ -512,6 +544,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v4.1",
+        "version": "4.1",
+        "title": "One download, a new setup, widgets and a dock",
+        "notes": "**New**\n- Wallpapers that move have their own section, plus a Gaming section and many new pictures.\n- The dock keeps your Apple Dock's order, hides when a window would be under it, and has music controls.\n- A new Settings window with a live preview, complete looks, Undo and Reset. Far more on your desktop can be changed, with more widgets.\n- A new setup. Each permission says what it's for and what happens if you skip it.\n- Point at the microphone dot in the open notch to see which app is using it (macOS 14.4 or later).\n- Clicking a notification in the notch clicks the real one, so it can open the right place.\n- Numbered steps for connecting Google Calendar, Claude and Codex.\n- A new tint for liquid glass, a \"Your wallpaper\" surface and a softer oatmeal.\n- \"Played before\" can be removed.\n- One font across the notch and widgets, and sharper text.\n\n**Also new since 3.4** (4.0 was never public)\n- Six looks for the notch: black, graphite, frosted, liquid glass, gradients and the colors of your music.\n- Widgets, 54 wallpapers in six kinds or your own video, one-click looks, and a dock of its own (off until you turn it on).\n- Settings in one window with a search, new Home, Controls and Music pages, and bigger notifications in the color of their app.\n\n**What setup asks for**\n- **Camera:** for face unlock and the mirror. It never records video.\n- **Accessibility:** to type your password at the lock screen, to paste, and for notifications and the dock. It never logs what you type.\n\n**To know**\n- **Known bug:** the camera can stay on after face unlock. A fix comes in a small update soon. To avoid it until then, turn face unlock off.\n- *Only in the notch* switches on once: app notifications show in the notch, not as Mac banners. Turn it off under *Settings > Notifications*.\n- Wallpapers are loaded from GitHub when you pick them, so GitHub sees your internet address then. Most were made for FaceNotch, many with an image AI. Some are photos under CC0.\n- A suggestion or bug report you send goes through a Google Form, without sign-in, or through GitHub.\n- **Not tried yet:** this version on a real Mac, face unlock with a camera, opening these finished files, and updating from 3.4 with them. If something doesn't work for you, please open an issue."
+      },
       {
         "tag": "mac-v3.4",
         "version": "3.4",

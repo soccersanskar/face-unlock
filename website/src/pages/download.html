@@ -1,40 +1,26 @@
-  <section class="light page">
+  <section class="dark page wallhead" data-wall="bonsai">
     <div class="wrap">
-      <div class="head"><h1>Download FaceNotch</h1><p>Not sure which one? Take Full. The AI parts do nothing until you connect them. FaceNotch is <a href="faq.html#basics">still in beta</a>.</p></div>
+      <div class="head"><h1>Download FaceNotch</h1><p>One download for each system. Its setup asks which version you want, and Full is already picked. FaceNotch is <a href="faq.html#basics">still in beta</a>. <a href="#asks">What it asks you for</a>.</p></div>
       <div class="systems" id="downloads">
         <div class="system" data-system="windows">
           <h3>Windows<span class="beta">Beta</span></h3>
           <p class="needs">Windows 10 or 11, 64-bit, Intel or AMD<span class="version">{{windowsNow}}</span></p>
-          <a class="get" data-edition="full" href="https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe"><span><b>Full</b>Face unlock, the notch and the AI parts</span></a>
-          <p class="or">Other versions</p>
-          <div class="parts">
-            <a class="get" data-edition="noai" href="https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe"><span><b>Full, no AI features</b>Face unlock and the notch, if you don't use Claude or Codex</span></a>
-            <a class="get" data-edition="notch" href="https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe"><span><b>Only notch</b>If you don't want face unlock</span></a>
-            <a class="get" data-edition="notchnoai" href="https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly-NoAI.exe"><span><b>Only notch, no AI features</b>If you want neither face unlock nor AI</span></a>
-            <a class="get" data-edition="face" href="https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-FaceOnly.exe"><span><b>Only face unlock</b>If you only want your face at the lock screen</span></a>
-          </div>
+          <a class="get" data-edition="full" href="https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe"><span><b>Download for Windows</b>One file. The setup asks which version you want</span></a>
           <p class="warn">The app isn't signed, so Windows will warn you once. The guide shows what to click.</p>
         </div>
         <div class="system" data-system="mac">
           <h3>Mac<span class="beta">Beta</span></h3>
           <p class="needs">macOS 14 or newer, Apple silicon<span class="version">{{macNow}}</span></p>
-          <a class="get" data-edition="full" href="https://github.com/soccersanskar/face-unlock/releases"><span><b>Full</b>Face unlock, the notch and the AI parts</span></a>
-          <p class="or">Other versions</p>
-          <div class="parts">
-            <a class="get" data-edition="noai" href="https://github.com/soccersanskar/face-unlock/releases"><span><b>Full, no AI features</b>Face unlock and the notch, if you don't use Claude or Codex</span></a>
-            <a class="get" data-edition="notch" href="https://github.com/soccersanskar/face-unlock/releases"><span><b>Only notch</b>If you don't want face unlock</span></a>
-            <a class="get" data-edition="notchnoai" href="https://github.com/soccersanskar/face-unlock/releases"><span><b>Only notch, no AI features</b>If you want neither face unlock nor AI</span></a>
-            <a class="get" data-edition="face" href="https://github.com/soccersanskar/face-unlock/releases"><span><b>Only face unlock</b>If you only want your face at the lock screen</span></a>
-          </div>
+          <a class="get" data-edition="full" href="https://github.com/soccersanskar/face-unlock/releases"><span><b>Download for Mac</b>One file. The setup asks which version you want</span></a>
           <p class="warn"><b>Drag FaceNotch into Applications first, then open it from there.</b> macOS blocks it the first time, because Apple hasn't checked it. To open it, go to <b>System Settings &gt; Privacy &amp; Security &gt; Open Anyway</b>.</p>
         </div>
       </div>
       <p class="after">When your download starts, the setup guide opens by itself. FaceNotch is free and comes without warranty: see the <a href="terms.html">terms</a>.</p>
     </div>
   </section>
-  <section class="mist">
+  <section class="mist" id="editions">
     <div class="wrap">
-      <div class="head"><h2>Five editions, one app</h2></div>
+      <div class="head"><h2>Which one do you want?</h2><p>The setup asks you this first. You can change it later.</p></div>
       <div class="tablewrap" tabindex="0" role="region" aria-label="What each edition has"><table class="all wide"><thead><tr><th scope="col">Edition</th><th scope="col">Face unlock</th><th scope="col">The notch</th><th scope="col">Claude, Codex and Ask Claude</th><th scope="col">Asks for your password</th></tr></thead><tbody>
         <tr><td>Full</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td><td>Off until you connect them</td><td>Once</td></tr>
         <tr><td>Full, no AI features</td><td><i class="yes"><span>Yes</span></i></td><td><i class="yes"><span>Yes</span></i></td><td>No</td><td>Once</td></tr>
@@ -42,16 +28,44 @@
         <tr><td>Only notch, no AI features</td><td>No</td><td><i class="yes"><span>Yes</span></i></td><td>No</td><td>Never</td></tr>
         <tr><td>Only face unlock</td><td><i class="yes"><span>Yes</span></i></td><td>No</td><td>No</td><td>Once</td></tr>
       </tbody></table></div>
-      <p class="also">Installing one replaces the other. The two without face unlock also remove a saved face and password.</p>
+      <p class="also">Choosing another one later replaces what you have. The two without face unlock also remove a saved face and password.</p>
     </div>
   </section>
-  <section class="light">
+  <section class="light" id="asks">
+    <div class="wrap">
+      <div class="head"><h2>What it asks you for</h2><p>Each question, and why. Nothing here sends your face or password anywhere.</p></div>
+      <div class="asks">
+        <div>
+          <h3>Windows</h3>
+          <dl class="onlight">
+            <div><dt>A warning, then “Run anyway”</dt><dd>Windows doesn’t know the maker, because the app isn’t signed.</dd></div>
+            <div><dt>“Allow changes to your device?”</dt><dd>Needed to install it.</dd></div>
+            <div><dt>Camera</dt><dd>To recognise you, and for the mirror. Pictures are checked on your PC and never uploaded. A stranger’s picture is kept there for 30 days, which you can switch off.</dd></div>
+            <div><dt>Your Windows password, once</dt><dd>So your face can sign you in. It is kept encrypted on your PC. Face unlock only.</dd></div>
+            <div><dt>Notifications, can be skipped</dt><dd>To show other apps’ messages in the notch. They are never saved or sent.</dd></div>
+            <div><dt>Location, can be skipped</dt><dd>For the weather. Your position, rounded to about 1 km, goes to a weather service. You can type a town instead.</dd></div>
+            <div><dt>Google Calendar, can be skipped</dt><dd>To show your events. It can only read them.</dd></div>
+          </dl>
+        </div>
+        <div>
+          <h3>Mac</h3>
+          <dl class="onlight">
+            <div><dt>“Open Anyway”</dt><dd>Apple hasn’t checked the app. You allow it once in System Settings.</dd></div>
+            <div><dt>Camera</dt><dd>To recognise you, and for the mirror. It never records video or sends pictures anywhere.</dd></div>
+            <div><dt>Your Mac password, once</dt><dd>It is kept encrypted on your Mac. Face unlock only.</dd></div>
+            <div><dt>Accessibility</dt><dd>So it can type your password at the lock screen. It also handles pasting, notifications, the dock and call buttons. It never records what you type.</dd></div>
+            <div><dt>Anything else</dt><dd>Screen recording, system audio, calendar or Bluetooth are asked only when you switch on a feature that needs them.</dd></div>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="mist">
     <div class="wrap split">
       <h2>Good to know</h2>
       <dl class="onlight">
         <div><dt>Your computer will warn you</dt><dd>FaceNotch isn't signed with a paid certificate, so Windows and macOS can't tell who made it. Go past the warning only if you downloaded it from here or from its GitHub page.</dd></div>
         <div><dt>Updating is one click</dt><dd>FaceNotch tells you when there is a new version. Your face and settings stay.</dd></div>
-        <div><dt>Older versions are still there</dt><dd>You find all of them on the <a href="https://github.com/soccersanskar/face-unlock/releases">releases page</a>.</dd></div>
       </dl>
     </div>
   </section>
