@@ -8,13 +8,15 @@ final class Unlocker {
     static let pauseAfterLock = 1.5
     /// Without a face the camera switches off after this time, until something happens at the Mac.
     static let restAfter = 25.0
+    /// The camera is never on longer than this in one go, whatever it sees.
+    static let mostAtOnce = 30.0
 
     var onLook: ((Look) -> Void)?
     private(set) var look = Look.off { didSet { if look != oldValue { onLook?(look) } } }
     /// When it last saw that it's you. The panel closes 0.8 s after that.
     private var yesAt = Date.distantPast
     private let camera = Camera()
-    private var locked = false, watching = false, typing = false, tries = 0, cancel = 0
+    private var locked = false, watching = false, typing = false, tries = 0, cancel = 0, restarts = 0
     private var ticker: Timer?, lastIdle = 0.0, wokeAt = -1000.0
 
     func start() {
@@ -50,7 +52,7 @@ final class Unlocker {
 
     private func didLock() {
         if locked { return }
-        locked = true; tries = 0; cancel += 1
+        locked = true; tries = 0; restarts = 0; cancel += 1
         Log.add("Locked")
         if let m = Self.missing { Log.add("Not looking: \(m)"); look = .off; return }
         look = .resting
@@ -95,11 +97,14 @@ final class Unlocker {
         // In case the message about unlocking got lost.
         if !Typist.isLocked { didUnlock(); return }
         let idle = Self.idle
-        if idle < lastIdle, !watching, !typing, look == .resting { watch() }
+        if idle < lastIdle, !watching, !typing, look == .resting { restarts = 0; watch() }
         lastIdle = idle
         if watching, camera.stuck {
             Log.add("The camera stopped sending pictures, starting it again")
-            stopWatching(.resting); camera.renew(); watch()
+            stopWatching(.resting); camera.renew()
+            // A camera that gives nothing, as with the lid closed, isn't switched on again and again.
+            restarts += 1
+            if restarts <= 2 { watch() }
         }
     }
 
@@ -118,6 +123,11 @@ final class Unlocker {
         look = .looking
         let turn = cancel, faces = Vault.shared.faces, careful = Prefs.careful, opened = Camera.now, woke = opened - wokeAt < 3 ? wokeAt : opened
         var scan: Scanner?, lastNear = Camera.now, quietUntil = 0.0, shown = false, told = false, first = true, kept = false, fakeAt = -1000.0
+        // By the clock, so it also goes off when no pictures arrive.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.mostAtOnce) { [weak self] in
+            guard let self, self.watching, self.cancel == turn else { return }
+            Log.add("The camera has looked long enough, resting"); self.stopWatching(.resting)
+        }
         // On the camera's queue from here on.
         camera.start(failed: { [weak self] m in
             guard let self, self.cancel == turn else { return }
