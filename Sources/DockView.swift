@@ -295,6 +295,8 @@ final class DockScreen {
                 if !i.path.isEmpty { add("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: i.path)]) } }
                 gap()
                 if i.open { add("Hide") { k.hide(i) } } else { add("Open") { k.open(i) } }
+                // Ends an app that hangs, without asking it. Apart from the rest, so it isn't hit by chance.
+                if i.open, i.id != DockItem.finder { gap(); add("Force Quit") { k.end(i) } }
             case .folder:
                 add("Open") { k.press(i) }
                 add("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: i.path)]) }

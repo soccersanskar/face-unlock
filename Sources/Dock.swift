@@ -609,6 +609,9 @@ final class DockKeeper: ObservableObject {
     func hide(_ i: DockItem) { i.pids.forEach { _ = NSRunningApplication(processIdentifier: $0)?.hide() } }
     func quit(_ i: DockItem) { i.pids.forEach { _ = NSRunningApplication(processIdentifier: $0)?.terminate() } }
 
+    /// Never this app itself.
+    func end(_ i: DockItem) { i.pids.filter { $0 != ProcessInfo.processInfo.processIdentifier }.forEach { _ = NSRunningApplication(processIdentifier: $0)?.forceTerminate() } }
+
     func keep(_ i: DockItem, _ yes: Bool) {
         guard i.kind != .trash, i.id != DockItem.finder else { return }
         change { b in
