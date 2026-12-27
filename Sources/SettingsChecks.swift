@@ -6,7 +6,7 @@ enum SettingsChecks {
     /// Every row that the settings inside the notch had up to 4.0. None of them may get lost.
     private static let before: [Part: [String]] = [
         .general: ["Open it by", "Place", "Screen", "Open when I sign in", "Icon in the menu bar", "Look for new versions", "Walkthrough", "Hide in full screen", "Tap on the trackpad when it opens",
-                   "⌃⌥ N opens, H hides, K searches", "⌃⌥ V opens what I copied", "⌃⌥ 1 to 9 open a page", "⌃⌥ M mutes the microphone", "⌃⌥ T copies text off the screen", "⌃⌥ R records the screen", "⌃⌥ C picks a color"],
+                   "⌃⌥ N opens, H hides, K searches, G shows tools", "⌃⌥ V opens what I copied", "⌃⌥ 1 to 9 open a page", "⌃⌥ M mutes the microphone", "⌃⌥ T copies text off the screen", "⌃⌥ R records the screen", "⌃⌥ C picks a color"],
         .look: ["Size", "Color", "Your own color", "Background", "See-through", "Corners", "Animations", "The look as it was at first"],
         .fonts: ["Font", "Font of the clock", "Font of the date", "Clock", "Hours", "Seconds", "Closed notch in your color", "Date when closed"],
         .closed: ["It shows", "When nothing goes on", "Left", "Middle", "Right", "Bluetooth device while connected", "Weather when nothing goes on", "Mic and camera in use", "Line for timers and downloads", "Time while music plays", "Title of what is playing",

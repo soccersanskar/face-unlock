@@ -17,11 +17,11 @@ final class EdgeBars {
     func follow() {
         watch?.invalidate(); watch = nil; light = nil
         guard on else { panel?.orderOut(nil); return }
-        let t = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in self?.look() }
-        t.tolerance = 0.1; RunLoop.main.add(t, forMode: .common); watch = t
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.look() }
+        t.tolerance = 0.2; RunLoop.main.add(t, forMode: .common); watch = t
     }
     private func look() {
-        guard !Typist.isLocked, let b = Private.brightness else { return }
+        guard CGDisplayIsAsleep(CGMainDisplayID()) == 0, !Typist.isLocked, let b = Private.brightness else { return }
         // A step of the keys is a sixteenth. What the light sensor does by itself is much finer.
         if let l = light, abs(b - l) > 0.03 { show(Double(b), "sun.max.fill") }
         light = b

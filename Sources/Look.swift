@@ -201,7 +201,9 @@ struct SmallNotch: View {
         }
     }
 
-    private var grow: CGFloat { kind == 0 ? 1.25 : kind == 2 ? 1 : min(1, (height - 12) / (model.state.above + HomePage.height(model.state))) }
+    @State private var grow: CGFloat = 0.5
+    /// Room for the whole of it above the buttons at the lower edge.
+    private func fit(_ z: CGSize) -> CGFloat { min(kind == 0 ? 1.25 : 1, (height - 50) / max(1, z.height), 500 / max(1, z.width)) }
     var body: some View {
         let s = model.state
         Vista(image: image).frame(maxWidth: .infinity).frame(height: height)
@@ -210,10 +212,10 @@ struct SmallNotch: View {
             }
             .overlay(alignment: .top) {
                 NotchView(state: s, music: s.music, battery: s.battery, timer: s.timer, recorder: s.recorder, monitor: s.monitor)
-                    .frame(width: 820, height: 420).scaleEffect(grow, anchor: .top).environment(\.near, true)
+                    .frame(width: 820, height: 520).scaleEffect(grow, anchor: .top).environment(\.near, true)
             }
             .frame(height: height, alignment: .top).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)).allowsHitTesting(false)
-            .onAppear(perform: put).onChange(of: style) { put() }.onChange(of: kind) { put() }
+            .onAppear(perform: put).onChange(of: style) { put() }.onChange(of: kind) { put() }.onChange(of: height) { put() }
     }
     private func put() {
         let m = model.state
@@ -222,6 +224,7 @@ struct SmallNotch: View {
         withAnimation(.open) {
             m.style = s; m.lingers = kind == 0; m.isOpen = kind == 1
             m.pop = kind == 2 ? Pop(symbol: "message.fill", left: "Anna", right: "Are we still on for lunch?", kind: .card, from: "Messages", light: Color(red: 0.3, green: 0.85, blue: 0.4)) : nil
+            grow = fit(m.size)
         }
     }
 }

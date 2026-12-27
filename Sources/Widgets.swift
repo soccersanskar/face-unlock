@@ -363,7 +363,7 @@ final class WidgetFeed {
 /// The pictures of the photo widgets. They're copied, so the first one may be moved or deleted.
 enum WidgetPhotos {
     static let folder: URL = { let u = Store.folder.appendingPathComponent("Widgets"); try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true); return u }()
-    private static let seen = NSCache<NSString, NSImage>()
+    private static let seen: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.countLimit = 8; return c }()
 
     static func image(_ name: String) -> NSImage? {
         if let i = seen.object(forKey: name as NSString) { return i }

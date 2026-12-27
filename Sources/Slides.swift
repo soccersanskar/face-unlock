@@ -38,7 +38,7 @@ final class Slides: ObservableObject {
     private func show() {
         let file = files[at], mine = turn, index = at
         DispatchQueue.global(qos: .utility).async {
-            let how: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1200]
+            let how: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 800]
             let small = CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, how as CFDictionary) }
             DispatchQueue.main.async {
                 guard self.turn == mine, self.at == index, let small else { return }

@@ -822,7 +822,7 @@ struct MovingPreview: NSViewRepresentable {
     }
     func updateNSView(_ v: StageView, context: Context) {}
     static func dismantleNSView(_ v: StageView, coordinator: Loop) {
-        coordinator.player?.pause(); coordinator.looper?.disableLooping(); v.show(nil as AVPlayer?); coordinator.looper = nil; coordinator.player = nil
+        v.stage?.hold(); coordinator.player?.pause(); coordinator.looper?.disableLooping(); v.show(nil as AVPlayer?); coordinator.looper = nil; coordinator.player = nil
     }
 }
 

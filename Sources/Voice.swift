@@ -50,7 +50,7 @@ final class VoiceNotes: NSObject, ObservableObject, AVAudioRecorderDelegate, AVA
         player = try? AVAudioPlayer(contentsOf: u); player?.delegate = self
         playing = player?.play() == true ? u : nil
     }
-    func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully: Bool) { DispatchQueue.main.async { if self.player === p { self.playing = nil } } }
+    func audioPlayerDidFinishPlaying(_ p: AVAudioPlayer, successfully: Bool) { DispatchQueue.main.async { if self.player === p { self.player = nil; self.playing = nil } } }
     func remove(_ u: URL) {
         if playing == u { player?.stop(); playing = nil }
         try? FileManager.default.trashItem(at: u, resultingItemURL: nil); load()

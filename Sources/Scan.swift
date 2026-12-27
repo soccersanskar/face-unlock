@@ -21,7 +21,7 @@ struct ScanRing: View {
 
     var body: some View {
         let still = reduced && !Glide.always
-        TimelineView(.animation) { _ in
+        TimelineView(.animation(minimumInterval: 1.0 / 60)) { _ in
             Canvas { g, size in
                 let c = clock, now = Landscape.now, dt = c.last == 0 ? 0 : min(0.1, now - c.last)
                 c.last = now
@@ -100,7 +100,7 @@ struct UnlockRing: View {
 
     var body: some View {
         let still = reduced && !Glide.always
-        TimelineView(.animation(paused: rests)) { _ in
+        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: rests)) { _ in
             Canvas { g, all in
                 let c = clock, now = Landscape.now, dt = c.last == 0 ? 0 : min(0.1, now - c.last)
                 c.last = now
@@ -141,11 +141,11 @@ struct UnlockRing: View {
         .onAppear { begin(state) }
         .accessibilityHidden(true)
     }
-    /// The rings turn until it's you. Once the check is drawn nothing moves, so nothing is drawn again.
+    /// The rings turn while it looks. After the check, the shake or with the camera off they stop, so nothing is drawn again.
     private func begin(_ new: FaceSign.State) {
         let now = Date()
         since = now; rests = false
-        if new != .yes && !(reduced && !Glide.always) { return }
+        if new == .looking || new == .checking, !(reduced && !Glide.always) { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { if since == now { rests = true } }
     }
 }

@@ -189,13 +189,14 @@ struct NotchView: View {
     private var appear: AnyTransition { AnyTransition(.blurReplace).combined(with: .scale(scale: 0.94, anchor: .top)) }
 
     @ViewBuilder private var content: some View {
+        let real = state.place.real
         if state.showsFace {
             VStack(spacing: 0) {
                 FaceMark(look: state.look)
                 if let w = state.faceWords { Text(w).font(Letters.face(12.5, .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).fixedSize().id(w).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.1))) }
             }
-            // The rings' middle is 70 from the top, clear below a camera.
-            .padding(.top, 36).frame(width: state.size.width, height: state.size.height, alignment: .top).transition(appear)
+            // The rings' middle is 70 from the top, or lower under a camera that reaches further down.
+            .padding(.top, real ? max(36, state.place.height) : 36).frame(width: state.size.width, height: state.size.height, alignment: .top).transition(appear)
         } else if state.locked { EmptyView() }
         else if state.isOpen { OpenView(page: state.page, state: state, music: music, battery: battery, timer: timer, recorder: recorder)
                 .frame(width: state.openWidth, height: state.size.height / state.scale).scaleEffect(state.scale, anchor: .top).transition(appear) }

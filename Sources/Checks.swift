@@ -1232,7 +1232,9 @@ enum Shots {
         let m = Setup(), plainStyle = Modes.shared.style
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 712), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.backgroundColor = .black; w.appearance = NSAppearance(named: .darkAqua)
-        w.contentView = NSHostingView(rootView: MainWindow(s: m)); w.center()
+        /// The window keeps the size it's given. By itself NSHostingView would make it as high as the least the text in it asks for.
+        func host() -> NSView { let v = NSHostingView(rootView: MainWindow(s: m)); v.sizingOptions = []; return v }
+        w.contentView = host(); w.center()
         // Above the Dock, which would hide the lowest buttons on this small screen.
         w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
         NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil)
@@ -1259,8 +1261,9 @@ enum Shots {
             m.tell(note: "Password saved", false); wait(0.8); capture("\(out)/few-note.png"); exit(0)
         }
         if few { step("few-main", .main); w.orderOut(nil); shot("few-settings") { SettingsWindow.shared.state = s; s.settings(.pops) }; n.state.music.stop(); exit(0) }
-        step("19-choose", .choose); step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }
+        // Every screen at its own height, as in the app.
         m.resize = { w.setContentSize($0); w.center() }
+        step("19-choose", .choose); step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }
         m.holds = true; m.needs = .camera; step("21-allow-camera", .allow); m.needs = .accessibility; step("21b-allow-accessibility", .allow)
         /// Somebody who doesn't exist, drawn by a computer, for the pictures on the website.
         func person(_ n: String) -> CGImage? { NSImage(contentsOfFile: "tools/person/\(n).png")?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
@@ -1284,6 +1287,8 @@ enum Shots {
             step("site-welcome", .welcome); m.needs = .camera; step("site-camera", .allow); m.needs = .accessibility; step("site-accessibility", .allow); step("site-password", .password)
             (Prefs.face, Prefs.setUp) = was
         }
+        // Away, or it would stand in front of the panel.
+        w.orderOut(nil)
         panel(m, mirror: mirror, me: me, shot: shot)
         w.makeKeyAndOrderFront(nil); m.resize = { w.setContentSize($0); w.center() }
         var f = Templates(); f.name = "Face 1"
@@ -1299,7 +1304,7 @@ enum Shots {
         AskState.shared.pretend(key: false); Agents.shared.pretend([], [])
         weather.pretend(berlin, sample)
         low("30-settings-low", 330)
-        w.contentView = NSHostingView(rootView: MainWindow(s: m))
+        w.contentView = host()
         w.orderOut(nil)
         s.place = real; s.style = plainStyle; s.page = .home; s.isOpen = true
         shot("76b-strip") { s.isOpen = false; s.slim = true }

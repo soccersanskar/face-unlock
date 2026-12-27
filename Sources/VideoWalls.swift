@@ -30,6 +30,7 @@ final class VideoWalls: ObservableObject {
             let came = f != nil && (a as? HTTPURLResponse)?.statusCode == 200
             var ok = false
             if came, let f, Self.right(f, video) { try? FileManager.default.removeItem(at: to); ok = (try? FileManager.default.moveItem(at: f, to: to)) != nil }
+            if ok { Self.dropOlder(than: to, of: s.id) }
             DispatchQueue.main.async {
                 guard let self, self.turn == mine else { return }
                 self.task = nil; self.following = nil
@@ -42,6 +43,14 @@ final class VideoWalls: ObservableObject {
             DispatchQueue.main.async { if self?.turn == mine { withAnimation(.small) { self?.part = n } } }
         }
         task = t; t.resume()
+    }
+    /// An earlier video of the same picture isn't played any more, so it doesn't stay on the disk.
+    private static func dropOlder(than new: URL, of id: String) {
+        let name = new.lastPathComponent
+        for u in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+            let n = u.lastPathComponent
+            if n != name, n.count == name.count, n.hasPrefix(id + "-") { try? FileManager.default.removeItem(at: u) }
+        }
     }
     /// When the person has everything deleted.
     func forget() {
