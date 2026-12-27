@@ -6,23 +6,32 @@
 
 ## Download
 
-| | Windows | Mac |
-| --- | --- | --- |
-| **Full** | **[FaceUnlockSetup.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[FaceNotch-Mac.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v3.4/FaceNotch-Mac.dmg)** |
-| **Full, no AI features** | [FaceUnlockSetup-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup-NoAI.exe) | [FaceNotch-Mac-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v3.4/FaceNotch-Mac-NoAI.dmg) |
-| **Only notch** | [FaceNotchSetup-NotchOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly.exe) | [FaceNotch-Mac-NotchOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v3.4/FaceNotch-Mac-NotchOnly.dmg) |
-| **Only notch, no AI features** | [FaceNotchSetup-NotchOnly-NoAI.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-NotchOnly-NoAI.exe) | [FaceNotch-Mac-NotchOnly-NoAI.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v3.4/FaceNotch-Mac-NotchOnly-NoAI.dmg) |
-| **Only face unlock** | [FaceNotchSetup-FaceOnly.exe](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceNotchSetup-FaceOnly.exe) | [FaceNotch-Mac-FaceOnly.dmg](https://github.com/soccersanskar/face-unlock/releases/download/mac-v3.4/FaceNotch-Mac-FaceOnly.dmg) |
-| Needs | Windows 10 or 11, 64-bit (Intel or AMD) | macOS 14 or newer, Apple silicon |
+| Windows | Mac |
+| :---: | :---: |
+| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.1/FaceNotch-Mac.dmg)** |
+| Version 4.1. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.1. macOS 14 or newer, Apple silicon |
 
-- **Not sure?** Take **Full**. The AI parts do nothing until you connect them.
-- **Full, no AI features** leaves out everything for Claude and Codex. Recognizing your face still uses small models that run only on your computer.
-- **Only notch** has no face unlock and never asks for your password. Its AI parts are there, but switched off. **Only notch, no AI features** leaves them out completely.
-- **Only face unlock** has no notch and no AI parts. It unlocks your computer and stays out of the way.
+One download for each. Setup first asks which version you want:
+
+- **Full:** face unlock, the notch and the AI parts, which do nothing until you connect them. Take this one if you're not sure.
+- **Full, no AI features:** leaves out everything for Claude and Codex. Recognizing your face still uses small models that run only on your computer.
+- **Only notch:** no face unlock, and never asks for your password. Its AI parts are there, but switched off.
+- **Only notch, no AI features:** the same, with the AI parts left out completely.
+- **Only face unlock:** no notch and no AI parts.
 
 Installing one replaces the other. Your saved faces and password stay when you switch, except when you switch to *Only notch* or *Only notch, no AI features*, which remove them.
 
-The app was called Face Unlock before, so two of the Windows files still have that name. [All versions](https://github.com/soccersanskar/face-unlock/releases)
+## New in 4.1
+
+- A cleaner notch, with music on its own page
+- A dock that hides when a window needs the room and keeps your order
+- New still and animated wallpapers, or your own picture or video
+- New surfaces for the notch, such as frosted and liquid glass, and desktop widgets
+- A setup that says what each permission is for
+
+**Known bug on the Mac:** the camera can stay on after face unlock. A fix comes in a small update soon. To avoid it until then, turn face unlock off.
+
+4.1 hasn't been fully tried on real computers yet. What's untested is listed in the notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.1) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.1).
 
 ## What it looks like
 
@@ -48,7 +57,7 @@ The app was called Face Unlock before, so two of the Windows files still have th
 | Volume per app, screen recording, copy text, color picker | ✓ | ✓ |
 | More than one screen, and a dot while an app uses the microphone or camera | ✓ | ✓ |
 | A clock on the desktop, on the monitors you choose | ✓ | ✓ |
-| 36 wallpapers in four kinds, or your own picture | ✓ | ✓ |
+| Still and animated wallpapers, or your own picture or video | ✓ | ✓ |
 | Heads-ups before sunrise, sunset and your events | ✓ | ✓ |
 | Send a file to your phone over your own Wi-Fi | ✓ | ✓ |
 | Discord: mute and deafen right there during a call, and see your call if you connect it | ✓ | ✓ |
