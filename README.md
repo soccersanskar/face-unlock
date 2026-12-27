@@ -8,8 +8,8 @@
 
 | Windows | Mac |
 | :---: | :---: |
-| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.1/FaceNotch-Mac.dmg)** |
-| Version 4.1.1. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.1. macOS 14 or newer, Apple silicon |
+| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.2/FaceNotch-Mac.dmg)** |
+| Version 4.2. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.2. macOS 14 or newer, Apple silicon |
 
 One download for each. Setup first asks which version you want:
 
@@ -21,19 +21,15 @@ One download for each. Setup first asks which version you want:
 
 Installing one replaces the other. Your saved faces and password stay when you switch, except when you switch to *Only notch* or *Only notch, no AI features*, which remove them.
 
-## New in 4.1
+## New in 4.2
 
-- A cleaner notch, with music on its own page
-- A dock that hides when a window needs the room and keeps your order
-- New still and animated wallpapers, or your own picture or video
-- New surfaces for the notch, such as frosted and liquid glass, and desktop widgets
-- A setup that says what each permission is for
+- **Voice commands:** press the mic in the open notch, or **Ctrl+Alt+Shift+V** on Windows and **Control+Option+Shift+V** on a Mac, then say what you want: music, volume, timers, calendar, weather, Wi-Fi, copied things and more. Heard on your computer, only when you ask. English only.
+- **Email cards** in the notch: who wrote and the subject. You can also add a Gmail, iCloud or Yahoo inbox with an app password.
+- **Tidier Settings** in ten tabs
+- Widgets and the desktop clock are easy to take off, and *Reset desktop* puts everything back
+- Fixes for the camera staying on, the dock, moving wallpapers and more
 
-**Fixed in 4.1.1 for Windows:** right-click menus have the app's own look, the dock's up arrow no longer brings out Windows' taskbar, and moving wallpapers no longer stay still. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/v4.1.1)
-
-**Known bug on the Mac:** the camera can stay on after face unlock. A fix comes in a small update soon. To avoid it until then, turn face unlock off.
-
-4.1 hasn't been fully tried on real computers yet. What's untested is listed in the notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.1) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.1).
+Voice and email haven't been tried on a real computer, and neither has most of 4.2. What's untested is listed in the notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2).
 
 ## What it asks you for
 
@@ -47,6 +43,8 @@ Setup says why before each permission, and each one can be skipped. If your comp
 | Camera | Face unlock and the mirror | Pictures are checked on your PC and never uploaded. A stranger's picture is kept there for up to 30 days; you can switch that off. |
 | Your Windows password (not your PIN) | Signing you in with your face | Kept encrypted on your PC and sent nowhere. |
 | Notifications (optional) | Showing other apps' messages in the notch | Read as they arrive, never saved or sent. |
+| Microphone (optional) | Voice commands | Listens only when you ask. Your voice is turned into text on your PC and not kept. |
+| Email app password (optional) | Email cards from your inbox | Read only, and kept encrypted on your PC. |
 | Location (optional) | Weather | Rounded to about 1 km and sent to Open-Meteo or MET Norway. If Windows can't find you, ipwho.is or geojs.io guess from your internet address. You can type a town instead. |
 | Google Calendar (optional) | Showing your events | Read only. |
 
@@ -57,6 +55,8 @@ Setup says why before each permission, and each one can be skipped. If your comp
 | Camera | Face unlock and the mirror | Never records video or sends pictures anywhere. |
 | Your Mac password | Signing you in with your face | Kept encrypted on your Mac. |
 | Accessibility | Typing your password at the lock screen | It never records what you type. |
+| Microphone and Speech Recognition (optional) | Voice notes and voice commands | Listens only when you ask. Your voice is turned into text on your Mac. |
+| Email app password (optional) | Email cards from your inbox | Read only, and kept encrypted on your Mac. |
 | Screen Recording, System audio, Calendar, Bluetooth and others | One feature each | Each is only needed for that feature, and you can leave it off. |
 
 *Only notch* needs no password and no face, and *Only face unlock* skips the notch's permissions.
@@ -92,6 +92,8 @@ Setup says why before each permission, and each one can be skipped. If your comp
 | A slim strip while a window fills the screen | ✓ | ✓ |
 | Weather, fonts, own colors, size and see-through | ✓ | ✓ |
 | Search, calendar, notes, reminders, lyrics | ✓ | ✓ |
+| Voice commands (English) | ✓ | ✓ |
+| Email cards | ✓ | ✓ |
 | Sign in with Google for the calendar | ✓ | ✓ |
 | Claude Code status and requests, Claude limits, Codex, Ask Claude (not in the two *no AI features* downloads) | ✓ | ✓ |
 
