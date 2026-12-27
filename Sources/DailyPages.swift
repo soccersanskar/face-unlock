@@ -101,7 +101,7 @@ struct CalendarPage: View {
                 if !agenda.connected {
                     Spacer(minLength: 0)
                     Text("Your meetings here").font(Letters.face(13, .semibold))
-                    Text("With a button to join, and a word before they start.").font(Letters.face(11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
+                    NumberedSteps(steps: connectSteps)
                     VStack(alignment: .leading, spacing: 7) {
                         if agenda.google != nil, agenda.link == .off, state.errand != .calendar { Chip("Sign in with Google", on: true, go: signIn) }
                         if agenda.link != .waiting {
@@ -126,6 +126,12 @@ struct CalendarPage: View {
         }
     }
 
+    /// By signing in, when this copy of the app can, and otherwise with the calendar's secret address.
+    private var connectSteps: [String] {
+        agenda.google != nil && state.errand != .calendar
+            ? ["Press Sign in with Google.", "Allow it in your browser.", "Come back. Your meetings show here."]
+            : [state.errand == .calendar ? "Google Calendar\u{2019}s settings are open." : "Press Connect Google.", "Click your calendar at the left, scroll down.", "Copy \u{201C}Secret address in iCal format\u{201D}."]
+    }
     /// Google Calendar is connected and removed here, where its meetings are.
     private var google: some View {
         let two = agenda.link == .waiting || agenda.link == .again || state.errand == .calendar && agenda.link != .on && !agenda.hasAddress

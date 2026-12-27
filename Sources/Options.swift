@@ -435,6 +435,17 @@ extension SettingsView {
                 }
                 choice("It answers with", Answers.models.map(\.1), kept({ Prefs.model }, { Prefs.model = $0 }), words: "model opus sonnet haiku")
             }
+        }, SettingGroup("How to add your key", bare: true) {
+            if Edition.ai, !ask.hasKey {
+                Setting("Steps for the Claude API key", words: "connect claude") { NumberedSteps(steps: ["Press Get key above. Claude's site opens.", "Create a key there and copy it.", "FaceNotch adds it by itself. Or press Paste."], size: 12) }
+            }
+        }, SettingGroup("How to connect", bare: true) {
+            if Edition.ai, !agents.claude {
+                Setting("Steps for Claude Code", words: "connect claude code") { NumberedSteps(steps: ["Switch on Claude Code below. It changes its settings.", "Start a new Claude Code session.", "It shows up in the notch."], size: 12) }
+            }
+            if Edition.ai, !agents.codex {
+                Setting("Steps for Codex", words: "connect codex chatgpt openai") { NumberedSteps(steps: ["Install Codex and use it once on this Mac.", "Switch on Codex below. No sign-in, it only reads its log.", "Start a Codex session. It shows up in the notch."], size: 12) }
+            }
         }, SettingGroup("Claude Code and Codex") {
             if Edition.ai {
                 toggle("Claude Code", agents.claude ? "Switch off before you delete the app" : "Changes its settings", Binding(get: { agents.claude }, set: { agents.connect($0) }), off: agents.busy)

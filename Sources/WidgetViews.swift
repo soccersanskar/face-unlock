@@ -218,7 +218,7 @@ private struct ClockWidget: View {
             Spacer(minLength: 0)
             Text(t).modifier(BigNumber(size: size == .small ? 46 : 78))
                 .foregroundStyle(style.clockTint).lineLimit(1).minimumScaleFactor(0.5).rolls(t).frame(height: size == .small ? 54 : 84)
-            Text(Words.day(now)).lettered(size == .small ? 12 : 13).foregroundStyle(pale).lineLimit(1).frame(height: 17)
+            Text(Words.day(now)).lettered(size == .small ? 11.5 : 13).foregroundStyle(pale).lineLimit(1).frame(height: 17)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
     /// Only the time, as large as it fits. In the small one the hours stand over the minutes.
@@ -253,7 +253,7 @@ private struct ClockWidget: View {
         let rows = ForEach(l.indices, id: \.self) { i in
             let t = Towns.time(minute.now, style.hours, l[i])
             VStack(alignment: .leading, spacing: 0) {
-                Text(Towns.name(l[i].identifier)).lettered(12, .semibold).foregroundStyle(pale).frame(height: 16)
+                Text(Towns.name(l[i].identifier)).lettered(13, .semibold).foregroundStyle(pale).frame(height: 16)
                 Text(t).modifier(BigNumber(size: size == .small ? 36 : 48)).foregroundStyle(style.clockTint).minimumScaleFactor(0.6).rolls(t).frame(height: size == .small ? 44 : 58)
                 if size != .small { Text(Towns.off(l[i], minute.now)).lettered(11.5).foregroundStyle(pale).frame(height: 15) }
             }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
@@ -331,7 +331,7 @@ private struct WeatherWidget: View {
         VStack(spacing: 2) {
             Text(Words.hour(h.at, s.time)).lettered(11).foregroundStyle(pale).frame(height: 15)
             PlainSky(sky: h.sky, size: 14).frame(height: 19)
-            Text(weather.degrees(h.degrees)).lettered(12, .semibold).frame(height: 16)
+            Text(weather.degrees(h.degrees)).lettered(13, .semibold).frame(height: 17)
         }.lineLimit(1).fixedSize()
     }
 }
@@ -358,7 +358,7 @@ private struct MonthWidget: View {
         // Some months touch six weeks.
         let tall = min(20.5, 120 / CGFloat(rows + 1))
         VStack(alignment: .leading, spacing: 0) {
-            Text(MonthDays.month(minute.now)).lettered(12, .semibold).foregroundStyle(hue.pink).lineLimit(1).frame(height: 16).padding(.leading, 5)
+            Text(MonthDays.month(minute.now)).lettered(13, .semibold).foregroundStyle(hue.pink).lineLimit(1).frame(height: 17).padding(.leading, 5)
             Spacer(minLength: 2)
             HStack(spacing: 0) { ForEach(names.indices, id: \.self) { i in Text(names[i]).lettered(11).foregroundStyle(pale).frame(maxWidth: .infinity).frame(height: tall) } }
             ForEach(0..<rows, id: \.self) { r in
@@ -367,7 +367,7 @@ private struct MonthWidget: View {
         }.padding(.vertical, -4).accessibilityElement(children: .ignore).accessibilityLabel(Words.weekday(minute.now) + ", " + Words.day(minute.now))
     }
     private func day(_ n: Int?, _ today: Int, _ tall: CGFloat) -> some View {
-        Text(n.map { "\($0)" } ?? "").lettered(11, n == today ? .bold : .medium).monospacedDigit().lineLimit(1).fixedSize().frame(maxWidth: .infinity).frame(height: tall)
+        Text(n.map { "\($0)" } ?? "").lettered(11, n == today ? .semibold : .regular).monospacedDigit().lineLimit(1).fixedSize().frame(maxWidth: .infinity).frame(height: tall)
             .background { if n == today { Circle().fill(hue.rose).frame(width: tall, height: tall) } }
     }
 }
@@ -384,7 +384,7 @@ private struct EventsWidget: View {
         let now = minute.now, list = Array(agenda.list.filter { $0.end > now }.prefix(size == .wide ? 3 : 2))
         HStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 0) {
-                Text(Words.weekday(now)).lettered(12, .semibold).foregroundStyle(hue.pink).lineLimit(1).minimumScaleFactor(0.75).frame(height: 16)
+                Text(Words.weekday(now)).lettered(13, .semibold).foregroundStyle(hue.pink).lineLimit(1).minimumScaleFactor(0.75).frame(height: 17)
                 Text("\(Calendar.current.component(.day, from: now))").modifier(BigNumber()).rolls(Calendar.current.component(.day, from: now)).frame(height: 50)
                 Spacer(minLength: 0)
             }.frame(width: 76, alignment: .leading)
@@ -547,7 +547,7 @@ private struct MacWidget: View {
         VStack(spacing: 8) {
             ZStack {
                 Ring(part: Double(m.value ?? 0) / 100, tint: (m.value ?? 0) >= 90 ? hue.orange : m.tint, line: 6)
-                Text(m.value.map { "\($0)" } ?? "\u{2013}").lettered(16, .semibold).monospacedDigit().rolls(m.value)
+                Text(m.value.map { "\($0)" } ?? "\u{2013}").lettered(18, .semibold).monospacedDigit().rolls(m.value)
             }.frame(width: 60, height: 60)
             Text(m.short).lettered(11.5).foregroundStyle(pale).lineLimit(1).frame(height: 15)
         }.frame(maxWidth: .infinity).accessibilityElement(children: .ignore).accessibilityLabel("\(m.id) \(m.value ?? 0) percent")
@@ -609,7 +609,7 @@ private struct TodoWidget: View {
             Button { tick(r) } label: {
                 ZStack { Circle().strokeBorder(.white.opacity(0.56), lineWidth: 1.5); if done { Circle().fill(hue.green); Tick().stroke(.black, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)).padding(1) } }.frame(width: 18, height: 18).contentShape(Rectangle().inset(by: -5))
             }.buttonStyle(Press()).accessibilityLabel("Done: " + r.text)
-            Text(r.text).lettered(13.5, .medium).lineLimit(1).opacity(done ? 0.5 : 1)
+            Text(r.text).lettered(13).lineLimit(1).opacity(done ? 0.5 : 1)
             Spacer(minLength: 0)
             if size != .small { Text(r.when(minute.now)).lettered(11.5).foregroundStyle(late ? hue.amber : pale).lineLimit(1).fixedSize() }
         }.frame(height: 20)
@@ -655,7 +655,7 @@ private struct TimerWidget: View {
         let t = Countdown.text(left)
         return ZStack {
             Ring(part: timer.total > 0 ? left / timer.total : 0, tint: hue.orange, line: 7)
-            Text(t).lettered(21, .semibold).monospacedDigit().tracking(-0.4).lineLimit(1).minimumScaleFactor(0.6).rolls(t).padding(.horizontal, 14)
+            Text(t).lettered(22, .semibold).monospacedDigit().tracking(-0.4).lineLimit(1).minimumScaleFactor(0.6).rolls(t).padding(.horizontal, 14)
         }.frame(width: side, height: side).opacity(timer.held == nil ? 1 : 0.6)
     }
     private var buttons: some View {
@@ -680,7 +680,7 @@ struct WidgetHint: View {
     private func line(_ part: CGFloat, _ c: Color) -> some View { Capsule().fill(.white.opacity(0.16)).frame(width: 46, height: 5).overlay(alignment: .leading) { Capsule().fill(c).frame(width: 46 * part) } }
     var body: some View {
         switch kind {
-        case .clock: Text(Words.time(Date(), style)).lettered(21, .semibold).monospacedDigit().tracking(-0.6).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8)
+        case .clock: Text(Words.time(Date(), style)).lettered(22, .semibold).monospacedDigit().tracking(-0.6).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8)
         case .weather:
             VStack(spacing: 1) { if let w = weather.now { Text(weather.degrees(w.degrees)).lettered(18, .semibold); PlainSky(sky: w.sky, size: 15) } else { sign("cloud.sun", .white) } }
         case .calendar:
@@ -692,7 +692,7 @@ struct WidgetHint: View {
         case .note: sign("note.text", hue.amber)
         case .reminders: sign("checklist", hue.amber)
         case .timer: sign("timer", hue.orange)
-        case .date: Text(Words.weekday(Date()).prefix(3).uppercased()).font(Letters.soft(17, "SemiBold")).tracking(2)
+        case .date: Text(Words.weekday(Date()).prefix(3).uppercased()).lettered(18, .semibold).tracking(2)
         case .week: Text("\(Calendar.current.component(.day, from: Date()))").lettered(22, .semibold).monospacedDigit()
         case .sun: sign("sunset", hue.amber)
         case .world: sign("globe", hue.blue)
@@ -776,7 +776,8 @@ private struct DateWidget: View {
     var size: WidgetSize
     @ObservedObject var minute: WidgetMinute
     @Environment(\.hues) var hue
-    private func soft(_ size: CGFloat) -> Font { hue.font.map { Letters.face(size, .semibold, $0) } ?? Letters.soft(size, "SemiBold") }
+    @Environment(\.style) private var style
+    private func soft(_ size: CGFloat) -> Font { Letters.face(size, .semibold, hue.font ?? style.font) }
     var body: some View {
         if size == .small { small } else { wide }
     }
@@ -789,9 +790,8 @@ private struct DateWidget: View {
             .accessibilityElement(children: .ignore).accessibilityLabel(Words.weekday(minute.now) + ", " + Words.day(minute.now))
     }
     private var wide: some View {
-        let w = DeskWords.weekday(minute.now), wide = Strokes.wide(w) ?? 700, k = min(0.42, 286 / wide)
         return VStack(spacing: 14) {
-            if hue.font == nil && Strokes.wide(w) != nil { Strokes.Word(word: w).frame(width: wide * k, height: 100 * k) } else { Text(w).font(soft(44)).tracking(10).lineLimit(1).minimumScaleFactor(0.4) }
+            Text(DeskWords.weekday(minute.now)).font(soft(44)).tracking(10).lineLimit(1).minimumScaleFactor(0.4)
             Text(DeskWords.full(minute.now)).font(soft(17)).tracking(1.2).lineLimit(1).contentTransition(.numericText())
         }.frame(maxWidth: .infinity, maxHeight: .infinity).shadow(color: .black.opacity(0.35), radius: 7, y: 2)
             .accessibilityElement(children: .ignore).accessibilityLabel(Words.weekday(minute.now) + ", " + Words.day(minute.now))
@@ -813,7 +813,7 @@ private struct WeekWidget: View {
             Caption(text: Words.weekday(now), tint: hue.pink)
             Spacer(minLength: 0)
             Text("\(c.component(.weekOfYear, from: now))").modifier(BigNumber(size: 58)).rolls(c.component(.weekOfYear, from: now)).frame(height: 64)
-            Text("Week of the year").lettered(12).foregroundStyle(pale).lineLimit(1).frame(height: 17)
+            Text("Week of the year").lettered(11.5).foregroundStyle(pale).lineLimit(1).frame(height: 17)
             HStack(spacing: 4) { ForEach(0..<7, id: \.self) { i in Capsule().fill(i == day ? AnyShapeStyle(hue.rose) : AnyShapeStyle(Color.white.opacity(i < day ? 0.55 : 0.18))).frame(height: 5) } }.padding(.top, 8)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
@@ -834,8 +834,8 @@ private struct WeekWidget: View {
                 ForEach(0..<7, id: \.self) { i in
                     let d = c.date(byAdding: .day, value: i, to: start) ?? start, on = c.isDate(d, inSameDayAs: now)
                     VStack(spacing: 1) {
-                        Text(names.indices.contains(i) ? names[i] : "").lettered(10.5).foregroundStyle(on ? .white : pale)
-                        Text("\(c.component(.day, from: d))").lettered(12.5, on ? .bold : .medium).monospacedDigit()
+                        Text(names.indices.contains(i) ? names[i] : "").lettered(11).foregroundStyle(on ? .white : pale)
+                        Text("\(c.component(.day, from: d))").lettered(13, on ? .semibold : .regular).monospacedDigit()
                     }.frame(width: 32, height: 36).background { if on { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(hue.rose) } }.frame(maxWidth: .infinity)
                 }
             }.padding(.horizontal, -8)
@@ -931,7 +931,7 @@ private struct WorldWidget: View {
                     VStack(alignment: .leading, spacing: 0) {
                         Image(systemName: night(l[i]) ? "moon.fill" : "sun.max.fill").font(.system(size: 13)).foregroundStyle(night(l[i]) ? hue.violet : hue.amber).frame(height: 18)
                         Spacer(minLength: 0)
-                        Text(time(l[i])).lettered(20, .semibold).monospacedDigit().tracking(-0.4).contentTransition(.numericText()).minimumScaleFactor(0.7).frame(height: 26)
+                        Text(time(l[i])).lettered(18, .semibold).monospacedDigit().tracking(-0.4).contentTransition(.numericText()).minimumScaleFactor(0.7).frame(height: 26)
                         Text(Towns.name(zones[i])).lettered(13, .semibold).minimumScaleFactor(0.8).frame(height: 17)
                         Text(Towns.off(l[i], minute.now)).lettered(11.5).foregroundStyle(pale).frame(height: 15)
                     }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
@@ -1027,7 +1027,7 @@ private struct DaysWidget: View {
             Caption(text: title.flatMap { $0.isEmpty ? nil : $0 } ?? (day == nil ? "New Year" : "Countdown"), tint: hue.pink)
             Spacer(minLength: 0)
             Text(n == 0 ? "Today" : "\(abs(n))").modifier(BigNumber(size: n == 0 ? 38 : 58)).lineLimit(1).minimumScaleFactor(0.5).rolls(n).frame(height: 64)
-            Text((n == 0 ? "" : n == 1 ? "day to go, " : n > 1 ? "days to go, " : n == -1 ? "day ago, " : "days ago, ") + Words.day(to)).lettered(size == .small ? 12 : 13).foregroundStyle(pale).lineLimit(1).minimumScaleFactor(0.8).frame(height: 17)
+            Text((n == 0 ? "" : n == 1 ? "day to go, " : n > 1 ? "days to go, " : n == -1 ? "day ago, " : "days ago, ") + Words.day(to)).lettered(size == .small ? 11.5 : 13).foregroundStyle(pale).lineLimit(1).minimumScaleFactor(0.8).frame(height: 17)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
@@ -1053,10 +1053,10 @@ private struct GraphsWidget: View {
     }
     private func line(_ t: String, _ v: Int?, _ l: [Int], _ c: Color) -> some View {
         HStack(spacing: 10) {
-            if size != .small { Text(t).lettered(12, .medium).foregroundStyle(pale).frame(width: 66, alignment: .leading) }
-            else { Text(t == "Processor" ? "CPU" : t == "Graphics" ? "GPU" : "RAM").lettered(10, .semibold).foregroundStyle(pale).frame(width: 26, alignment: .leading) }
+            if size != .small { Text(t).lettered(11.5).foregroundStyle(pale).frame(width: 66, alignment: .leading) }
+            else { Text(t == "Processor" ? "CPU" : t == "Graphics" ? "GPU" : "RAM").lettered(11, .semibold).foregroundStyle(pale).frame(width: 26, alignment: .leading) }
             Trace(values: l, tint: c).frame(maxWidth: .infinity)
-            Text(v.map { "\($0)%" } ?? "\u{2013}").lettered(12, .semibold).monospacedDigit().rolls(v).frame(width: 38, alignment: .trailing)
+            Text(v.map { "\($0)%" } ?? "\u{2013}").lettered(11.5, .semibold).monospacedDigit().rolls(v).frame(width: 38, alignment: .trailing)
         }.lineLimit(1).frame(maxHeight: .infinity).accessibilityElement(children: .ignore).accessibilityLabel("\(t) \(v ?? 0) percent")
     }
     private func speed(_ s: String, _ v: Double) -> some View { HStack(spacing: 3) { Image(systemName: s).font(.system(size: 9, weight: .bold)); Text(Speeds.words(v)).monospacedDigit().contentTransition(.numericText()) }.lettered(11.5).foregroundStyle(pale).lineLimit(1).fixedSize() }
@@ -1106,7 +1106,7 @@ private struct DayGoneWidget: View {
     private func ring(_ part: Double, _ n: Int, _ side: CGFloat) -> some View {
         ZStack {
             Ring(part: part, tint: hue.violet, line: 7)
-            Text("\(n)%").lettered(21, .semibold).monospacedDigit().rolls(n)
+            Text("\(n)%").lettered(22, .semibold).monospacedDigit().rolls(n)
         }.frame(width: side, height: side).accessibilityElement(children: .ignore).accessibilityLabel("\(n) percent of today is over")
     }
 }
@@ -1141,7 +1141,7 @@ private struct NextWidget: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack { Caption(text: m.start <= now ? "Now" : "Next", tint: hue.blue); Spacer(minLength: 0); if m.link != nil { join(m) } }.frame(height: 17)
             Spacer(minLength: 6)
-            Text(m.title).lettered(size == .small ? 17 : 20, .semibold).lineLimit(size == .small ? 3 : 2).minimumScaleFactor(0.85)
+            Text(m.title).lettered(size == .small ? 18 : 22, .semibold).lineLimit(size == .small ? 3 : 2).minimumScaleFactor(0.85)
             Spacer(minLength: 4)
             Text(m.start <= now ? "Until " + Words.time(m.end, style) : m.when(now)).lettered(13).foregroundStyle(pale).lineLimit(1).frame(height: 17)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -1168,7 +1168,7 @@ private struct RingsWidget: View {
             HStack(spacing: 0) { one("Processor", h.cpu, hue.blue); one("Memory", h.memory, hue.violet) }.frame(maxHeight: .infinity)
         }
     }
-    private func value(_ v: Int?, _ c: Color) -> some View { Text(v.map { "\($0)%" } ?? "\u{2013}").lettered(16, .semibold).monospacedDigit().foregroundStyle(c).rolls(v) }
+    private func value(_ v: Int?, _ c: Color) -> some View { Text(v.map { "\($0)%" } ?? "\u{2013}").lettered(18, .semibold).monospacedDigit().foregroundStyle(c).rolls(v) }
     private func one(_ name: String, _ v: Int?, _ c: Color) -> some View {
         HStack(spacing: 12) {
             Ring(part: Double(v ?? 0) / 100, tint: c, line: 8).frame(width: 70, height: 70)
@@ -1220,7 +1220,7 @@ private struct DiskWidget: View {
             VStack(alignment: .leading, spacing: 0) {
                 Caption(text: "Disk space", tint: hue.amber)
                 Spacer(minLength: 0)
-                Text(free + " free").lettered(24, .semibold).monospacedDigit().lineLimit(1).contentTransition(.numericText())
+                Text(free + " free").lettered(22, .semibold).monospacedDigit().lineLimit(1).contentTransition(.numericText())
                 GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.16)); Capsule().fill(tint).frame(width: g.size.width * CGFloat(used ?? 0) / 100) } }.frame(height: 7).padding(.vertical, 6)
                 Text(used.map { "\($0)% used" } ?? "").lettered(11.5).foregroundStyle(pale).frame(height: 15)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).accessibilityElement(children: .combine)
@@ -1244,8 +1244,8 @@ private struct MoneyWidget: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack { Caption(text: "1 " + base, tint: hue.green); Spacer(minLength: 0); if size != .small { Text(t.day).lettered(11.5).monospacedDigit().foregroundStyle(pale) } }.frame(height: 17)
                 Spacer(minLength: 0)
-                if size == .small { VStack(spacing: 8) { ForEach(others, id: \.self) { c in HStack { Text(c).lettered(13).foregroundStyle(pale); Spacer(minLength: 4); value(t, c, 16) } } } }
-                else { HStack(spacing: 8) { ForEach(others, id: \.self) { c in VStack(alignment: .leading, spacing: 1) { value(t, c, 21); Text(c).lettered(11.5).foregroundStyle(pale) }.frame(maxWidth: .infinity, alignment: .leading) } } }
+                if size == .small { VStack(spacing: 8) { ForEach(others, id: \.self) { c in HStack { Text(c).lettered(13).foregroundStyle(pale); Spacer(minLength: 4); value(t, c, 18) } } } }
+                else { HStack(spacing: 8) { ForEach(others, id: \.self) { c in VStack(alignment: .leading, spacing: 1) { value(t, c, 22); Text(c).lettered(11.5).foregroundStyle(pale) }.frame(maxWidth: .infinity, alignment: .leading) } } }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         } else { Nothing(symbol: "banknote", title: "Currency rates", detail: rates.failed ? "Couldn't get them. Is this Mac online?" : "They load on your desktop") }
     }
@@ -1276,7 +1276,7 @@ private struct UsageWidget: View {
     }
     private func bar(_ name: String, _ v: Double?) -> some View {
         VStack(spacing: 3) {
-            HStack { Text(name).foregroundStyle(pale); Spacer(minLength: 0); Text(v.map { "\(Int($0.rounded()))%" } ?? "\u{2013}").monospacedDigit() }.lettered(11).lineLimit(1).frame(height: 14)
+            HStack { Text(name).foregroundStyle(pale); Spacer(minLength: 0); Text(v.map { "\(Int($0.rounded()))%" } ?? "\u{2013}").monospacedDigit() }.lettered(11.5).lineLimit(1).frame(height: 14)
             GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(.white.opacity(0.16)); Capsule().fill((v ?? 0) >= 90 ? hue.orange : hue.blue).frame(width: g.size.width * CGFloat(max(0, min(100, v ?? 0))) / 100) } }.frame(height: 4)
         }.accessibilityElement(children: .combine)
     }

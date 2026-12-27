@@ -105,6 +105,18 @@ final class Watch: ObservableObject {
             (Sound.get($0, kAudioProcessPropertyIsRunningInput, UInt32(0)) ?? 0) != 0 && Sound.get($0, kAudioProcessPropertyPID, pid_t(-1)) != getpid()
         }
     }
+    /// The names of the apps that record from a microphone right now. Asked only when someone points at the dot.
+    /// Empty before macOS 14.4, which doesn't tell. No app can learn who uses the camera.
+    static func micUsers() -> [String] {
+        guard #available(macOS 14.4, *) else { return [] }
+        var names: [String] = []
+        for o in Sound.list(Sound.system, kAudioHardwarePropertyProcessObjectList) {
+            guard (Sound.get(o, kAudioProcessPropertyIsRunningInput, UInt32(0)) ?? 0) != 0, let pid = Sound.get(o, kAudioProcessPropertyPID, pid_t(-1)), pid != getpid(),
+                  let name = Mixer.owner(of: pid)?.localizedName, !names.contains(name) else { continue }
+            names.append(name)
+        }
+        return names
+    }
     private static var watching: Bool {
         var a = CMIOObjectPropertyAddress(mSelector: CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices), mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal), mElement: CMIOObjectPropertyElement(kCMIOObjectPropertyElementMain))
         var size = UInt32(0), used = UInt32(0)

@@ -115,7 +115,7 @@ final class Mixer: ObservableObject {
     }
 
     /// A browser plays through helpers. This finds the app that the person knows.
-    private static func owner(of pid: pid_t) -> NSRunningApplication? {
+    static func owner(of pid: pid_t) -> NSRunningApplication? {
         typealias F = @convention(c) (pid_t) -> pid_t
         if let s = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid") {
             let p = unsafeBitCast(s, to: F.self)(pid)

@@ -181,7 +181,7 @@ struct DeskClock: View {
                 else { on(64, Text(w).font(soft(90, "SemiBold")).tracking(32 * k).padding(.trailing, -32 * k)) }
             }
             if desk.date { on(dateAt, capitals(DeskWords.full(now))) }
-            if clock { on(timeAt, Text("-  \(DeskWords.time(now, hours))  -").font(soft(25, "SemiBold")).tracking(1.6 * k).contentTransition(.numericText())) }
+            if clock { on(timeAt, Text("-  \(DeskWords.time(now, hours))  -").font(soft(26, "SemiBold")).tracking(1.6 * k).contentTransition(.numericText())) }
             // As far from each other as the letters need, and written like the date.
             ForEach(Array(below.enumerated()), id: \.element) { i, t in on(last + 60 + 44 * CGFloat(i), capitals(t)) }
             ForEach(Array(above.reversed().enumerated()), id: \.element) { i, t in on(-46 - 44 * CGFloat(i), capitals(t)) }

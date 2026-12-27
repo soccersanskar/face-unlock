@@ -384,9 +384,40 @@ struct SignOf: View {
 /// A small orange dot while some app uses the microphone or the camera. It's pale while the microphone is muted.
 struct InUse: View {
     @ObservedObject var watch: Watch
-    var on: Bool, muted = false
+    var on: Bool, muted = false, tips = true
     var body: some View {
-        if on, watch.mic || watch.camera { Circle().fill(muted && !watch.camera ? .white.opacity(0.5) : Color.sensor).frame(width: 6, height: 6).transition(.scale.combined(with: .opacity)).help(watch.camera ? "The camera is in use" : "The microphone is in use") }
+        if on, watch.mic || watch.camera { Circle().fill(muted && !watch.camera ? .white.opacity(0.5) : Color.sensor).frame(width: 6, height: 6).transition(.scale.combined(with: .opacity)).help(tips ? (watch.camera ? "The camera is in use" : "The microphone is in use") : "") }
+    }
+}
+
+/// The same dot in the open notch. Pointing at it says who is listening, as far as macOS tells.
+struct InUseHint: View {
+    @ObservedObject var watch: Watch
+    var muted: Bool
+    @State private var over = false
+    @State private var apps: [String] = []
+    private var words: String {
+        let mic = apps.isEmpty ? "Microphone in use" : "Microphone: " + apps.joined(separator: ", ")
+        return watch.camera ? (watch.mic ? "Camera in use \u{00B7} " + mic : "Camera in use") : mic
+    }
+    var body: some View {
+        InUse(watch: watch, on: true, muted: muted, tips: false).frame(width: 22, height: 30).contentShape(Rectangle())
+            .overlay(alignment: .bottomTrailing) {
+                if over {
+                    Text(words).font(Letters.face(11, .semibold)).lineLimit(1).fixedSize().padding(.horizontal, 8).frame(height: 18)
+                        .background(Capsule().fill(.black.opacity(0.92))).offset(y: 24).allowsHitTesting(false).transition(.opacity)
+                }
+            }
+            .onHover { h in
+                if h, watch.mic {
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let found = Watch.micUsers()
+                        DispatchQueue.main.async { apps = found }
+                    }
+                }
+                withAnimation(.small) { over = h }
+            }
+            .accessibilityElement().accessibilityLabel(words)
     }
 }
 
@@ -527,7 +558,7 @@ struct OpenView: View {
     private var bar: some View {
         let l = state.row + (state.last.map { [$0] } ?? [])
         let tabs = (Self.across + Self.between) * CGFloat(l.count) - Self.between
-        let room = state.openWidth - 2 * NotchState.inset - 62
+        let room = state.openWidth - 2 * NotchState.inset - 62 - (state.inUse ? 22 : 0)
         let recorded = Letters.wide("88:88", 12, .semibold) + 5, taped = state.taping ? 31 + recorded : 0
         let offers = updates.found != nil && state.mark == nil && page != .update, offered = offers ? Letters.wide("Update", 12, .semibold) + 38 : 0
         // What has to be read takes the place of the tabs for a moment, if there's no room next to them.
@@ -566,6 +597,7 @@ struct OpenView: View {
                     TimelineView(.everyMinute) { t in Text(Words.time(t.date, state.style)).font(Letters.face(12.5, .semibold)).monospacedDigit().rolls(Words.time(t.date, state.style), by: t.date.timeIntervalSinceReferenceDate).foregroundStyle(.white.opacity(0.9)).lineLimit(1).fixedSize() }.padding(.trailing, 3).transition(.opacity)
                 }
             }
+            if state.inUse { InUseHint(watch: state.watch, muted: state.controls.micMuted == true).transition(.opacity) }
             // Keeps the notch open while the pointer is elsewhere.
             Button { withAnimation(.small) { state.pinned.toggle() } } label: {
                 Image(systemName: state.pinned ? "pin.fill" : "pin").font(.system(size: 13, weight: .medium)).morphs(state.pinned ? "pin.fill" : "pin").foregroundStyle(state.pinned ? state.style.tint : pin ? .white : .white.opacity(0.66)).frame(width: 30, height: 30).contentShape(Rectangle())

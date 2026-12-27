@@ -506,7 +506,7 @@ struct PermitsView: View {
     /// It isn't a permission of macOS, so it doesn't count.
     private var googleRow: some View {
         let on = agenda.link == .on
-        return PermitRow(symbol: "globe", fill: Fill.make(Surface.rgb(0x6FE39A), Surface.rgb(0x1FA957)), name: "Google Calendar", detail: trouble ?? (agenda.link == .again ? "Google signed you out" : "Optional: sign in to see your events"), warns: trouble != nil || agenda.link == .again, high: high) {
+        return PermitRow(symbol: "globe", fill: Fill.make(Surface.rgb(0x6FE39A), Surface.rgb(0x1FA957)), name: "Google Calendar", detail: trouble ?? (agenda.link == .again ? "Google signed you out" : "Optional: 1. Sign in  2. Allow in browser"), warns: trouble != nil || agenda.link == .again, high: high) {
             if on { Allowed(word: "Signed in").transition(.blurReplace) }
             else if agenda.link == .waiting { Button { agenda.cancelSignIn() } label: { Ring().frame(width: 64, height: 30).contentShape(Rectangle()) }.buttonStyle(Press()).help("Cancel").accessibilityLabel("Cancel signing in").transition(.blurReplace) }
             else { AllowButton(title: "Sign in", strong: false, go: signIn).disabled(permits.asking != nil).transition(.blurReplace) }
