@@ -154,8 +154,9 @@ final class Watch: ObservableObject {
     }
     /// Whether the banner itself stays out of sight while the notch shows it.
     func hideBanners(_ on: Bool) { alerts?.hides = on }
-    /// The same as a click on the banner. False when it's gone already.
-    func pressNotice() -> Bool { alerts?.press() ?? false }
+    /// The same as a click on the banner of this notification, so its app hears of it and goes to what it was about.
+    /// False when the banner is gone already.
+    func pressNotice(_ n: Notice?) -> Bool { n.flatMap { alerts?.press($0) } ?? false }
     /// Puts everything back where macOS had it.
     func leaveBanners() { alerts?.back() }
     func pretend(mic: Bool, camera: Bool, loading: Double?) { timer?.invalidate(); (self.mic, self.camera, self.loading) = (mic, camera, loading) }
@@ -185,7 +186,7 @@ final class Notices {
     /// macOS has no switch for showing banners somewhere else, but their window can be moved. So it goes beside the screens
     /// for as long as the banner lasts, and macOS still puts it into its list afterwards. One with buttons to answer stays where it is.
     var hides = false { didSet { if !hides { back() } } }
-    private var away: (window: AXUIElement, from: CGPoint)?, minder: Timer?, newest: AXUIElement?, taken = false, there: [Notice] = []
+    private var away: (window: AXUIElement, from: CGPoint)?, minder: Timer?, kept: [(notice: Notice, banner: AXUIElement)] = [], taken = false, there: [Notice] = []
 
     /// - Parameter came: Says whether the notch shows it.
     init(_ came: @escaping (Notice) -> Bool) {
@@ -218,10 +219,9 @@ final class Notices {
     private static func get(_ e: AXUIElement, _ what: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, what as CFString, &v) == .success ? v : nil }
     private static func inside(_ e: AXUIElement) -> [AXUIElement] { get(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
 
-    /// - Parameter news: Without it, what's there already just counts as seen.
-    private func look(news: Bool = true) {
-        guard let center else { return }
-        // With the whole list open there are many, and none of them is news.
+    /// The banners and alerts that are there now, each with its window and whether it waits for an answer.
+    private func shown() -> [(AXUIElement, AXUIElement, Bool)] {
+        guard let center else { return [] }
         var found: [(AXUIElement, AXUIElement, Bool)] = [], left = 150
         func walk(_ e: AXUIElement, _ deep: Int, _ w: AXUIElement) {
             left -= 1
@@ -230,27 +230,42 @@ final class Notices {
             for c in Self.inside(e) { walk(c, deep + 1, w) }
         }
         for w in Self.get(center, kAXWindowsAttribute) as? [AXUIElement] ?? [] { walk(w, 0, w) }
-        guard let window = found.first?.1, found.count < 4 else { if found.isEmpty { there = [] }; back(); return }
-        func notice(_ one: AXUIElement) -> Notice? {
-            var words: [String] = []
-            func read(_ e: AXUIElement, _ deep: Int) {
-                if deep > 5 || words.count > 5 { return }
-                if Self.get(e, kAXRoleAttribute) as? String == kAXStaticTextRole { if let t = Self.get(e, kAXValueAttribute) as? String { words.append(t) } }
-                for c in Self.inside(e) { read(c, deep + 1) }
-            }
-            read(one, 0)
-            return Notice.read(Self.get(one, kAXDescriptionAttribute) as? String ?? "", words)
+        return found
+    }
+    private static func read(_ one: AXUIElement) -> Notice? {
+        var words: [String] = []
+        func collect(_ e: AXUIElement, _ deep: Int) {
+            if deep > 5 || words.count > 5 { return }
+            if get(e, kAXRoleAttribute) as? String == kAXStaticTextRole { if let t = get(e, kAXValueAttribute) as? String { words.append(t) } }
+            for c in inside(e) { collect(c, deep + 1) }
         }
-        let all = found.compactMap { f in notice(f.0).map { ($0, f.0) } }, asks = found.contains(where: \.2)
+        collect(one, 0)
+        return Notice.read(get(one, kAXDescriptionAttribute) as? String ?? "", words)
+    }
+
+    /// - Parameter news: Without it, what's there already just counts as seen.
+    private func look(news: Bool = true) {
+        guard center != nil else { return }
+        // With the whole list open there are many, and none of them is news.
+        let found = shown()
+        guard let window = found.first?.1, found.count < 4 else { if found.isEmpty { there = [] }; back(); return }
+        let all = found.compactMap { f in Self.read(f.0).map { ($0, f.0) } }, asks = found.contains(where: \.2)
         // One that stays until it's answered can sit above the new one.
         let new = all.first { n in !there.contains(n.0) && !(last.map { $0.0 == n.0 && Date().timeIntervalSince($0.1) < 12 } ?? false) }
         there = all.map(\.0)
         guard news else { return }
-        if let new { last = (new.0, Date()); newest = new.1; taken = came(new.0) }
+        if let new { last = (new.0, Date()); kept = Array(kept.suffix(19)) + [(notice: new.0, banner: new.1)]; taken = came(new.0) }
         if taken, !asks, !all.isEmpty { move(window) } else { back() }
     }
 
-    func press() -> Bool { newest.map { AXUIElementPerformAction($0, kAXPressAction as CFString) == .success } ?? false }
+    /// Presses the banner this was read from, also while it's beside the screens. macOS may have drawn it anew, or it's in
+    /// the open list, so otherwise the one that says the same. A pile of several only unfolds when pressed, so that doesn't count.
+    func press(_ n: Notice) -> Bool {
+        let own = kept.last { $0.notice == n && Self.read($0.banner) == n }?.banner
+        guard let e = own ?? shown().first(where: { Self.read($0.0) == n })?.0,
+              (Self.get(e, kAXSubroleAttribute) as? String)?.contains("Stack") != true else { return false }
+        return AXUIElementPerformAction(e, kAXPressAction as CFString) == .success
+    }
 
     private static func put(_ w: AXUIElement, _ p: CGPoint) -> Bool {
         var p = p

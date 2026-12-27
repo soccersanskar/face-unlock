@@ -111,6 +111,8 @@ struct Pop: Equatable {
     var pressing = false
     /// Who a card comes from, and the color it's lit in. Without one it's the tint, or the color of the notch.
     var from = "", light: Color?
+    /// The notification itself, to press its banner later.
+    var notice: Notice?
 }
 /// A tick or a cross in the open notch.
 struct Mark: Equatable { let id = UUID(); var words: String; var bad: Bool; var swatch: Color?; var says = false }
@@ -854,7 +856,7 @@ final class NotchController {
             let from = NSWorkspace.shared.runningApplications.first { $0.localizedName == n.app }?.bundleURL?.path ?? (n.app.isEmpty ? nil : NSWorkspace.shared.fullPath(forApplication: n.app))
             let icon = from.map { NSWorkspace.shared.icon(forFile: $0) }
             let told = s.style.alertText
-            s.show(Pop(symbol: "bell.fill", left: told ? n.title : n.app.isEmpty ? "Notification" : n.app, right: told ? n.text : "New notification", kind: .card, picture: icon, app: from ?? "", from: n.app, light: icon.map { IconTint.of($0, key: from ?? "") }), for: 6)
+            s.show(Pop(symbol: "bell.fill", left: told ? n.title : n.app.isEmpty ? "Notification" : n.app, right: told ? n.text : "New notification", kind: .card, picture: icon, app: from ?? "", from: n.app, light: icon.map { IconTint.of($0, key: from ?? "") }, notice: n), for: 6)
             return s.pop?.app != nil
         }
         Agenda.shared.ticked = { [weak self] in self?.tellAhead() }
@@ -1232,20 +1234,19 @@ final class NotchController {
         makeWay(); check()
     }
 
-    /// Where the notification in the closed notch leads.
-    private func follow() -> Bool {
-        guard let p = state.pop, let app = p.app else { return false }
-        if !state.watch.pressNotice(), !app.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: app)) }
+    /// Where a notification leads: a click on its banner, or without one its app. It's the one in front unless another is meant.
+    private func follow(_ one: Pop? = nil) -> Bool {
+        guard let p = one ?? state.pop, let app = p.app else { return false }
+        if !state.watch.pressNotice(p.notice), !app.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: app)) }
         if state.pile.isEmpty { withAnimation(.close) { state.pop = nil } } else { state.toss(p) }
         return true
     }
 
     /// A click on one of several notifications.
     private func lead(_ p: Pop) {
-        if p == state.pop { if !follow() { open() }; return }
-        guard let app = p.app else { state.pop = p; open(); return }
-        if !app.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: app)) }
-        state.toss(p)
+        if follow(p) { return }
+        if p != state.pop { state.pop = p }
+        open()
     }
     /// A notification waits for a click, like a banner, and so do several.
     private var waits: Bool { state.pop?.app != nil || !state.pile.isEmpty }
