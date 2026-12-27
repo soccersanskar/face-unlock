@@ -8,8 +8,8 @@
 
 | Windows | Mac |
 | :---: | :---: |
-| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.2/FaceNotch-Mac.dmg)** |
-| Version 4.2. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.2. macOS 14 or newer, Apple silicon |
+| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.2.1/FaceNotch-Mac.dmg)** |
+| Version 4.2.1. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.2.1. macOS 14 or newer, Apple silicon |
 
 One download for each. Setup first asks which version you want:
 
@@ -23,13 +23,15 @@ Installing one replaces the other. Your saved faces and password stay when you s
 
 ## New in 4.2
 
-- **Voice commands:** press the mic in the open notch, or **Ctrl+Alt+Shift+V** on Windows and **Control+Option+Shift+V** on a Mac, then say what you want: music, volume, timers, calendar, weather, Wi-Fi, copied things and more. Heard on your computer, only when you ask. English only.
+- **Voice commands:** press the mic in the open notch, or **Ctrl+Alt+/** on Windows and **Control+Option+/** on a Mac, then say what you want: music, volume, timers, calendar, weather, Wi-Fi, copied things and more. Heard on your computer, only when you ask. English only.
 - **Email cards** in the notch: who wrote and the subject. You can also add a Gmail, iCloud or Yahoo inbox with an app password.
 - **Tidier Settings** in ten tabs
 - Widgets and the desktop clock are easy to take off, and *Reset desktop* puts everything back
 - Fixes for the camera staying on, the dock, moving wallpapers and more
 
 Voice and email haven't been tried on a real computer, and neither has most of 4.2. What's untested is listed in the notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2).
+
+**New in 4.2.1:** only the notch shows the volume, the dock's menu can end an app again, and the voice shortcut is shorter. Notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2.1) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2.1).
 
 ## What it asks you for
 
