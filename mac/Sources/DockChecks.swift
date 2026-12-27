@@ -58,7 +58,7 @@ enum DockChecks {
     private static func items(_ check: (Bool, String) -> Void) {
         var b = DockBook(); b.rings = true; b.net = true; b.disk = true; b.bigClock = true
         let l = DockParts.sizes(b, nil, false, Style(), false, 1, bell: false)
-        check(l.map(\.0) == [DockRow.rings, DockRow.net, DockRow.disk, DockRow.signs, DockRow.clock] && l.allSatisfy { $0.1 > 0 }, "the new items, with the large clock instead of the small one")
+        check(l.map(\.0) == [DockRow.rings, DockRow.net, DockRow.disk, DockRow.signs, DockRow.search, DockRow.clock] && l.allSatisfy { $0.1 > 0 }, "the new items, with the large clock instead of the small one")
         check(!DockBook().rings && !DockBook().net && !DockBook().disk && !DockBook().bigClock, "they're off until wanted")
         for p in DockPreset.allCases {
             var x = DockBook(); x.apps = ["/a.app"]; p.apply(&x)
@@ -94,11 +94,13 @@ enum DockChecks {
         let l = DockKeeper.arrange([item("finder"), item("mail"), item("mail"), item("notes")], [item("web", 7), item("notes", 8), item("finder", 9), item("web", 10)])
         check(l.map(\.id) == ["finder", "mail", "notes", "web"] && l.map(\.open) == [true, false, true, true] && l[3].pids == [7, 10] && !l[3].kept && l[2].kept, "kept apps first, then what else is open, none twice")
         let b = try? JSONDecoder().decode(DockBook.self, from: Data(#"{"on":true,"side":7,"size":500}"#.utf8))
-        check(b?.on == true && b?.side == 2 && b?.size == 140 && b?.names == true && b?.design == 0 && b?.apps == nil, "an older dock opens, and nonsense is put right")
+        check(b?.on == true && b?.side == 2 && b?.size == 140 && b?.names == true && b?.search == true && b?.design == 0 && b?.apps == nil, "an older dock opens, and nonsense is put right")
         check(DockBook().on == false && DockBook().firm == false, "off until someone switches it on")
         let t = Track(title: "Paper Boats", artist: "Nora Lind"), all = DockParts.sizes(DockBook(), t, true, Style(), false, 1, bell: false)
-        check(all.map(\.0) == [DockRow.song, DockRow.signs, DockRow.time] && DockParts.sizes(DockBook(), nil, false, Style(), true, 1, bell: false).map(\.0) == [DockRow.signs, DockRow.time], "the song is only there while there's one")
+        check(all.map(\.0) == [DockRow.song, DockRow.signs, DockRow.search, DockRow.time] && DockParts.sizes(DockBook(), nil, false, Style(), true, 1, bell: false).map(\.0) == [DockRow.signs, DockRow.search, DockRow.time], "the song is only there while there's one")
         check(DockParts.sizes(DockBook(), nil, true, Style(), false, 1, bell: true).last?.0 == DockRow.bell, "the bell is at the end")
+        var quiet = DockBook(); quiet.search = false; var none = Style(); none.search = false
+        check([DockParts.sizes(quiet, nil, false, Style(), false, 1, bell: false), DockParts.sizes(DockBook(), nil, false, none, false, 1, bell: false)].allSatisfy { !$0.map(\.0).contains(DockRow.search) }, "no magnifier when it's switched off or there's no search")
         let flat = DockShape(side: 0, corner: 18, flare: 12, at: 150, high: 0, half: 72, room: 11), up = DockShape(side: 0, corner: 18, flare: 12, at: 150, high: 11, half: 72, room: 11), box = CGRect(x: 0, y: 0, width: 324, height: 67)
         check(abs(flat.path(in: box).boundingRect.minY - 11) < 0.1 && up.path(in: box).boundingRect.minY < 0.2 && up.path(in: box).contains(CGPoint(x: 162, y: 3)) && !up.path(in: box).contains(CGPoint(x: 60, y: 8)), "the edge rises only where the pointer is")
         check(NotchController.front([.init(layer: 0, box: CGRect(x: 0, y: 0, width: 50, height: 50)), .init(layer: 0, box: CGRect(x: 10, y: 10, width: 500, height: 500))], CGRect(x: 0, y: 0, width: 1000, height: 800))?.width == 500, "the window in front")

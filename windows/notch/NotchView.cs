@@ -605,7 +605,7 @@ public sealed partial class NotchView
 
         // With your color on, everything that rests in the closed notch has it. Open, it's white again.
         var rests = Mix(ClockColour, White, o);
-        float header = right - 49 - (float)GearRoom - (Settings.Commands ? TalkButtonWide * (float)o : 0); // where the open notch's right side begins, left of the settings button and the microphone
+        float header = right - 49 - (float)GearRoom - TalkButtonWide * (float)(o * Seen("talk there", Settings.Commands)); // where the open notch's right side begins, left of the settings button and the microphone
         if (Power.Percent is { } p && !_forStarter)
         {
             int place = At(Slot.Battery);

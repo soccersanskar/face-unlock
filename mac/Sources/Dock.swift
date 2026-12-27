@@ -17,6 +17,8 @@ struct DockBook: Codable, Equatable {
     var size = 100
     var names = true, previews = true, badges = true
     var song = true, signs = true, time = true, bell = true
+    /// A magnifier that opens the search of the notch.
+    var search = true
     /// Rings for processor and memory, the network's speed, the free space and a large clock. Each is off until wanted.
     var rings = false, net = false, disk = false, bigClock = false
     /// Icons grow under the pointer, and the dock's edge rises with them.
@@ -43,7 +45,7 @@ extension DockBook {
         func get<T: Decodable>(_ k: CodingKeys, _ v: inout T) throws { v = try c.decodeIfPresent(T.self, forKey: k) ?? v }
         try get(.on, &on); try get(.design, &design); try get(.side, &side); try get(.hides, &hides); try get(.screen, &screen); try get(.size, &size)
         try get(.names, &names); try get(.previews, &previews); try get(.badges, &badges); try get(.song, &song); try get(.signs, &signs); try get(.time, &time); try get(.firm, &firm)
-        try get(.bell, &bell); try get(.grows, &grows); try get(.clears, &clears)
+        try get(.bell, &bell); try get(.search, &search); try get(.grows, &grows); try get(.clears, &clears)
         try get(.spacing, &spacing); try get(.arranged, &arranged); try get(.finderAt, &finderAt); try get(.trashFirst, &trashFirst); tint = try c.decodeIfPresent(Int.self, forKey: .tint)
         spacing = max(50, min(220, spacing)); finderAt = max(0, finderAt)
         try get(.rings, &rings); try get(.net, &net); try get(.disk, &disk); try get(.bigClock, &bigClock)
@@ -118,7 +120,7 @@ enum DockPreset: CaseIterable {
         }
     }
     func apply(_ b: inout DockBook) {
-        b.side = 0; b.hides = false; b.spacing = 100; b.trashFirst = false; b.song = true; b.signs = true; b.time = true; b.rings = false; b.net = false; b.disk = false; b.bigClock = false
+        b.side = 0; b.hides = false; b.spacing = 100; b.trashFirst = false; b.song = true; b.signs = true; b.search = true; b.time = true; b.rings = false; b.net = false; b.disk = false; b.bigClock = false
         switch self {
         case .simple: b.design = 1
         case .dashboard: b.design = 2; b.rings = true; b.net = true; b.disk = true; b.bigClock = true
@@ -132,7 +134,7 @@ enum DockPreset: CaseIterable {
 struct DockRow: Equatable {
     /// `word` is the room for a name beside the icon.
     struct Cell: Equatable, Identifiable { var id: String, at: CGFloat, long: CGFloat, grows: Bool, word: CGFloat = 0 }
-    static let song = "|song", signs = "|signs", time = "|time", bell = "|bell", rings = "|rings", net = "|net", disk = "|disk", clock = "|clock"
+    static let song = "|song", signs = "|signs", time = "|time", bell = "|bell", rings = "|rings", net = "|net", disk = "|disk", clock = "|clock", search = "|search"
     private(set) var cells: [Cell] = [], total: CGFloat = 0, k: CGFloat = 1, look = DockLook.dock
     /// The room it needs at least. More than there is means it has to be smaller.
     private(set) var need: CGFloat = 0
@@ -432,7 +434,7 @@ final class DockKeeper: ObservableObject {
         // The width of the song, and whether there's one. The view draws the rest.
         s.music.$track.map { t in t.map { $0.title + "\n" + $0.artist } }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.lay() }.store(in: &links)
         s.battery.$power.map { $0 != nil }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.lay() }.store(in: &links)
-        s.modes.$style.map { [$0.hours, $0.font] }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.lay() }.store(in: &links)
+        s.modes.$style.map { [$0.hours, $0.font, $0.search ? 1 : 0] }.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.lay() }.store(in: &links)
         rebuild(); lay(); ask()
     }
     private func end(quiet: Bool) {
@@ -606,6 +608,9 @@ final class DockKeeper: ObservableObject {
     }
     func hide(_ i: DockItem) { i.pids.forEach { _ = NSRunningApplication(processIdentifier: $0)?.hide() } }
     func quit(_ i: DockItem) { i.pids.forEach { _ = NSRunningApplication(processIdentifier: $0)?.terminate() } }
+
+    /// Never this app itself.
+    func end(_ i: DockItem) { i.pids.filter { $0 != ProcessInfo.processInfo.processIdentifier }.forEach { _ = NSRunningApplication(processIdentifier: $0)?.forceTerminate() } }
 
     func keep(_ i: DockItem, _ yes: Bool) {
         guard i.kind != .trash, i.id != DockItem.finder else { return }

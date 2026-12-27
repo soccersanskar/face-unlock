@@ -125,7 +125,7 @@ public sealed partial class NotchView
         const float top = 98, tall = 52, gap = 9;
         // Their own come first, as those are the ones they'll look for.
         int ready = ReadyLooks.All.Length, own = Settings.Looks.Count;
-        int[] all = [.. Enumerable.Range(0, own).Select(i => ready + own - 1 - i).Concat(Enumerable.Range(0, ready)).Take(5)];
+        int[] all = [.. Enumerable.Range(0, own).Select(i => ready + own - 1 - i).Take(5)];
         float wide = (R - L - 4 * gap) / 5;
         for (int n = 0; n < all.Length; n++)
         {
@@ -171,8 +171,8 @@ public sealed partial class NotchView
             }) { Words = "name keep own theme" },
             Link("look back", "The one before", "Back to how it was", "Go back", new(Do.LookBack), Settings.LookBefore != null)
         ]));
-        // The ready-made ones, then their own.
-        all.Add(new("", [Lookers("looks", [.. Enumerable.Range(0, ReadyLooks.All.Length + Settings.Looks.Count)])], false));
+        // Their own only. The ready-made ones are gone, as on the Mac.
+        if (Settings.Looks.Count > 0) all.Add(new("", [Lookers("looks", [.. Enumerable.Range(ReadyLooks.All.Length, Settings.Looks.Count)])], false));
     }
 
     Entry Lookers(string key, int[] which)

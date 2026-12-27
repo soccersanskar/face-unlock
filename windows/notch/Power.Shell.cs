@@ -4,7 +4,8 @@ using static FaceUnlock.Notch.Native;
 namespace FaceUnlock.Notch;
 
 /// <summary>
-/// Windows' power mode (the same three as in its Settings), and performance mode. Neither touches a power plan or the registry.
+/// Windows' power mode (the same three as in its Settings), a Lenovo laptop's own mode where there is one, and performance mode.
+/// None of them touches a power plan or the registry.
 /// Performance mode takes the fastest mode, keeps the PC and its screen awake and holds the moving wallpaper still. All of that
 /// ends when it's switched off, when the notch quits, or, after a crash, when it starts again.
 /// </summary>
@@ -38,9 +39,14 @@ sealed partial class Shell
         if ((uint)which >= (uint)PowerModes.Length) return;
         // Who picks one by hand has finished with performance mode.
         if (_view.Boost) { _view.Boost = false; settings.BoostWas = ""; settings.Save(); StayUp(); }
-        if (!TrySetPowerMode(PowerModes[which])) { Did("Your power plan doesn't allow that"); return; }
-        _view.PowerMode = which;
-        _view.Flash(which);
+        bool windows = TrySetPowerMode(PowerModes[which]);
+        if (windows) { _view.PowerMode = which; _view.Flash(which); }
+        if (!IsLenovo.Value) { if (!windows) Did("Your power plan doesn't allow that"); return; }
+        SetLaptopMode(which, (done, _) =>
+        {
+            if (done && !windows) { _view.PowerMode = which; _view.Flash(which); }
+            Did(done ? $"Laptop is on {LaptopModes[which]}" : "Only Windows' power mode changed");
+        });
     }
 
     void SwitchBoost()
@@ -53,6 +59,7 @@ sealed partial class Shell
             _view.Flash(2);
             StayUp();
             Did("Performance mode is on");
+            if (IsLenovo.Value) SetLaptopMode(2, (done, was) => { if (done && _view.Boost) { settings.BoostLaptop = was + 1; settings.Save(); } });
         }
         ReadPowerMode();
     }
@@ -61,6 +68,7 @@ sealed partial class Shell
     void EndBoost()
     {
         if (Guid.TryParse(settings.BoostWas, out var was)) TrySetPowerMode(was);
+        if (settings.BoostLaptop is >= 1 and <= 3) { SetLaptopMode(settings.BoostLaptop - 1, (_, _) => { }); settings.BoostLaptop = 0; settings.Save(); }
         if (settings.BoostWas != "") { settings.BoostWas = ""; settings.Save(); }
         if (!_view.Boost) return;
         _view.Boost = false;

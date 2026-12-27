@@ -20,7 +20,7 @@ After the setup, a short walkthrough goes through everything that edition has, i
 
 The weather goes online only once a town is chosen, and sends nothing but the place. The currency widget asks api.frankfurter.dev for the day's table only while it is on the desktop, with the same request for everyone. Lyrics are off until you switch them on, and then send the names of song and singer to lrclib.net.
 
-Voice commands are heard by macOS' own speech recognition, on this Mac only (`requiresOnDeviceRecognition`); where that isn't there, the notch says so. The microphone opens after the mic button or ⌃⌥⇧V (or ⌃⌥⇧S) and closes after one command. What's understood is in `Sources/SpokenMatch.swift`, which needs nothing of macOS. macOS lets no app switch Focus, so that runs two shortcuts of your own, "FaceNotch Focus On" and "FaceNotch Focus Off".
+Voice commands are heard by macOS' own speech recognition, on this Mac only (`requiresOnDeviceRecognition`); where that isn't there, the notch says so. The microphone opens after the mic button or ⌃⌥/ (or ⌃⌥⇧V) and closes after one command. What's understood is in `Sources/SpokenMatch.swift`, which needs nothing of macOS. macOS lets no app switch Focus, so that runs two shortcuts of your own, "FaceNotch Focus On" and "FaceNotch Focus Off".
 
 Mail shows in the notch with its sender and subject, never the text. It comes from the banners of Mail, Outlook, Thunderbird and web mail. A Gmail, iCloud or Yahoo account can be added as well, with an app password. Such a password can open the whole mailbox; FaceNotch opens the inbox for reading only, asks only for sender and subject, keeps the password encrypted on this Mac and sends it nowhere but to the mail server. It can be revoked at any time, and Remove deletes it.
 

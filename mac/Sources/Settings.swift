@@ -179,7 +179,7 @@ extension Setting {
         "Remember what I copy": "Kept on this Mac only", "Zip, shrink or convert what you drop": "Buttons when you drop a file", "Focus: no pop-ups while it runs": "While a timer counts",
         "Buttons": "Drag to set the order", "Recordings have the Mac's sound": "Not only the picture", "Picked colors are copied as": "The way the color is written",
         "Sound of notifications": "Click one to hear it", "Show what notifications say": "Off hides the words", "Color of the app": "Lights up in it",
-        "Volume": "Shows when it changes", "Bluetooth devices": "When one connects", "Charging and low battery": "Power news", "Finished downloads": "When a file has arrived", "Name of a new song": "When the music changes", "Caps Lock": "When it goes on or off",
+        "Volume": "With Accessibility, replaces macOS' pop-up", "Bluetooth devices": "When one connects", "Charging and low battery": "Power news", "Finished downloads": "When a file has arrived", "Name of a new song": "When the music changes", "Caps Lock": "When it goes on or off",
         "Calendar, 30 minutes before": "A reminder of the meeting", "Rain on its way": "Before it starts",
         "Dock": "Design, place, colors and what's in it", "On your desktop": "Drag widgets to move them", "Add a widget": "Click one, or drag it out", "Clock on the desktop": "A large clock on the wallpaper",
         "Its style": "What kind of clock", "Its color": "The color of the clock", "Its size": "How large the clock is", "Its font": "The letters of the clock", "Its place": "Nine spots, or drag it",

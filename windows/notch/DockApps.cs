@@ -70,6 +70,17 @@ public static partial class DockApps
             for (int x = 0; x < map.Width; x++)
                 if (map.GetPixel(x, y).Alpha > 24) (left, right, top, bottom) = (Math.Min(left, x), Math.Max(right, x), Math.Min(top, y), Math.Max(bottom, y));
         int side = Math.Max(right - left, bottom - top) + 1;
+        // Windows also puts a small icon into a large picture with a thin frame around it. The frame isn't part of the icon.
+        if (right >= 0 && side >= map.Width * 0.8)
+        {
+            int rim = map.Width / 8, l = map.Width, t = map.Height, r = -1, b = -1;
+            for (int y = rim; y < map.Height - rim; y++)
+                for (int x = rim; x < map.Width - rim; x++)
+                    if (map.GetPixel(x, y).Alpha > 24) (l, r, t, b) = (Math.Min(l, x), Math.Max(r, x), Math.Min(t, y), Math.Max(b, y));
+            // Only when what is inside is small: a large icon drawn as a ring stays as it is.
+            int inner = Math.Max(r - l, b - t) + 1;
+            if (r >= 0 && inner >= 8 && inner <= map.Width * 2 / 5) (left, right, top, bottom, side) = (l, r, t, b, inner);
+        }
         if (right < 0 || side >= map.Width * 0.8) return icon;
         // Square, and with a little air around it.
         int whole = Math.Min(map.Width, side + side / 10), x0 = Math.Clamp((left + right + 1 - whole) / 2, 0, map.Width - whole), y0 = Math.Clamp((top + bottom + 1 - whole) / 2, 0, map.Height - whole);

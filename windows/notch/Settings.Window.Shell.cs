@@ -585,6 +585,10 @@ sealed unsafe partial class Shell
             case NotchView.WinIssue: Start("https://github.com/soccersanskar/face-unlock/issues/new?body=" + Uri.EscapeDataString("\n\n---\n" + VersionAndSystem)); break;
             case NotchView.WinUninstall: UninstallAsked(); break;
             case NotchView.WinResetDesk: ResetDesktopAsked(); break;
+            case NotchView.WinRemoveAll:
+                foreach (var id in settings.Widgets.Select(w => w.Id).ToArray()) _view.TakeWidget(id);
+                Changed();
+                break;
             case NotchView.WinApp: Start(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "FaceUnlock.exe"))); break;
             case >= NotchView.WinFace and < NotchView.WinDrop: OpenFace(n - NotchView.WinFace); break;
             case NotchView.WinArrange: Tuck(false); Open(Page.Quick, 8); (_view.ControlsPart, _view.Arranging) = (0, true); break;

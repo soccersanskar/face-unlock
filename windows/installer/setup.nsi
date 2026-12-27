@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "nsDialogs.nsh"
 !include "FileFunc.nsh"
-!define VERSION "4.2"
+!define VERSION "4.2.1"
 ; Where a setup that was fetched is kept until it's installed. Only administrators can write there.
 !define FETCHED "$PROGRAMFILES64\FaceNotch Setup"
 ; Remembers the setup file the person downloaded, so that uninstalling can take it too.
@@ -174,6 +174,26 @@ FunctionEnd
 !macro NoNews
   nsExec::Exec 'schtasks /delete /tn "${NEWS}" /f'
 !macroend
+!macro NoPower
+  nsExec::Exec 'schtasks /delete /tn "FaceNotch power 1" /f'
+  nsExec::Exec 'schtasks /delete /tn "FaceNotch power 2" /f'
+  nsExec::Exec 'schtasks /delete /tn "FaceNotch power 3" /f'
+!macroend
+!macro PowerTask MODE
+  FileOpen $1 "$INSTDIR\power-task.xml" w
+  FileWriteWord $1 0xFEFF
+  !insertmacro Line '<?xml version="1.0" encoding="UTF-16"?>'
+  !insertmacro Line '<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">'
+  !insertmacro Line '<RegistrationInfo><SecurityDescriptor>D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;IU)</SecurityDescriptor></RegistrationInfo>'
+  !insertmacro Line '<Principals><Principal id="A"><UserId>S-1-5-18</UserId></Principal></Principals>'
+  !insertmacro Line '<Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><AllowStartOnDemand>true</AllowStartOnDemand><ExecutionTimeLimit>PT1M</ExecutionTimeLimit></Settings>'
+  !insertmacro Line `<Actions Context="A"><Exec><Command>"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe"</Command><Arguments>-NoProfile -NonInteractive -Command "try { $$z = Get-CimInstance -Namespace root/WMI -ClassName LENOVO_GAMEZONE_DATA -EA Stop; if ((Invoke-CimMethod -InputObject $$z -MethodName IsSupportSmartFan -EA Stop).Data -eq 0) { exit 2 }; $$was = (Invoke-CimMethod -InputObject $$z -MethodName GetSmartFanMode -EA Stop).Data; $$null = Invoke-CimMethod -InputObject $$z -MethodName SetSmartFanMode -Arguments @{Data=[uint32]${MODE}} -EA Stop; Start-Sleep -Milliseconds 300; if ((Invoke-CimMethod -InputObject $$z -MethodName GetSmartFanMode -EA Stop).Data -ne ${MODE}) { exit 3 }; exit (10 + $$was) } catch { exit 1 }"</Arguments></Exec></Actions>`
+  !insertmacro Line '</Task>'
+  FileClose $1
+  nsExec::Exec 'schtasks /create /tn "FaceNotch power ${MODE}" /xml "$INSTDIR\power-task.xml" /f'
+  Pop $1
+  Delete "$INSTDIR\power-task.xml"
+!macroend
 !macro Line TEXT
   FileWriteUTF16LE $1 `${TEXT}$\r$\n`
 !macroend
@@ -293,6 +313,15 @@ Section
   ${If} $0 != 0
     MessageBox MB_ICONEXCLAMATION "The notch could not be set to start with Windows. You can still open it from the Start menu." /SD IDOK
   ${EndIf}
+  !insertmacro NoPower
+  ; A Lenovo laptop's own power mode can only be switched with administrator rights. One task for each mode does just that
+  ; and nothing else, as Windows itself (so no window shows and nothing of the user's is loaded into it), through the interface Lenovo put into Windows, see notch/Lenovo.Shell.cs.
+  ReadRegStr $0 HKLM "HARDWARE\DESCRIPTION\System\BIOS" "SystemManufacturer"
+  ${If} $0 == "LENOVO"
+    !insertmacro PowerTask 1
+    !insertmacro PowerTask 2
+    !insertmacro PowerTask 3
+  ${EndIf}
   ; Lets phones on the same network fetch a file while it's being sent. Without this Windows would ask.
   nsExec::Exec 'netsh advfirewall firewall delete rule name="${PHONE}"'
   nsExec::Exec 'netsh advfirewall firewall add rule name="${PHONE}" dir=in action=allow program="$INSTDIR\Notch\FaceUnlockNotch.exe" protocol=TCP localport=47820-47829 remoteip=LocalSubnet'
@@ -370,6 +399,7 @@ Section "Uninstall"
   !insertmacro NoFace
   ; In case the notch is broken and couldn't do this itself.
   nsExec::Exec 'schtasks /delete /tn "FaceUnlock notch" /f'
+  !insertmacro NoPower
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FaceNotch"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "FaceNotch"
   nsExec::Exec 'netsh advfirewall firewall delete rule name="${PHONE}"'

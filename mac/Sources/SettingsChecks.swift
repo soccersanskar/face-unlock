@@ -30,6 +30,7 @@ enum SettingsChecks {
         rows(check); search(check); order(check); looks(check); newer(check)
         let small = SettingsWindow.fit(CGSize(width: 1024, height: 640)), large = SettingsWindow.fit(CGSize(width: 1728, height: 1040))
         check(small == CGSize(width: 1000, height: 616) && large == SettingsWindow.size, "the settings fit on a small screen")
+        check(SettingsView.calendarHint(connected: true, page: true) == nil && SettingsView.calendarHint(connected: false, page: true)?.contains("Calendar page") == true && SettingsView.calendarHint(connected: false, page: false)?.contains("under Notch") == true, "says where to connect a calendar")
     }
 
     /// The view of the settings with a style of its own that nobody keeps.

@@ -622,6 +622,7 @@ sealed unsafe partial class Shell
             // Some programs run other people's, such as Java, and can't be started or kept by themselves.
             if (!app.Id.StartsWith("window:")) Item(1, app.Windows.Count > 0 ? "New window" : "Open");
             if (app.Pinned || Known(app.Id) is { } known && DockWindows.Keep(known) != "") Item(2, app.Pinned ? "Take out of the dock" : "Keep in the dock");
+            if (app.Windows.Count > 0) { Rule(); Item(3, "End task"); }
         }
         else
         {
@@ -654,6 +655,7 @@ sealed unsafe partial class Shell
             case >= 100: ToFront(app!.Windows[chosen - 100].Id); break;
             case 1: NewWindow(d, app!.Id); break;
             case 2: if (app!.Pinned) { settings.DockItems = d.View.Items(app.Id, true); KeepApps(d.View.Order(app.Id, true)); } else { var ids = d.View.Order(); ids.Insert(ids.Count > 0 && ids[^1] == DockApp.Bin ? ids.Count - 1 : ids.Count, app.Id); KeepApps(ids); } break;
+            case 3: EndTask([.. app!.Windows.Select(w => w.Id)]); break;
             case 20: Taskbar.Press(0x5B, 'X'); break;
             case 21: Launch("shell:RecycleBinFolder"); break;
             case 22: Aside(() => { DockWindows.EmptyBin(0); Quietly(() => _binAt = _windowsAt = 0); }); break;
@@ -672,6 +674,32 @@ sealed unsafe partial class Shell
             var ids = d.View.Order();
             if (!ids.Remove(id)) ids.Insert(!first ? ids.Count : id == DockApp.Search && ids.Count > 0 && ids[0] == DockApp.Start ? 1 : 0, id);
             KeepApps(ids);
+        }
+    }
+
+    /// <summary>Stops the app at once, as "End task" on Windows' taskbar does. Unsaved work in it is lost.</summary>
+    void EndTask(nint[] windows)
+    {
+        foreach (nint window in windows)
+        {
+            GetWindowThreadProcessId(window, out uint id);
+            try
+            {
+                using var p = Process.GetProcessById((int)id);
+                if (p.ProcessName.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
+                {
+                    // The frame is Windows'. The app is what sits inside it.
+                    nint inside = FindWindowExW(window, 0, "Windows.UI.Core.CoreWindow", null);
+                    if (inside == 0) { PostMessageW(window, 0x10, 0, 0); continue; }
+                    GetWindowThreadProcessId(inside, out id);
+                    using var app = Process.GetProcessById((int)id);
+                    app.Kill();
+                }
+                // Explorer also draws the desktop, and ending ourselves is what Quit is for.
+                else if (p.ProcessName.Equals("explorer", StringComparison.OrdinalIgnoreCase) || p.Id == Environment.ProcessId) PostMessageW(window, 0x10, 0, 0);
+                else p.Kill(entireProcessTree: true);
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception or AggregateException) { Trouble("Windows didn't let that one be ended"); }
         }
     }
 

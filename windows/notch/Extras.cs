@@ -95,17 +95,16 @@ sealed partial class Shell
         Item(menu, 13, "Copy text from the screen" + (settings.WordKeys ? "\tCtrl+Alt+T" : ""));
         Item(menu, 14, "Pick a color" + (settings.ColorKeys ? "\tCtrl+Alt+C" : ""));
         if (_view.CanTape) Item(menu, 15, (_view.Tape is Taping.On or Taping.Starting ? "Stop recording" : "Record the screen") + (settings.TapeKeys ? "\tCtrl+Alt+R" : ""), off: _view.Tape == Taping.Saving);
-        // The ready-made looks, then their own. The one that is on is ticked.
+        // Their saved looks. The one that is on is ticked.
         nint looks = CreatePopupMenu();
         bool ticked = false;
-        for (int i = 0; _view.LookAt(i) is { } look; i++)
+        for (int i = ReadyLooks.All.Length; _view.LookAt(i) is { } look; i++)
         {
-            if (i == ReadyLooks.All.Length) AppendMenuW(looks, 0x800, 0, null);
             bool current = !ticked && ReadyLooks.On(settings, look);
             ticked |= current;
             Item(looks, 100 + i, look.Name.Replace("&", "&&"), current);
         }
-        AppendMenuW(menu, 0x10, looks, "Looks");
+        if (settings.Looks.Count > 0) AppendMenuW(menu, 0x10, looks, "Looks");
         Item(menu, 40, "Widgets and wallpapers");
         Item(menu, 41, "Reset desktop...");
         AppendMenuW(menu, 0x800, 0, null);

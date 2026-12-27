@@ -13,7 +13,7 @@ public sealed partial class Settings
     public void ResetDesktop()
     {
         var plain = new Settings();
-        (Widgets, WidgetsLocked) = ([], false);
+        (Widgets, WidgetsLocked, Dock) = ([], false, false);
         (Desk, DeskStyle, DeskSize, DeskColour, DeskOwn) = (false, plain.DeskStyle, plain.DeskSize, plain.DeskColour, plain.DeskOwn);
         (DeskPlace, DeskX, DeskY, DeskWeather, DeskMusic, DeskMore) = (plain.DeskPlace, plain.DeskX, plain.DeskY, 0, 0, false);
         (DeskScreen, DeskAll) = (plain.DeskScreen, plain.DeskAll);

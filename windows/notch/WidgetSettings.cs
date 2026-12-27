@@ -32,7 +32,8 @@ public sealed partial class NotchView
 
     void WidgetBlocks(List<Block> all)
     {
-        all.Add(new("On your desktop", [new("widget screen", "On your desktop", "", 272, WidgetScreen) { Words = "widgets screen preview" }], false));
+        all.Add(new("On your desktop", [new("widget screen", "On your desktop", "", 272, WidgetScreen) { Words = "widgets screen preview" },
+            Link("remove widgets", "Remove all widgets", "", "Remove all", new(Do.Window, WinRemoveAll), Settings.Widgets.Count > 0)], false));
         var under = new List<Entry>();
         int locked = Settings.Find("Lock widgets");
         if (locked >= 0) under.Add(Of(locked));

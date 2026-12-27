@@ -307,6 +307,7 @@ static class DockTest
         check("names with bytes before them that read as letters are found", DockApps.InOrder([@"C:\p\Code.lnk", @"C:\p\Visual Studio Code.lnk", @"C:\p\Zoo.lnk"], DockApps.Kept(junk, ["Code.lnk", "Visual Studio Code.lnk", "Zoo.lnk"])).SequenceEqual([@"C:\p\Zoo.lnk", @"C:\p\Visual Studio Code.lnk", @"C:\p\Code.lnk"]));
         check("nonsense does no harm", DockApps.Kept([1, 2, 3]).Count == 0 && DockApps.Kept([]).Count == 0);
         using (var small = SKSurface.Create(new SKImageInfo(256, 256))) { small.Canvas.Clear(SKColors.Black.WithAlpha(0)); using var p = new SKPaint { Color = SKColors.Red }; small.Canvas.DrawRect(104, 104, 48, 48, p); using var icon = small.Snapshot(); check("a small icon is cut out", DockApps.Trimmed(icon).Width is > 48 and < 60 && DockApps.Trimmed(Folder).Width == 256); }
+        using (var framed = SKSurface.Create(new SKImageInfo(256, 256))) { framed.Canvas.Clear(SKColors.Black.WithAlpha(0)); using var p = new SKPaint { Color = SKColors.Red }; framed.Canvas.DrawRect(104, 104, 48, 48, p); p.Style = SKPaintStyle.Stroke; p.StrokeWidth = 2; framed.Canvas.DrawRect(1, 1, 254, 254, p); using var icon = framed.Snapshot(); check("also out of a thin frame", DockApps.Trimmed(icon).Width is > 48 and < 60); }
         return 0;
     }
 }

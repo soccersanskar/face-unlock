@@ -26,9 +26,11 @@ final class EdgeBars {
         if let l = light, abs(b - l) > 0.03 { show(Double(b), "sun.max.fill") }
         light = b
     }
+    /// Whether the volume would show here.
+    var showsVolume: Bool { on && !Typist.isLocked }
     /// Whether it shows the volume, so the notch doesn't have to.
     func volume(_ v: Float, _ muted: Bool) -> Bool {
-        guard on, !Typist.isLocked else { return false }
+        guard showsVolume else { return false }
         show(muted ? 0 : Double(v), muted || v == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
         return true
     }

@@ -306,6 +306,11 @@ sealed partial class Shell(Settings settings)
         if (Now >= _weatherAt) { _weatherAt = Now + 900; ReadWeather(); }
         if (_view.Sessions.Count > 0) { _view.Sessions = _claude.Sessions(DateTime.UtcNow); if (_view.Open) _dirty = true; }
 
+        if (Now >= _flyoutAt)
+        {
+            _flyoutAt = Now + 1;
+            FollowFlyout();
+        }
         if (Now >= _soundAt)
         {
             _soundAt = Now + 3;
@@ -1607,6 +1612,9 @@ sealed partial class Shell(Settings settings)
     {
         bool same = Math.Abs(level - _view.Volume.Level) < 0.002 && muted == _view.Volume.Muted;
         _view.Volume = (level, muted);
+        // Windows makes its pop-up at the first change, so it is looked for right now and again in a moment.
+        FollowFlyout();
+        _flyoutAt = 0;
         if (!settings.VolumePopup || same || _view.Open) return;
         if (settings.LevelBar == 0) _view.NoteVolume(); else ShowLevel(false, level, muted);
     }

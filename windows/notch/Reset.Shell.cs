@@ -16,7 +16,7 @@ sealed partial class Shell
         {
             const uint OkCancel = 1, Warning = 0x30, SecondIsDefault = 0x100, OnTop = 0x40000;
             string wall = settings.WallBefore != "" ? "the wallpaper you had before FaceNotch comes back" : "a FaceNotch wallpaper is replaced by Windows' own picture, as your earlier one wasn't kept";
-            if (MessageBoxW(0, $"All widgets and the desktop clock are removed, moving wallpapers stop, and {wall}. Your saved looks stay.", "Reset desktop?", OkCancel | Warning | SecondIsDefault | OnTop) != 1) return;
+            if (MessageBoxW(0, $"All widgets and the desktop clock are removed, moving wallpapers stop, our dock switches off, and {wall}. Your saved looks stay.", "Reset desktop?", OkCancel | Warning | SecondIsDefault | OnTop) != 1) return;
         }
         finally { _askingReset = false; }
         if (_view.Hanging >= 0) return;

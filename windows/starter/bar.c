@@ -194,9 +194,45 @@ static int stay(HINSTANCE self, DWORD id)
     return 0;
 }
 
+/* The notch gave Windows' volume pop-up an empty outline, see notch/Flyout.Shell.cs. This gives it back. */
+static void flyout_back(void)
+{
+    const wchar_t *types[2] = { L"XamlExplorerHostIslandWindow", L"NativeHWNDHost" };
+    for (int t = 0; t < 2; t++)
+        for (HWND w = NULL; (w = FindWindowExW(NULL, w, types[t], L"")) != NULL;) {
+            LONG kind = GetWindowLongW(w, GWL_EXSTYLE);
+            if (t == 1 || ((kind & 0x08000088) == 0x08000088 && !(kind & 0x80020))) SetWindowRgn(w, NULL, TRUE);
+        }
+}
+
+/* Waits in a copy of its own, as let_go does, for the notch to end. */
+static int flyout(const wchar_t *how, DWORD notch)
+{
+    if (!wcscmp(how, L"--flyout")) {
+        wchar_t me[MAX_PATH], line[MAX_PATH + 64];
+        DWORD n = GetModuleFileNameW(NULL, me, MAX_PATH);
+        if (!n || n >= MAX_PATH) return 1;
+        swprintf(line, MAX_PATH + 64, L"\"%ls\" --flyout-stay %lu", me, notch);
+        STARTUPINFOW info = { .cb = sizeof info };
+        PROCESS_INFORMATION p;
+        if (!CreateProcessW(me, line, NULL, NULL, FALSE, CREATE_BREAKAWAY_FROM_JOB, NULL, NULL, &info, &p)
+            && !CreateProcessW(me, line, NULL, NULL, FALSE, 0, NULL, NULL, &info, &p)) return 1;
+        CloseHandle(p.hThread);
+        CloseHandle(p.hProcess);
+        return 0;
+    }
+    HANDLE ends = OpenProcess(SYNCHRONIZE, FALSE, notch);
+    if (ends) WaitForSingleObject(ends, INFINITE);
+    flyout_back();
+    return 0;
+}
+
 int WINAPI wWinMain(HINSTANCE self, HINSTANCE before, PWSTR line, int how)
 {
     (void)before; (void)how;
+    if (!wcsncmp(line, L"--flyout ", 9)) return flyout(L"--flyout", wcstoul(line + 9, NULL, 10));
+    if (!wcsncmp(line, L"--flyout-stay ", 14)) return flyout(L"--flyout-stay", wcstoul(line + 14, NULL, 10));
+    if (!wcscmp(line, L"--restore")) flyout_back();
     if (FAILED(SHGetFolderPathW(NULL, CSIDL_APPDATA, NULL, 0, file)) || wcslen(file) > MAX_PATH - 32) return 1;
     wcscat(file, L"\\FaceUnlock\\taskbar.txt");
     if (!wcsncmp(line, L"--watch ", 8)) return let_go(wcstoul(line + 8, NULL, 10));

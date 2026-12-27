@@ -456,6 +456,20 @@ final class Controls: ObservableObject {
         Self.set(output, Self.main, kAudioDevicePropertyScopeOutput, v)
         if v > 0, muted { muted = false; Self.set(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, UInt32(0)) }
     }
+    /// Both at once, for the volume keys. Only what changes is written.
+    func apply(_ v: Float, muted m: Bool) {
+        turn += 1
+        let now = Self.level
+        volume = v; muted = m
+        if now?.0 != v { Self.set(output, Self.main, kAudioDevicePropertyScopeOutput, v) }
+        if now?.1 != m { Self.set(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, UInt32(m ? 1 : 0)) }
+    }
+    /// Whether the speaker lets its volume, or its mute, be set. Many screens on HDMI don't.
+    static func canSet(mute: Bool) -> Bool {
+        let d = device(kAudioHardwarePropertyDefaultOutputDevice)
+        var a = AudioObjectPropertyAddress(mSelector: mute ? kAudioDevicePropertyMute : main, mScope: kAudioDevicePropertyScopeOutput, mElement: kAudioObjectPropertyElementMain), can: DarwinBoolean = false
+        return d != 0 && AudioObjectHasProperty(d, &a) && AudioObjectIsPropertySettable(d, &a, &can) == noErr && can.boolValue
+    }
     func toggleMute() { turn += 1; muted.toggle(); Self.set(output, kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput, UInt32(muted ? 1 : 0)) }
     func setBrightness(_ v: Float) { turn += 1; brightness = v; Private.brightness = v }
     func toggleDark() { dark.toggle(); Private.dark = dark }

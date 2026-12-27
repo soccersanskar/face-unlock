@@ -216,7 +216,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             add("Open the notch", #selector(openNotch), Prefs.openKeys ? "n" : "")
             if s.tabs.contains(.search) { add(Edition.ai && Prefs.quickAsk ? "Search or ask Claude" : "Search", #selector(search), Prefs.openKeys ? "k" : "") }
             if s.has(.copies) { add("What I copied", #selector(copies), Prefs.copyKeys ? "v" : "") }
-            if Spoken.enabled { add("Say a command", #selector(speak), Spoken.keyCode == nil ? "" : Spoken.keys == 1 ? "s" : "v"); m.items.last?.keyEquivalentModifierMask.insert(.shift) }
+            if Spoken.enabled { add("Say a command", #selector(speak), Spoken.keyCode == nil ? "" : Spoken.keys == 1 ? "v" : "/"); if Spoken.keys == 1 { m.items.last?.keyEquivalentModifierMask.insert(.shift) } }
             add(s.hidden ? "Bring the notch back" : "Tuck the notch away", #selector(hideNotch), Prefs.openKeys ? "h" : ""); m.addItem(.separator())
             add("Copy text from the screen", #selector(grab), Prefs.wordKeys ? "t" : ""); add("Pick a color", #selector(pick), Prefs.colorKeys ? "c" : "")
             add(s.taping ? "Stop recording" : "Record the screen", #selector(record), Prefs.tapeKeys ? "r" : "")

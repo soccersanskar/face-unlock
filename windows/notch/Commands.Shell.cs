@@ -47,9 +47,9 @@ sealed partial class Shell
         // The copy bar has Ctrl+Alt+V unless voice commands were given it.
         if (want == 2 && _hotkey) { UnregisterHotKey(_hwnd, 1); _hotkey = false; }
         _talkKey = want;
-        if (want == 0) RegisterHotKey(_hwnd, TalkHotKey, 0x1 | 0x2 | 0x4 | 0x4000, 'V');
+        if (want == 0) RegisterHotKey(_hwnd, TalkHotKey, 0x1 | 0x2 | 0x4000, 0xBF);   // Ctrl+Alt and the / key
         else if (want == 1 && !Letters('J')) RegisterHotKey(_hwnd, TalkHotKey, 0x1 | 0x2 | 0x4000, 'J');
-        else if (want == 2) RegisterHotKey(_hwnd, TalkHotKey, 0x1 | 0x2 | 0x4000, 'V');
+        else if (want == 2) RegisterHotKey(_hwnd, TalkHotKey, 0x1 | 0x2 | 0x4 | 0x4000, 'V');
     }
 
     /// <summary>Text only, in memory only, and never what a password manager marks as private.</summary>

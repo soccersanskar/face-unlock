@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 /// Everything about our dock, for the page Dock of the settings. As wide as the room it gets.
 struct DockOptions: View {
     @ObservedObject private var keeper = DockKeeper.shared
+    @ObservedObject private var modes = Modes.shared
     /// Permissions are given somewhere else, so they're looked up again when the person comes back.
     @State private var seen = DockWindows.seen
     private var book: DockBook { keeper.book }
@@ -114,6 +115,7 @@ struct DockOptions: View {
                 line
                 toggle("What's playing", nil, \.song); line
                 toggle("Wi-Fi, sound and battery", nil, \.signs); line
+                if modes.style.search { toggle("Search", "A magnifier that opens the notch's search.", \.search); line }
                 toggle("Time", nil, \.time); line
                 toggle("Large clock", "In place of the small one.", \.bigClock); line
                 toggle("Processor and memory rings", nil, \.rings); line

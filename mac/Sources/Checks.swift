@@ -28,7 +28,7 @@ enum SelfTest {
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
         looksKept(); if Edition.notch { do { try desktop() } catch { check(false, "desktop: \(error)") } }
-        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check); ListsChecks.run(check); MotionChecks.run(check); AheadChecks.run(check); MailChecks.run(check) }
+        volume(); volumeKeys(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check); ListsChecks.run(check); MotionChecks.run(check); AheadChecks.run(check); MailChecks.run(check) }
         PermitsChecks.run(check)
         SpokenChecks.run(check)
         do { try agents() } catch { check(false, "agents: \(error)") }
@@ -462,6 +462,21 @@ enum SelfTest {
         check(near(six[n * 6 - 6], 0.125) && six[n * 6 - 4] == 0, "leaves other speakers quiet")
         let apart = run(2, 1, 2); check(near(apart[0][n - 1], 0.125) && near(apart[1][n - 1], 0.125), "speakers with separate sides")
         check(near(run(2, 2, 1, microphone: true)[0][n * 2 - 1], 0.125), "never plays the microphone")
+    }
+
+    private static func volumeKeys() {
+        let down = VolumeKeys.read(0x00000A00), up = VolumeKeys.read(0x00010B00), held = VolumeKeys.read(0x00070A01)
+        check(down == VolumeKeys.Press(key: .up, down: true, again: false) && up == VolumeKeys.Press(key: .down, down: false, again: false) && held == VolumeKeys.Press(key: .mute, down: true, again: true), "reads the volume keys")
+        check(VolumeKeys.read(0x00100A00) == nil && VolumeKeys.read(0x00000C00) == nil, "leaves other keys alone")
+        check(VolumeKeys.ours(option: false, shift: false) && VolumeKeys.ours(option: false, shift: true) && VolumeKeys.ours(option: true, shift: true) && !VolumeKeys.ours(option: true, shift: false), "Option alone stays with macOS")
+        func to(_ k: VolumeKeys.Key, _ v: Float, _ m: Bool = false, _ quarter: Bool = false) -> (Float, Bool) { VolumeKeys.after(k, v, m, quarter: quarter) }
+        check(to(.up, 0.5) == (0.5625, false) && to(.down, 0.5) == (0.4375, false) && to(.up, 0.5, false, true) == (0.515625, false), "a step is a sixteenth, or a quarter of that")
+        check(to(.up, 0.49).0 == 0.5625 && to(.up, 1).0 == 1 && to(.down, 0).0 == 0, "stays on the steps and within them")
+        check(to(.up, 0.5, true) == (0.5625, false) && to(.down, 0.5, true) == (0.4375, true) && to(.mute, 0.5) == (0.5, true) && to(.mute, 0.5, true) == (0.5, false), "up unmutes, and mute goes both ways")
+        var h = VolumeKeys.Held()
+        let press = VolumeKeys.Press(key: .up, down: true, again: false), release = VolumeKeys.Press(key: .up, down: false, again: false)
+        let kept = h.swallows(press, take: true) && h.swallows(release, take: false), passed = !h.swallows(press, take: false) && !h.swallows(release, take: false)
+        check(kept && passed, "keeps back the release of just the keys it took")
     }
 
     private static func reading() {

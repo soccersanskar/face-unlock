@@ -7,6 +7,8 @@ namespace FaceUnlock.Notch;
 public sealed partial class Settings
 {
     /// <summary>The power mode from before performance mode, to go back to, also after a crash. Empty while it's off.</summary>
+    /// <summary>The laptop's own mode from before performance mode, 1 to 3, or 0.</summary>
+    public int BoostLaptop { get; set; }
     public string BoostWas { get; set; } = "";
     /// <summary>Which defaults these settings started from.</summary>
     public int Made { get; set; }
@@ -322,7 +324,7 @@ public sealed partial class Settings
     // ---- voice commands ----
     public bool Commands { get; set; } = true;
     public int TalkKey { get; set; }            // one of TalkKeys
-    public static string[] TalkKeys => ["Ctrl+Alt+Shift+V", "Ctrl+Alt+J", "Ctrl+Alt+V", "Off"];
+    public static string[] TalkKeys => ["Ctrl+Alt+/", "Ctrl+Alt+J", "Ctrl+Alt+Shift+V", "Off"];
     /// <summary>Names for calls and messages, to hear them better.</summary>
     public List<string> People { get; set; } = [];
     public bool Discord { get; set; } = true;
