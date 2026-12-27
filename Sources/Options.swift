@@ -366,7 +366,7 @@ extension SettingsView {
     private var wallpaper: [SettingGroup] {
         let moving = Moving.shared
         var l = [SettingGroup("", bare: true, tab: 0) {
-            Setting("Animated", words: "wallpaper moving live " + MovingScene.all.map(\.name).joined(separator: " ")) { animated }
+            Setting("Animated", words: "wallpaper moving live gaming " + MovingScene.all.map(\.name).joined(separator: " ")) { animated }
         }, SettingGroup("Browse", bare: true, tab: 1) {
             Setting("Browse", words: "wallpaper carousel all pictures") { WallCarousel(state: state) }
         }]
@@ -391,8 +391,10 @@ extension SettingsView {
     /// Every picture that moves, under the kind it belongs to.
     private var animated: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Video").font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
-            gallery(Scenery.of("Animated"), live: true)
+            ForEach(Scenery.videoSections, id: \.self) { k in
+                Text(k == "Animated" ? "Video" : k).font(.system(size: 14, weight: .semibold)).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                gallery(Scenery.of(k), live: true)
+            }
             ForEach(Scenery.stillSections, id: \.self) { k in
                 let moving = Scenery.stills(k).filter { p in MovingScene.all.contains { $0.id == p.id } }
                 if !moving.isEmpty {
