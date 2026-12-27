@@ -424,7 +424,7 @@ final class DockKeeper: ObservableObject {
             self.look(); self.ask()
             if self.cover != nil { self.uncover() }
         }
-        hear(NSWorkspace.didWakeNotification) { [weak self] _ in guard let self, self.book.on else { return }; self.guardian.hide(firm: self.book.firm); self.ask() }
+        hear(NSWorkspace.didWakeNotification) { [weak self] _ in guard let self, self.book.on else { return }; self.guardian.hide(firm: self.book.firm); self.ask(); self.lay() }
         hear(NSWorkspace.activeSpaceDidChangeNotification) { [weak self] _ in if self?.cover != nil { self?.uncover() } }
         // An app without an icon that gets one doesn't launch again, but the list changes.
         list = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in DispatchQueue.main.async { self?.look() } }
@@ -439,13 +439,13 @@ final class DockKeeper: ObservableObject {
         let w = NSWorkspace.shared.notificationCenter
         watching.removeAll { c, o in if c === w { c.removeObserver(o); return true }; return false }
         links = []; list = nil; opening = []
-        DockPeek.shared.close(now: true)
+        DockPeek.shared.close(now: true); DockPlayer.shared.close()
         docks.values.forEach { $0.leave(now: quiet) }; docks = [:]
         health.follow([])
         cover?.invalidate(); cover = nil
         guardian.show()
     }
-    private func away() { DockPeek.shared.close(now: true); docks.values.forEach { $0.leave(now: true) }; docks = [:] }
+    private func away() { DockPeek.shared.close(now: true); DockPlayer.shared.close(); docks.values.forEach { $0.leave(now: true) }; docks = [:] }
     private func lay() {
         guard started, book.on else { return }
         let all = NSScreen.screens; var left = docks

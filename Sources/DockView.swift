@@ -32,6 +32,10 @@ final class DockScreen {
     /// One for each ground, so what's between them stays free too.
     private var ears: [DockPanel] = []
     private var going: DispatchWorkItem?, gone = false
+    /// On its way out of hiding.
+    private var coming: DispatchWorkItem?
+    /// While it's away, this also watches for the pointer at the edge, in case the strip there doesn't hear it.
+    private var scout: Any?
     /// Something is open that belongs to it, so it doesn't go away.
     private var busy = false
     /// A window reaches over its place.
@@ -53,6 +57,11 @@ final class DockScreen {
         e.level = NSWindow.Level(rawValue: art.level.rawValue + 1)
         e.contentView = DockEar(self)
         return e
+    }
+    private func search(_ on: Bool) {
+        if !on { if let scout { NSEvent.removeMonitor(scout) }; scout = nil; return }
+        guard scout == nil, !gone else { return }
+        scout = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved]) { [weak self] _ in if let self, self.hears(1) { self.move() } }
     }
     private func hears(_ grown: CGFloat = 0) -> Bool { let m = NSEvent.mouseLocation; return ears.contains { $0.frame.insetBy(dx: -grown, dy: -grown).contains(m) } }
 
@@ -104,10 +113,11 @@ final class DockScreen {
 
     func come() {
         art.orderFrontRegardless(); listen()
-        if keeper.book.hides { art.orderOut(nil) } else { DispatchQueue.main.async { [weak self] in self?.show(true) } }
+        if keeper.book.hides { art.orderOut(nil); search(true) } else { DispatchQueue.main.async { [weak self] in self?.show(true) } }
     }
     func leave(now: Bool) {
-        gone = true; going?.cancel(); ears.forEach { $0.orderOut(nil) }
+        gone = true; going?.cancel(); coming?.cancel(); coming = nil; search(false); ears.forEach { $0.orderOut(nil) }
+        if DockPlayer.shared.here(self) { DockPlayer.shared.close() }
         withAnimation(.close) { hand.out = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + (now ? 0 : 0.4)) { [art] in art.orderOut(nil) }
     }
@@ -115,7 +125,7 @@ final class DockScreen {
         guard !gone, hand.out != yes else { return }
         if yes { art.orderFrontRegardless() }
         withAnimation(yes ? .open : .close) { hand.out = yes }
-        listen(); keeper.measure()
+        listen(); search(!yes); keeper.measure()
         // Out of sight nothing of it is drawn.
         if !yes { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in if let s = self, !s.hand.out { s.art.orderOut(nil) } } }
     }
@@ -123,10 +133,10 @@ final class DockScreen {
     func rest() {
         going?.cancel()
         if !shy { show(true); return }
-        guard hand.out, hand.at == nil, hand.held == nil, !busy else { return }
+        guard hand.out, hand.at == nil, hand.held == nil, !busy, !DockPlayer.shared.here(self) else { return }
         let w = DispatchWorkItem { [weak self] in
             // While the windows of an app are shown it stays, and they ask again when they go.
-            guard let self, self.shy, self.hand.at == nil, !self.busy, !DockPeek.shared.here(self) else { return }
+            guard let self, self.shy, self.hand.at == nil, !self.busy, !DockPeek.shared.here(self), !DockPlayer.shared.here(self) else { return }
             self.show(false)
         }
         going = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: w)
@@ -144,12 +154,19 @@ final class DockScreen {
         }
     }
     func move() {
-        guard !gone, hand.held == nil else { return }
+        guard !gone, hand.held == nil || !hand.out else { return }
         going?.cancel()
         if !hand.out {
-            // Only brushing along the edge doesn't bring it.
-            let w = DispatchWorkItem { [weak self] in guard let self, self.hears(1) else { return }; self.show(true); self.move() }
-            going = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: w)
+            // Only brushing along the edge doesn't bring it. Moving on along the edge doesn't start the wait anew.
+            guard coming == nil else { return }
+            let w = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.coming = nil
+                guard self.hears(1) else { return }
+                // A drag that lost its end mustn't keep it away.
+                self.hand.held = nil; self.show(true); self.move()
+            }
+            coming = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: w)
             return
         }
         let p = place, came = hand.at == nil
@@ -192,10 +209,11 @@ final class DockScreen {
         hand.down = nil
         if hand.held != nil { drop(); return }
         guard let id, id == hand.row.hit(place.x)?.id else { return }
+        if id != DockRow.song { DockPlayer.shared.close() }
         if let i = keeper.item(id) { keeper.press(i); return }
         guard let s = keeper.state else { return }
         switch id {
-        case DockRow.song: s.music.toggle()
+        case DockRow.song: DockPeek.shared.close(now: true); DockPlayer.shared.toggle(self)
         case DockRow.bell: if !DockBell.press() { s.did("The notifications didn't open", bad: true) }
         case DockRow.time, DockRow.clock: App.shared?.notch.toggle(s.has(.calendar) ? .calendar : .home)
         case DockRow.rings, DockRow.net, DockRow.disk: App.shared?.notch.toggle(s.has(.health) ? .health : .home)
@@ -294,7 +312,7 @@ final class DockScreen {
             add("Settings\u{2026}") { k.state?.openSettings() }
             add("Back to Apple's Dock") { k.on = false }
         }
-        DockPeek.shared.close(now: true); going?.cancel()
+        DockPeek.shared.close(now: true); DockPlayer.shared.close(); going?.cancel()
         busy = true
         // Beside the dock, not over it.
         let p = view.convert(view.window?.convertPoint(fromScreen: NSEvent.mouseLocation) ?? .zero, from: nil), z = m.size
@@ -314,6 +332,102 @@ private final class DockChoice: NSMenuItem {
     @objc private func run() { DispatchQueue.main.async(execute: go) }
 }
 
+/// What's playing, beside the dock, with its buttons. A click anywhere else puts it away.
+final class DockPlayer {
+    static let shared = DockPlayer()
+    static let size = CGSize(width: 280, height: 132)
+    private var panel: DockPanel?, monitors: [Any] = [], leaving: DispatchWorkItem?
+    private weak var at: DockScreen?
+
+    func here(_ d: DockScreen) -> Bool { at === d }
+    func toggle(_ d: DockScreen) {
+        if at === d { close(); return }
+        close()
+        guard let s = d.keeper.state, s.music.track != nil, let from = d.middle(DockRow.song) else { return }
+        let p = DockPanel()
+        p.level = NSWindow.Level(rawValue: p.level.rawValue + 2)
+        p.contentView = SongHost(rootView: DockSongCard(music: s.music))
+        p.setFrame(DockPeek.frame(Self.size, from, d.hand.side, d.on.frame), display: true)
+        p.orderFrontRegardless(); panel = p; at = d
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { [weak self] _ in self?.close() }) { monitors.append(m) }
+        // Clicks on the dock itself are seen to there.
+        if let m = NSEvent.addLocalMonitorForEvents(matching: clicks, handler: { [weak self] e in
+            if let self, e.window !== self.panel, !(e.window?.contentView is DockEar) { self.close() }
+            return e
+        }) { monitors.append(m) }
+    }
+    /// The pointer came onto it, or left it.
+    func over(_ inside: Bool) {
+        leaving?.cancel(); leaving = nil
+        guard !inside else { return }
+        let w = DispatchWorkItem { [weak self] in self?.close() }
+        leaving = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: w)
+    }
+    func close() {
+        guard let p = panel else { return }
+        let d = at
+        leaving?.cancel(); leaving = nil
+        monitors.forEach { NSEvent.removeMonitor($0) }; monitors = []
+        panel = nil; at = nil
+        p.orderOut(nil)
+        d?.rest()
+    }
+}
+
+private final class SongHost: NSHostingView<DockSongCard> {
+    required init(rootView: DockSongCard) { super.init(rootView: rootView); sizingOptions = [] }
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    private var mine: NSTrackingArea?
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let mine { removeTrackingArea(mine) }
+        let t = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self, userInfo: nil)
+        addTrackingArea(t); mine = t
+    }
+    override func mouseEntered(with e: NSEvent) { super.mouseEntered(with: e); if e.trackingArea === mine { DockPlayer.shared.over(true) } }
+    override func mouseExited(with e: NSEvent) { super.mouseExited(with: e); if e.trackingArea === mine { DockPlayer.shared.over(false) } }
+}
+
+private struct DockSongCard: View {
+    @ObservedObject var music: Music
+    @ObservedObject private var modes = Modes.shared
+    var body: some View {
+        card.padding(14).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ground(modes.style.surface, corner: 24, shadow: true).padding(DockPeek.room)
+            .environment(\.style, modes.style).environment(\.colorScheme, .dark)
+            .onChange(of: music.track == nil) { _, gone in if gone { DockPlayer.shared.close() } }
+    }
+    private var card: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                Cover(image: music.cover, size: 56, corner: 13)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(music.track?.title ?? "").font(Letters.face(13.5, .semibold)).foregroundStyle(.white)
+                    Text(music.track?.artist ?? "").font(Letters.face(12)).foregroundStyle(.white.opacity(0.65))
+                }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            buttons
+        }
+    }
+    private var buttons: some View {
+        let playing = music.track?.playing == true
+        return HStack(spacing: 14) {
+            Player.button("backward.end.fill", 17, 32) { music.previous() }.accessibilityLabel("Previous song")
+            Player.button(playing ? "pause.fill" : "play.fill", 23, 34) { music.toggle() }.accessibilityLabel(playing ? "Pause" : "Play")
+            Player.button("forward.end.fill", 17, 32) { music.next() }.accessibilityLabel("Next song")
+            Spacer(minLength: 0)
+            Button(action: open) { Image(systemName: "arrow.up.forward").font(.system(size: 12, weight: .semibold)).frame(width: 30, height: 30).background(Circle().fill(.white.opacity(0.14))) }
+                .buttonStyle(Press()).help("Open Music in the notch").accessibilityLabel("Open Music in the notch")
+        }.foregroundStyle(.white)
+    }
+    private func open() {
+        DockPlayer.shared.close()
+        App.shared?.notch.toggle(Modes.shared.style.musicPage ? .music : .home)
+    }
+}
+
 /// Over all windows and above Apple's Dock, but not over apps that fill the whole screen.
 final class DockPanel: NSPanel {
     init() {
@@ -330,7 +444,7 @@ final class DockPanel: NSPanel {
 }
 
 /// Hears the pointer. macOS wakes it only when there is one, so there's nothing to do in between.
-private final class DockEar: NSView {
+fileprivate final class DockEar: NSView {
     private weak var dock: DockScreen?
     init(_ d: DockScreen) { dock = d; super.init(frame: .zero); registerForDraggedTypes([.fileURL]) }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
