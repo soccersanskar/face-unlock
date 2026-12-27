@@ -361,6 +361,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.2.2",
+        "version": "4.2.2",
+        "title": "Clearer glass, locked widgets and the FN logo",
+        "notes": "FaceNotch 4.2.2 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- Liquid glass: what is behind it is out of focus, with less grey and more color, and no line up to the edge of the screen.\n- Glass color: the \"no color\" choice is now marked with a slash.\n- The plain surface is called \"Color\", with black among its colors.\n- The big Day clock has its own letters back.\n- Locked widgets and a locked clock can't be deleted. The X is gone: point at a widget and press Delete or Backspace.\n- A new FN logo for the app, the taskbar, the tray and the About page.\n\n**Not tried yet:** on a real PC."
+      },
+      {
         "tag": "v4.2.1",
         "version": "4.2.1",
         "title": "Volume, End task and a new voice shortcut",
