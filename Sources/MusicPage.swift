@@ -238,6 +238,10 @@ struct MusicPage: View {
                     withAnimation(.open) { state.songsOpen.toggle() }
                 } label: { capsule("music.note.list", l.title == "Next" ? "Next: " + (first?.title ?? "") : asks ? "Show what's next" : "Played before").frame(maxWidth: 230, alignment: .leading).fixedSize(horizontal: false, vertical: true) }
                     .buttonStyle(Press()).help(asks ? "macOS asks once if FaceNotch may ask the Music app" : state.songsOpen ? "Hide the list" : "Show the list")
+                if l.title != "Next", !asks {
+                    Button { withAnimation(.open) { state.songsOpen = false; played.clear() } } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.dim).frame(width: 28, height: 28).background(Circle().fill(Color.tile)).contentShape(Circle()) }
+                        .buttonStyle(Press()).padding(.leading, -4).help("Remove Played before").accessibilityLabel("Remove Played before")
+                }
             }
             Spacer(minLength: 0)
             if !speakers.isEmpty {
