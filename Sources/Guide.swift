@@ -61,6 +61,7 @@ struct Lesson: Equatable {
             Lesson(title: "Faster", words: "It opens right away, and needs far less power while music plays.", symbol: "bolt", since: "2.2"),
             Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", part: .general, row: "Look for new versions", since: "2.4"),
         ]
+        l.append(Lesson(title: "Say it", words: "Press the mic and say \u{201C}pause the music\u{201D} or \u{201C}set a timer for 5 minutes\u{201D}.", symbol: "mic", part: .notch, row: "Voice commands", since: "4.2"))
         l.append(Lesson(title: "Tell us what you think", words: "Write an idea or a bug right there. You don't need an account.", symbol: "bubble.left", part: .about, row: "Suggestions and bugs", since: "4.0"))
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens. Faces, password and a test are on this page.", symbol: "lock.fill", part: .face, row: "Lock now and try it")) }
         if Edition.face { l.append(Lesson(title: "A new face scan", words: "Adding a face fills a ring as you turn your head.", symbol: "lock.fill", part: .face, row: "Faces", since: "4.1")) }

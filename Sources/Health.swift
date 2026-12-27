@@ -195,9 +195,9 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     }
 
     /// Switches all of Bluetooth on or off.
-    func toggleBluetooth() {
+    func toggleBluetooth(to want: Bool? = nil) {
         allowed {
-            let on = !(self.power ?? Radio.bluetooth ?? true)
+            let on = want ?? !(self.power ?? Radio.bluetooth ?? true)
             Radio.setBluetooth(on)
             withAnimation(.small) { self.power = on }
             // It takes a moment, and may not work.

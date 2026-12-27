@@ -41,7 +41,7 @@ struct Place: Equatable {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, music, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, discord, mirror, health, more, ask, update, news, gizmo
+    case home, music, controls, search, weather, claude, calendar, tray, copies, shelf, timer, note, mixer, discord, mirror, health, more, ask, update, news, gizmo, listen
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -63,6 +63,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .health: return "cpu"
         case .more: return "ellipsis"
         case .gizmo: return Gizmos.shared.current.symbol
+        case .listen: return "mic.fill"
         }
     }
     var name: String {
@@ -88,10 +89,11 @@ enum Page: String, CaseIterable, Identifiable {
         case .health: return "This Mac"
         case .more: return "More"
         case .gizmo: return Gizmos.shared.current.name
+        case .listen: return "Voice"
         }
     }
     /// The tab it belongs to. Some pages open from another one.
-    var tab: Page { [.mixer, .discord, .mirror, .health].contains(self) ? .controls : self == .music && !Modes.shared.style.musicPage ? .home : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self == .gizmo ? .more : self }
+    var tab: Page { self == .listen ? .home : [.mixer, .discord, .mirror, .health].contains(self) ? .controls : self == .music && !Modes.shared.style.musicPage ? .home : [.copies, .shelf, .note].contains(self) ? .tray : self == .ask ? .claude : self == .update || self == .news ? .home : self == .gizmo ? .more : self }
     /// The pages the notch can open on, after Home and the last one.
     static let landings: [Page] = [.copies, .shelf, .timer, .calendar, .note, .search, .weather, .music]
 }
@@ -231,7 +233,7 @@ final class NotchState: ObservableObject {
         watch = twin?.watch ?? Watch()
         Letters.current = style.font; Animation.motion = style.motion
         // What these know changes the size of the notch.
-        let parts: [ObservableObjectPublisher] = [lapse.objectWillChange, reminders.objectWillChange, search.objectWillChange, watch.objectWillChange, Agenda.shared.objectWillChange, Lyrics.shared.objectWillChange, Sender.shared.objectWillChange, DiscordCall.shared.resized, DeskKeeper.shared.resized, Played.shared.objectWillChange, ComingUp.shared.objectWillChange, Gizmos.shared.objectWillChange, Todos.shared.objectWillChange]
+        let parts: [ObservableObjectPublisher] = [lapse.objectWillChange, reminders.objectWillChange, search.objectWillChange, watch.objectWillChange, Agenda.shared.objectWillChange, Lyrics.shared.objectWillChange, Sender.shared.objectWillChange, DiscordCall.shared.resized, DeskKeeper.shared.resized, Played.shared.objectWillChange, ComingUp.shared.objectWillChange, Gizmos.shared.objectWillChange, Todos.shared.objectWillChange, Spoken.shared.resized]
         for p in parts { p.sink { [weak self] in self?.objectWillChange.send() }.store(in: &ears) }
     }
     private var ears: Set<AnyCancellable> = []
@@ -602,6 +604,7 @@ final class NotchState: ObservableObject {
             case .ask: body = AskPage.height(ask, openWidth - 40)
             case .update: body = UpdatePage.height(Updates.shared)
             case .news: body = NewsPage.height
+            case .listen: body = SpokenPage.height()
             }
             return CGSize(width: openWidth * scale, height: (above + 2 + body + (guide == nil ? 0 : Guide.height)) * scale)
         }
@@ -795,6 +798,7 @@ final class NotchController {
         appear()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.put() }
         if !Edition.notch { return }
+        Spoken.shared.notch = self
         watchers.append(state.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.echo() })
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
         // Nobody looks into the mirror on a sleeping Mac, so it closes and the camera goes off.
@@ -982,6 +986,18 @@ final class NotchController {
         }
     }
 
+    // MARK: By voice
+
+    /// Opens on the page that listens, from wherever it was.
+    func listenPage() {
+        if state.hidden { hide(false) }
+        if !state.isOpen { open() }
+        hold(); state.guide = nil; state.go(.listen)
+    }
+    /// Stays like after its keys, until the pointer has been there or a click lands elsewhere.
+    func hold() { byKey = true; visited = inside }
+    var pointerInside: Bool { inside }
+
     // MARK: By its keys
 
     /// Opens a page from anywhere, and closes it again by the same keys.
@@ -1118,7 +1134,7 @@ final class NotchController {
     func failed(_ why: String) { if state.isOpen, state.page == .update { offered = Date().addingTimeInterval(10) } else { state.did(why, bad: true) } }
 
     /// A request, a question or an answer stays, even if the mouse is somewhere else.
-    private var holds: Bool { MenuWatch.shared.open || state.guide != nil || (state.page == .update || state.page == .news) && Date() < offered || state.agents.ask != nil && state.page == .claude || state.page == .ask && (byKey || state.ask.holds) || state.page == .search && (byKey || !state.search.typed.isEmpty) || (state.page == .note || state.page == .timer) && keyed && panel.isKeyWindow || byKey && !visited || Gizmos.shared.keys && panel.isKeyWindow || VoiceNotes.shared.recording }
+    private var holds: Bool { MenuWatch.shared.open || state.guide != nil || (state.page == .update || state.page == .news) && Date() < offered || state.agents.ask != nil && state.page == .claude || state.page == .ask && (byKey || state.ask.holds) || state.page == .search && (byKey || !state.search.typed.isEmpty) || (state.page == .note || state.page == .timer) && keyed && panel.isKeyWindow || byKey && !visited || Gizmos.shared.keys && panel.isKeyWindow || VoiceNotes.shared.recording || Spoken.shared.holds }
     /// The mouse was in it since it opened by its keys, so from then on it closes like always.
     private var visited = false
 
@@ -1388,6 +1404,7 @@ final class NotchController {
     func close() {
         panel.ignoresMouseEvents = true; byKey = false; offered = .distantPast; closedAt = Date()
         Gizmos.shared.keys = false
+        Spoken.shared.closed()
         withAnimation(.close) { state.isOpen = false; state.guide = nil; state.named = nil; state.agents.reading = nil; state.dropping = false; state.mark = nil; state.pinned = false; state.songsOpen = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if let s = self?.state, !s.isOpen { s.page = s.landing } }
         Memory.rest { [weak self] in self?.state.isOpen == true }
