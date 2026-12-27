@@ -151,6 +151,7 @@ sealed unsafe partial class Shell
 
     void DropWidget(string id, string kind)
     {
+        if (settings.WidgetsLocked) { Did("Widgets are locked", Row("Lock widgets")); return; }
         _view.TakeWidget(id);
         Changed();
         // On its page there is a button for it. Without that, it comes by itself.

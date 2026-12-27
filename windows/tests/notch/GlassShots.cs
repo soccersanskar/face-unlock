@@ -25,6 +25,19 @@ static class GlassShots
         using var all = Wallpapers.Read(file, (int)(1600 * S), (int)(1000 * S))!;
         return all.Subset(SKRectI.Create((int)((1600 - Wide) / 2 * S), 0, (int)(Wide * S), (int)(High * S)))!;
     }
+    /// A page full of writing, as in a browser: the hardest thing to have behind glass.
+    static SKImage Writing()
+    {
+        using var s = SKSurface.Create(new SKImageInfo((int)(Wide * S), (int)(High * S)));
+        s.Canvas.Clear(SKColors.White);
+        s.Canvas.Scale(S);
+        using (var bar = new SKPaint { Color = new(0x2B, 0x2C, 0x30) }) s.Canvas.DrawRect(0, 0, Wide, 64, bar);
+        using var face = new SKFont(SKTypeface.FromFamilyName("DejaVu Sans"), 15);
+        using var white = new SKPaint { Color = SKColors.White, IsAntialias = true };
+        using var black = new SKPaint { Color = SKColors.Black, IsAntialias = true };
+        for (int i = 0, y = 24; y < High; i++, y += 22) s.Canvas.DrawText("Users Documents reading.txt   Model  Script  File Edit View Insert  Tools Help 1 2 3 4 5 6", i % 3 * -40, y, SKTextAlign.Left, face, y < 64 ? white : black);
+        return s.Snapshot();
+    }
     static SKImage Cover()
     {
         using var s = SKSurface.Create(new SKImageInfo(300, 300));
@@ -67,7 +80,7 @@ static class GlassShots
     public static int All(string output, string? large)
     {
         CultureInfo.CurrentCulture = new("en-US");
-        (string Name, SKImage Picture)[] walls = [("clouds", Wall("anime-above-the-clouds", large)), ("snow", Wall("calm-bonsai", large)), ("temple", Wall("calm-evening-temple", large)), ("white", Plain(SKColors.White))];
+        (string Name, SKImage Picture)[] walls = [("clouds", Wall("anime-above-the-clouds", large)), ("snow", Wall("calm-bonsai", large)), ("temple", Wall("calm-evening-temple", large)), ("white", Plain(SKColors.White)), ("page", Writing())];
         (string Name, float High, Action<NotchView> Do)[] states =
         [
             ("closed", 70, v => { v.Settings.Split = true; v.Timer.Start(v.Clock.ToUniversalTime()); }),

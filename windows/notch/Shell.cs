@@ -1057,6 +1057,8 @@ sealed partial class Shell(Settings settings)
                 case 0x312 when w == 40: OpenTools(); return 0;
                 case 0x312 when w == TalkHotKey: Talk(); return 0;
                 case 0x312 when w == EscHotKey: Escape(); return 0;
+                case 0x312 when w is DeleteKey or BackKey: DeletePressed(); return 0;
+                case 0x113 when w == DeleteWatch: ArmDelete(); return 0;
                 case TrayMessage: Trayed((int)(l & 0xFFFF)); return 0;
                 case 0x312:
                     var asked = w == 1 ? Page.Copy : NotchView.Keyed[(int)w - 10];
@@ -1080,6 +1082,7 @@ sealed partial class Shell(Settings settings)
                     _view.Calm = SystemParametersInfoW(0x1042, 0, out int animate, 0) && animate == 0;
                     if (_view.Dark != (_view.Dark = IsDark())) _dirty = true;
                     ReadSheer();
+                    if (settings.Tray) _tray.Follow();
                     if (w == 0x14) NewWallpaper();
                     return 0;
                 case 0x218: if (w == 4) StopVoice(); _pollAt = 0; return 1;

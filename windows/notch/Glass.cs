@@ -59,6 +59,9 @@ public sealed unsafe class Behind : IDisposable
         return this;
     }
 
+    /// <summary>How far what is seen through liquid glass is out of focus, in points. Shapes and colours come through, writing
+    /// doesn't: less than this, and the words behind fought with those on the glass.</summary>
+    const float Haze = 6f;
     internal SKBitmap Sharp
     {
         get
@@ -66,7 +69,7 @@ public sealed unsafe class Behind : IDisposable
             if (_sharp != null) return _sharp;
             var made = Make(_plain.Width, _plain.Height);
             using (var c = new SKCanvas(made))
-            using (var blur = SKImageFilter.CreateBlur(1.67f * Dots, 1.67f * Dots, SKShaderTileMode.Clamp))
+            using (var blur = SKImageFilter.CreateBlur(Haze * Dots, Haze * Dots, SKShaderTileMode.Clamp))
             using (var p = new SKPaint { ImageFilter = blur })
                 c.DrawBitmap(_plain, 0, 0, p);
             return _sharp = made;
@@ -157,7 +160,7 @@ static unsafe class Glass
     public const float Brightest = 0.205f;
     /// <summary>The same for the glasses, whose second lines are stronger, from 0 to 255.</summary>
     public const float Cap = 85;
-    const float Lift = 14, Colourful = 1.08f, Area = 64, Split = 0.025f;
+    const float Lift = 9, Colourful = 1.28f, Area = 56, Split = 0.025f;
     /// <summary>Where the light comes from: the upper left. It turns a little while the glass moves.</summary>
     public const float Light = -2.36f;
 
@@ -484,13 +487,13 @@ static unsafe class Glass
                     v += Vector128.Create(0, -gold, gold / 2, 0);
                     held = dark;
                     // On something as bright as paper only a darker edge tells where the glass is.
-                    if (gain < 0.5f && inside < 9) { float deep = 1 - inside / 9; held *= 1 - 0.34f * MathF.Min(1, (0.5f - gain) * 4.5f) * deep * deep; }
+                    if (gain < 0.5f && inside < 9) { float deep = 1 - inside / 9, low = c.Open ? Math.Clamp(y / MathF.Min(48, c.H * 0.6f), 0, 1) : 1; held *= 1 - 0.34f * MathF.Min(1, (0.5f - gain) * 4.5f) * deep * deep * low; }
                     v *= held;
                     if (alone && inside < 1.6f)
                     {
                         float reach = MathF.Abs(lx) * c.W / 2 + MathF.Abs(ly) * c.H / 2, along = MathF.Min(MathF.Abs(x * lx + (y - c.H / 2) * ly) / reach, 1);
                         float line = inside < 0.34f ? 1 : inside < 1 ? 1 - (inside - 0.34f) * 0.62f : inside < 1.34f ? 0.59f * (1 - (inside - 1) / 0.34f) : 0;
-                        float e = rim * line * (0.36f + 0.40f * along * MathF.Sqrt(along)) * (c.Open ? Math.Clamp(y / 8, 0, 1) : 1);
+                        float e = rim * line * (0.36f + 0.40f * along * MathF.Sqrt(along)) * (c.Open ? Math.Clamp(y / MathF.Min(48, c.H * 0.6f), 0, 1) : 1);
                         v += (Vector128.Create(246f, 244, 244, 0) - v) * e;
                     }
                     v = Vector128.Min(Vector128.Max(v + Vector128.Create(Grain(i, j) * noise), zero), most) * cover + half;

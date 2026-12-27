@@ -79,6 +79,7 @@ public sealed partial class NotchView
         new("4.2", Page.Settings, "Everything you can say", "The list, the shortcut, and names for Discord calls.", "Voice commands"),
         new("4.2.1", Page.Quick, "Your laptop's power mode", "On a Lenovo gaming laptop, these switch the laptop's own mode too.", Part: 2, At: Do.PowerMode, OnlyNew: true),
         new("4.2.1", Page.Settings, "End task from the dock", "Right-click an app in the dock to end it at once.", "Dock instead of the taskbar", OnlyNew: true),
+        new("4.2.2", Page.Settings, "Delete for widgets", "Point at a widget or the clock and press Delete. Locked ones stay.", "Clock on the desktop", OnlyNew: true),
         new("2.1", Page.Settings, "See this again", "The walkthrough and what's new are always here.", "Walkthrough"),
     ];
 

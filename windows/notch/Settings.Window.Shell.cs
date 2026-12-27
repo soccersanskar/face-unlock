@@ -586,6 +586,7 @@ sealed unsafe partial class Shell
             case NotchView.WinUninstall: UninstallAsked(); break;
             case NotchView.WinResetDesk: ResetDesktopAsked(); break;
             case NotchView.WinRemoveAll:
+                if (settings.WidgetsLocked) { Did("Widgets are locked", Row("Lock widgets")); break; }
                 foreach (var id in settings.Widgets.Select(w => w.Id).ToArray()) _view.TakeWidget(id);
                 Changed();
                 break;

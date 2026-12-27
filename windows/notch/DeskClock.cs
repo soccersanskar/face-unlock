@@ -28,8 +28,8 @@ public static class DeskClock
     public static readonly string[] Styles = ["Day", "Time", "Stacked", "Dial", "Two cities"];
     const SKFontStyleWeight Light = SKFontStyleWeight.Light, Regular = SKFontStyleWeight.Normal, Semi = SKFontStyleWeight.SemiBold;
     const int Soft = 8; // the font it comes with, one of Text.Families
-    /// <summary>One font for everything: whoever chose one has it here too. Left alone, the clock keeps its own.</summary>
-    static int Font(DeskLook l) => (l.Family ?? Text.Family) is > 0 and var chosen ? chosen : Soft;
+    /// <summary>One font for everything, but not for the day clock: its letters are what it is. The others take a chosen one.</summary>
+    static int Font(DeskLook l) => l.Style != 0 && (l.Family ?? Text.Family) is > 0 and var chosen ? chosen : Soft;
     /// <summary>Room around it, for its soft shadow.</summary>
     public const float Edge = 26;
 

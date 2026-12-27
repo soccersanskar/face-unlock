@@ -4,7 +4,7 @@ using static FaceUnlock.Notch.Native;
 namespace FaceUnlock.Notch;
 
 /// <summary>The icon by the clock.</summary>
-sealed class Tray(nint hwnd, uint message)
+sealed unsafe class Tray(nint hwnd, uint message)
 {
     /// <summary>Sent to every window when the taskbar starts again. Icons have to be put back then.</summary>
     public static readonly uint Created = RegisterWindowMessageW("TaskbarCreated");
@@ -27,8 +27,37 @@ sealed class Tray(nint hwnd, uint message)
     [DllImport("user32.dll")] static extern uint GetDpiForSystem();
     [DllImport("user32.dll")] static extern bool DestroyIcon(nint icon);
 
+    [DllImport("user32.dll")] static extern nint CreateIconFromResourceEx(byte* bits, uint size, bool icon, uint version, int w, int h, uint flags);
+
     nint _icon;
-    bool _on;
+    bool _on, _light;
+
+    /// <summary>Whether the taskbar is light, which is chosen apart from the look of apps.</summary>
+    static bool LightTaskbar()
+    {
+        using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return k?.GetValue("SystemUsesLightTheme") is int and not 0;
+    }
+
+    /// <summary>The logo alone, in white on a dark taskbar and in black on a light one.</summary>
+    static nint Drawn(bool light, int side)
+    {
+        using var from = typeof(Tray).Assembly.GetManifestResourceStream(light ? "tray-black.png" : "tray-white.png");
+        if (from == null) return 0;
+        var bytes = new byte[from.Length];
+        from.ReadExactly(bytes);
+        fixed (byte* b = bytes) return CreateIconFromResourceEx(b, (uint)bytes.Length, true, 0x30000, side, side, 0);
+    }
+
+    /// <summary>After a setting of Windows has changed: the taskbar may have gone from dark to light.</summary>
+    public void Follow()
+    {
+        if (_icon == 0 || LightTaskbar() == _light) return;
+        nint old = _icon;
+        _icon = 0;
+        Show();
+        DestroyIcon(old);
+    }
 
     Data Make() => new() { Size = Marshal.SizeOf<Data>(), Hwnd = hwnd, Id = 1, Tip = "", Info = "", Title = "" };
 
@@ -37,7 +66,8 @@ sealed class Tray(nint hwnd, uint message)
         if (_icon == 0)
         {
             int side = GetSystemMetricsForDpi(49, GetDpiForSystem()); // the size of small icons
-            _icon = LoadImageW(GetModuleHandleW(null), 32512, 1, side, side, 0); // the program's own icon
+            _icon = Drawn(_light = LightTaskbar(), side);
+            if (_icon == 0) _icon = LoadImageW(GetModuleHandleW(null), 32512, 1, side, side, 0); // the program's own icon
         }
         var d = Make();
         d.Flags = 1 | 2 | 4 | 0x80; // message, icon, tip, and show that tip

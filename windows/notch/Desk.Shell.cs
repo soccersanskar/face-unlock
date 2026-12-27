@@ -26,8 +26,7 @@ sealed unsafe partial class Shell
         /// <summary>What it shows, and what it showed until just now.</summary>
         public DeskPicture? New, Old;
         public (DeskLook Look, double Scale)? Is;
-        public double Mix = 1, Seen, X = double.NaN, Y, ToX, ToY, Cross;
-        public bool Crossing;
+        public double Mix = 1, Seen, X = double.NaN, Y, ToX, ToY;
         public bool Goes, Painted;
         public Rc Room;
 
@@ -48,7 +47,7 @@ sealed unsafe partial class Shell
     FrontChanged? _front;
     /// <summary>All clocks are painted on this one, one after the other. It's only there while one of them changes.</summary>
     (nint Dc, nint Bitmap, SKSurface? Surface, int Wide, int High) _easel;
-    (DeskPicture New, DeskPicture? Old, double Mix, bool Moving, double Cross)? _onEasel;
+    (DeskPicture New, DeskPicture? Old, double Mix, bool Moving)? _onEasel;
     List<nint> _screens = [];
     double _screensAt;
     object? _arranged;
@@ -101,9 +100,7 @@ sealed unsafe partial class Shell
             var d = _desks[i];
             if (_quit) d.Goes = true;
             double seen = Toward(d.Seen, d.Goes ? 0 : 1, dt * (_quit ? 5 : 2.6)), mix = Toward(d.Mix, 1, dt * 2.8), x = Near(d.X, d.ToX, dt), y = Near(d.Y, d.ToY, dt);
-            double cross = Toward(d.Cross, PointerOn(d) ? 1 : 0, dt * 7);
-            bool moves = seen != d.Seen || mix != d.Mix || x != d.X || y != d.Y || cross != d.Cross || !d.Painted;
-            d.Cross = cross;
+            bool moves = seen != d.Seen || mix != d.Mix || x != d.X || y != d.Y || !d.Painted;
             (d.Seen, d.Mix, d.X, d.Y) = (seen, mix, x, y);
             if (d.Goes && seen <= 0) { _desks.RemoveAt(i); d.Dispose(); continue; }
             if (!moves) continue;
@@ -182,7 +179,7 @@ sealed unsafe partial class Shell
             RegisterClassExW(ref c);
             HearFront();
         }
-        // Not click-through: its letters take the right-click and the ×.
+        // Not click-through: its letters take the right-click and the pointer.
         nint made = CreateWindowExW(0x80000 | 0x80 | 0x8000000, DeskClass, "FaceNotch clock", 0x80000000, 0, 0, 1, 1, 0, 0, GetModuleHandleW(null), 0);
         if (made == 0) return;
         SetWindowPos(made, 1, 0, 0, 0, 0, KeepPlace);
@@ -233,7 +230,7 @@ sealed unsafe partial class Shell
         var old = d.Old?.Image;
         int w = Math.Max(now.Width, old?.Width ?? 0), h = Math.Max(now.Height, old?.Height ?? 0);
         // Two screens of the same size change in the same way, so it's painted once for both.
-        if (_onEasel != (shown, d.Old, d.Mix, MovingDesk, d.Cross))
+        if (_onEasel != (shown, d.Old, d.Mix, MovingDesk))
         {
             if (!Easel(w, h)) return;
             var g = _easel.Surface!.Canvas;
@@ -255,9 +252,8 @@ sealed unsafe partial class Shell
             }
             if (MovingDesk) { using var p = new SKPaint(); g.DrawImage(now, (w - now.Width) / 2, (h - now.Height) / 2, SKSamplingOptions.Default, p); }
             else { if (old != null) Put(old, 1 - mix); Put(now, old == null ? 1 : mix); }
-            if (d.Cross > 0 && !MovingDesk) { float s = (float)WidgetScale(d.Monitor); NotchView.DrawCross(g, NotchView.CrossAt(w, s), s, d.Cross); }
             g.Flush();
-            _onEasel = (shown, d.Old, d.Mix, MovingDesk, d.Cross);
+            _onEasel = (shown, d.Old, d.Mix, MovingDesk);
         }
         var at = new Pt { X = (int)Math.Round(d.X - w / 2.0), Y = (int)Math.Round(d.Y - h / 2.0) };
         var size = new Sz { W = w, H = h };
@@ -358,17 +354,9 @@ sealed unsafe partial class Shell
             GetCursorPos(out var p);
             switch (msg)
             {
-                case 0x20: SetCursor(OnCross(clock, p) ? _hand : _arrow); return 1;
-                case 0x200: _deskMoves = true; return 0;
-                case 0x201: case 0x203:
-                    if (OnCross(clock, p)) { clock.Crossing = true; SetCapture(hwnd); }
-                    return 0;
-                case 0x202 when clock.Crossing:
-                    clock.Crossing = false;
-                    ReleaseCapture();
-                    if (OnCross(clock, p)) DropDesk();
-                    return 0;
-                case 0x215: clock.Crossing = false; return 0;
+                case 0x20: SetCursor(_arrow); return 1;
+                case 0x200: ArmDelete(); return 0;
+                case 0x202: ToDesktop(); return 0;
                 case 0x205: ClockMenu(); return 0;
             }
         }
@@ -388,15 +376,10 @@ sealed unsafe partial class Shell
         return under == d.Hwnd || ClassOf(under) is "Progman" or "WorkerW" or "SysListView32" or "SHELLDLL_DefView";
     }
 
-    bool OnCross(DeskWindow d, Pt p)
-    {
-        var (w, h) = Painted(d);
-        return d.Cross > 0.3 && NotchView.OnCross((float)(p.X - (d.X - w / 2.0)), (float)(p.Y - (d.Y - h / 2.0)), w, (float)WidgetScale(d.Monitor));
-    }
-
     /// <summary>The clock leaves the desktop, on every screen, and stays away.</summary>
     void DropDesk()
     {
+        if (settings.WidgetsLocked) { Did("Widgets are locked", Row("Lock widgets")); return; }
         _view.TakeDesk();
         Changed();
         _deskAt = 0;
@@ -410,7 +393,7 @@ sealed unsafe partial class Shell
         AppendMenuW(menu, 0, 2, "Clock settings...");
         AppendMenuW(menu, 0, 3, "Move it");
         AppendMenuW(menu, 0x800, 0, null);
-        AppendMenuW(menu, 0, 1, "Remove");
+        AppendMenuW(menu, settings.WidgetsLocked ? 1u : 0, 1, "Remove\tDel");
         GetCursorPos(out var p);
         SetForegroundWindow(_hwnd); // or the menu wouldn't close when clicking elsewhere
         _menu = true;

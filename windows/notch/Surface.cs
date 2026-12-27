@@ -5,7 +5,7 @@ namespace FaceUnlock.Notch;
 /// <summary>What things are made of. The notch, the widgets, the dock and the settings all ask here.</summary>
 public static class Surfaces
 {
-    public static readonly string[] Names = ["Black", "Graphite", "Frosted", "Liquid glass", "Gradient", "Your music", "Your wallpaper"];
+    public static readonly string[] Names = ["Color", "Graphite", "Frosted", "Liquid glass", "Gradient", "Your music", "Your wallpaper"];
     public const int YourWallpaper = 6;
 
     /// <summary>The picture on the desktop, small, for the surface that is made from it. Null until it was read.</summary>
@@ -91,13 +91,20 @@ public static class Surfaces
         using var light = Strand.Along(new(at.MidX - x * reach, at.MidY - y * reach), new(at.MidX + x * reach, at.MidY + y * reach), colours);
         float wide = Math.Min(9, at.Height * 0.22f);
         using var soft = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, wide / 3);
-        using var ink = new SKPaint { Shader = light, IsAntialias = true, IsStroke = true, StrokeWidth = wide, MaskFilter = soft };
+        using var from = how.OpenTop ? FromBelow(light, at) : null;
+        using var ink = new SKPaint { Shader = from ?? light, IsAntialias = true, IsStroke = true, StrokeWidth = wide, MaskFilter = soft };
         g.Save();
         g.ClipPath(shape, SKClipOperation.Intersect, true);
-        // Nothing where it grows out of the edge of the screen.
-        if (how.OpenTop) g.ClipRect(new SKRect(at.Left - 20, at.Top + 9, at.Right + 20, at.Bottom + 20));
         g.DrawPath(shape, ink);
         g.Restore();
+    }
+
+    /// <summary>Nothing where a shape grows out of the edge of the screen: the light on it comes in softly on the way down.</summary>
+    static SKShader FromBelow(SKShader light, SKRect at)
+    {
+        float from = at.Top + Math.Min(8, at.Height * 0.2f), to = at.Top + Math.Clamp(at.Height * 0.6f, 16, 56);
+        using var fades = SKShader.CreateLinearGradient(new(0, from), new(0, to), [SKColors.Black.WithAlpha(0), SKColors.Black], SKShaderTileMode.Clamp);
+        return SKShader.CreateCompose(fades, light, SKBlendMode.SrcIn);
     }
 
     static void Rim(SKCanvas g, SKPath shape, SKRect at, Paint how, int real)
@@ -113,10 +120,8 @@ public static class Surfaces
             light = Strand.Along(new(at.MidX - x * reach, at.MidY - y * reach), new(at.MidX + x * reach, at.MidY + y * reach), colours);
             if (how.OpenTop)
             {
-                // Nothing where it grows out of the edge of the screen.
                 using var one = light;
-                using var fades = SKShader.CreateLinearGradient(new(0, at.Top + 1), new(0, at.Top + 14), [SKColors.Black.WithAlpha(0), SKColors.Black], SKShaderTileMode.Clamp);
-                light = SKShader.CreateCompose(fades, one, SKBlendMode.SrcIn);
+                light = FromBelow(one, at);
             }
         }
         else

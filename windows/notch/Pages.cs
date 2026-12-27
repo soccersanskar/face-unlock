@@ -1026,6 +1026,8 @@ public sealed partial class NotchView
                     continue;
                 }
                 using (var dot = Ink(colours[c], seen)) g.DrawCircle(cx, cy, r, dot);
+                // No color of its own: struck through, as for the widgets.
+                if (c == 0 && row.Label == "Glass color") using (var line = Line(White, seen * 0.85, 1.5)) g.DrawLine(cx - r * 0.55f, cy + r * 0.55f, cx + r * 0.55f, cy - r * 0.55f, line);
                 if (colours[c] == SKColors.Black || Look.On(colours[c]) == White && colours == Look.Backs) using (var edge = Line(White, seen * 0.35, 1)) g.DrawCircle(cx, cy, r, edge);
                 Spot(SKRect.Create(cx - 12, cy - 13, 24, 26), Do.Setting, i * 10 + c);
             }

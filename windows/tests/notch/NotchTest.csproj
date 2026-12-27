@@ -13,6 +13,7 @@
     <Compile Include="../../notch/Walls.cs;../../notch/DeskClock.cs;../../notch/Wallpapers.cs;../../notch/Phone.cs;../../notch/Discord.cs;../../notch/Discord.View.cs;../../notch/DockView.cs;../../notch/DockShapes.cs;../../notch/DockApps.cs;../../notch/DockItems.cs;../../notch/DockItems.View.cs;../../notch/DockLibrary.cs" />
     <Compile Include="../../notch/WallMotion.cs;../../notch/WallPreview.cs;../../notch/WallLarge.cs;../../notch/WallWindow.cs" />
     <Compile Include="../../notch/Unlocked.cs;../../notch/Moves.cs;../../notch/Strand.cs;../../app/Sign.cs;../../app/SkiaInk.cs;../../app/Motion.cs" />
+    <EmbeddedResource Include="../../notch/logo/*.png" LogicalName="%(Filename).png" />
     <EmbeddedResource Include="../../notch/fonts/*.otf;../../notch/fonts/*.ttf" LogicalName="%(Filename)" />
     <PackageReference Include="Anthropic" Version="13.25.0" />
     <PackageReference Include="MailKit" Version="4.18.2" />

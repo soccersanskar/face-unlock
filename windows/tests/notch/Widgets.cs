@@ -388,6 +388,5 @@ static class WidgetTests
         var ours = Path.Combine("data", "Wallpaper");
         check("only a wallpaper we hung is replaced", Settings.HungByUs([Path.Combine(ours, "a.jpg")], ours, "a", "") && Settings.HungByUs(["mine.jpg"], ours, "own", "mine.jpg")
             && !Settings.HungByUs(["theirs.jpg"], ours, "a", "mine.jpg") && !Settings.HungByUs(["mine.jpg"], ours, "", "mine.jpg"));
-        check("the × is in the upper right corner", NotchView.OnCross(185, 15, 200, 1) && !NotchView.OnCross(100, 100, 200, 1) && NotchView.OnCross(370, 30, 400, 2));
     }
 }

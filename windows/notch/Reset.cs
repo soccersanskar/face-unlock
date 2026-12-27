@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace FaceUnlock.Notch;
 
-/// <summary>Taking things off the desktop: the × on each of them, and "Reset desktop" for all at once.</summary>
+/// <summary>Taking things off the desktop: one at a time, and "Reset desktop" for all at once.</summary>
 public sealed partial class Settings
 {
     /// <summary>
@@ -46,31 +46,5 @@ public sealed partial class NotchView
         if (!Settings.Desk) return;
         Settings.Desk = false;
         CanUndo(Page.Desktop, () => Settings.Desk = true);
-    }
-
-    const float CrossRound = 11, CrossIn = 15;
-
-    /// <summary>Where the × sits, in the upper right corner of what is this wide. All in dots of the screen.</summary>
-    public static SKPoint CrossAt(float wide, float scale) => new(wide - CrossIn * scale, CrossIn * scale);
-
-    public static bool OnCross(float x, float y, float wide, float scale)
-    {
-        var at = CrossAt(wide, scale);
-        return (x - at.X) * (x - at.X) + (y - at.Y) * (y - at.Y) <= (CrossRound + 3) * (CrossRound + 3) * scale * scale;
-    }
-
-    /// <summary>A small round button that grows in as it comes.</summary>
-    public static void DrawCross(SKCanvas g, SKPoint at, float scale, double seen)
-    {
-        float k = (float)Math.Clamp(seen, 0, 1);
-        k = k * k * (3 - 2 * k);
-        float round = CrossRound * scale * (0.6f + 0.4f * k), arm = round * 0.36f;
-        using var back = new SKPaint { Color = new SKColor(28, 28, 32, (byte)(235 * k)), IsAntialias = true };
-        using var rim = new SKPaint { Color = SKColors.White.WithAlpha((byte)(70 * k)), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = scale };
-        using var line = new SKPaint { Color = SKColors.White.WithAlpha((byte)(255 * k)), IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 1.8f * scale, StrokeCap = SKStrokeCap.Round };
-        g.DrawCircle(at, round, back);
-        g.DrawCircle(at, round, rim);
-        g.DrawLine(at.X - arm, at.Y - arm, at.X + arm, at.Y + arm, line);
-        g.DrawLine(at.X - arm, at.Y + arm, at.X + arm, at.Y - arm, line);
     }
 }

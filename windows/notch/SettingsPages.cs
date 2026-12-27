@@ -575,6 +575,8 @@ public sealed partial class NotchView
                 dot.Shader = Strand.Along(new(cx - 4, cy - r), new(cx + 4, cy + r), [Mix(colours[c], White, 0.16), Mix(colours[c], SKColors.Black, 0.14)]);
                 g.DrawCircle(cx, cy, r, dot);
                 if (colours[c].Red + colours[c].Green + colours[c].Blue < 200) using (var edge = Line(White, a * 0.3, 1)) g.DrawCircle(cx, cy, r, edge);
+                // No color of its own: struck through, as for the widgets.
+                if (c == 0 && row.Label == "Glass color") using (var line = Line(White, a * 0.85, 2)) g.DrawLine(cx - r * 0.55f, cy + r * 0.55f, cx + r * 0.55f, cy - r * 0.55f, line);
             }
             Spot(SKRect.Create(cx - pitch / 2, cy - 17, pitch, 34), Do.Setting, i * 10 + c);
         }
@@ -972,18 +974,17 @@ public sealed partial class NotchView
 
     Entry Plain(string name, string more) => new("plain " + name, name, more, 54, (g, at, a) => Titled_(g, name, more, at, a, at.Width - 2 * WinIn));
 
-    /// <summary>The picture of the app: a face that is just being found.</summary>
+    /// <summary>The logo of the app.</summary>
+    static readonly Lazy<SKImage?> Logo = new(() =>
+    {
+        using var from = typeof(NotchView).Assembly.GetManifestResourceStream("logo.png");
+        return from == null ? null : SKImage.FromEncodedData(from);
+    });
+
     static void AppPicture(SKCanvas g, float cx, float cy, float size, double a)
     {
-        g.Save();
-        g.Translate(cx, cy);
-        g.Scale(size / 100);
-        var box = new SKRect(-50, -50, 50, 50);
-        using (var back = Ink(White, a)) { back.Shader = Strand.Along(new(0, -50), new(0, 50), [new(44, 44, 50), new(16, 16, 19)]); g.DrawRoundRect(box, 23, 23, back); }
-        using (var rim = Line(White, a * 0.22, 1.2)) g.DrawRoundRect(SKRect.Inflate(box, -0.6f, -0.6f), 22.4f, 22.4f, rim);
-        using var ink = Line(White, a, 5.2);
-        using var face = SKPath.ParseSvgPathData("M-30 -16 L-30 -22 A8 8 0 0 1 -22 -30 L-16 -30 M16 -30 L22 -30 A8 8 0 0 1 30 -22 L30 -16 M30 16 L30 22 A8 8 0 0 1 22 30 L16 30 M-16 30 L-22 30 A8 8 0 0 1 -30 22 L-30 16 M-9 -9 L-9 -3 M9 -9 L9 -3 M-11 9 C-6 14 6 14 11 9");
-        g.DrawPath(face, ink);
-        g.Restore();
+        if (Logo.Value is not { } logo) return;
+        using var seen = Ink(White, a);
+        g.DrawImage(logo, SKRect.Create(cx - size / 2, cy - size / 2, size, size), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), seen);
     }
 }
