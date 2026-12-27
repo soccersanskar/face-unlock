@@ -57,6 +57,6 @@
 
 15 more pictures made for FaceNotch (anime-butterflies, anime-headphones, anime-kimono, anime-moonlight, anime-neon-city, anime-red-moon, anime-seaside, anime-snowfall, anime-stargazer, calm-red-sun, cars-full-moon, cars-night-drive, space-astronaut, space-ringed-planet, space-twin-planets), free to use under CC0 1.0. The people and places in them do not exist. Made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN.
 
-## Animated (for 4.1)
+## Animated and Gaming (for 4.1)
 
-Twelve seconds loops and their first frames, made for FaceNotch, free to use under CC0 1.0. Black hole and Block world are drawn by our own programs. The other eight are stills made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN and moved by our own program. Night drive and Liquid color stay here for earlier test builds (both drawn by our own programs).
+12 second loops and their first frames, made for FaceNotch, free to use under CC0 1.0. No files, characters, textures or names from any game were used. The block scenes are our own pictures in a block style. Black hole and Light falls are drawn by our own programs. The others are stills made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN and moved by our own programs. Night drive, Liquid color and Block world stay here for earlier test builds.
