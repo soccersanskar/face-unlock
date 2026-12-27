@@ -1,0 +1,32 @@
+/* Small motion that answers the hand. fx.js adds .fx only when motion is welcome. */
+.fx .pill,.fx .b-get,.fx .get,.fx .i-card,.fx .skins button,.fx .n-key,.fx .jump a{transition:background .2s,color .3s,box-shadow .2s,transform .45s cubic-bezier(.3,1.7,.5,1)}
+.fx :is(.pill,.b-get,.get,.i-card,.skins button,.n-key,.jump a):active{transform:scale(.955);transition-duration:.2s,.3s,.2s,.09s}
+
+/* a light under the pointer */
+.fx .lit-up{position:relative}.fx .lit-up::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(var(--r,340px) circle at var(--mx,50%) var(--my,50%),#ffffff21,#fff0 72%)}
+.fx .lit-up.near::after{opacity:1}.fx .i-card.lit-up{--r:170px}.fx .i-card.main.lit-up::after{display:none}
+.fx .crowd circle{transform-box:fill-box;transform-origin:center;transition:scale .35s var(--ease),fill .35s;scale:var(--near,1)}
+
+/* letters that find their place */
+.dec{white-space:nowrap;display:inline-block}.dec i{display:inline-block;font-style:normal;white-space:pre}.dec i.off{opacity:.55}
+
+/* digits that roll */
+.odo{display:inline-block;height:1em;line-height:1;overflow:clip;overflow-clip-margin:.06em;vertical-align:baseline}.odo i{display:block;font-style:normal;height:1em}
+.odo-in{display:block}
+
+/* the picked button's background slides */
+.desk-pick button,.skins button,.n-tab{position:relative;z-index:0}
+.fx :is(.desk-pick,.skins) [aria-pressed=true],.fx .nt .n-tab.a{background:none}
+.fx :is(.desk-pick,.skins) [aria-pressed=true]::before,.fx .nt .n-tab.a::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:#fff}
+.fx .skins [aria-pressed=true]::before{background:#ffffff2e}.fx .nt .n-tab.a::before{background:#ffffff24}
+
+/* six looks as a row with depth: the middle one sharp and near */
+.fx .shots.flow{display:flex;gap:0;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;margin-inline:calc(50% - 50vw);padding:26px calc(50vw - var(--card)/2) 10px;--card:min(620px,76vw);outline-offset:-4px;-webkit-mask:linear-gradient(90deg,#0000,#000 9%,#000 91%,#0000);mask:linear-gradient(90deg,#0000,#000 9%,#000 91%,#0000)}
+.shots.flow::-webkit-scrollbar{display:none}
+.fx .flow article{flex:0 0 var(--card);scroll-snap-align:center;text-align:center;cursor:pointer;will-change:transform}
+.fx .flow h3{font-size:24px;margin-top:20px}
+.flow-dots{display:none}.fx .flow-dots{display:flex;justify-content:center;gap:2px;margin-top:18px}
+.flow-dots button{width:26px;height:32px;display:grid;place-items:center}.flow-dots i{width:8px;height:8px;border-radius:4px;background:#0000002e;transition:width .35s var(--ease),background .35s}.flow-dots [aria-pressed=true] i{width:20px;background:#0b0b0c}
+
+/* questions open like a drawer */
+@media(prefers-reduced-motion:no-preference){@supports selector(::details-content){details{interpolate-size:allow-keywords}details::details-content{height:0;overflow:clip;transition:height .45s var(--ease),content-visibility .45s allow-discrete}details[open]::details-content{height:auto}}}
