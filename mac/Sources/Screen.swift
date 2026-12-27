@@ -204,7 +204,8 @@ final class Tools {
         keys = []
         for (id, k) in Self.wanted {
             var ref: EventHotKeyRef?
-            RegisterEventHotKey(UInt32(k), UInt32(controlKey | optionKey), EventHotKeyID(signature: 0x46554E4C, id: UInt32(id)), GetApplicationEventTarget(), 0, &ref)
+            // The voice commands have Shift too.
+            RegisterEventHotKey(UInt32(k), UInt32(controlKey | optionKey | (id == 30 ? shiftKey : 0)), EventHotKeyID(signature: 0x46554E4C, id: UInt32(id)), GetApplicationEventTarget(), 0, &ref)
             keys.append(ref)
         }
     }
@@ -218,6 +219,7 @@ final class Tools {
         if Prefs.askKeys, Edition.ai { l.append((4, kVK_ANSI_A)) }
         if Prefs.openKeys { l += [(5, kVK_ANSI_N), (6, kVK_ANSI_H), (7, kVK_ANSI_K), (21, kVK_ANSI_G)] }
         if Prefs.copyKeys { l.append((8, kVK_ANSI_V)) }
+        if let k = Spoken.keyCode { l.append((30, k)) }
         if Prefs.micKeys { l.append((9, kVK_ANSI_M)) }
         if Prefs.pageKeys { l += [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9].enumerated().map { (11 + $0.offset, $0.element) } }
         return l
@@ -234,6 +236,9 @@ final class Tools {
         case 7: notch.toggle(.search)
         case 8: notch.toggle(.copies)
         case 9: mute()
+        case 30: Spoken.shared.toggle()
+        // Escape, while there's something of ours to close.
+        case 90: Spoken.shared.escape()
         // The grid of tools, ready for its number or a few letters.
         case 21:
             guard Gizmos.shared.grid else { return }

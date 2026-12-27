@@ -42,7 +42,7 @@ public sealed partial class NotchView
 
     bool Seeking => Seek.Text.Trim() != "";
     /// <summary>The field that is being typed in.</summary>
-    public Editor? WindowTyping => Seek.Focused ? Seek : Town.Focused ? Town : LookName.Focused ? LookName : CountDay.Focused ? CountDay : WidgetSeek.Focused ? WidgetSeek : DockSeek.Focused ? DockSeek : MailName.Focused ? MailName : null;
+    public Editor? WindowTyping => Seek.Focused ? Seek : Town.Focused ? Town : LookName.Focused ? LookName : CountDay.Focused ? CountDay : WidgetSeek.Focused ? WidgetSeek : DockSeek.Focused ? DockSeek : MailName.Focused ? MailName : PersonName.Focused ? PersonName : null;
     /// <summary>A town that was typed, once its field was left.</summary>
     public string? TownTyped { get; set; }
 
@@ -71,6 +71,7 @@ public sealed partial class NotchView
         h.Add(HashCode.Combine(Loaded, Town.Text, Settings.TownName, Settings.HereName, Settings.Here, Settings.Agenda, Settings.Wall, Settings.WallBefore));
         h.Add(HashCode.Combine(Weather, OwnWall, OldLook, Backdrop, HashCode.Combine(SideBehind, SideAt), SideTones, Track?.Title, Track?.Art));
         h.Add(HashCode.Combine(Clock.Minute, Settings.Seconds == 2 || Settings.Seconds == 1 && _winMode == 1 ? Clock.Second : 0, Power, Calm, Settings.ScreensHere.Length, Settings.LookBefore, Settings.Looks.Count, Settings.DeskStyle));
+        h.Add(HashCode.Combine(Settings.People.Count, PersonName.Text, PersonName.Focused));
         // The widgets' page shows each of them as it is right now.
         foreach (var w in Settings.Widgets) h.Add(w);
         if (_winPage == "Widgets") { foreach (var kind in WidgetKinds) h.Add(WidgetLooks(new Widget("", kind, 0, 0, 0), Clock)); h.Add(CountDay.Text); h.Add(CountDay.Caret); h.Add(_countWrong); h.Add(WidgetSeek.Text); h.Add(WidgetSeek.Caret); h.Add(WidgetGroup); h.Add(Styled); }
@@ -159,7 +160,7 @@ public sealed partial class NotchView
     void LeaveFields()
     {
         if (Town.Focused) { TownTyped = Town.Text.Trim(); Town.Focused = false; }
-        MailName.Focused = Seek.Focused = LookName.Focused = CountDay.Focused = WidgetSeek.Focused = DockSeek.Focused = false;
+        MailName.Focused = Seek.Focused = LookName.Focused = CountDay.Focused = WidgetSeek.Focused = DockSeek.Focused = PersonName.Focused = false;
     }
 
     // ---- moving ----
@@ -235,8 +236,8 @@ public sealed partial class NotchView
     {
         var hot = WindowHit(x, y);
         _byKeys = false;
-        if (WindowTyping != null && hot.What is not (Do.Town or Do.Locate or Do.MailField) && hot is not { What: Do.LookSave } && hot != new Hot(Do.Window, WinSeek) && hot != new Hot(Do.Window, WinName) && hot != new Hot(Do.Window, WinCount) && hot != new Hot(Do.Window, WinCountSet) && hot != new Hot(Do.Window, WinWidgetSeek) && hot != new Hot(Do.Window, WinDockSeek)) LeaveFields();
-        if (hot.What is Do.Town or Do.MailField || hot == new Hot(Do.Window, WinSeek) || hot == new Hot(Do.Window, WinName) || hot == new Hot(Do.Window, WinCount) || hot == new Hot(Do.Window, WinDockSeek) || hot == new Hot(Do.Window, WinWidgetSeek)) { FocusOn(hot); return default; }
+        if (WindowTyping != null && hot.What is not (Do.Town or Do.Locate or Do.MailField) && hot is not { What: Do.LookSave } && hot != new Hot(Do.Window, WinSeek) && hot != new Hot(Do.Window, WinName) && hot != new Hot(Do.Window, WinCount) && hot != new Hot(Do.Window, WinCountSet) && hot != new Hot(Do.Window, WinWidgetSeek) && hot != new Hot(Do.Window, WinDockSeek) && hot != new Hot(Do.Window, WinPersonSeek) && hot != new Hot(Do.Window, WinPersonAdd)) LeaveFields();
+        if (hot.What is Do.Town or Do.MailField || hot == new Hot(Do.Window, WinSeek) || hot == new Hot(Do.Window, WinName) || hot == new Hot(Do.Window, WinCount) || hot == new Hot(Do.Window, WinDockSeek) || hot == new Hot(Do.Window, WinWidgetSeek) || hot == new Hot(Do.Window, WinPersonSeek)) { FocusOn(hot); return default; }
         LibraryDown(hot, x, y);
         Pressed = hot;
         return hot;
@@ -245,7 +246,7 @@ public sealed partial class NotchView
     void FocusOn(Hot field)
     {
         LeaveFields();
-        var t = field.What == Do.Town ? Town : field.What == Do.MailField ? MailName : field.Which == WinSeek ? Seek : field.Which == WinCount ? CountDay : field.Which == WinWidgetSeek ? WidgetSeek : field.Which == WinDockSeek ? DockSeek : LookName;
+        var t = field.What == Do.Town ? Town : field.What == Do.MailField ? MailName : field.Which == WinSeek ? Seek : field.Which == WinCount ? CountDay : field.Which == WinWidgetSeek ? WidgetSeek : field.Which == WinDockSeek ? DockSeek : field.Which == WinPersonSeek ? PersonName : LookName;
         t.Focused = true;
         t.End();
         Typed();
@@ -265,7 +266,7 @@ public sealed partial class NotchView
     public bool OnWidgetsPage => _winPage == "Widgets";
 
     // Do.Window: what only this window has.
-    public const int WinClose = 1, WinDown = 2, WinBack = 3, WinClear = 4, WinSeek = 5, WinName = 6, WinIdea = 7, WinIssue = 8, WinUninstall = 9, WinFeedback = 13, WinCount = 14, WinCountSet = 15, WinWidgetSeek = 16, WinResetDesk = 17, WinShow = 10, WinLook = 20, WinApp = 21, WinArrange = 22, WinDesk = 23, WinMore = 24, WinFace = 25, WinAlive = 26, WinDrop = 40, WinUndo = 30, WinReset = 31, WinDone = 32, WinPages = 100, WinRow = 1000;
+    public const int WinClose = 1, WinDown = 2, WinBack = 3, WinClear = 4, WinSeek = 5, WinName = 6, WinIdea = 7, WinIssue = 8, WinUninstall = 9, WinFeedback = 13, WinCount = 14, WinCountSet = 15, WinWidgetSeek = 16, WinResetDesk = 17, WinShow = 10, WinLook = 20, WinApp = 21, WinArrange = 22, WinDesk = 23, WinMore = 24, WinFace = 25, WinAlive = 26, WinVoice = 27, WinDrop = 40, WinUndo = 30, WinReset = 31, WinDone = 32, WinPages = 100, WinRow = 1000;
 
     /// <summary>Does what only changes the window itself. False when it's for the notch.</summary>
     public bool WindowTake(Hot hot)
@@ -277,11 +278,13 @@ public sealed partial class NotchView
         if (hot == new Hot(Do.Permit, PermitPage)) { GoWindow("Permissions"); return true; }
         if (hot.What != Do.Window) return false;
         int n = hot.Which;
+        if (n >= WinPerson && n <= WinPersonAdd) return false;
         if (n >= WinDock && n < WinDockColourEnd) return LibraryTake(n);
         if (n >= WinRow) { ShowInWindow(n - WinRow); return true; }
         if (n >= WinPages) { GoWindow(n - WinPages < AllPages.Length ? AllPages[n - WinPages].Name : "General"); return true; }
         if (n is >= WinShow and < WinShow + 3) { _winMode = n - WinShow; _fading = true; return true; }
-        if (n == WinBack) { GoWindow("General"); return true; }
+        if (n == WinBack) { GoWindow(_winPage == SayPage ? "Notch" : "General"); return true; }
+        if (n == WinVoice) { GoWindow(SayPage); return true; }
         if (n == WinClear) { Seek.Text = ""; _winTo = 0; _fading = true; return true; }
         if (n == WinMore) { GoWindow("Looks"); return true; }
         if (n == WinFeedback) { GoWindow(Feedback); return true; }
@@ -328,6 +331,7 @@ public sealed partial class NotchView
                     if (t == MailName) { LeaveFields(); return Settings.MailAddress == "" ? new(Do.Mail, 1) : default; }
                     if (t == CountDay) return new(Do.Window, WinCountSet);
                     if (t == DockSeek) { LeaveFields(); return default; }
+                    if (t == PersonName) return new(Do.Window, WinPersonAdd);
                     Seek.Focused = false;
                     key = 9; // from the search on to what it found
                     break;
@@ -381,7 +385,7 @@ public sealed partial class NotchView
         }
         if (side != 0) { Halted(Math.Clamp(at + side, 0, _halts.Count - 1)); return default; }
         if (key is not (0x20 or 0x0D)) return default;
-        if (now.Press.What is Do.Town or Do.MailField || now.Press == new Hot(Do.Window, WinSeek) || now.Press == new Hot(Do.Window, WinName) || now.Press == new Hot(Do.Window, WinCount) || now.Press == new Hot(Do.Window, WinDockSeek) || now.Press == new Hot(Do.Window, WinWidgetSeek)) { FocusOn(now.Press); return default; }
+        if (now.Press.What is Do.Town or Do.MailField || now.Press == new Hot(Do.Window, WinSeek) || now.Press == new Hot(Do.Window, WinName) || now.Press == new Hot(Do.Window, WinCount) || now.Press == new Hot(Do.Window, WinDockSeek) || now.Press == new Hot(Do.Window, WinWidgetSeek) || now.Press == new Hot(Do.Window, WinPersonSeek)) { FocusOn(now.Press); return default; }
         return now.Press;
     }
 
@@ -445,7 +449,7 @@ public sealed partial class NotchView
 
     void LeaveWinPage(string page)
     {
-        static int Place(string p) => p == "Permissions" ? Array.FindIndex(AllPages, x => x.Name == "General") : Array.FindIndex(AllPages, x => x.Name == p);
+        static int Place(string p) => p == "Permissions" ? Array.FindIndex(AllPages, x => x.Name == "General") : p == SayPage ? Array.FindIndex(AllPages, x => x.Name == "Notch") : Array.FindIndex(AllPages, x => x.Name == p);
         // What was only half here leaves from where it is.
         _winLeaves = (_winPage, _winScroll, WinOff, _winAt.X);
         _winKeep = true;
@@ -600,7 +604,7 @@ public sealed partial class NotchView
             int a = Math.Clamp((int)Math.Floor(i), 0, pages.Length - 1), b = Math.Min(a + 1, pages.Length - 1);
             return 66 + (float)i * pitch + Lerp(group[a], group[b], Math.Clamp(i - a, 0, 1)) * apart;
         }
-        int now = Array.FindIndex(pages, p => AllPages[p].Name == (_winPage == "Permissions" ? "General" : _winPage));
+        int now = Array.FindIndex(pages, p => AllPages[p].Name == (_winPage == "Permissions" ? "General" : _winPage == SayPage ? "Notch" : _winPage));
         var pill = Spring("page at", Math.Max(0, now), Pilled);
         double at = pill.X, seen = Seen("page chosen", now >= 0 && !Seeking);
         var chosen = SKRect.Create(12, Y(at), SideW - 24, pitch);
@@ -649,7 +653,7 @@ public sealed partial class NotchView
             using (var shade = new SKPaint { Shader = Strand.Along(new(0, WinTop - 7), new(0, WinTop + 9), [WinPaper, WinPaper.WithAlpha(0)]) }) { g.DrawRect(SideW, 0, WindowWide - SideW, WinTop - 7, shade); g.DrawRect(SideW, WinTop - 7, WindowWide - SideW, 16, shade); }
         var title = Seeking ? "Search" : _winPage;
         float x = WinL;
-        if (!Seeking && _winPage == "Permissions")
+        if (!Seeking && _winPage is "Permissions" or SayPage)
         {
             RoundButton(g, "back", x + 13, 38.5f, WinBack);
             x += 38;

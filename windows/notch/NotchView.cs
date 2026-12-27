@@ -54,7 +54,9 @@ public sealed class Countdown
     public bool Finish(DateTime utc) { if (_ends is not { } e || utc < e) return false; Reset(); return true; }
 }
 
-public enum Page { Home, Copy, Shelf, Timer, Quick, Settings, Claude, Welcome, Calendar, Note, Find, Mirror, Mixer, Desktop, Weather, Tray, Discord, More, Music, Tools, Calc, Voice, Computer, Speed, Snippets, Guide }
+public enum Page { Home, Copy, Shelf, Timer, Quick, Settings, Claude, Welcome, Calendar, Note, Find, Mirror, Mixer, Desktop, Weather, Tray, Discord, More, Music, Tools, Calc, Voice, Computer, Speed, Snippets, Guide,
+    /// <summary>A voice command being heard and answered.</summary>
+    Talk }
 
 public enum Do { None, Previous, Play, Next, Seek, Page, Clip, Pin, Forget, ClearClips, File, Unshelve, ClearShelf, Preset, StartTimer, ResetTimer,
     Volume, Mute, Screenshot, Lock, Dark, Setting, Connect, Allow, Deny, Later, Welcome,
@@ -94,7 +96,8 @@ public enum Do { None, Previous, Play, Next, Seek, Page, Clip, Pin, Forget, Clea
     SnipUse, SnipPin, SnipForget, SnipNew, SnipEdit, SnipSave, SnipCancel, SnipFromNote, SnipFromClip, SnipName, SnipText,
     // puts the songs from before away
     HeardAway,
-}
+    // voice commands
+    Talk }
 
 /// <summary>Something that can be clicked, and which one of its kind.</summary>
 public readonly record struct Hot(Do What, int Which = 0);
@@ -287,7 +290,7 @@ public sealed partial class NotchView
         }
     }
     /// <summary>The little bars that dance along with the music.</summary>
-    public bool Dancing => Visible && !Calm && (Gliding || Waving || (Tape == Taping.On || Voicing) && (Open || _rest > 0.01) || !Open && _rest > 0.01 && (RestMusic && Aside == Ticks.None || Light is { Doing: Doing.Working or Doing.Asking }) || _glow > 0.01 || _flash > 0 || Peeking && _sample is { Dancing: true } || Open && Page == Page.Music && _sings > 0 && RestMusic && Sung is { Count: > 0 } || Open && Page == Page.Find && Answering == Answering.Thinking || Open && Page == Page.Timer && TimerMode == 1 && Watch.Running || !Open && Loading);
+    public bool Dancing => Visible && !Calm && (Gliding || Waving || (Tape == Taping.On || Voicing) && (Open || _rest > 0.01) || !Open && _rest > 0.01 && (RestMusic && Aside == Ticks.None || Light is { Doing: Doing.Working or Doing.Asking }) || _glow > 0.01 || _flash > 0 || Peeking && _sample is { Dancing: true } || Open && Page == Page.Music && _sings > 0 && RestMusic && Sung is { Count: > 0 } || Open && Page == Page.Find && Answering == Answering.Thinking || Listening || Open && Page == Page.Timer && TimerMode == 1 && Watch.Running || !Open && Loading);
 
     double Fade(double from, double to, double dt, double speed)
     {
@@ -389,6 +392,7 @@ public sealed partial class NotchView
         StepCover();
         StepGlow(dt);
         StepPages(dt);
+        StepTalk(dt);
         StepPeek(dt);
     }
 
@@ -601,7 +605,7 @@ public sealed partial class NotchView
 
         // With your color on, everything that rests in the closed notch has it. Open, it's white again.
         var rests = Mix(ClockColour, White, o);
-        float header = right - 49 - (float)GearRoom; // where the open notch's right side begins, left of the settings button
+        float header = right - 49 - (float)GearRoom - (Settings.Commands ? TalkButtonWide * (float)o : 0); // where the open notch's right side begins, left of the settings button and the microphone
         if (Power.Percent is { } p && !_forStarter)
         {
             int place = At(Slot.Battery);

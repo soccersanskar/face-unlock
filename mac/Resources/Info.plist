@@ -10,14 +10,15 @@
 	<key>CFBundleName</key><string>FaceNotch</string>
 	<key>CFBundleDisplayName</key><string>FaceNotch</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>4.1.2</string>
-	<key>CFBundleVersion</key><string>22</string>
+	<key>CFBundleShortVersionString</key><string>4.2</string>
+	<key>CFBundleVersion</key><string>23</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key><string>14.0</string>
 	<key>LSUIElement</key><true/>
 	<key>NSCameraUsageDescription</key><string>FaceNotch looks at your face to unlock this Mac, and shows you in the mirror. Pictures never leave it.</string>
 	<key>NSCameraUseContinuityCameraDeviceType</key><true/>
-	<key>NSMicrophoneUsageDescription</key><string>FaceNotch uses the microphone only while you record a voice note. It stays on this Mac.</string>
+	<key>NSMicrophoneUsageDescription</key><string>FaceNotch uses the microphone only while you record a voice note or say a voice command. It stays on this Mac.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>FaceNotch turns your voice command into text on this Mac, only after you ask it to listen.</string>
 	<key>NSDownloadsFolderUsageDescription</key><string>Only when you uninstall FaceNotch: it moves its own installer to the Trash.</string>
 	<key>NSDesktopFolderUsageDescription</key><string>Only when you uninstall FaceNotch: it moves its own installer to the Trash.</string>
 	<key>NSAudioCaptureUsageDescription</key><string>FaceNotch needs this to change the volume of one app and to move the bars with your music. The sound is never kept.</string>

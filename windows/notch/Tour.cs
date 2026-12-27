@@ -75,6 +75,8 @@ public sealed partial class NotchView
         new("2.1", Page.Settings, "More than one screen", "Show it on the main screen, the second one, or all of them.", "Screen"),
         new("2.2", Page.Settings, "From screen to screen", "With Follow pointer, the notch slides over to where you are.", "Screen", OnlyNew: true),
         new("4.0", Page.Settings, "Tell us what you think", "Suggestions and bugs, at the bottom left of the settings.", Pane: Feedback),
+        new("4.2", Page.Home, "Say what you want", "Click the microphone and say it, like “play my music”.", If: s => s.Commands, At: Do.Talk),
+        new("4.2", Page.Settings, "Everything you can say", "The list, the shortcut, and names for Discord calls.", "Voice commands"),
         new("2.1", Page.Settings, "See this again", "The walkthrough and what's new are always here.", "Walkthrough"),
     ];
 

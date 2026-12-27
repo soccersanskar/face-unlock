@@ -601,7 +601,8 @@ struct OpenView: View {
     private var bar: some View {
         let l = state.row + (state.last.map { [$0] } ?? [])
         let tabs = (Self.across + Self.between) * CGFloat(l.count) - Self.between
-        let room = state.openWidth - 2 * NotchState.inset - 62 - (state.inUse ? 22 : 0)
+        let speaks = Spoken.enabled
+        let room = state.openWidth - 2 * NotchState.inset - (speaks ? 92 : 62) - (state.inUse ? 22 : 0)
         let recorded = Letters.wide("88:88", 12, .semibold) + 5, taped = state.taping ? 31 + recorded : 0
         let offers = updates.found != nil && state.mark == nil && page != .update, offered = offers ? Letters.wide("Update", 12, .semibold) + 38 : 0
         // What has to be read takes the place of the tabs for a moment, if there's no room next to them.
@@ -647,6 +648,11 @@ struct OpenView: View {
                 }
             }
             if state.inUse { InUseHint(watch: state.watch, muted: state.controls.micMuted == true).transition(.opacity) }
+            if speaks {
+                Button { Spoken.shared.toggle() } label: {
+                    Image(systemName: "mic").font(.system(size: 14, weight: .medium)).foregroundStyle(page == .listen ? state.style.tint : .white.opacity(0.66)).frame(width: 30, height: 30).contentShape(Rectangle())
+                }.buttonStyle(Press()).help("Say a command" + (Spoken.keyName.map { " (\($0))" } ?? "")).accessibilityLabel("Say a command").aim("mic")
+            }
             // Keeps the notch open while the pointer is elsewhere.
             Button { withAnimation(.small) { state.pinned.toggle() } } label: {
                 Image(systemName: state.pinned ? "pin.fill" : "pin").font(.system(size: 13, weight: .medium)).morphs(state.pinned ? "pin.fill" : "pin").foregroundStyle(state.pinned ? state.style.tint : pin ? .white : .white.opacity(0.66)).frame(width: 30, height: 30).contentShape(Rectangle())
@@ -695,6 +701,7 @@ struct OpenView: View {
                     case .ask: AskPage(state: state, ask: state.ask).fontDesign(nil).fontWidth(nil)
                     case .update: UpdatePage(u: updates, later: state.later)
                     case .news: NewsPage(lessons: state.news, show: { state.walk(state.news) }, later: state.later)
+                    case .listen: SpokenPage()
                     }
                 }
                 .coordinateSpace(.named("page")).transition(Paging())

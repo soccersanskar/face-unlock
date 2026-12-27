@@ -135,6 +135,7 @@ sealed partial class Shell(Settings settings)
             Follow(now);
             OverTwins();
             Pointing(now);
+            FollowTalk();
             Attend();
             Behold();
             TellTwins();
@@ -273,7 +274,7 @@ sealed partial class Shell(Settings settings)
             bool hidden = _away || settings.HideFullScreen && all, slim = settings.SlimOverMaximised && most && _view.Tape == Taping.No && !_view.Voicing;
             if ((hidden, slim) != (t.View.Hidden, t.View.Slim)) (t.View.Hidden, t.View.Slim, _dirty) = (hidden, slim, true);
         }
-        _view.Hidden = _away || settings.HideFullScreen && full;
+        _view.Hidden = !_talking && (_away || settings.HideFullScreen && full);
         _view.Slim = settings.SlimOverMaximised && large && _view.Tape == Taping.No && !_view.Voicing; // a recording has to stay in sight
         AllowedYet();
         FollowLevelBar();
@@ -896,11 +897,13 @@ sealed partial class Shell(Settings settings)
     /// <summary>A recording is stopped on Tools.</summary>
     Page RecordingPage { get { _view.ControlsPart = 1; return Page.Quick; } }
 
-    Page StartPage => _view.InCall ? Page.Home : _view.Tape != Taping.No && settings.Quick ? RecordingPage : _view.Voicing && settings.ToolsPage ? Page.Voice : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Discord or Page.Desktop or Page.Guide ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, 9 => Page.Music, _ => Page.Home };
+    Page StartPage => _view.InCall ? Page.Home : _view.Tape != Taping.No && settings.Quick ? RecordingPage : _view.Voicing && settings.ToolsPage ? Page.Voice : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Discord or Page.Desktop or Page.Guide or Page.Talk ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, 9 => Page.Music, _ => Page.Home };
 
     void Open(Page? page = null, double hold = 0)
     {
         if (_view.Hidden && page != Page.Welcome) return;
+        // A voice command that is over isn't something to come back to.
+        if (page == null && _view.Page == Page.Talk && !_talking) page = Page.Home;
         // Leaving the welcome for anything else, such as a dropped file, counts as having seen it.
         if (_view.Open && _view.Page == Page.Welcome && page != Page.Welcome) Introduced();
         if (page is { } p) _view.Go(p);
@@ -1007,7 +1010,7 @@ sealed partial class Shell(Settings settings)
             }
             return;
         }
-        if (_view.Dropping || _view.Typing != null || _view.Page == Page.Welcome || _view.Touring || _view.Ask != null && _view.Page == Page.Claude || _down.What != Do.None || RowHeld || now < _holdUntil) return;
+        if (_view.Dropping || _view.Listening || _view.Typing != null || _view.Page == Page.Welcome || _view.Touring || _view.Ask != null && _view.Page == Page.Claude || _down.What != Do.None || RowHeld || now < _holdUntil) return;
         GetCursorPos(out var p);
         var (x, y) = InView(p);
         bool In((double W, double H) of) => Math.Abs(x) < of.W / 2 + 14 && y < of.H + 14 && y > -1 - _view.Lift;
@@ -1047,6 +1050,8 @@ sealed partial class Shell(Settings settings)
                 case 0x312 when w == 7: PickColor(); return 0;
                 case 0x312 when w == 8: Record(); return 0;
                 case 0x312 when w == 40: OpenTools(); return 0;
+                case 0x312 when w == TalkHotKey: Talk(); return 0;
+                case 0x312 when w == EscHotKey: Escape(); return 0;
                 case TrayMessage: Trayed((int)(l & 0xFFFF)); return 0;
                 case 0x312:
                     var asked = w == 1 ? Page.Copy : NotchView.Keyed[(int)w - 10];
@@ -1060,6 +1065,7 @@ sealed partial class Shell(Settings settings)
                     return 0;
                 case 0x31D:
                     if (DiscordCopied() || Awaited()) return 0;
+                    HearClipboard();
                     if (settings.CopyBar) { _copies.Changed(hwnd); _view.Clips = _copies.Clips; _dirty = true; }
                     return 0;
                 case 0x2B1: Session((int)w); return 0;
@@ -1309,6 +1315,7 @@ sealed partial class Shell(Settings settings)
             case Do.Bluetooth: SwitchRadio(true); break;
             case Do.Mute: _sound.Mute(!_view.Volume.Muted); break;
             case Do.Screenshot: Close(); Start("ms-screenclip:"); break;
+            case Do.Talk: TalkAct(n); break;
             case Do.Lock: Close(); LockWorkStation(); break;
             case Do.Dark: Did((_view.Dark = SwitchDark()) ? "Dark mode is on" : "Light mode is on"); break;
             case Do.Welcome: StopTyping(); SetupGo(n); break;
@@ -1411,7 +1418,8 @@ sealed partial class Shell(Settings settings)
         if (settings.Dock != _dockKeys) { _dockKeys = settings.Dock; if (_dockKeys) RegisterHotKey(_hwnd, 9, 0x1 | 0x2 | 0x4000 | (Letters('D') ? 0x4u : 0), 'D'); else UnregisterHotKey(_hwnd, 9); _dockFresh = true; }
         Key(ref _colorKeys, settings.ColorKeys, 7, 'C');
         Key(ref _tapeKeys, settings.TapeKeys, 8, 'R');
-        bool want = settings.CopyBar && settings.CopyKeys;
+        TalkKeys();
+        bool want = settings.CopyBar && settings.CopyKeys && _talkKey != 2;
         if (want == _hotkey) return;
         if (want) _hotkey = RegisterHotKey(_hwnd, 1, 0x1 | 0x2 | 0x4000, 'V'); // Ctrl+Alt, no repeat
         else { UnregisterHotKey(_hwnd, 1); _hotkey = false; }

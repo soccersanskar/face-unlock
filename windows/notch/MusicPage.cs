@@ -57,6 +57,7 @@ public sealed partial class NotchView
     /// <summary>Put away with its cross. The next song that ends brings it back.</summary>
     bool _heardAway;
     public void PutAwayHeard() => (_heardAway, _fading) = (true, true);
+    public bool HeardShows => _songs.Count > 0 && !_heardAway;
     /// <summary>One that was skipped right away doesn't count, and neither does a title whose artist is still on its way.</summary>
     const double HeardAfter = 5;
 

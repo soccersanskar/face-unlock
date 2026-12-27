@@ -102,6 +102,22 @@ sealed unsafe class Copies
         }
     }
 
+    /// <summary>
+    /// The text on the clipboard if it may be remembered for a while: nothing that is marked as private, as a password
+    /// manager does.
+    /// </summary>
+    public static string? TextToKeep(nint hwnd)
+    {
+        if (IsClipboardFormatAvailable(Never) || IsClipboardFormatAvailable(Ignore) || !IsClipboardFormatAvailable(TextFormat) || !Open(hwnd)) return null;
+        try
+        {
+            if (IsClipboardFormatAvailable(Allowed) && Read(Allowed, 64) is [0, ..]) return null;
+            var s = Read(TextFormat, MaxText * 2) is { } b ? Encoding.Unicode.GetString(b).Split('\0')[0].Replace("\r\n", "\n") : "";
+            return string.IsNullOrWhiteSpace(s) ? null : s;
+        }
+        finally { CloseClipboard(); }
+    }
+
     static bool Same(byte[]? a, byte[]? b) => a == null ? b == null : b != null && a.AsSpan().SequenceEqual(b);
 
     void Add(Item item)

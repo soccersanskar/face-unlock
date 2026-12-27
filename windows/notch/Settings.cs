@@ -319,6 +319,12 @@ public sealed partial class Settings
     /// <summary>How often each app or file was opened from the search.</summary>
     public Dictionary<string, int> Used { get; set; } = [];
     public bool Lyrics { get; set; }
+    // ---- voice commands ----
+    public bool Commands { get; set; } = true;
+    public int TalkKey { get; set; }            // one of TalkKeys
+    public static string[] TalkKeys => ["Ctrl+Alt+Shift+V", "Ctrl+Alt+J", "Ctrl+Alt+V", "Off"];
+    /// <summary>Names for calls and messages, to hear them better.</summary>
+    public List<string> People { get; set; } = [];
     public bool Discord { get; set; } = true;
     /// <summary>What Discord gave for reading the voice call, encrypted for this Windows account.</summary>
     public string DiscordKey { get; set; } = "";
@@ -479,7 +485,7 @@ public sealed partial class Settings
         Skips = (s, v) => new[] { ("Left", s.Left), ("Middle", s.Middle), ("Right", s.Right) }.Any(o => o.Item1 != label && Same(o.Item2, Spots[v].Slot))
     };
 
-    public static readonly string[] Groups = ["Look", "Fonts", "Closed", "Pages", "Dock", .. Edition.Ai ? ["AI"] : Array.Empty<string>(), "Pop-ups", "General"];
+    public static readonly string[] Groups = ["Look", "Fonts", "Closed", "Pages", "Dock", .. Edition.Ai ? ["AI"] : Array.Empty<string>(), "Pop-ups", "Voice", "General"];
 
     static Row[] OfAi =>
     [
@@ -587,6 +593,9 @@ public sealed partial class Settings
         new("Dock", "Screen of the dock", null, s => s.DockOn, (s, v) => s.DockOn = v) { Changing = () => ScreenWords },
 
         .. Edition.Ai ? OfAi : [],
+
+        Switch("Voice", "Voice commands", s => s.Commands, (s, v) => s.Commands = v),
+        new("Voice", "Shortcut to speak", TalkKeys, s => s.TalkKey, (s, v) => s.TalkKey = v),
 
         .. Edition.Face ? [Switch("Pop-ups", "Face unlock animation", s => s.FaceAnimation, (s, v) => s.FaceAnimation = v)] : Array.Empty<Row>(),
         new("Pop-ups", "Sound of notifications", Tones, s => s.Tone, (s, v) => s.Tone = v) { Order = [0, 1, 2, ChimeTone, WindowsTone, NoTone] },

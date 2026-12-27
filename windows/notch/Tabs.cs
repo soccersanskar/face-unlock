@@ -44,6 +44,8 @@ public sealed partial class NotchView
     double TabX(Page p)
     {
         if (p == Page.Settings) return R - 8.5;
+        // It has the microphone at the right for its tab.
+        if (p == Page.Talk) return TalkX;
         int at = _tabs.IndexOf(TabOf(p));
         return L + 16 + TabPitch * (at >= 0 ? at : p == Page.Welcome ? 0 : _tabs.Count - 1);
     }
@@ -51,7 +53,7 @@ public sealed partial class NotchView
     double MicX => L + 16 + TabPitch * _tabs.Count;
     /// <summary>Where the microphone and a tab are now, for the tests.</summary>
     public double MicAt => MicX + PushedTo(MicX);
-    public double TabAt(Page p) => TabX(p) + (p == Page.Settings ? 0 : PushedTo(TabX(p)));
+    public double TabAt(Page p) => TabX(p) + (p is Page.Settings or Page.Talk ? 0 : PushedTo(TabX(p)));
     bool MicThere => Settings.Sensors && (InUse != default || MicMuted);
 
     string NameOf(Hot h) => h.What == Do.MuteMic ? InUse.Mic == null && InUse.Camera != null && !MicMuted ? "Camera" : "Microphone" : (Page)h.Which switch { Page.Quick => "Controls", Page.Find => "Search", Page.Claude => Settings.Codex && !Settings.ClaudeCode ? "Codex" : "Claude", var p => p.ToString() };
@@ -111,7 +113,7 @@ public sealed partial class NotchView
     void StepPill(double dt)
     {
         var here = HereTab;
-        double own = Spread(here), at = _tab.X + (here == GearTab ? -own : PushedTo(TabX(Page)));
+        double own = Spread(here), at = _tab.X + (here == GearTab ? -own : Page == Page.Talk ? 0 : PushedTo(TabX(Page)));
         bool still = Calm || _open < 0.02;
         if (here != _pillOf && !still) (_pillOff, _pillMore) = (_pillWas.At - at, _pillWas.Own - own);
         _pillOf = here;
@@ -122,7 +124,7 @@ public sealed partial class NotchView
     void DrawTabs(SKCanvas g, float wide, double a)
     {
         var here = HereTab;
-        double Place(Page p) => Ease("tab at " + p, TabX(p), 14) + (p == Page.Settings ? 0 : PushedTo(TabX(p)));
+        double Place(Page p) => Ease("tab at " + p, TabX(p), 14) + (p is Page.Settings or Page.Talk ? 0 : PushedTo(TabX(p)));
         // One that is dragged is where the hand is, and so is what lies below its icon.
         double carried = Place(_tabWas), off = TabOff(_tabWas, carried);
         bool along = _tabWas == TabOf(Page) && (_tabHeld != null || off != 0);

@@ -182,7 +182,7 @@ extension SettingsView {
     // MARK: Notch
 
     /// The closed notch, then the open one.
-    private var notch: [SettingGroup] { [beside, signs, whileMusic, tabRow, whichPages, homeAndMore, weatherAndCalendar, tray, tools, buttonRow, buttonOptions, discordGroup] }
+    private var notch: [SettingGroup] { [beside, signs, whileMusic, tabRow, whichPages, homeAndMore, weatherAndCalendar, tray, tools, buttonRow, buttonOptions, discordGroup] + (Edition.notch ? voiceCommands : []) }
     private var beside: SettingGroup {
         SettingGroup("Closed notch") {
             choice("It shows", ["Everything", "What goes on", "Nothing"], style(\.closed))

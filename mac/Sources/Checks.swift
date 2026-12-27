@@ -30,6 +30,7 @@ enum SelfTest {
         looksKept(); if Edition.notch { do { try desktop() } catch { check(false, "desktop: \(error)") } }
         volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check); ListsChecks.run(check); MotionChecks.run(check); AheadChecks.run(check); MailChecks.run(check) }
         PermitsChecks.run(check)
+        SpokenChecks.run(check)
         do { try agents() } catch { check(false, "agents: \(error)") }
         check((Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil) == Edition.notch, "music helper is there if there's a notch")
         let t = Music.track(from: ["title": "A", "artist": "B", "playing": true, "duration": 200.0, "elapsedTime": 10.0, "timestamp": "2026-12-24T04:00:00Z", "bundleIdentifier": "x"])
@@ -1318,6 +1319,7 @@ enum Shots {
         tabs(s, shot)
         wallpapers(s, shot)
         shot("36-news") { s.page = .news }
+        if Edition.notch { Spoken.shared.pictures(s, shot) }
         let icon = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }
         icon.lockFocus(); App.mark(144).draw(in: NSRect(x: 0, y: 0, width: 144, height: 144)); icon.unlockFocus()
         if let t = icon.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/menu-icon.png")) }

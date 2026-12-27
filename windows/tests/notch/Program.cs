@@ -14,6 +14,7 @@ if (args.Contains("menu")) return MenuShots.Run(output);
 if (args.Contains("mail")) return Mails.Run(output);
 if (args.Contains("clocks")) return ClockShots.Run(output);
 if (args.Contains("settings")) return SettingsWindow.Run(output);
+if (args.Contains("talk")) return TalkShots.Run(output);
 // A player that changes its title at once and its picture when it gets to it.
 void Covers()
 {

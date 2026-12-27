@@ -196,6 +196,9 @@ final class Music: ObservableObject {
         if var t = track { t.at = t.position(); t.stamp = Date(); t.playing.toggle(); track = t }
         send(["send", "2"])
     }
+    /// For the voice, which says which of the two it means.
+    func play() { if var t = track, !t.playing { t.stamp = Date(); t.playing = true; track = t }; send(["send", "0"]) }
+    func pause() { if var t = track, t.playing { t.at = t.position(); t.stamp = Date(); t.playing = false; track = t }; send(["send", "1"]) }
     func next() { send(["send", "4"]) }
     func previous() { send(["send", "5"]) }
     func seek(_ s: Double) {

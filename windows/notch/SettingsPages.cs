@@ -38,6 +38,7 @@ public sealed partial class NotchView
         ("Notch", "Calendar", ["Calendar", "Google Calendar"]),
         ("Notch", "Controls", ["Quick controls", "Recordings have the PC's sound", "Picked colors are copied as"]),
         ("Notch", "Discord", ["Discord in the controls", "Discord call beside the notch"]),
+        ("Notch", "Voice commands", ["Voice commands", "Shortcut to speak"]),
         ("Notifications", "From your apps", ["Notifications of other apps", "Only in the notch", "Show what notifications say", "Color of the app"]),
         ("Notifications", "Email", ["Email cards", "Your inbox"]),
         ("Notifications", "Reminders", ["Calendar, 30 minutes before", "Rain on its way", "Sunrise and sunset"]),
@@ -81,7 +82,7 @@ public sealed partial class NotchView
         "Open it by" => "How you open the notch", "Place" => "Where on the top edge it sits", "Screen" => "Which screens have it",
         "Hours" => "12 or 24", "Seconds" => "Where the time shows them", "Width" => "Of the closed notch", "Its size" => "Larger or smaller clock", "What's new" => "What the last update brought", "Desktop clock and wallpapers" => "Four styles of the clock, and 54 pictures",
         "Copy bar" => "Keeps what you copied", "File shelf" => "Drop files on the notch to keep them at hand", "Only a few things at once" => "The rest waits its turn",
-        "Its screen" => "Which screens the clock is on", "Codex" => "Switch on. Nothing to sign in to", "Start with Windows" => "There as soon as you sign in", _ => ""
+        "Its screen" => "Which screens the clock is on", "Voice commands" => "Heard on this PC, and only when you ask", "Shortcut to speak" => "Or the microphone in the open notch", "Codex" => "Switch on. Nothing to sign in to", "Start with Windows" => "There as soon as you sign in", _ => ""
     };
 
     /// <summary>Groups that came along without a page here get one of their own.</summary>
@@ -89,7 +90,7 @@ public sealed partial class NotchView
     static string? Home(string group) => group switch
     {
         "Look" => "Look", "Fonts" => "Look", "Closed" or "Pages" or "" => "Notch", "AI" => "AI", "Pop-ups" => "Notifications", "General" or "Permissions" => "General",
-        "Desktop" or "Widgets" => "Widgets", "Dock" => "Dock", "Wallpaper" or "Wallpapers" => "Wallpaper", "Looks" => "Look", "Controls" => "Notch", "Face unlock" => "Face unlock", _ => null
+        "Desktop" or "Widgets" => "Widgets", "Dock" => "Dock", "Wallpaper" or "Wallpapers" => "Wallpaper", "Looks" => "Look", "Controls" => "Notch", "Face unlock" => "Face unlock", "Voice" => "Notch", _ => null
     };
 
     static bool Fits(string rule, Settings.Row row) => rule == row.Label || rule == "Ctrl+" && row.Label.StartsWith(rule);
@@ -174,6 +175,7 @@ public sealed partial class NotchView
         if (page == "Look") all.Add(new("Shape", [new("shapes", "Shape", "", 90, ShapePictures) { Row = Settings.Find("Shape"), Words = "Shape notch island" }], false));
         if (page == "Face unlock" && Edition.Face) FaceBlocks(all);
         if (page == "Widgets") WidgetBlocks(all);
+        if (page == SayPage) TalkBlocks(all);
         if (page == "About") AboutBlocks(all);
         if (page == Feedback) all.Add(new("", [
             Link("idea form", "Google Form", "No sign-in needed", "Open", new(Do.Window, WinIdea)),
@@ -185,6 +187,7 @@ public sealed partial class NotchView
             if (Plan[p].Title == "Desktop clock") rows.Add(Link("desk move", "Put it anywhere", "Drag the clock where you want it", "Move it", new(Do.DeskMove), Settings.Desk));
             if (page == "Notch" && Plan[p].Title == "Controls") rows.Add(Link("arrange", "Arrange the controls", "Take buttons out, or move them", "Arrange", new(Do.Window, WinArrange), Settings.Quick));
             if (Plan[p].Title == "Start and updates" && Updates.Page != "") rows.Add(Link("look now", Newer != "" ? "Version " + Newer + " is here" : "Look now", "", Newer != "" ? "Update" : "Look", Newer != "" ? new(Do.Update) : new(Do.Window, WinLook)));
+            if (page == "Notch" && Plan[p].Title == "Voice commands") rows.Add(Link("voice more", "People and things to say", "Names for Discord calls, and every command", "Open", new(Do.Window, WinVoice)));
             if (rows.Count > 0) all.Add(new(Plan[p].Title, rows));
         }
         if (page == "Dock") DockLibraryBlocks(all);

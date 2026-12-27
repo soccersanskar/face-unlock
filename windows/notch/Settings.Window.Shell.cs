@@ -389,7 +389,7 @@ sealed unsafe partial class Shell
                 case 0x20 when (l & 0xFFFF) == 1:
                     GetCursorPos(out var p);
                     var over = win.WindowHit((p.X - _winX) / _winScale, (p.Y - _winY) / _winScale);
-                    SetCursor(over.What == Do.None ? _arrow : over.What is Do.Town or Do.MailField || over.What == Do.Window && over.Which is NotchView.WinSeek or NotchView.WinName or NotchView.WinCount or NotchView.WinWidgetSeek or NotchView.WinDockSeek && over.What == Do.Window ? _beam : _hand);
+                    SetCursor(over.What == Do.None ? _arrow : over.What is Do.Town or Do.MailField || over.What == Do.Window && over.Which is NotchView.WinSeek or NotchView.WinName or NotchView.WinCount or NotchView.WinWidgetSeek or NotchView.WinDockSeek or NotchView.WinPersonSeek && over.What == Do.Window ? _beam : _hand);
                     return 1;
                 case 0x200: WindowMoved(win, l); return 0;
                 case 0x2A3: _winInside = false; if (_winDown.What == Do.None) win.Pointer = null; _winDirty = true; return 0;
@@ -589,6 +589,11 @@ sealed unsafe partial class Shell
             case >= NotchView.WinFace and < NotchView.WinDrop: OpenFace(n - NotchView.WinFace); break;
             case NotchView.WinArrange: Tuck(false); Open(Page.Quick, 8); (_view.ControlsPart, _view.Arranging) = (0, true); break;
             case NotchView.WinMore: ShowSettings(page: "Looks"); Close(); break;
+            case NotchView.WinPersonAdd: if (_win!.TakePerson()) settings.Save(); break;
+            case >= NotchView.WinPerson and < NotchView.WinPerson + NotchView.MostPeople when n - NotchView.WinPerson < settings.People.Count:
+                settings.People = [.. settings.People.Where((_, i) => i != n - NotchView.WinPerson)];
+                settings.Save();
+                break;
             case >= NotchView.WinDrop and < NotchView.WinPages when n - NotchView.WinDrop < settings.Looks.Count:
                 var gone = settings.Looks[n - NotchView.WinDrop];
                 settings.Looks.RemoveAt(n - NotchView.WinDrop);

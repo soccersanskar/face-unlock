@@ -46,7 +46,7 @@ public sealed partial class NotchView
     double PageHeight => Page switch
     {
         Page.Home => HomeHeight, Page.Music => MusicHeight, Page.Quick => PanelHeight, Page.Calendar => 290, Page.Weather => SkyHeight, Page.More => OthersHeight, Page.Copy or Page.Shelf or Page.Note or Page.Snippets => TrayHeight,
-        Page.Settings => Older + 284 + Peek, Page.Welcome => WelcomeStep == 0 ? 236 : 254 + Peek + (WelcomeStep == InsideStep ? InsideMore : WelcomeStep > InsideStep ? AskDown : 0), Page.Timer => Older + TimerHeight, Page.Mirror => Older + 314, Page.Mixer => Older + MixerHeight, Page.Discord => Older + DiscordHeight, Page.Tools => Older + ToolsHeight, Page.Calc => Older + CalcHeight, Page.Voice => Older + VoiceHeight, Page.Computer => Older + ComputerHeight, Page.Speed => Older + SpeedHeight, Page.Guide => Older + 208, Page.Desktop => Older + DeskHeight, Page.Find => Older + FindHeight,
+        Page.Settings => Older + 284 + Peek, Page.Welcome => WelcomeStep == 0 ? 236 : 254 + Peek + (WelcomeStep == InsideStep ? InsideMore : WelcomeStep > InsideStep ? AskDown : 0), Page.Timer => Older + TimerHeight, Page.Mirror => Older + 314, Page.Mixer => Older + MixerHeight, Page.Discord => Older + DiscordHeight, Page.Tools => Older + ToolsHeight, Page.Calc => Older + CalcHeight, Page.Voice => Older + VoiceHeight, Page.Computer => Older + ComputerHeight, Page.Speed => Older + SpeedHeight, Page.Guide => Older + 208, Page.Desktop => Older + DeskHeight, Page.Find => Older + FindHeight, Page.Talk => TalkHeight,
         Page.Claude when Ask != null => Older + 154 + 18 * Math.Clamp(LinesOf(Ask.Detail).Count, 1, MaxAskLines),
         Page.Claude when Reading is { } r => Older + 154 + 18 * Math.Clamp(LinesOf(r.Line).Count, 1, MaxAskLines),
         Page.Claude when Agents && LimitRows > 0 => Older + 190 + 24 * LimitRows, _ => Older + 190
@@ -98,7 +98,7 @@ public sealed partial class NotchView
         NoteText.Focused = Town.Focused = Query.Focused = Remind.Focused = ToolQuery.Focused = CalcLine.Focused = SnipName.Focused = SnipText.Focused = false;
     }
     Spring _tab = new(0);
-    static readonly Page[] Order = [Page.Welcome, Page.Home, Page.Music, Page.Quick, Page.Mirror, Page.Mixer, Page.Discord, Page.Shelf, Page.Copy, Page.Note, Page.Snippets, Page.Calendar, Page.Desktop, Page.More, Page.Weather, Page.Timer, Page.Tools, Page.Calc, Page.Voice, Page.Computer, Page.Speed, Page.Find, Page.Guide, Page.Claude, Page.Settings];
+    static readonly Page[] Order = [Page.Welcome, Page.Home, Page.Music, Page.Quick, Page.Mirror, Page.Mixer, Page.Discord, Page.Shelf, Page.Copy, Page.Note, Page.Snippets, Page.Calendar, Page.Desktop, Page.More, Page.Weather, Page.Timer, Page.Tools, Page.Calc, Page.Voice, Page.Computer, Page.Speed, Page.Find, Page.Guide, Page.Claude, Page.Talk, Page.Settings];
 
     /// <summary>What's under a point, from the way it was last drawn. The newest on top wins.</summary>
     public Hot HitTest(double x, double y)
@@ -457,6 +457,7 @@ public sealed partial class NotchView
         Show(Page.Computer, _page[(int)Page.Computer], (g, x) => Lowered(g, Low, () => ComputerPage(g, x)));
         Show(Page.Speed, _page[(int)Page.Speed], (g, x) => Lowered(g, Low, () => SpeedPage(g, x)));
         Show(Page.Guide, _page[(int)Page.Guide], (g, x) => Lowered(g, Low, () => GuidePage(g, x)));
+        Show(Page.Talk, _page[(int)Page.Talk], (g, x) => TalkPage(g, x));
         Show(Page.Welcome, _page[7], (g, x) => Greet(g, x));
         TraySwitch(g, a);
         g.Restore();
@@ -467,6 +468,7 @@ public sealed partial class NotchView
         if (tabs < 0.01) return;
         DrawTabs(g, wide, tabs);
         MicButton(g, tabs * Ramp(_open, 0.7, 1));
+        TalkButton(g, tabs * Ramp(_open, 0.7, 1));
         Ringed(g, tabs * Ramp(_open, 0.7, 1));
         UsedBy(g, tabs * Ramp(_open, 0.7, 1));
     }

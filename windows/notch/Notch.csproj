@@ -10,7 +10,7 @@
     <AssemblyName>FaceUnlockNotch</AssemblyName>
     <RootNamespace>FaceUnlock.Notch</RootNamespace>
     <AssemblyTitle>FaceNotch</AssemblyTitle>
-    <Version>4.1.2</Version>
+    <Version>4.2</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../app/app.ico</ApplicationIcon>
@@ -27,6 +27,8 @@
     <PackageReference Include="Anthropic" Version="13.25.0" Condition="'$(NoAi)' != 'true'" />
     <!-- The same SkiaSharp that Avalonia brings to the setup app. -->
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <!-- Voice commands: the speech recognition that is part of Windows. -->
+    <PackageReference Include="System.Speech" Version="10.0.0" />
     <PackageReference Include="SkiaSharp.HarfBuzz" Version="3.119.4" />
     <PackageReference Include="HarfBuzzSharp" Version="8.3.1.5" />
     <PackageReference Include="Ical.Net" Version="5.2.4" />
@@ -40,6 +42,7 @@
   <ItemGroup>
     <!-- Large, and only used once a question is asked, so it isn't worth compiling ahead of time. -->
     <PublishReadyToRunExclude Include="Anthropic.dll" />
+    <PublishReadyToRunExclude Include="System.Speech.dll" />
   </ItemGroup>
   <ItemGroup>
     <!-- Where new versions are published. -->
