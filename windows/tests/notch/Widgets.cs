@@ -371,5 +371,23 @@ static class WidgetTests
         for (int i = 0; i < rounds; i++) foreach (var w in all) sum += v.WidgetLooks(w, Now);
         double each = looks.Elapsed.TotalMilliseconds * 1000 / rounds;
         Console.WriteLine($"     at rest, looking whether one of all kinds has changed: {each:0.0} µs and {(GC.GetAllocatedBytesForCurrentThread() - bytes) / rounds} bytes ({sum & 1}), so {each * 4 / 10000:0.0000}% of a core four times a second");
+
+        // ---- taking things off the desktop ----
+        var there = new Settings { Desk = true, DeskStyle = 2, WallMoves = true, Wall = "own", WallBefore = "old\t10,0", WallOwn = "mine.jpg", WallDim = 20, Widgets = [new("a", "clock", 0, 0, 0)], WidgetsLocked = true };
+        there.Looks.Add(ReadyLooks.Of(there, "Mine"));
+        var off = new NotchView { Settings = there };
+        off.TakeDesk();
+        off.Step(0.5);
+        bool gone = !there.Desk;
+        off.Undo();
+        check("the clock can be taken off, and undo brings it back", gone && there.Desk);
+        there.ResetDesktop();
+        var back = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(there))!;
+        check("reset desktop leaves no widget, clock or moving wallpaper, also after a restart", back.Widgets.Count == 0 && !back.Desk && !back.WallMoves && back.Wall == "" && back.WallDim == 0 && back.DeskStyle == 0 && !back.WidgetsLocked && back.LookBefore == null);
+        check("reset desktop keeps saved looks, their own picture, and the old wallpaper until it's back", back.Looks.Count == 1 && back.WallOwn == "mine.jpg" && back.WallBefore != "");
+        var ours = Path.Combine("data", "Wallpaper");
+        check("only a wallpaper we hung is replaced", Settings.HungByUs([Path.Combine(ours, "a.jpg")], ours, "a", "") && Settings.HungByUs(["mine.jpg"], ours, "own", "mine.jpg")
+            && !Settings.HungByUs(["theirs.jpg"], ours, "a", "mine.jpg") && !Settings.HungByUs(["mine.jpg"], ours, "", "mine.jpg"));
+        check("the × is in the upper right corner", NotchView.OnCross(185, 15, 200, 1) && !NotchView.OnCross(100, 100, 200, 1) && NotchView.OnCross(370, 30, 400, 2));
     }
 }

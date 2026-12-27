@@ -39,6 +39,7 @@ All calls to Explorer are on a thread of their own, after a question that gives 
 | Explorer is gone while the notch ends | The watcher tries every 0.2 s, for a minute. After that the file stays for the next start | yes |
 | Explorer is stuck for a while | It comes right after | yes, 3 s stuck |
 | Windows shows the taskbar by itself (Start menu, a flashing app) | A `EVENT_OBJECT_SHOW` hook for that one thread, and a look every 2 s | no |
+| A taskbar is still away from before, and the notch starts with the dock off, can't start the watcher, or the dock is switched off | It is put back from the file | no |
 | The file is broken | The usual state of Windows: always on top, shown | yes |
 | The file can't be written | Nothing is hidden | no |
 | The dock can't show (no window, or the open windows can't be read) | Nothing is hidden | seen under Wine |

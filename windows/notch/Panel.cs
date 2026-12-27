@@ -225,7 +225,7 @@ public sealed partial class NotchView
                 var d = Gadgets[i];
                 Badge(g, d, x + 9, cy, 0.86f, a);
                 bool can = d.Address != "";
-                float w = Text.Draw(g, d.Name, x + 26, cy + 4.5f, 12.5f, White, a, SKFontStyleWeight.Normal, at.Width - (can ? 104 : 76));
+                float w = Text.Draw(g, d.Name, x + 26, cy + 4.5f, 12.5f, White, a, SKFontStyleWeight.Normal, at.Width - (can ? 104 : 76) - (d.Battery == null ? 0 : 14));
                 if (d.Battery is { } b) Text.Draw(g, b + "%", x + 32 + w, cy + 4.3f, 11.5f, b <= 15 ? Red : White, a * 0.62);
                 // Windows can't disconnect low energy devices, so those have no button.
                 if (!can) continue;

@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "nsDialogs.nsh"
 !include "FileFunc.nsh"
-!define VERSION "4.1.1"
+!define VERSION "4.1.2"
 ; Where a setup that was fetched is kept until it's installed. Only administrators can write there.
 !define FETCHED "$PROGRAMFILES64\FaceNotch Setup"
 ; Remembers the setup file the person downloaded, so that uninstalling can take it too.
@@ -155,7 +155,13 @@ FunctionEnd
   ${EndIf}
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{7B0C6A52-3F0E-4C0B-9C55-6E2B5D0F8A41}"
   DeleteRegKey HKLM "Software\Classes\CLSID\{7B0C6A52-3F0E-4C0B-9C55-6E2B5D0F8A41}"
+  nsExec::Exec 'schtasks /delete /tn "FaceUnlock reset after sign-in" /f'
+  ReadRegDWORD $0 HKLM "Software\FaceUnlock" "SkipClock"
+  ${If} $0 = 1 ; the clock screen was skipped by our doing
+    DeleteRegValue HKLM "SOFTWARE\Policies\Microsoft\Windows\Personalization" "NoLockScreen"
+  ${EndIf}
   DeleteRegKey HKLM "Software\FaceUnlock"
+  DeleteRegKey HKLM "Software\FaceNotch" ; what the notch's settings were told about face unlock
   !ifdef FACEONLY
   DeleteRegValue HKCU "Software\FaceUnlock" "Offered"
   DeleteRegValue HKCU "Software\FaceUnlock" "Looked"
@@ -197,6 +203,20 @@ Section
 !ifdef CHOOSER
   Call Fetch ; ends here when another version was picked
 !endif
+  ; The new files are written beside the old ones first. If that fails, say on a full disk, what is there stays and runs.
+  RMDir /r "$INSTDIR.new"
+  SetOutPath "$INSTDIR.new"
+  SetOverwrite try ; a file that can't be written is noted, instead of asking whether to leave it out
+  ClearErrors
+  File /r "${OUT}\app\*"
+  ${If} ${Errors}
+    SetOutPath "$TEMP" ; a folder that is being worked in can't be removed
+    RMDir /r "$INSTDIR.new"
+    MessageBox MB_ICONSTOP "Could not write the new files. Check that the disk isn't full. Nothing was changed." /SD IDOK
+    Abort
+  ${EndIf}
+  SetOverwrite on
+  SetOutPath "$TEMP"
   ; Close a running copy and clear the old version's program files. The data folder stays.
   nsExec::Exec 'taskkill /F /IM FaceUnlock.exe'
   ; It is asked first, so that it can finish a recording and put Windows' own sounds back.
@@ -224,8 +244,15 @@ Section
   Delete "$INSTDIR\*.json"
   Delete "$INSTDIR\FaceUnlockNotch.exe" ; version 0.7 kept the notch in here
   RMDir /r "$INSTDIR\Notch"
+  CreateDirectory "$INSTDIR"
+  Call MoveIn
   SetOutPath "$INSTDIR"
-  File /r "${OUT}\app\*"
+  ; Right away, so that a setup that stops further down leaves something that Windows can take off again.
+  WriteUninstaller "$INSTDIR\Uninstall.exe"
+  WriteRegStr HKLM "${UNINST}" "DisplayName" "${TITLE}"
+  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKLM "${UNINST}" "DisplayIcon" "${MAIN}"
+  WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 !ifndef NOTCHONLY
 !ifndef FACEONLY
   !include "${OUT}\shared.nsh"
@@ -294,14 +321,31 @@ Section
   ${EndIf}
   Call Remember
   RMDir /r /REBOOTOK "${FETCHED}"
-  WriteUninstaller "$INSTDIR\Uninstall.exe"
   ; Makes Windows show the current icon instead of the one it remembers from an older version.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
-  WriteRegStr HKLM "${UNINST}" "DisplayName" "${TITLE}"
-  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKLM "${UNINST}" "DisplayIcon" "${MAIN}"
-  WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
+
+; Puts what was written beside the old files in their place. Renaming takes no room on the disk.
+Function MoveIn
+  FindFirst $1 $2 "$INSTDIR.new\*.*"
+  ${DoWhile} $2 != ""
+    ${If} $2 != "."
+    ${AndIf} $2 != ".."
+      Delete "$INSTDIR\$2"
+      ${If} ${FileExists} "$INSTDIR\$2\*.*"
+        RMDir /r "$INSTDIR\$2"
+      ${EndIf}
+      ClearErrors
+      Rename "$INSTDIR.new\$2" "$INSTDIR\$2"
+      ${If} ${Errors} ; still held, so it changes places at the next restart
+        Rename /REBOOTOK "$INSTDIR.new\$2" "$INSTDIR\$2"
+      ${EndIf}
+    ${EndIf}
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
+  RMDir /REBOOTOK "$INSTDIR.new"
+FunctionEnd
 
 ; The file the person ran, unless it is one that another setup fetched or an update's.
 Function Remember
@@ -324,6 +368,10 @@ Section "Uninstall"
   ExecWait '"$INSTDIR\Notch\FaceUnlockNotch.exe" --uninstall' $0
   !insertmacro NoNews
   !insertmacro NoFace
+  ; In case the notch is broken and couldn't do this itself.
+  nsExec::Exec 'schtasks /delete /tn "FaceUnlock notch" /f'
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "FaceNotch"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "FaceNotch"
   nsExec::Exec 'netsh advfirewall firewall delete rule name="${PHONE}"'
   DeleteRegKey HKLM "${UNINST}"
   Delete "$SMPROGRAMS\FaceNotch.lnk"
@@ -347,4 +395,5 @@ Section "Uninstall"
   Delete "$PROFILE\Downloads\FaceNotchSetup*.exe"
   RMDir /r /REBOOTOK "${FETCHED}"
   RMDir /r /REBOOTOK "$INSTDIR"
+  RMDir /r /REBOOTOK "$INSTDIR.new"
 SectionEnd

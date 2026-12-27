@@ -12,7 +12,7 @@ public sealed partial class Settings
     public int Made { get; set; }
     /// <summary>They have just been brought up to today's defaults.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool Renewed { get; private set; }
-    const int Today = 11;
+    const int Today = 12;
 
     /// <summary>Takes over better defaults, but only where someone still had the old ones.</summary>
     public void Renew()
@@ -80,8 +80,8 @@ public sealed partial class Settings
             if (Left == Slot.Nothing) Left = Middle; else if (Right == Slot.Nothing) Right = Middle;
             Middle = time;
         }
-        // It asks in yellow now instead of orange. Whoever changed any of these colours keeps their own.
-        if ((GlowBusy, GlowDone, GlowAsk, GlowFail) == (5, 4, 2, 1)) GlowAsk = 3;
+        // 4.1.2: "Only those from Claude" is gone, and one switch is for both sunrise and sunset.
+        if (Made < 12) (OnlyClaude, SunrisePopup, SunsetPopup) = (false, SunrisePopup || SunsetPopup, SunrisePopup || SunsetPopup);
         // 4.1: one font for everything, one thickness, and the clock written in words is gone.
         if (Made < 11)
         {
@@ -94,7 +94,6 @@ public sealed partial class Settings
             if (LookBefore != null) LookBefore = Moved(LookBefore);
         }
         if (Made >= 2) { Made = Today; return; }
-        if ((GlowBusy, GlowDone, GlowAsk) == (0, 0, 1)) (GlowBusy, GlowDone, GlowAsk) = (5, 4, 3);
         Made = Today;
         Renewed = true;
     }
@@ -194,10 +193,10 @@ public sealed partial class Settings
     public int Place { get; set; }              // middle, left, right
     public int Motion { get; set; } = 1;        // calm, normal, lively, off
     public bool Glow { get; set; } = true;
-    public int GlowBusy { get; set; } = 5;
-    public int GlowDone { get; set; } = 4;
-    public int GlowAsk { get; set; } = 3;
-    public int GlowFail { get; set; } = 1;
+    [System.Text.Json.Serialization.JsonIgnore] public int GlowBusy => 5;
+    [System.Text.Json.Serialization.JsonIgnore] public int GlowDone => 4;
+    [System.Text.Json.Serialization.JsonIgnore] public int GlowAsk => 3;
+    [System.Text.Json.Serialization.JsonIgnore] public int GlowFail => 1;
     public Slot Left { get; set; } = Slot.Nothing;
     public Slot Middle { get; set; } = Slot.Clock;
     public Slot Right { get; set; } = Slot.Nothing;
@@ -281,6 +280,10 @@ public sealed partial class Settings
     /// <summary>The calendar's private address, encrypted for this Windows account.</summary>
     public string Agenda { get; set; } = "";
     public bool MeetingPopup { get; set; } = true;
+    public bool MailCards { get; set; } = true;
+    public string MailAddress { get; set; } = "";
+    /// <summary>The app password, sealed for this Windows account.</summary>
+    public string MailSecret { get; set; } = "";
     public bool Alerts { get; set; }
     /// <summary>Windows' own pop-ups stay away while the notch shows them.</summary>
     public bool OnlyHere { get; set; } = true;
@@ -293,13 +296,13 @@ public sealed partial class Settings
     public bool RainPopup { get; set; } = true;
     public bool SunrisePopup { get; set; } = true;
     public bool SunsetPopup { get; set; } = true;
-    // About half an hour from the other two, so all four would be a lot for one day.
-    public bool DawnPopup { get; set; }
-    public bool DuskPopup { get; set; }
-    public bool Tells(SunTurn t) => t switch { SunTurn.Dawn => DawnPopup, SunTurn.Sunrise => SunrisePopup, SunTurn.Sunset => SunsetPopup, _ => DuskPopup };
+    public bool Tells(SunTurn t) => t == SunTurn.Sunrise && SunrisePopup || t == SunTurn.Sunset && SunsetPopup;
     /// <summary>Where the weather is for, once that is known.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public (double Lat, double Lon)? Spot => Here ? (Lat, Lon) : Town.Trim() != "" && TownName != "" ? (TownLat, TownLon) : null;
     public bool Focus { get; set; }
+    /// <summary>The Focus button switched it on for one timer, so it goes off again with that timer.</summary>
+    public bool FocusLent { get; set; }
+    public void FocusBack() => (Focus, FocusLent) = (Focus && !FocusLent, false);
     public bool MicKeys { get; set; }
     public bool WordKeys { get; set; } = true;
     /// <summary>The weather where this PC is, instead of in a town. Rounded to about ten kilometres.</summary>
@@ -489,10 +492,6 @@ public sealed partial class Settings
         Switch("AI", "Codex", s => s.Codex, (s, v) => s.Codex = v),
         Switch("AI", "Sound when one is done", s => s.DoneSound, (s, v) => s.DoneSound = v),
         Switch("AI", "Glow around its bubble", s => s.Glow, (s, v) => s.Glow = v),
-        Colour("AI", "Color while it works", s => s.GlowBusy, (s, v) => s.GlowBusy = v),
-        Colour("AI", "Color when it is done", s => s.GlowDone, (s, v) => s.GlowDone = v),
-        Colour("AI", "Color when it needs you", s => s.GlowAsk, (s, v) => s.GlowAsk = v),
-        Colour("AI", "Color when it fails", s => s.GlowFail, (s, v) => s.GlowFail = v),
     ];
 
     public static readonly Row[] Rows =
@@ -523,7 +522,6 @@ public sealed partial class Settings
         new("Desktop", "Its place", Places, s => s.DeskPlace, (s, v) => s.DeskPlace = v),
         new("Desktop", "Weather with the clock", ["Off", "Above", "Below"], s => s.DeskWeather, (s, v) => s.DeskWeather = v),
         new("Desktop", "Music with the clock", ["Off", "Above", "Below"], s => s.DeskMusic, (s, v) => s.DeskMusic = v),
-        Switch("Desktop", "Notch in the colors of the wallpaper", s => s.Surface == 4 && s.Gradient == Surfaces.WallGradient, (s, v) => s.FromWall(v)),
         Switch("Desktop", "Wallpapers that move", s => s.WallMoves, (s, v) => s.WallMoves = v),
         new("Desktop", "Its screen", null, s => s.DeskOn, (s, v) => s.DeskOn = v) { Changing = () => ScreenWords },
 
@@ -557,16 +555,17 @@ public sealed partial class Settings
         Switch("Pages", "Weather on the home page", s => s.HomeWeather, (s, v) => s.HomeWeather = v),
         Switch("Pages", "Music page", s => s.MusicPage, (s, v) => s.MusicPage = v),
         Switch("Pages", "Weather page", s => s.WeatherPage, (s, v) => s.WeatherPage = v),
-        Switch("Pages", "Desktop page", s => s.DeskTab, (s, v) => s.DeskTab = v),
         new("Pages", "Weather for", null, _ => 0, (_, _) => { }) { Typed = true },
         new("Pages", "Temperature", ["°C", "°F"], s => s.Fahrenheit ? 1 : 0, (s, v) => s.Fahrenheit = v == 1),
+        Switch("Pop-ups", "Email cards", s => s.MailCards, (s, v) => s.MailCards = v),
+        new("Pop-ups", "Your inbox", null, _ => 0, (_, _) => { }) { Paste = Do.Mail },
         new("", "Google Calendar", null, _ => 0, (_, _) => { }) { Paste = Do.Agenda },
         Switch("Pages", "Copy bar", s => s.CopyBar, (s, v) => s.CopyBar = v),
         Switch("Pages", "Copy bar pastes when you click", s => s.PasteOnClick, (s, v) => s.PasteOnClick = v),
         Switch("Pages", "File shelf", s => s.Shelf, (s, v) => s.Shelf = v),
         Switch("Pages", "Zip, shrink or convert what you drop", s => s.DropTools, (s, v) => s.DropTools = v),
         Switch("Pages", "Timer, stopwatch and reminders", s => s.Timer, (s, v) => s.Timer = v),
-        Switch("Pages", "Focus: no pop-ups while it runs", s => s.Focus, (s, v) => s.Focus = v),
+        Switch("Pages", "Focus: no pop-ups while it runs", s => s.Focus, (s, v) => (s.Focus, s.FocusLent) = (v, false)),
         Switch("Pages", "Calendar", s => s.Calendar, (s, v) => s.Calendar = v),
         Switch("Pages", "Note", s => s.Note, (s, v) => s.Note = v),
         Switch("Pages", "Snippets", s => s.Snippets, (s, v) => s.Snippets = v),
@@ -598,15 +597,11 @@ public sealed partial class Settings
         Switch("Pop-ups", "Notifications of other apps", s => s.Alerts, (s, v) => s.Alerts = v),
         Switch("Pop-ups", "Only in the notch", s => s.Alerts && s.OnlyHere, (s, v) => (s.OnlyHere, s.OnlyClaude, s.Alerts) = (v, s.OnlyClaude && !v, s.Alerts || v)),
         Switch("Pop-ups", "Color of the app", s => s.AppColour, (s, v) => s.AppColour = v),
-        .. Edition.Ai ? [Switch("Pop-ups", "Only those from Claude", s => s.OnlyClaude, (s, v) => (s.OnlyClaude, s.OnlyHere) = (v, s.OnlyHere && !v))] : Array.Empty<Row>(),
         Switch("Pop-ups", "Show what notifications say", s => s.AlertText, (s, v) => s.AlertText = v),
         Switch("Pop-ups", "Calendar, 30 minutes before", s => s.MeetingPopup, (s, v) => s.MeetingPopup = v),
         Switch("Pop-ups", "Finished downloads", s => s.DownloadPopup, (s, v) => s.DownloadPopup = v),
         Switch("Pop-ups", "Rain on its way", s => s.RainPopup, (s, v) => s.RainPopup = v),
-        Switch("Pop-ups", "Sunrise, 30 minutes before", s => s.SunrisePopup, (s, v) => s.SunrisePopup = v),
-        Switch("Pop-ups", "Sunset, 30 minutes before", s => s.SunsetPopup, (s, v) => s.SunsetPopup = v),
-        Switch("Pop-ups", "Dawn, 30 minutes before", s => s.DawnPopup, (s, v) => s.DawnPopup = v),
-        Switch("Pop-ups", "Dusk, 30 minutes before", s => s.DuskPopup, (s, v) => s.DuskPopup = v),
+        Switch("Pop-ups", "Sunrise and sunset", s => s.SunrisePopup || s.SunsetPopup, (s, v) => (s.SunrisePopup, s.SunsetPopup) = (v, v)),
         Switch("Pop-ups", "Name of a new song", s => s.SongNames, (s, v) => s.SongNames = v),
         Switch("Pop-ups", "Caps Lock and Num Lock", s => s.LockKeys, (s, v) => s.LockKeys = v),
 
@@ -647,6 +642,7 @@ public sealed partial class Settings
             s.Reminders ??= [];
             s.Renew();
             s.Plainly();
+            s.FocusBack(); // no timer outlives a restart
             return s;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { var s = new Settings { Made = Today }; return s; }

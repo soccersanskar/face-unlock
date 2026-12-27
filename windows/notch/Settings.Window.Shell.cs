@@ -207,8 +207,12 @@ sealed unsafe partial class Shell
         if (route.Count > 0) { _winRoute = route; _win!.WindowStop(route[at], at, route.Count); }
     }
 
+    /// <summary>How long the loop may sleep until the small moving pictures in the window want their next frame, in ms.</summary>
+    int _winWait = int.MaxValue;
+
     void Windows(double now)
     {
+        _winWait = int.MaxValue;
         Instead();
         MakerTick();
         if (_wallWanted is { } wall && _view.Hanging < 0) { _wallWanted = null; HangLook(wall); }
@@ -222,7 +226,7 @@ sealed unsafe partial class Shell
         if (looks != _winLooked) (_winLooked, _winDirty) = (looks, true);
         double to = _winGoes ? 0 : 1;
         bool grows = _winIn != to;
-        if (!_winDirty && !grows && !w.WindowMoving) { _windowMoves = false; w.Pass(now - _winLast); _winLast = now; return; }
+        if (!_winDirty && !grows && !w.WindowMoving) { _windowMoves = false; w.Pass(now - _winLast); _winLast = now; Playing(); return; }
         double dt = _windowMoves ? Math.Clamp(now - _winLast, 0.001, 0.05) : 1 / 60.0;
         if (!_windowMoves) w.Pass(Math.Max(0, now - _winLast - dt));
         _winLast = now;
@@ -233,6 +237,10 @@ sealed unsafe partial class Shell
         // The first picture stays the last one for as long as it moves, so what came in between shows now.
         if (grows && _winIn == 1) { _winStill?.Dispose(); _winStill = null; _winDirty = true; }
         _windowMoves = w.WindowMoving || _winIn != to || _winDirty;
+        Playing();
+
+        // Without this the loop would sleep half a second, and they would hardly move while the pointer rests.
+        void Playing() { if (w.PlayIn < 1) _winWait = (int)(w.PlayIn * 1000) + 1; }
     }
 
     void PaintWindow(NotchView w, double dt)
@@ -344,8 +352,7 @@ sealed unsafe partial class Shell
         {
             _winSaw = w.WindowPage;
             if (_winSaw == "Wallpaper") Task.Run(() => { for (int k = 0; k < Wallpapers.Kinds.Length; k++) ReadSmall(Wallpapers.Of(k), 288, 180); });
-            else if (_winSaw == "Looks") ReadLookWalls();
-            else if (_winSaw == "Maker") Task.Run(() => { for (int k = 0; k < Wallpapers.Kinds.Length; k++) ReadSmall(Wallpapers.Of(k), 288, 180); });
+            else if (_winSaw == "Look") ReadLookWalls();
         }
         if (_backOf == settings.Wall || _view.Hanging >= 0) return;
         _backOf = settings.Wall;
@@ -382,13 +389,13 @@ sealed unsafe partial class Shell
                 case 0x20 when (l & 0xFFFF) == 1:
                     GetCursorPos(out var p);
                     var over = win.WindowHit((p.X - _winX) / _winScale, (p.Y - _winY) / _winScale);
-                    SetCursor(over.What == Do.None ? _arrow : over.What == Do.Town || over.What == Do.Window && over.Which is NotchView.WinSeek or NotchView.WinName or NotchView.WinCount or NotchView.WinWidgetSeek or NotchView.WinDockSeek && over.What == Do.Window ? _beam : _hand);
+                    SetCursor(over.What == Do.None ? _arrow : over.What is Do.Town or Do.MailField || over.What == Do.Window && over.Which is NotchView.WinSeek or NotchView.WinName or NotchView.WinCount or NotchView.WinWidgetSeek or NotchView.WinDockSeek && over.What == Do.Window ? _beam : _hand);
                     return 1;
                 case 0x200: WindowMoved(win, l); return 0;
                 case 0x2A3: _winInside = false; if (_winDown.What == Do.None) win.Pointer = null; _winDirty = true; return 0;
                 case 0x201: case 0x203: WindowPressed(win, l); return 0;
                 case 0x202: WindowReleased(win, l); return 0;
-                case 0x215: LibraryLost(win); win.MakerDrop(); if (_winDown.What == Do.Slide) Slid(_winDown.Which); _winDown = win.Pressed = default; if (_winDrag != null) { _winDrag = null; Settled(); } _winDirty = true; return 0;
+                case 0x215: LibraryLost(win); if (_winDown.What == Do.Slide) Slid(_winDown.Which); _winDown = win.Pressed = default; if (_winDrag != null) { _winDrag = null; Settled(); } _winDirty = true; return 0;
                 case 0x20A: win.WindowWheel((short)(w >> 16) / 120.0); _winDirty = true; return 0;
                 case 0x100:
                     _winSwallow = win.WindowTyping == null && w == 0x20;
@@ -446,7 +453,6 @@ sealed unsafe partial class Shell
         _winDirty = true;
         if (_winDown.What == Do.Slide) WindowSlid(win, x);
         else if (win.LibraryHeld) LibraryDragged(win, x, y);
-        else if (_winDown.What == Do.Maker) win.MakerDrag(x, y);
         // A widget that is dragged out of its card goes onto the desktop.
         else if (_winDown.What == Do.WidgetPick && _winDown.Which < NotchView.WidgetKinds.Length && Math.Abs(x - _winDownAt.X) + Math.Abs(y - _winDownAt.Y) > 6)
         {
@@ -493,7 +499,7 @@ sealed unsafe partial class Shell
         bool dragged = _winDrag != null, carried = LibraryDropped(win, l);
         (_winDown, win.Pressed, _winDrag) = (default, default, null);
         ReleaseCapture();
-        win.MakerDrop();
+       
         _winDirty = true;
         if (dragged) { Settled(); return; }
         if (carried) return;
@@ -534,12 +540,12 @@ sealed unsafe partial class Shell
         if (hot.What == Do.None) return;
         // The button in the town's field takes what is typed there.
         if (hot.What == Do.Locate && win.Town.Focused) { bool typed = win.Town.Text.Trim() != ""; win.LeaveField(); if (typed) { TownDone(); return; } win.TownTyped = null; }
+        if (hot.What == Do.Mail) { var typed = win.MailName.Text.Trim(); win.LeaveField(); MailPress(hot.Which, typed); return; }
         if (win.WindowTake(hot)) return;
         int n = hot.Which;
         switch (hot.What)
         {
             case Do.Window: ActWindow(n); break;
-            case Do.Maker: ActMaker(n); break;
             case Do.Slide: Slid(n); if (Settings.Rows[n].Group == "Desktop") _deskFresh = true; break;
             case Do.Pipette: WindowPick(n); break;
             case Do.Tour when n < 100: StepInWindow(n); break;
@@ -578,6 +584,7 @@ sealed unsafe partial class Shell
             case NotchView.WinIdea: Start(IdeaForm + "?usp=pp_url&entry.1911354060=" + Uri.EscapeDataString(VersionAndSystem)); break;
             case NotchView.WinIssue: Start("https://github.com/soccersanskar/face-unlock/issues/new?body=" + Uri.EscapeDataString("\n\n---\n" + VersionAndSystem)); break;
             case NotchView.WinUninstall: UninstallAsked(); break;
+            case NotchView.WinResetDesk: ResetDesktopAsked(); break;
             case NotchView.WinApp: Start(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "FaceUnlock.exe"))); break;
             case >= NotchView.WinFace and < NotchView.WinDrop: OpenFace(n - NotchView.WinFace); break;
             case NotchView.WinArrange: Tuck(false); Open(Page.Quick, 8); (_view.ControlsPart, _view.Arranging) = (0, true); break;

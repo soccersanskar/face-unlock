@@ -161,25 +161,24 @@ public sealed partial class NotchView
 
     void LookBlocks(List<Block> all)
     {
-        all.Add(new("", [
+        all.Add(new("Looks", [
             new("look save", "Save this look", "", 58, (g, at, a) =>
             {
-                Titled_(g, "Save this look", "What the notch and the desktop look like now", at, a, 330);
+                Titled_(g, "Save this look", "The notch and the desktop as they are now", at, a, 330);
                 var box = new SKRect(at.Right - WinIn - 268, at.MidY - 15, at.Right - WinIn, at.MidY + 15);
                 Field(g, box, LookName, LookName.Text, "A name", a, new(Do.Window, WinName), 66);
                 Knob(g, new SKRect(box.Right - 68, box.Top + 2, box.Right - 2, box.Bottom - 2), "Save", a, new(Do.LookSave), LookName.Text.Trim() != "");
-            }) { Words = "name keep own" },
+            }) { Words = "name keep own theme" },
             Link("look back", "The one before", "Back to how it was", "Go back", new(Do.LookBack), Settings.LookBefore != null)
         ]));
-        int ready = ReadyLooks.All.Length;
-        if (Settings.Looks.Count > 0) all.Add(new("Yours", [Lookers("own looks", [.. Enumerable.Range(0, Settings.Looks.Count).Select(i => ready + i)])], false));
-        all.Add(new("Ready-made", [Lookers("ready looks", [.. Enumerable.Range(0, ready)])], false));
+        // The ready-made ones, then their own.
+        all.Add(new("", [Lookers("looks", [.. Enumerable.Range(0, ReadyLooks.All.Length + Settings.Looks.Count)])], false));
     }
 
     Entry Lookers(string key, int[] which)
     {
-        const int across = 3;
-        const float gap = 18, tall = 133;
+        const int across = 5;
+        const float gap = 12, tall = 74;
         return new(key, "Looks", "", (which.Length + across - 1) / across * (tall + 34) - 8, (g, at, a) =>
         {
             float wide = (at.Width - (across - 1) * gap) / across;
@@ -190,13 +189,13 @@ public sealed partial class NotchView
                 var box = SKRect.Create(at.Left + n % across * (wide + gap), at.Top + n / across * (tall + 34), wide, tall);
                 double on = Seen("window look " + i, ReadyLooks.On(Settings, look), 16), busy = Seen("look hangs " + i, Hanging >= 0 && look.Wall != "" && Hanging == Wallpapers.Find(look.Wall));
                 Push(g, box, Do.LookPick, i);
-                LookPicture(g, box, look, 16, a, Hover(Do.LookPick, i));
+                LookPicture(g, box, look, 10, a, Hover(Do.LookPick, i));
                 if (busy > 0.01) OnItsWay(g, box, a * busy);
-                Chosen_(g, box, 16, a * on);
+                Chosen_(g, box, 10, a * on);
                 g.Restore();
                 NameUnder(this, g, look.Name, box, a, on, 19);
                 Spot(new SKRect(box.Left, box.Top, box.Right, box.Bottom + 24), Do.LookPick, i);
-                Stopping("look " + i, box, new(Do.LookPick, i), 16);
+                Stopping("look " + i, box, new(Do.LookPick, i), 10);
                 if (i < ReadyLooks.All.Length) continue;
                 // One of their own can go again.
                 int drop = WinDrop + i - ReadyLooks.All.Length;

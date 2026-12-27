@@ -12,7 +12,7 @@ public sealed partial class NotchView
     // ---- springs that belong to a name ----
 
     /// <summary>How stiff and how damped. A press, back from it, a pill, digits, signs and pages.</summary>
-    internal static readonly (double K, double C) Down = (3600, 120), Back = (484, 33), Pilled = (576, 43.2), Rolling = (576, 48), Signs = (1024, 64), Paging = (900, 60);
+    internal static readonly (double K, double C) Down = (3600, 120), Back = (484, 33), Pilled = (576, 43.2), Rolling = (784, 56), Signs = (1024, 64), Paging = (900, 60);
     /// <summary>How long a press shows at least, so that a quick click can be seen as well.</summary>
     internal const double LeastPress = 0.08;
     /// <summary>With reduced motion, everything is a fade this long.</summary>
@@ -222,7 +222,7 @@ public sealed partial class NotchView
                     char to = i < text.Length ? text[^(i + 1)] : ' ';
                     if (i >= r.Reels.Count) r.Reels.Add(Fresh(' ', float.NaN));
                     var w = r.Reels[i];
-                    if (w.Now != to) w.Turn(to, up, 0.02 * late++);
+                    if (w.Now != to) w.Turn(to, up, 0.015 * late++);
                 }
                 r.Now = text;
             }
@@ -242,7 +242,7 @@ public sealed partial class NotchView
                 w.Beside.Step(0, dt, Rolling.K, Rolling.C, 0.05);
                 double left = Math.Max(0, dt - w.Wait);
                 w.Wait = Math.Max(0, w.Wait - dt);
-                w.S.Step(w.To, left, Rolling.K, Rolling.C, 0.004);
+                w.S.Step(w.To, left, Rolling.K, Rolling.C, 0.02);
                 r.Still &= w.Still;
                 for (int s = (int)Math.Floor(w.S.X); s <= (int)Math.Floor(w.S.X) + 1; s++)
                 {

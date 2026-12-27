@@ -47,6 +47,8 @@ final class Backdrop: ObservableObject {
     private var seen: URL?, at = Date.distantPast, ears: Set<AnyCancellable> = []
     /// Looks again as soon as there's another wallpaper, also one that came with another desktop.
     func start() {
+        // macOS says nothing when its own settings put up another picture.
+        Timer.publish(every: 6, tolerance: 2, on: .main, in: .common).autoconnect().sink { [weak self] _ in self?.look() }.store(in: &ears)
         let paper = Wallpaper.shared.objectWillChange.map { _ in () }.eraseToAnyPublisher(), space = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification).map { _ in () }.eraseToAnyPublisher()
         paper.merge(with: space).debounce(for: .seconds(0.6), scheduler: DispatchQueue.main).sink { [weak self] in self?.at = .distantPast; self?.look() }.store(in: &ears)
         look()
@@ -145,10 +147,7 @@ struct Ground: View {
             case .black: style.back.opacity(1 - Double(style.through) / 100)
             case .graphite: fall(Surface.rgb(0x17181B), Surface.rgb(0x232529))
             case .frosted: glass(false).overlay { fall(Color(red: 0.19, green: 0.2, blue: 0.235).opacity(depth(0.66)), Color(red: 0.23, green: 0.24, blue: 0.28).opacity(depth(0.6))) }
-            case .liquid: glass(true).overlay { let c = Color(red: 0.04, green: 0.04, blue: 0.063); ZStack {
-                fall(c.opacity(depth(Self.real ? 0.3 : 0.5)), c.opacity(depth(Self.real ? 0.12 : 0.28)))
-                if style.glassTint >= 0 { Surface.rgb(style.glassTint).opacity(0.28) }
-            } }
+            case .liquid: glass(true).overlay { liquidLight }
             case .gradient:
                 if Surface.gradients.indices.contains(style.gradient), Surface.gradients[style.gradient].name == "Oatmeal" { oatmeal } else { lit(style.lights, Surface.recipe.lights, Surface.recipe.ground) }
             // Softer lights, so that white words can be read on a bright picture too.
@@ -156,6 +155,18 @@ struct Ground: View {
             case .music: let c = song ?? backdrop.pair; lit([c.0, c.1], Surface.recipe.lights, Surface.recipe.ground)
             }
         }.onAppear { if surface.isGlass || surface == .music || surface == .paper { backdrop.look() } }
+    }
+    /// Little shade, or a bright wallpaper would turn the glass black, and a shine that says it's glass also where
+    /// macOS can't draw it (before macOS 26, or a window that isn't the active one).
+    private var liquidLight: some View {
+        let dark = Color(red: 0.04, green: 0.04, blue: 0.063), more = Double(style.shade) / 100 * 0.45
+        let top = min(Self.real ? 0.34 : 0.42, backdrop.tint(Self.real ? 0.18 : 0.28)) + more
+        return ZStack {
+            fall(dark.opacity(top), dark.opacity(top * 0.45))
+            if style.glassTint >= 0 { Surface.rgb(style.glassTint).opacity(0.28) }
+            LinearGradient(stops: [.init(color: .white.opacity(0.16), location: 0), .init(color: .white.opacity(0.02), location: 0.38), .init(color: .clear, location: 0.7), .init(color: .white.opacity(0.13), location: 1)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            fall(.clear, .white.opacity(0.08))
+        }.allowsHitTesting(false)
     }
     private func depth(_ least: Double) -> Double { min(0.94, backdrop.tint(least) + Double(style.shade) / 100 * 0.3) }
     /// Reaches above the edge of the screen when it hangs there, so that only the lower corners are round.
@@ -190,15 +201,15 @@ struct Ground: View {
 private struct Pane: NSViewRepresentable {
     var liquid: Bool, corner: CGFloat
     final class Holder: NSView {
-        var liquid: Bool?, inner: NSView?, near = false
+        var liquid: Bool?, inner: NSView?, near = false, rounded: CGFloat = -1
         override func hitTest(_ p: NSPoint) -> NSView? { nil }
         func set(_ l: Bool, _ corner: CGFloat, _ n: Bool) {
             near = n
             if l != liquid {
-                liquid = l; inner?.removeFromSuperview()
+                liquid = l; inner?.removeFromSuperview(); rounded = -1
                 let v: NSView
                 #if compiler(>=6.2)
-                if #available(macOS 26, *), l { let g = NSGlassEffectView(); g.style = .clear; v = g } else { v = Self.blur(l) }
+                if #available(macOS 26, *), l { let g = NSGlassEffectView(); g.style = .clear; g.contentView = NSView(); v = g } else { v = Self.blur(l) }
                 #else
                 v = Self.blur(l)
                 #endif
@@ -208,14 +219,23 @@ private struct Pane: NSViewRepresentable {
             #if compiler(>=6.2)
             if #available(macOS 26, *), let g = inner as? NSGlassEffectView { g.cornerRadius = corner; return }
             #endif
-            inner?.layer?.cornerRadius = corner
-            (inner as? NSVisualEffectView)?.blendingMode = near ? .withinWindow : .behindWindow
+            guard let e = inner as? NSVisualEffectView else { return }
+            e.blendingMode = near ? .withinWindow : .behindWindow
+            // A layer's corners don't cut what's behind the window, a mask does.
+            if corner != rounded { rounded = corner; e.maskImage = Self.mask(corner) }
         }
         private static func blur(_ clear: Bool) -> NSView {
             let v = NSVisualEffectView()
-            v.material = clear ? .popover : .hudWindow; v.blendingMode = .behindWindow; v.state = .active
-            v.wantsLayer = true; v.layer?.masksToBounds = true; v.layer?.cornerCurve = .continuous
+            // The full screen material lets much more through than the popover's, which looks solid when it's dark.
+            v.material = clear ? .fullScreenUI : .hudWindow; v.blendingMode = .behindWindow; v.state = .active
             return v
+        }
+        /// Round corners that stretch with the view.
+        private static func mask(_ r: CGFloat) -> NSImage {
+            let side = max(1, r * 2 + 1)
+            let i = NSImage(size: NSSize(width: side, height: side), flipped: false) { box in NSColor.black.setFill(); NSBezierPath(roundedRect: box, xRadius: r, yRadius: r).fill(); return true }
+            i.capInsets = NSEdgeInsets(top: r, left: r, bottom: r, right: r); i.resizingMode = .stretch
+            return i
         }
     }
     func makeNSView(context: Context) -> Holder { let h = Holder(); h.wantsLayer = true; h.set(liquid, corner, context.environment.near); return h }

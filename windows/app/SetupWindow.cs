@@ -78,7 +78,7 @@ public sealed partial class SetupWindow : Window
         _content.LayoutUpdated += (_, _) => { _scene.Floor = _content.Bounds.Y; Glide(); };
         Activated += (_, _) => _scene.Resting = false;
         Deactivated += (_, _) => _scene.Resting = true;
-        Opened += (_, _) => Start();
+        Opened += (_, _) => { WatchLock(); Start(); };
         Closing += (_, _) => { _stop.Cancel(); _backend.StartNotch(); };
     }
 
@@ -95,6 +95,8 @@ public sealed partial class SetupWindow : Window
         if (!_backend.HasAccount) Screen("Can't tell who is signed in", "Sign in to Windows normally, then open FaceNotch again.");
         // A step is only for somebody who is set up. Everyone else gets the setup.
         else if (_step != Step.None && _backend.Face != null && _backend.Tested && _backend.HasPassword) Go(_step);
+        // Deleting needs no password: the lock screen drops it by itself when Windows refuses it.
+        else if (_step == Step.Delete && _backend.Face != null) Go(_step);
         else if (_backend.Face is { LiveUsual: null } && _backend.HasPassword) Relearn();
         else if (_backend.Face != null && _backend.Tested && _backend.HasPassword) Home();
         else if (_backend.Face != null && _backend.Tested) Password();
@@ -541,7 +543,7 @@ public sealed partial class SetupWindow : Window
         var faces = _backend.Faces;
         bool only = faces.Count == 1;
         var actions = new List<Control> { Parts.Group(_parts.Row("Learn again", () => _ = Enrol(i)), _parts.Row("Rename", () => AskName(i, added: false))) };
-        if (!only) actions.Add(_parts.Danger("Remove", () => Try(() => { faces.RemoveAt(i); _backend.Faces = faces; Faces(); })));
+        if (!only) actions.Add(_parts.Danger("Remove", () => Try(() => { var camera = faces[0].Camera; faces.RemoveAt(i); faces[0].Camera = camera; _backend.Faces = faces; Faces(); })));
         actions.Add(_parts.Quiet("Back", Faces));
         Screen(NameOf(faces, i), only ? "This is the only face, so it can't be removed." : "This face can open your account.", [.. actions]);
     }
@@ -574,7 +576,7 @@ public sealed partial class SetupWindow : Window
     {
         SeeHome();
         Screen("Delete everything?", "This turns face unlock off and removes your saved face and password from this PC.",
-            _parts.Danger("Delete my data", () => Try(() => { _backend.DeleteEverything(); if (_step == Step.None) Welcome(); else Close(); })), _parts.Quiet("Keep it", Home));
+            _parts.Danger("Delete my data", () => Try(() => { _backend.DeleteEverything(); if (_step == Step.None) Welcome(); else Close(); })), _parts.Quiet("Keep it", () => { if (_backend.HasPassword) Home(); else if (_step == Step.None) Password(); else Close(); }));
     }
 
     void ConfirmUninstall()
@@ -593,6 +595,30 @@ public sealed partial class SetupWindow : Window
 
     // ---- camera ----
 
+    [DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(nint window, int which);
+    int _watching; // runs of the camera that haven't ended yet
+
+    /// <summary>The camera doesn't stay on behind a locked or sleeping PC, and the lock screen can have it.</summary>
+    void WatchLock()
+    {
+        if (!OperatingSystem.IsWindows() || TryGetPlatformHandle() is not { Handle: var window }) return;
+        WTSRegisterSessionNotification(window, 0);
+        Win32Properties.AddWndProcHookCallback(this, (nint _, uint message, nint what, nint _, ref bool _) =>
+        {
+            // The session was locked, or the PC is about to sleep.
+            if (message == 0x2B1 && what == 7 || message == 0x218 && what == 4) PauseCamera();
+            return 0;
+        });
+    }
+
+    void PauseCamera()
+    {
+        if (_watching == 0 || _stop.IsCancellationRequested) return;
+        _stop.Cancel();
+        See(SceneMode.Small, 0);
+        Screen("Paused", "The camera went off when the PC was locked.", _parts.Primary("Continue", Start));
+    }
+
     async Task<bool> WithCamera(Func<Mat, Observation, bool> onFrame, Action again, Action back)
     {
         _stop.Cancel();
@@ -601,6 +627,7 @@ public sealed partial class SetupWindow : Window
         See(SceneMode.Waiting, 0);
         _scene.Plain = plain;
         int first = _camera;
+        _watching++;
         try
         {
             return await Task.Run(() =>
@@ -622,7 +649,8 @@ public sealed partial class SetupWindow : Window
                         Dispatcher.UIThread.Post(() => { if (!stop.IsCancellationRequested) Tell("That camera didn't start, so this is another one.", problem: true); });
                     }
                     lock (_log) _log.Add($"camera {Ways[_camera]} {cap.FrameWidth}x{cap.FrameHeight}");
-                    return CameraLoop.Run(cap, engine, onFrame, stop.Token) && !stop.IsCancellationRequested;
+                    if (CameraLoop.Run(cap, engine, onFrame, stop.Token)) return !stop.IsCancellationRequested;
+                    throw new InvalidOperationException("It stopped sending pictures. Check that it's still plugged in.");
                 }
             });
         }
@@ -645,6 +673,7 @@ public sealed partial class SetupWindow : Window
                 _parts.Primary("Try again", again), _parts.Quiet("Back", back));
             return false;
         }
+        finally { _watching--; }
     }
 
     /// <summary>Hands the newest picture to the mirror, with the place of the face in it. Skips one if the window is still busy with the last.</summary>
@@ -739,6 +768,12 @@ public sealed partial class SetupWindow : Window
         bool adding = at is { } n && n >= _backend.Faces.Count;
         Action again = () => _ = Enrol(at), back = at == null ? Start : adding ? Faces : () => OneFace(at.Value);
         var enrol = new Enroller();
+        // The camera they chose before, or learning a face again would go back to the first one.
+        if (_cameraName == null && _backend.Faces is [var main, ..])
+        {
+            var saved = Cameras.Find(main.Camera);
+            (_camera, _cameraName) = (Math.Max(0, Array.FindIndex(Ways, c => (c.Index, c.Backend) == (saved.Index, saved.Backend))), saved.Name);
+        }
         var copy = _parts.Quiet("Copy details", CopyLog);
         copy.IsVisible = false;
         _log.Clear();
@@ -887,6 +922,7 @@ public sealed partial class SetupWindow : Window
         var actions = new List<Control> { box, go };
         if (_backend.IsMicrosoftAccount) actions.Add(_parts.Quiet("I don't know my password", () => Try(_backend.OpenPasswordReset)));
         if (_step == Step.Password) actions.Add(_parts.Quiet("Cancel", Close));
+        else if (_backend.Face != null && !_backend.HasPassword) actions.Add(_parts.Quiet("Delete my data", ConfirmDelete));
         Screen("Your password, just once",
             $"Type the password for {account}, not your PIN. Windows checks it, and it's kept encrypted on this PC so your face can sign you in. FaceNotch sends it nowhere. Your PIN still works.", [.. actions]);
         _looksAway = true;

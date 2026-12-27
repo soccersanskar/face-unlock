@@ -7,19 +7,8 @@ public sealed partial class NotchView
 {
     // ---- the clock on the desktop ----
 
-    void ClockBlocks(List<Block> all)
-    {
-        all.Add(new("", [new("clock shown", "Desktop clock", "", 220, (g, at, a) =>
-        {
-            var box = SKRect.Create(at.Left, at.Top, at.Width, at.Height - 8);
-            g.Save();
-            using (var round = new SKRoundRect(box, 20)) g.ClipRoundRect(round, SKClipOperation.Intersect, true);
-            Pasted(g, Hanging_, box, 0, a, 0, rim: false);
-            Clocked(g, box, Settings.DeskStyle, Settings.DeskInk, 0.86f, a * Lerp(0.45, 1, Seen("clock is on", Settings.Desk)), true);
-            g.Restore();
-        }) { Words = "preview clock desktop" }], false));
-        all.Add(new("Style", [new("desk styles", "Style of the clock", "", 96, DeskPictures) { Words = "clock desktop style " + string.Join(' ', DeskClock.Styles) }], false));
-    }
+    void ClockBlocks(List<Block> all, int where) =>
+        all.Insert(where, new("", [new("desk styles", "Style of the clock", "", 96, DeskPictures) { Words = "clock desktop style " + string.Join(' ', DeskClock.Styles) }], false));
 
     // ---- the drawn choices of the shape ----
 
@@ -76,6 +65,13 @@ public sealed partial class NotchView
     {
         var small = Small(i);
         if (small == null || Calm || !Power.PluggedIn && Hover(Do.WallAlive, i) < 0.5) return small;
+        // "How much moves" was changed, so they are made anew.
+        if (_strengthWas != Settings.MoveStrength)
+        {
+            foreach (var loop in _loops.Values) loop.Dispose();
+            _loops.Clear();
+            _strengthWas = Settings.MoveStrength;
+        }
         if (!_loops.TryGetValue(i, out var p))
         {
             if (Wallpapers.Motion(i, small, 1.7 * Settings.MoveStrength / 100.0) is not { } scene) return small;
@@ -149,12 +145,12 @@ public sealed partial class NotchView
     void AliveBlocks(List<Block> all)
     {
         all.Add(new("", [Link("own film", "Your own video", "Plays on your desktop, without sound", "Pick", new(Do.WallFilm))]));
-        // The videos first, then the pictures that move by themselves.
+        // Only videos move; the other pictures are stills.
         foreach (int k in Enumerable.Range(0, Wallpapers.Kinds.Length).OrderBy(k => Wallpapers.Kinds[k] switch { "Animated" => 0, "Gaming" => 1, _ => 2 }))
         {
-            var moving = Wallpapers.Of(k).Where(i => Wallpapers.All[i].Moves.Length > 0 || Wallpapers.All[i].Video != null).ToArray();
+            var moving = Wallpapers.Of(k).Where(i => Wallpapers.All[i].Video != null).ToArray();
             if (moving.Length == 0) continue;
-            var kind = Wallpapers.Kinds[k] switch { "Live" => "Anime places", "Animated" => "Videos", var name => name };
+            var kind = Wallpapers.Kinds[k] switch { "Animated" => "Videos", var name => name };
             all.Add(new(kind, [AliveTiles(kind, moving)], false));
         }
     }

@@ -3,27 +3,27 @@ import SwiftUI
 
 /// Tests of the settings window and of the looks, and pictures of all of its pages.
 enum SettingsChecks {
-    /// Every row that the settings inside the notch had up to 4.0. None of them may get lost.
+    /// The rows that the settings inside the notch had up to 4.0, without those that were since removed or merged. None of them may get lost.
     private static let before: [Part: [String]] = [
-        .general: ["Open it by", "Place", "Screen", "Open when I sign in", "Icon in the menu bar", "Look for new versions", "Walkthrough", "Hide in full screen", "Tap on the trackpad when it opens",
+        .general: ["Open it by", "Place", "Screen", "Open when I sign in", "Icon in the menu bar", "Look for new versions", "Hide in full screen", "Tap on the trackpad when it opens",
                    "⌃⌥ N opens, H hides, K searches, G shows tools", "⌃⌥ V opens what I copied", "⌃⌥ 1 to 9 open a page", "⌃⌥ M mutes the microphone", "⌃⌥ T copies text off the screen", "⌃⌥ R records the screen", "⌃⌥ C picks a color"],
-        .look: ["Size", "Color", "Your own color", "Background", "See-through", "Corners", "Animations", "The look as it was at first"],
-        .fonts: ["Font", "Hours", "Seconds", "Closed notch in your color", "Date when closed"],
-        .closed: ["It shows", "When nothing goes on", "Left", "Middle", "Right", "Bluetooth device while connected", "Weather when nothing goes on", "Mic and camera in use", "Line for timers and downloads", "Time while music plays", "Title of what is playing",
-                  "Sound bars follow the real sound", "Own bubble for a second thing", "Slim strip over maximized windows", "Line that follows the song"],
-        .pages: ["Opens on", "Lyrics while a song plays", "Search for apps and files", "Weather on the home page", "Weather page", "Music page", "Weather for", "Temperature", "Calendars of this Mac", "Calendar", "Tray: what I copied", "Remember what I copy",
-                 "Clicking a copy pastes it", "Tray: files", "Zip, shrink or convert what you drop", "Timer, stopwatch and reminders", "Focus: no pop-ups while it runs", "Tray: note"],
-        .controls: ["Recordings have the Mac's sound", "Picked colors are copied as"],
-        .ai: ["Discord in the controls", "Discord call beside the notch"],
-        .pops: ["Sound of notifications", "Volume", "Bluetooth devices", "Charging and low battery", "Notifications of other apps", "Only in the notch", "Show what notifications say", "Color of the app", "Calendar, 30 minutes before", "Finished downloads", "Rain on its way",
-                "Sunrise, 30 minutes before", "Sunset, 30 minutes before", "Dawn, 30 minutes before", "Dusk, 30 minutes before", "Name of a new song", "Caps Lock"],
-        .wallpaper: ["Your own picture", "Notch in the colors of the wallpaper", "Rest on battery and in full screen"],
+        .look: ["Size", "Color", "Your own color", "Background", "See-through", "Corners", "Animations",
+                "Font", "Hours", "Seconds", "Closed notch in your color", "Date when closed"],
+        .notch: ["It shows", "When nothing goes on", "Left", "Middle", "Right", "Bluetooth device while connected", "Weather when nothing goes on", "Mic and camera in use", "Line for timers and downloads", "Time while music plays", "Title of what is playing",
+                 "Sound bars follow the real sound", "Own bubble for a second thing", "Slim strip over maximized windows", "Line that follows the song",
+                 "Opens on", "Lyrics while a song plays", "Search for apps and files", "Weather on the home page", "Weather page", "Music page", "Weather for", "Temperature", "Calendars of this Mac", "Calendar", "Tray: what I copied", "Remember what I copy",
+                 "Clicking a copy pastes it", "Tray: files", "Zip, shrink or convert what you drop", "Timer, stopwatch and reminders", "Focus: no pop-ups while it runs", "Tray: note",
+                 "Timer presets", "Next to-do", "Buttons", "Recordings have the Mac's sound", "Picked colors are copied as",
+                 "Discord in the controls", "Discord call beside the notch"],
+        .pops: ["Sound of notifications", "Volume", "Bluetooth devices", "Charging and low battery", "Notifications of other apps", "Only in the notch", "Show what notifications say", "Color of the app", "Add account", "Calendar, 30 minutes before", "Finished downloads", "Rain on its way",
+                "Sunrise and sunset", "Name of a new song", "Caps Lock"],
+        .wallpaper: ["Match the wallpaper", "Your own picture", "Rest on battery and in full screen"],
+        .about: ["Walkthrough", "Suggestions and bugs", "Uninstall FaceNotch"],
         .face: Edition.face ? ["Unlock with my face", "Stricter photo check", "Faces", "Password of this Mac", "Who tried to get in"] : [],
     ]
     private static let withAI: [Part: [String]] = [
-        .general: ["⌃⌥ A asks Claude"], .pages: ["Claude page"], .pops: ["Only those from Claude"],
-        .ai: ["Ask Claude in the search box", "Claude API key", "It answers with", "Claude Code", "Answer its requests here", "Claude Code's limits", "Codex", "Sound when one is done", "Glow around its bubble",
-              "Color while it works", "Color when it is done", "Color when it needs you", "Color when it fails"],
+        .general: ["⌃⌥ A asks Claude"], .notch: ["Claude page"],
+        .ai: ["Ask Claude in the search box", "Claude API key", "It answers with", "Claude Code", "Answer its requests here", "Claude Code's limits", "Codex", "Sound when one is done", "Glow around its bubble"],
     ]
 
     static func run(_ check: (Bool, String) -> Void) {
@@ -58,15 +58,19 @@ enum SettingsChecks {
         let glass = titles(view { $0.surface = .liquid }, .look), own = titles(view { $0.surface = .gradient; $0.gradient = Surface.gradients.count }, .look)
         check(glass.contains("Tint of the glass") && !glass.contains("See-through") && own.contains("First color") && own.contains("Second color"), "each surface has its own rows")
         check(!Part.shown.contains(.dock) || SettingsWindow.extra[.dock] != nil, "no empty page")
+        let ten: [Part] = [.general, .look, .notch, .pops, .dock, .widgets, .wallpaper, .face, .ai, .about]
+        check(Part.allCases == ten, "the ten tabs, in their order")
+        let ai = Edition.ai || Edition.chooses
+        check(Part.shown.contains(.ai) == ai && Part.shown.contains(.face) == Edition.face, "without those this edition has nothing for")
     }
 
     /// What came with 4.0: the way to every lesson, the colors of the wallpaper, the music page, ideas and bugs, and the new widgets.
     private static func newer(_ check: (Bool, String) -> Void) {
         SettingsWindow.offer(NotchState())
         let v = view(), l = Lesson.all(Page.allCases)
-        let lost = l.filter { l in guard let p = l.part else { return false }; if p != .ideas, !Part.shown.contains(p) { return true }; return l.row.map { !titles(v, p).contains($0) } ?? false }.map(\.title)
+        let lost = l.filter { l in guard let p = l.part else { return false }; if !Part.shown.contains(p) { return true }; return l.row.map { !titles(v, p).contains($0) } ?? false }.map(\.title)
         check(lost.isEmpty, "the walkthrough finds every row it points at\(lost.isEmpty ? "" : ", but \(lost)")")
-        check(Array(titles(v, .wallpaper).prefix(Scenery.sections.count)) == Array(SettingsView.paperTabs.dropLast(2)) && Set(SettingsView.paperTabs.dropLast(2)) == Set(Scenery.sections), "one row of sections, with every one of the list")
+        check(titles(v, .wallpaper).filter(SettingsView.paperTabs.dropLast(2).contains) == Array(SettingsView.paperTabs.dropLast(2)) && Set(SettingsView.paperTabs.dropLast(2)) == Set(Scenery.sections), "one row of sections, with every one of the list")
 
         func picture(_ f: (Int, Int) -> (UInt8, UInt8, UInt8)) -> [UInt8] { var b: [UInt8] = []; for y in 0..<12 { for x in 0..<20 { let c = f(x, y); b += [c.0, c.1, c.2, 255] } }; return b }
         let two = Backdrop.three(picture { x, _ in x < 10 ? (20, 60, 220) : (240, 120, 30) }, 20, 12), gray = Backdrop.three(picture { x, _ in let g = UInt8(x * 12); return (g, g, g) }, 20, 12)
@@ -80,7 +84,6 @@ enum SettingsChecks {
             s.takePaper(true, d); let on = s.fromPaper; s.takePaper(false, d)
             check(on && s == was, "switched off, the notch is as it was before")
         }
-        check(Looks.ready[0].on({ var s = Style(); s.accent = 1; s.ground = 3; return s }()).accent == 0, "nothing red stays on the black one")
 
         let next = ComingUp.read("Blue\tNora\nRed\t\n")
         check(next.map(\.title) == ["Blue", "Red"] && next[0].artist == "Nora" && ComingUp.read("").isEmpty, "reads the next songs")
@@ -124,25 +127,15 @@ enum SettingsChecks {
     }
 
     private static func looks(_ check: (Bool, String) -> Void) {
-        check(Looks.ready.count == 5 && Set(Looks.ready.map(\.id)).count == 5 && Set(Looks.ready.map(\.surface)).count == 5, "five different looks")
-        check(Looks.ready.allSatisfy { o in Scenery.all.contains { $0.kept == o.wall } }, "with wallpapers that are there")
-        // With the weather and a song above it, which makes it as tall as it gets.
-        let macs: [(Int, Int, Int)] = [(1280, 800, 24), (1440, 900, 24), (1470, 956, 37), (1512, 982, 37), (1728, 1117, 37), (1920, 1080, 24), (2560, 1440, 24)]
-        let clear = Looks.ready.allSatisfy { o in
-            let z = NSHostingView(rootView: DeskClock(desk: o.desk, now: Date(), hours: 1, above: ["72\u{B0} Clear", "Paper Boats"]).padding(30)).fittingSize
-            return macs.allSatisfy { w, h, top in
-                let f = CGRect(x: 0, y: 0, width: w, height: h), r = DeskPanel.place(z, f, x: o.desk.x, y: o.desk.y, top: CGFloat(top))
-                return r.minX >= 0 && r.maxX <= f.maxX && r.minY >= 0 && r.maxY <= f.maxY - CGFloat(top)
-            }
-        }
-        check(clear, "no ready look puts its clock under the menu bar or the notch")
         var s = Style(); s.accent = 3; s.font = 2; s.row = ["home"]
-        let n = Looks.ready[1].on(s)
+        var mine = Looks.One(name: "Pink", surface: .liquid)
+        (mine.accent, mine.font) = (7, 2); (mine.desk.on, mine.desk.kind) = (true, 1)
+        let n = mine.on(s)
         check(Style.weatherIn(["home", "music", "controls", "timer", "calendar"]) == ["home", "music", "controls", "weather", "calendar"] && Style.weatherIn(["home", "weather", "timer"]) == ["home", "weather"], "the weather takes the timer's place in the row")
         check(Style.tidied(["home", "music", "controls", "weather", "tray", "calendar"]) == Style().row && Style.tidied(["home", "search", "timer"]) == ["home", "music", "search", "controls", "tray", "calendar", "weather"], "six tabs, and an order of one's own stays")
         check(n.surface == .liquid && n.accent == 7 && n.font == 2 && n.row == ["home"], "a look changes nothing else")
         var d = Desk(); d.screen = 2; d.weather = 1
-        let e = Looks.ready[1].on(d)
+        let e = mine.on(d)
         check(e.on && e.kind == 1 && e.screen == 2 && e.weather == 1, "nor where the clock is shown")
         var o = Looks.One(name: "Mine", surface: .gradient); o.widgets = Data([1, 2]); o.corners = 40
         check((try? JSONDecoder().decode(Looks.One.self, from: JSONEncoder().encode(o))) == o && o.on(Style()).corners == 40, "a saved look comes back")

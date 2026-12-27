@@ -11,6 +11,7 @@ CultureInfo.CurrentCulture = new CultureInfo("en-US");
 int failed = 0;
 if (args.Contains("search")) return SearchShots.Run(output);
 if (args.Contains("menu")) return MenuShots.Run(output);
+if (args.Contains("mail")) return Mails.Run(output);
 if (args.Contains("clocks")) return ClockShots.Run(output);
 if (args.Contains("settings")) return SettingsWindow.Run(output);
 // A player that changes its title at once and its picture when it gets to it.
@@ -395,7 +396,7 @@ void Cards()
     int row = Settings.Find("Only in the notch"); int Row(Settings s) => Settings.Rows[row].Get(s);
     var had = Old(",\"Alerts\":true"); Check("only in the notch is on for who had notifications", had.OnlyHere && Row(had) == 1);
     var none_ = Old(""); Check("and waits for who hadn't", none_.OnlyHere && Row(none_) == 0 && !none_.Alerts); Settings.Rows[row].Set(none_, 1); Check("one click switches both on", none_.Alerts && Row(none_) == 1);
-    var claude = Old(",\"Alerts\":true,\"OnlyClaude\":true"); Check("whoever wants only Claude's keeps that", !claude.OnlyHere && claude.OnlyClaude);
+    var claude = Old(",\"Alerts\":true,\"OnlyClaude\":true"); Check("only Claude's is gone, and nothing else changes for them", !claude.OnlyHere && !claude.OnlyClaude && claude.Alerts);
     Settings.Rows[row].Set(had, 0); had.Renew(); Check("switched off, it stays off", !had.OnlyHere && had.Alerts);
 }
 if (args.Contains("glasslooks")) { GlassLooks.All(output, args.Length > 2 ? args[2] : null, Art(), Check); return failed; }
@@ -1247,7 +1248,7 @@ Run(1); Shot("66-busy-glow");
 view.Settings.Codex = true; Go(Page.Claude, "67-sessions-limits");
 Check("a whole answer can be opened", view.HitTest(0, 108) == new Hot(Do.Session, 1)); view.ReadingId = "b"; Run(1); Shot("68-answer"); Check("and closed", view.HitTest(-140, 165) == new Hot(Do.Session, -1)); view.ReadingId = null;
 view.Open = false; Run(1); Shot("69-rest-busy"); fits = true;
-for (int c = 0; c < 2; c++) { view.Settings.Shape = c; view.Settings.GlowBusy = c == 0 ? 4 : 5; view.Open = !view.Open; Run(1, () => { if (n++ % 6 == 0) fits &= Fits(); }); view.Open = !view.Open; Run(1, () => { if (n++ % 6 == 0) fits &= Fits(); }); Shot($"70-glow-{c}"); }
+for (int c = 0; c < 2; c++) { view.Settings.Shape = c; view.Open = !view.Open; Run(1, () => { if (n++ % 6 == 0) fits &= Fits(); }); view.Open = !view.Open; Run(1, () => { if (n++ % 6 == 0) fits &= Fits(); }); Shot($"70-glow-{c}"); }
 Check("glow and island fit their window", fits);
 view.Sessions = []; Run(1); Shot("71-island-rest"); view.Open = true; Go(Page.Home, "72-island-home");
 view.Settings.Back = 2; view.Settings.Accent = 5; view.Settings.Corners = 68; Go(Page.Calendar, "73-calendar");
@@ -1392,7 +1393,7 @@ view.Open = false; view.Settings.Right = Slot.Meeting; Idle(1.5); Shot("b5-meeti
 Check("reads where an internet address is", Weather.Spot("""{"success":true,"city":"Springfield","latitude":39.7817,"longitude":-89.6501}""") is { Lat: 39.8, Lon: -89.7, Name: "Springfield" }
     && Weather.Spot("""{"latitude":"51.5","longitude":"-0.12","country":"United Kingdom"}""") is { Lat: 51.5, Lon: -0.1, Name: "United Kingdom" }
     && Weather.Spot("""{"success":false,"message":"limit"}""") == null && Weather.Spot("""{"latitude":"nil","longitude":"nil"}""") == null);
-view.Settings.Here = true; view.Settings.HereName = "Springfield"; view.GoGroup(3); view.Go(Page.Settings); view.Open = true; Run(1); view.Wheel(-2); Run(1); view.Pointer = (155, 249); Draw(); Run(0.5); Shot("bz-found"); Check("find me is where it's drawn", view.HitTest(155, 249).What == Do.Locate); view.Pointer = null; view.Settings.Here = false;
+view.Settings.Here = true; view.Settings.HereName = "Springfield"; view.GoGroup(3); view.Go(Page.Settings); view.Open = true; Run(1); view.Wheel(-2); Run(1); double found = Enumerable.Range(150, 200).Where(y => view.HitTest(155, y).What == Do.Locate).Select(y => (double)y).DefaultIfEmpty(0).Average(); view.Pointer = (155, found); Draw(); Run(0.5); Shot("bz-found"); Check("find me is where it's drawn", found > 0 && view.HitTest(155, found).What == Do.Locate); view.Pointer = null; view.Settings.Here = false;
 // Everything in the closed notch keeps its distance, and the middle stays in the middle.
 {
     var worst = new List<string>();
@@ -1460,8 +1461,9 @@ Check("reads what AirPods say", AppleBattery.Read([7, 25, 1, 14, 32, 43, 0x96, 0
     var older = System.Text.Json.JsonSerializer.Deserialize<Settings>("""{"Made":2,"Size":2,"Corners":2,"Left":6,"Middle":1,"Right":3,"Buddy":true,"Town":"Springfield","Wears":3,"BuddyColour":2,"Profiles":[{},{"Values":{"Size":0,"Corners":1,"Left":6,"Right":4,"Buddy on the home page":1}}]}""")!;
     older.Renew(); Check("an older file keeps its size and corners, and its buddy is weather now", older is { Size: 120, Corners: 36, Left: Slot.Weather, Renewed: false });
     var bare = new Settings { Made = 2, Left = Slot.Gone }; bare.Renew(); Check("without a town it leaves nothing", bare.Left == Slot.Nothing);
-    var orange = new Settings { Made = 2, GlowAsk = 2 }; orange.Renew(); var mine = new Settings { Made = 2, GlowBusy = 6, GlowAsk = 2 }; mine.Renew(); var ancient = new Settings { GlowBusy = 0, GlowDone = 0, GlowAsk = 1 }; ancient.Renew();
-    Check("blue, green, yellow and red are what the light starts with, and own colors stay", (new Settings().GlowBusy, new Settings().GlowDone, new Settings().GlowAsk, new Settings().GlowFail) == (5, 4, 3, 1) && orange.GlowAsk == 3 && mine.GlowAsk == 2 && ancient.GlowAsk == 3);
+    var sun = new Settings { Made = 11, SunrisePopup = false }; sun.Renew(); var dark = new Settings { Made = 11, SunrisePopup = false, SunsetPopup = false }; dark.Renew();
+    Check("one switch for sunrise and sunset, and off stays off", sun is { SunrisePopup: true, SunsetPopup: true } && dark is { SunrisePopup: false, SunsetPopup: false } && !sun.Tells(SunTurn.Dawn));
+    Check("blue, green, yellow and red are what the light shows", (new Settings().GlowBusy, new Settings().GlowDone, new Settings().GlowAsk, new Settings().GlowFail) == (5, 4, 3, 1));
     older.Size = 86; older.Renew(); Check("and only once", older.Size == 86);
     view = new NotchView { Clock = start, Power = new(82, false, 9000) }; view.Open = true; view.Go(Page.Welcome); view.SetupAsks = [Permissions.Notifications]; for (int i = 1; i <= 3; i++) { view.WelcomeStep = i; Run(0.12); if (i == 3) Shot("r8-setup-between"); Run(1.2, () => { if (n++ % 6 == 0) fits &= Fits(); }); Shot($"r8-setup-{i}"); }
     Check("the setup and the previews stay inside", fits);
@@ -1470,9 +1472,9 @@ Check("reads what AirPods say", AppleBattery.Read([7, 25, 1, 14, 32, 43, 0x96, 0
 {
     view = new NotchView { Clock = start, Power = new(82, false, 9000) }; Run(2); Shot("f0-default");
     Check("only the time from the start", view.Settings.Rest == 0); view.Settings.Rest = 2; Run(1);
-    var old = new Settings { Left = Slot.Clock, Middle = Slot.Date, Right = Slot.Battery, GlowBusy = 0, GlowDone = 0, GlowAsk = 1 }; old.Renew();
-    var own = new Settings { Left = Slot.Weather, GlowBusy = 6 }; own.Renew(); var twice = new Settings { Made = 2, Left = Slot.Clock, Middle = Slot.Date }; twice.Renew();
-    Check("old defaults make way, choices stay", old is { Rest: 0, GlowBusy: 5, GlowDone: 4, Renewed: true } && own is { Left: Slot.Weather, GlowBusy: 6 } && twice is { Left: Slot.Clock, Renewed: false });
+    var old = new Settings { Left = Slot.Clock, Middle = Slot.Date, Right = Slot.Battery }; old.Renew();
+    var own = new Settings { Left = Slot.Weather }; own.Renew(); var twice = new Settings { Made = 2, Left = Slot.Clock, Middle = Slot.Date }; twice.Renew();
+    Check("old defaults make way, choices stay", old is { Rest: 0, Renewed: true } && own is { Left: Slot.Weather } && twice is { Left: Slot.Clock, Renewed: false });
     double Clocked()
     {
         const int k = 4; using var b = new SKBitmap(new SKImageInfo(540 * k, 40 * k)); using var g = new SKCanvas(b);

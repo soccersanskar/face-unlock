@@ -98,8 +98,6 @@ sealed partial class Shell
 
     // ---- focus ----
 
-    bool _focusLent;
-
     void SwitchFocus()
     {
         if (_view.Quiet)
@@ -107,12 +105,12 @@ sealed partial class Shell
             _view.Timer.Reset();
             _held = 0;
             // Whoever has it on for every timer keeps it on.
-            if (_focusLent) settings.Focus = false;
+            settings.FocusBack();
             Did("Focus is off");
         }
         else
         {
-            _focusLent = !settings.Focus;
+            settings.FocusLent |= !settings.Focus;
             settings.Focus = true;
             if (!_view.Timer.Running) _view.Timer.Start(DateTime.UtcNow);
             Did("Focus is on");

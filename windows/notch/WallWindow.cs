@@ -14,7 +14,7 @@ public sealed partial class NotchView
     {
         if (Wallpapers.All.Length == 0) return;
         // What moves is in the Animated section.
-        int[] stills = [.. Enumerable.Range(0, Wallpapers.Kinds.Length).Where(k => Wallpapers.Kinds[k] != "Live" && !Wallpapers.Of(k).Any(i => Wallpapers.All[i].Video != null))];
+        int[] stills = [.. Enumerable.Range(0, Wallpapers.Kinds.Length).Where(k => !Wallpapers.Of(k).Any(i => Wallpapers.All[i].Video != null))];
         if (!stills.Contains(WallKind)) WallKind = Wallpapers.Find(Settings.Wall) is >= 0 and var hangs && stills.Contains(Wallpapers.All[hangs].Kind) ? Wallpapers.All[hangs].Kind : stills.FirstOrDefault();
         const int across = 3;
         const float tall = 118, gap = 14, top = 48;

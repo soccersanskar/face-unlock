@@ -154,6 +154,7 @@ sealed unsafe partial class Shell
             _dockUntil = 1;
             foreach (var d in _docks.ToArray()) { _docks.Remove(d); try { Bar.NoRoom(d.Hwnd); d.Dispose(); } catch (Exception more) { Crash.Note(more); } }
             (_dockFresh, _dockWas) = (true, false);
+            if (!DockOn) _taskbar?.Hide(false); // it failed while going, and nothing looks after it from here on
             if (_dockFails < 3) return;
             _dockBroken = true;
             _peeking = false;
@@ -618,8 +619,9 @@ sealed unsafe partial class Shell
         {
             for (int i = 0; i < Math.Min(12, app.Windows.Count); i++) Item(100 + i, app.Windows[i].Title is { Length: > 60 } t ? t[..58] + "..." : app.Windows[i].Title, app.Windows[i].Id == front);
             if (app.Windows.Count > 0) Rule();
-            Item(1, app.Windows.Count > 0 ? "New window" : "Open");
-            Item(2, app.Pinned ? "Take out of the dock" : "Keep in the dock");
+            // Some programs run other people's, such as Java, and can't be started or kept by themselves.
+            if (!app.Id.StartsWith("window:")) Item(1, app.Windows.Count > 0 ? "New window" : "Open");
+            if (app.Pinned || Known(app.Id) is { } known && DockWindows.Keep(known) != "") Item(2, app.Pinned ? "Take out of the dock" : "Keep in the dock");
         }
         else
         {

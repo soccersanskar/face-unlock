@@ -447,7 +447,7 @@ sealed partial class Shell
     void LookAtPermits()
     {
         if (_permit != null) return;
-        if (Permissions.Wanted && _view.Open && Now >= _permitAt) { _permitAt = Now + 0.9; Permits.Read(); }
+        if (Permissions.Wanted && (_view.Open || _win?.WindowPage == "Permissions") && Now >= _permitAt) { _permitAt = Now + 0.9; Permits.Read(); }
         if (settings.PermissionsSeen || settings.SetUp < NotchView.SetupVersion || _permitLooks || Now < 2.5 || Busy || _view.Alert != null) return;
         _permitLooks = true;
         var read = Permissions.For(Edition.Face, false).Select(p => p.Key).ToArray();

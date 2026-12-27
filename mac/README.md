@@ -16,9 +16,11 @@ Each edition comes as a disk image. macOS stops the first opening, because Apple
 
 When it starts, the app asks GitHub for a newer version (a switch in the settings turns that off) and offers it in the notch. It checks the file against the sum on the release page, and installs it only if it's signed with the same key as the app itself, newer and of the same edition.
 
-After the setup, a short walkthrough goes through everything that edition has, in the notch itself. After an update, "See what's new" does the same for what came since the version before. Both can be opened again, under General in the settings. The steps are in `Sources/Guide.swift`, each with the version it came in.
+After the setup, a short walkthrough goes through everything that edition has, in the notch itself. After an update, "See what's new" does the same for what came since the version before. Both can be opened again, under About in the settings. The steps are in `Sources/Guide.swift`, each with the version it came in.
 
 The weather goes online only once a town is chosen, and sends nothing but the place. The currency widget asks api.frankfurter.dev for the day's table only while it is on the desktop, with the same request for everyone. Lyrics are off until you switch them on, and then send the names of song and singer to lrclib.net.
+
+Mail shows in the notch with its sender and subject, never the text. It comes from the banners of Mail, Outlook, Thunderbird and web mail. A Gmail, iCloud or Yahoo account can be added as well, with an app password. Such a password can open the whole mailbox; FaceNotch opens the inbox for reading only, asks only for sender and subject, keeps the password encrypted on this Mac and sends it nowhere but to the mail server. It can be revoked at any time, and Remove deletes it.
 
 macOS asks for a permission only when something needs it: Bluetooth for Disconnect, the camera for the mirror, calendars for your meetings, the sound of this Mac for bars that follow the music, and Accessibility for pasting with a click and for showing other apps' notifications. macOS lets no app replace its own banners and volume sign, so those stay. The calendar page can also sign in with Google: your browser opens Google's own page, and FaceNotch only gets to read your events. That button needs a Google client of your own when you build the app yourself (`GOOGLE_CLIENT`, the contents of the file Google gives out for a desktop app); without one, the page takes a calendar's address.
 

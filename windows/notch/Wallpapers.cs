@@ -28,8 +28,6 @@ public static class Wallpapers
     /// <summary>The places in <see cref="All"/> of the pictures of a kind.</summary>
     public static int[] Of(int kind) => (uint)kind < (uint)List.Value.Of.Length ? List.Value.Of[kind] : [];
     public static int Find(string id) => Array.FindIndex(All, w => w.Id == id);
-    /// <summary>One of the section whose pictures move as soon as they're picked.</summary>
-    public static bool Alive(Wallpaper w) => w.Moves.Length > 0 && (uint)w.Kind < (uint)Kinds.Length && Kinds[w.Kind] == "Live";
 
     static (string, string[], Wallpaper[], int[][]) ReadList()
     {

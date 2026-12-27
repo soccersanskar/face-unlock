@@ -105,7 +105,7 @@ sealed partial class Shell
                 DispatchMessageW(ref m);
             }
             double now = Now;
-            if (_locked) break;
+            if (_locked || _quit) break; // closed from outside, as a setup does
             // A click elsewhere or Escape closes it even if Windows doesn't send it here, as when it couldn't be brought to the front.
             bool down = Down(1) || Down(2) || Down(4);
             if (down && !held && MenuUnder().On == null) _menuDone = true;

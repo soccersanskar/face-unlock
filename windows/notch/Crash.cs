@@ -15,6 +15,7 @@ static class Crash
                 var file = new FileInfo(FileName);
                 // The latest ones are enough.
                 if (file.Exists && file.Length > 100_000) file.Delete();
+                Directory.CreateDirectory(Settings.Folder); // it may be the very first start
                 File.AppendAllText(FileName, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {typeof(Crash).Assembly.GetName().Version} {error}{Environment.NewLine}{Environment.NewLine}");
             }
         }

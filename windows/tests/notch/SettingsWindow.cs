@@ -39,7 +39,6 @@ static class SettingsWindow
             var hot = V.WindowDown(x, y);
             V.StepWindow(1 / 60.0);
             V.Pressed = default;
-            V.MakerDrop();
             Do_(hot, x);
             V.Pointer = null;
             return hot;
@@ -67,7 +66,7 @@ static class SettingsWindow
     public static int Run(string output)
     {
         System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NotchView).TypeHandle); // before the settings, like in the notch
-        string[] pages = ["General", "Look", "Looks", "Clock and fonts", "Closed notch", "Pages", "Controls", "Notifications", "Dock", "Widgets", "Desktop clock", "Wallpaper", "Maker", .. Edition.Face ? ["Face unlock"] : Array.Empty<string>(), .. Edition.Ai ? ["AI"] : Array.Empty<string>(), "About"];
+        string[] pages = ["General", "Look", "Notch", "Notifications", "Dock", "Widgets", "Wallpaper", .. Edition.Face ? ["Face unlock"] : Array.Empty<string>(), .. Edition.Ai ? ["AI"] : Array.Empty<string>(), "About"];
         Settings.ScreensHere = ["one", "two"];
 
         // The picture of the design, to lay beside it.
@@ -152,7 +151,7 @@ static class SettingsWindow
         {
             var row = Settings.Rows[i];
             // It has a page of its own instead of a switch.
-            if (row.Label == "Wallpapers that move") continue;
+            if (row.Label is "Wallpapers that move" or "Desktop clock and wallpapers") continue; // the second is a way there from the notch
             if (Settings.Find(row.Label) != i) { Console.WriteLine("twice: " + row.Label); continue; }
             using var b = new Bench();
             Everything(b.S, i);
@@ -217,6 +216,27 @@ static class SettingsWindow
             k.Do_(k.V.WindowKey(0x27, false, false));
             if (row.Get(k.S) == before) k.Do_(k.V.WindowKey(0x25, false, false));
             Check("arrows change it", row.Get(k.S) != before || row is { Label: "Volume of notifications" }, row.Label);
+        }
+
+        // Its button leads to the page, and isn't the first permission's "Allow".
+        using (var b = new Bench())
+        {
+            b.V.ShowInWindow(Settings.Find("Permissions"));
+            b.Jump();
+            var at = b.V.WindowHots.First(h => h.Hot == new Hot(Do.Permit, NotchView.PermitPage)).Area;
+            b.Press(at.MidX, at.MidY);
+            Check("the permissions button opens their page", b.V.WindowPage == "Permissions", b.V.WindowPage);
+        }
+
+        // Switched on for one timer it goes off again; switched on in the settings it stays.
+        {
+            var s = new Settings { Focus = true, FocusLent = true };
+            s.FocusBack();
+            Check("focus lent to a timer goes back", !s.Focus && !s.FocusLent);
+            s.FocusLent = true;
+            Settings.Rows[Settings.Find("Focus: no pop-ups while it runs")].Set(s, 1);
+            s.FocusBack();
+            Check("focus chosen in the settings stays", s.Focus);
         }
 
         // Every page can be reached with the mouse and with the arrows.
@@ -292,13 +312,7 @@ static class SettingsWindow
             ReadyLooks.PutOn(s, ReadyLooks.All[0]);
             Check("pure black is pure black, with nothing red on it", s.Accent == 0 && s.Back == 0 && s.Surface == 0);
             Check("every ready-made look brings its own color", ReadyLooks.All.All(l => l.Accent is >= 0 and not 1 && l.Back == 0));
-            (s.Surface, s.Gradient, s.WallTones) = (2, 0, [0x5A2A10, 0x103A5A, 0x2A5A30]);
-            var colored = Settings.Rows[Settings.Find("Notch in the colors of the wallpaper")];
-            colored.Set(s, 1);
-            Check("the notch takes the wallpaper's colors", s.Surface == 4 && s.Gradient == Surfaces.WallGradient && colored.Get(s) == 1);
-            colored.Set(s, 0);
-            Check("and goes back to what it was", s.Surface == 2 && s.Gradient == 0 && colored.Get(s) == 0);
-            var sounds = Settings.Rows[Settings.Find("Sound of notifications")];
+                        var sounds = Settings.Rows[Settings.Find("Sound of notifications")];
             Check("the sounds keep their numbers, the new one stands with ours", Settings.Tones[3] == "Windows" && Settings.Tones[4] == "None" && sounds.At(3) == Settings.ChimeTone && sounds.PlaceOf(Settings.WindowsTone) == 4 && Settings.OwnTone(Settings.ChimeTone) && !Settings.OwnTone(Settings.NoTone));
             using (var halves = SKSurface.Create(new SKImageInfo(96, 54)))
             {
@@ -316,7 +330,6 @@ static class SettingsWindow
             Check("names", s.Looks[0].Name == "My look 1" && ReadyLooks.NameFor(s, "") == "My look 2" && ReadyLooks.NameFor(s, "Night drive") == "Night drive 2");
         }
 
-        Maker(output);
         NotchPart(output);
         Speed();
         // Following the wallpaper, and back again.
@@ -332,7 +345,7 @@ static class SettingsWindow
         // Undo and reset.
         using (var u = new Bench())
         {
-            u.V.GoWindow("Desktop clock"); u.Jump();
+            u.V.GoWindow("Widgets"); u.Jump();
             Check("nothing to reset or take back at first", u.V.PageReset().Count == 0 && u.V.TakeBack().Count == 0);
             u.S.DeskShadow = 2; u.S.DeskSize = 150; u.Jump();
             Check("reset knows what changed", u.V.PageReset().Count == 2);
@@ -354,151 +367,6 @@ static class SettingsWindow
         return _failed;
     }
 
-    /// <summary>The wallpaper maker: add, move, size, turn, type, undo, and everything by keyboard.</summary>
-    static void Maker(string output)
-    {
-        using var b = new Bench();
-        var v = b.V;
-        v.Texts = [];
-        v.GoWindow("Maker");
-        b.Settle();
-        NotchView.Make Of(Hot h) => (NotchView.Make)(h.Which / 100);
-        SKRect Spot(Hot hot) => v.WindowHots.LastOrDefault(h => h.Hot == hot).Area;
-        /* Into view and pressed, like somebody would. */
-        void Click(Hot hot)
-        {
-            for (int i = 0; i < 30 && Spot(hot) is var r && (r.IsEmpty || r.Height < 12); i++) { v.WindowWheel(-1); b.Settle(); }
-            var at = Spot(hot);
-            Check("maker: can be pressed", !at.IsEmpty, Of(hot) + " " + hot.Which % 100);
-            if (at.IsEmpty) return;
-            b.Press(at.MidX, at.MidY);
-            b.Settle();
-        }
-        void Top() { v.WindowWheel(100); b.Settle(); }
-        void Drag(SKPoint from, SKPoint to)
-        {
-            v.Pointer = (from.X, from.Y);
-            v.WindowDown(from.X, from.Y);
-            for (int i = 1; i <= 8; i++) { v.MakerDrag(from.X + (to.X - from.X) * i / 8, from.Y + (to.Y - from.Y) * i / 8); v.StepWindow(1 / 60.0); b.Draw(); }
-            v.MakerDrop();
-            v.Pressed = default;
-            v.Pointer = null;
-            b.Settle();
-        }
-        SKPoint Middle(MakerLayer l) => new(v.MakerStage.Left + (float)l.X * v.MakerStage.Width, v.MakerStage.Top + (float)l.Y * v.MakerStage.Height);
-
-        Check("maker: starts with time and date", v.Made_.Layers.Select(l => l.Kind).SequenceEqual(["time", "date"]));
-        Click(NotchView.Maker(NotchView.Make.Add, 2));
-        Check("maker: words are added and chosen", v.Made_.Layers.Count == 3 && v.MakerAt == 2);
-        Click(NotchView.Maker(NotchView.Make.Words));
-        Check("maker: the words field takes the keyboard", v.WindowTyping == v.MakerWords);
-        v.MakerWords.Text = "";
-        foreach (char c in "Good morning") v.WindowLetter(c);
-        b.Settle();
-        Check("maker: typing shows", v.Made_.Layers[2].Words == "Good morning", v.Made_.Layers[2].Words);
-        v.WindowKey(0x0D, false, false);
-        Top();
-        Click(NotchView.Maker(NotchView.Make.Add, 4));
-        Check("maker: rays go behind what is written", v.Made_.Layers[0].Kind == "rays" && v.MakerAt == 0);
-        string photo = Path.Combine(Wallpapers.Folder, "anime-lantern-lake.webp");
-        v.MakerPicked(photo, false);
-        b.Settle();
-        Check("maker: a picture is added", v.Made_.Layers[^1] is { Kind: "picture" } && v.MakerAt == v.Made_.Layers.Count - 1);
-        Top();
-        var was = v.Made_.Layers[v.MakerAt];
-        var from = Middle(was);
-        Drag(from, new(from.X + 120, from.Y - 60));
-        var now = v.Made_.Layers[v.MakerAt];
-        Check("maker: dragging moves", Math.Abs(now.X - was.X - 120 / v.MakerStage.Width) < 0.01 && now.Y < was.Y, $"{now.X} {now.Y}");
-        var corner = Spot(NotchView.Maker(NotchView.Make.Resize));
-        Drag(new(corner.MidX, corner.MidY), new(corner.MidX + 40, corner.MidY + 25));
-        Check("maker: the corner resizes", v.Made_.Layers[v.MakerAt].Size > now.Size * 1.1, v.Made_.Layers[v.MakerAt].Size.ToString());
-        var spin = Spot(NotchView.Maker(NotchView.Make.Spin));
-        Drag(new(spin.MidX, spin.MidY), new(spin.MidX + 45, spin.MidY + 20));
-        Check("maker: the handle turns", Math.Abs(v.Made_.Layers[v.MakerAt].Turn) > 8, v.Made_.Layers[v.MakerAt].Turn.ToString());
-        b.Save(Path.Combine(output, "maker picture.png"));
-        double turned = v.Made_.Layers[v.MakerAt].Turn;
-        v.WindowKey('Z', false, true);
-        b.Settle();
-        Check("maker: undo takes back one drag", v.Made_.Layers[v.MakerAt].Turn == 0 && turned != 0);
-        Click(NotchView.Maker(NotchView.Make.Undo));
-        Check("maker: and the one before", Math.Abs(v.Made_.Layers[v.MakerAt].Size - now.Size) < 1e-9);
-        Check("maker: unsaved is told", v.MakerUnsaved);
-
-        int count = v.Made_.Layers.Count;
-        Click(NotchView.Maker(NotchView.Make.Down, count - 1));
-        Check("maker: reorders", v.Made_.Layers[count - 2].Kind == "picture");
-        Click(NotchView.Maker(NotchView.Make.Remove, count - 2));
-        Check("maker: removes", v.Made_.Layers.Count == count - 1 && v.Made_.Layers.All(l => l.Kind != "picture"));
-        Click(NotchView.Maker(NotchView.Make.Pick, v.Made_.Layers.FindIndex(l => l.Kind == "words")));
-        Click(NotchView.Maker(NotchView.Make.Font, 3));
-        Click(NotchView.Maker(NotchView.Make.Color, 5));
-        Click(NotchView.Maker(NotchView.Make.SizeBar));
-        var words = v.Made_.Layers[v.MakerAt];
-        Check("maker: font and color", words is { Font: 3, Color: 0xFFD24A, Words: "Good morning" }, words.ToString());
-        b.Save(Path.Combine(output, "maker words.png"));
-        v.WindowWheel(-3.2); b.Settle(); b.Save(Path.Combine(output, "maker controls.png"));
-        v.WindowWheel(-4); b.Settle(); b.Save(Path.Combine(output, "maker layers.png"));
-        v.WindowWheel(-100); b.Settle(); b.Save(Path.Combine(output, "maker walls.png"));
-        Click(NotchView.Maker(NotchView.Make.Back, 2));
-        Check("maker: two colors", v.Made_.Back == "gradient");
-        Click(NotchView.Maker(NotchView.Make.ColorB, 7));
-        v.WindowWheel(-100); b.Settle(); b.Save(Path.Combine(output, "maker gradient.png"));
-        Top(); b.Save(Path.Combine(output, "maker gradient top.png"));
-        foreach (var (text, needs, room) in (v.Texts ?? []).Distinct()) if (needs > room + 0.5) Check("fits", false, $"maker: \"{text}\" needs {needs:0}, has {room:0}");
-
-        int selected = v.MakerAt;
-        foreach (int key in new[] { 0x08, 0x2E })
-        {
-            v.Choose(0);
-            int had = v.Made_.Layers.Count;
-            v.WindowKey(key, false, false); v.StepWindow(0.1); b.Draw();
-            b.Save(Path.Combine(output, "maker removing.png"));
-            Check("maker: Backspace and Delete remove", v.Made_.Layers.Count == had - 1, key.ToString());
-            b.Settle();
-            v.MakerUndo();
-            Check("maker: and undo brings it back", v.Made_.Layers.Count == had);
-        }
-        v.Choose(selected);
-
-        // Windows' part is left to the window.
-        Check("maker: setting it is for Windows", !v.WindowTake(NotchView.Maker(NotchView.Make.Set)) && !v.WindowTake(NotchView.Maker(NotchView.Make.Add, 3)));
-
-        // By keyboard: every stop is reached, and arrows move and size.
-        Top();
-        var seen = new HashSet<string>();
-        for (int i = 0; i < 300; i++) { v.WindowKey(9, false, false); b.Jump(1); seen.Add(v.WindowHalt); }
-        foreach (var key in new[] { "maker stage", "maker bar 400", "maker bar 500", "maker font 0", "maker row 0" }) Check("maker: Tab gets there", seen.Contains(key), key);
-        v.Calm = false;
-        v.Choose(1);
-        b.Settle();
-        void To(string key) { for (int i = 0; i < 300 && v.WindowHalt != key; i++) { v.WindowKey(9, false, false); b.Jump(1); } }
-        To("maker stage");
-        var before = v.Made_.Layers[v.MakerAt];
-        v.WindowKey(0x27, false, false); v.WindowKey(0x28, true, false); b.Jump(1);
-        var moved = v.Made_.Layers[v.MakerAt];
-        Check("maker: arrows move", moved.X > before.X && moved.Y > before.Y);
-        To("maker bar 500");
-        v.WindowKey(0x27, false, false); b.Jump(1);
-        Check("maker: arrows turn", v.Made_.Layers[v.MakerAt].Turn > moved.Turn);
-
-        // Kept and read again as it was.
-        var kept = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(b.S))!;
-        Check("maker: saved", kept.Maker.Design.Written() == v.Made_.Written());
-
-        // Painted large, as for the screen.
-        var design = new MakerDesign { Back = "wall", Layers = [MakerLayer.New("rays"), MakerLayer.New("time"), MakerLayer.New("date"), MakerLayer.New("words") with { Words = "Stay a while", Font = 3, Turn = -6 }, MakerLayer.New("picture", photo) with { X = 0.82, Y = 0.72, Size = 0.28, Turn = 8 }] };
-        using var large = SKSurface.Create(new SKImageInfo(2560, 1440));
-        // The pictures are read away from the window's thread. Painting is on it, so that is what counts.
-        using var behind = Wallpapers.Preview(Wallpapers.Find(design.Wall), 2560, 1440);
-        using var own = MakerArt.Load(photo, 2560);
-        var timer = Stopwatch.StartNew();
-        MakerArt.Draw(large.Canvas, design, 2560, 1440, new DateTime(2026, 7, 14, 9, 41, 0), behind, _ => own);
-        Console.WriteLine($"maker at 2560x1440: {timer.Elapsed.TotalMilliseconds:0} ms");
-        using var shot = large.Snapshot();
-        using var data = shot.Encode(SKEncodedImageFormat.Png, 90);
-        File.WriteAllBytes(Path.Combine(output, "maker large.png"), data.ToArray());
-    }
 
     /// <summary>The same looks in the notch, by themselves: whether they keep to the place the Desktop page has for them.</summary>
     static void NotchPart(string output)

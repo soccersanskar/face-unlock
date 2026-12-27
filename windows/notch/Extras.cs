@@ -106,7 +106,8 @@ sealed partial class Shell
             Item(looks, 100 + i, look.Name.Replace("&", "&&"), current);
         }
         AppendMenuW(menu, 0x10, looks, "Looks");
-        Item(menu, 40, "Desktop clock and wallpapers");
+        Item(menu, 40, "Widgets and wallpapers");
+        Item(menu, 41, "Reset desktop...");
         AppendMenuW(menu, 0x800, 0, null);
         Item(menu, 1, "Settings");
         Item(menu, 5, "Set up the notch...");
@@ -135,7 +136,8 @@ sealed partial class Shell
             case 13: GrabText(true); break;
             case 14: PickColor(true); break;
             case 15: Record(true); break;
-            case 40: ShowDesktop("Wallpaper"); break;
+            case 40: ShowDesktop(); break;
+            case 41: ResetDesktopAsked(); break;
             case 1: Tuck(false); ShowSettings(); break;
             case 5: Tuck(false); Open(Page.Welcome); _view.WelcomeStep = 1; break;
             case 2: Close(); Start(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "FaceUnlock.exe"))); break; // the notch has a folder of its own inside the app's
@@ -478,6 +480,7 @@ sealed partial class Shell
                 Later(() =>
                 {
                     _lookedAt = Now;
+                    _updateTries = 0;
                     bool news = found != null && found.Version != _newer?.Version;
                     _newer = found ?? _newer;
                     _view.Newer = _newer?.Version ?? "";

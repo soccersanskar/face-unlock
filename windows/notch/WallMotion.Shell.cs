@@ -20,7 +20,7 @@ sealed partial class Shell
             if (settings.Wall == "own" && settings.WallFilm != "") plan = new(settings.WallOwn, -1, settings.WallFilm, _view.Calm || _view.Boost, Speed: settings.MoveSpeed / 100.0);
             else if (Wallpapers.Find(settings.Wall) is >= 0 and var video && Wallpapers.All[video].Video is { } loop)
             {
-                if (Path.Combine(WallFolder, loop.File) is var file && File.Exists(file)) plan = new(Path.Combine(WallFolder, settings.Wall + " "), -1, file, _view.Calm || _view.Boost);
+                if (Path.Combine(WallFolder, loop.File) is var file && File.Exists(file)) plan = new(Path.Combine(WallFolder, settings.Wall + " "), -1, file, _view.Calm || _view.Boost, Speed: settings.MoveSpeed / 100.0);
             }
             else if (Wallpapers.Find(settings.Wall) is >= 0 and var which && Wallpapers.All[which].Moves.Length > 0) plan = new(Path.Combine(WallFolder, settings.Wall + " "), which, "", _view.Calm || _view.Boost, settings.MoveStrength / 100.0, settings.MoveSpeed / 100.0);
         }
@@ -205,7 +205,7 @@ sealed unsafe class MovingWalls : IDisposable
                 SetWaitableTimer(timer, due, 0, 0, 0, false);
                 MsgWaitForMultipleObjectsEx(1, &timer, 100, 0x1CFF, 4);
             }
-            else MsgWaitForMultipleObjectsEx(0, null, _plan == null ? 0xFFFFFFFF : (uint)Math.Max(1, (_checkAt - Now) * 1000), 0x1CFF, 4);
+            else MsgWaitForMultipleObjectsEx(0, null, _plan == null && _panes.Count == 0 ? 0xFFFFFFFF : (uint)Math.Max(1, (_checkAt - Now) * 1000), 0x1CFF, 4);
         }
         Clear();
         WTSUnRegisterSessionNotification(_host);
@@ -301,7 +301,7 @@ sealed unsafe class MovingWalls : IDisposable
         {
             _film?.Pause(true);
             // Faded out, or never to be seen anyway.
-            if (_panes.Count > 0 && (_film != null || _locked || _dark || _panes.All(p => p.Covered || p.Scene == null) || _scenes.All(s => s.Seen <= 0))) Clear();
+            if (_panes.Count > 0 && (_film != null || _locked || _dark || _panes.All(p => p.Covered || p.Scene == null) || _scenes.All(s => s.Seen <= 0 || _panes.All(p => p.Scene != s || p.Covered)))) Clear();
             if (_panes.Count == 0) { _fresh = false; if (rests) return; _leaving = false; }
             else return;
         }
@@ -391,7 +391,7 @@ sealed unsafe class MovingWalls : IDisposable
         if (plan.Film != "")
         {
             _film?.Dispose();
-            foreach (var p in _panes) if (p.Hwnd == 0) Show(p);
+            foreach (var p in _panes.ToArray()) if (p.Hwnd == 0) Show(p);
             _film = new Film(plan.Film, [.. _panes.Where(p => p.Hwnd != 0).Select(p => (p.Hwnd, p.Room.Right - p.Room.Left, p.Room.Bottom - p.Room.Top))],
                 hwnd => Later(() => { if (_raised && IsWindow(hwnd)) SetLayeredWindowAttributes(hwnd, 0, 255, 2); else ShowWindow(hwnd, 8); }),
                 why => Later(() => { Clear(); _tryAt = Now + 3600; _tell(why); }));

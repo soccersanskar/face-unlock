@@ -35,6 +35,8 @@ sealed class Alerts(Action<Alert> came)
     }
 
     public void Forget() => _seen = null;
+    /// <summary>A notification that is really a mail gets a mail card.</summary>
+    public bool MailCards { get; set; } = true;
 
     /// <summary>Looks for new ones. Windows can tell by itself only to apps from its store, so this is asked now and then.</summary>
     public async Task Look()
@@ -56,7 +58,10 @@ sealed class Alerts(Action<Alert> came)
                 if (words.Length == 0 && app == "") continue;
                 // Looked up now: once it is cleared away in Windows, it can't be found any more.
                 var lands = id == "" ? null : await Task.Run(() => Lander.Of(n.Id, id, words));
-                came(new(app, words.FirstOrDefault() ?? app, string.Join(" ", words.Skip(1)), id == "" ? "" : @"shell:AppsFolder\" + id, logo, "bell", true, Lands: lands));
+                var open = id == "" ? "" : @"shell:AppsFolder\" + id;
+                came(MailCards && Mail.FromNotification(id, app, words) is { } m
+                    ? new(m.From, m.Title, m.Body, open, logo, "mail", true, Lands: lands)
+                    : new(app, words.FirstOrDefault() ?? app, string.Join(" ", words.Skip(1)), open, logo, "bell", true, Lands: lands));
             }
         }
         catch (Exception) { }

@@ -77,14 +77,16 @@ sealed unsafe class Taskbar(Action<Action> later)
     public void Again() => Do(() =>
     {
         foreach (var hwnd in _rooms.Keys.ToArray()) { var (screen, side, thick) = _rooms[hwnd]; New(hwnd); Reserve(hwnd, screen, side, thick); }
-        if (_wanted) { _peeks = false; Away(); }
+        // The dock is away while the taskbar is out for a moment, and has to hear that this is over.
+        if (_peeks) { _peeks = false; later(PeekOver); }
+        if (_wanted) Away();
     });
 
     void Away()
     {
         // While Windows ends the session it has to stay as it is.
         if (GetSystemMetrics(0x2000) != 0 || !_wanted) return;
-        if (!Watched() || !Answers(out nint bar)) { if (_was == null) Tell(false); return; }
+        if (!Watched() || !Answers(out nint bar)) { if (_was == null) { Recover(); Tell(false); } return; } // nor may one stay away from before
         if (_was == null)
         {
             // One left over from before knows better than the taskbar as it is now.
@@ -109,8 +111,8 @@ sealed unsafe class Taskbar(Action<Action> later)
     void Back()
     {
         _peeks = false;
-        if (_was == null) { Tell(false); return; }
-        for (int i = 0; !Restore(); i++) { if (i == 5) return; Thread.Sleep(100); } // later again
+        if (_was == null) { Recover(); Tell(false); return; } // it may have been away since before
+        for (int i = 0; !Restore(_was); i++) { if (i == 5) return; Thread.Sleep(100); } // later again
         _was = null;
         End();
         Tell(false);
@@ -129,7 +131,7 @@ sealed unsafe class Taskbar(Action<Action> later)
             _over = true;
             foreach (nint hwnd in _rooms.Keys) Remove(hwnd);
             _rooms.Clear();
-            if (_was != null && Restore()) End();
+            if (_was == null) Recover(); else if (Restore(_was)) End();
             try { done.Set(); } catch (ObjectDisposedException) { }
         });
         done.Wait(ms);
@@ -138,15 +140,16 @@ sealed unsafe class Taskbar(Action<Action> later)
     /// <summary>From what is written down, by whoever finds it: when the notch breaks, or when it starts with the dock switched off.</summary>
     public static void Recover() { for (int i = 0; i < 5 && File.Exists(FileName) && !Restore(); i++) Thread.Sleep(150); }
 
-    static bool Restore()
+    /// <param name="known">How it was, should the file be gone: it's put back all the same.</param>
+    static bool Restore((int State, bool Shown)? known = null)
     {
-        if (Read() is not { } was) return true;
+        if ((Read() ?? known) is not { } was) return true;
         if (!Answers(out nint bar)) return false;
         if (State(bar) != was.State) SetState(bar, was.State);
         if (was.Shown) foreach (nint w in Bars()) if (!IsWindowVisible(w)) ShowWindowAsync(w, 8);
         Thread.Sleep(40);
         if (State(bar) != was.State || was.Shown && !IsWindowVisible(bar)) return false;
-        try { File.Delete(FileName); return true; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        try { if (File.Exists(FileName)) File.Delete(FileName); return true; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     // ---- Explorer ----

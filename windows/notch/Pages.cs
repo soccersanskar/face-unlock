@@ -76,6 +76,9 @@ public sealed partial class NotchView
     public bool Awake { get; set; }
     public Editor NoteText { get; } = new(true, 4000);
     public Editor Town { get; } = new(false, 60);
+    public Editor MailName { get; } = new(false, 80);
+    /// <summary>What went wrong with the inbox, if anything.</summary>
+    public string MailState { get; set; } = "";
     /// <summary>The one that is being typed in.</summary>
     public Editor? Typing => Query.Focused ? Query : SnipName.Focused ? SnipName : SnipText.Focused ? SnipText : NoteText.Focused ? NoteText : Town.Focused ? Town : Remind.Focused ? Remind : ToolQuery.Focused ? ToolQuery : CalcLine.Focused ? CalcLine : null;
     /// <summary>How many months the calendar is away from this one.</summary>
@@ -308,6 +311,7 @@ public sealed partial class NotchView
         ["camera"] = ("M3.5 7.5 L15 7.5 L15 16.5 L3.5 16.5 Z M15 11 L20.5 8 L20.5 16 L15 13", false),
         ["grab"] = ("M4 8.5 L4 4.5 L8 4.5 M16 4.5 L20 4.5 L20 8.5 M20 15.5 L20 19.5 L16 19.5 M8 19.5 L4 19.5 L4 15.5 M8.5 9 L15.5 9 M12 9 L12 15.5", false),
         ["bell"] = ("M6 16.5 L6 11 A6 6 0 0 1 18 11 L18 16.5 L19.5 16.5 L4.5 16.5 Z M10.3 19.5 L13.7 19.5", false),
+        ["mail"] = ("M4 7.5 A2 2 0 0 1 6 5.5 L18 5.5 A2 2 0 0 1 20 7.5 L20 16.5 A2 2 0 0 1 18 18.5 L6 18.5 A2 2 0 0 1 4 16.5 Z M4.6 7 L12 13 L19.4 7", false),
         ["down"] = ("M12 4 L12 14.5 M7.5 10.5 L12 15 L16.5 10.5 M5 19.5 L19 19.5", false),
         ["cup"] = ("M5 9 L16 9 L16 14.5 A4 4 0 0 1 12 18.5 L9 18.5 A4 4 0 0 1 5 14.5 Z M16 10.5 L17.5 10.5 A2.2 2.2 0 0 1 17.5 15 L16 15 M8.5 3.5 L8.5 6 M12.5 3.5 L12.5 6", false),
         ["sun"] = ("M12 8 A4 4 0 1 1 11.99 8 Z M12 3 L12 5 M12 19 L12 21 M3 12 L5 12 M19 12 L21 12 M5.6 5.6 L7 7 M17 17 L18.4 18.4 M18.4 5.6 L17 7 M7 17 L5.6 18.4", false),
@@ -969,6 +973,7 @@ public sealed partial class NotchView
         int now = row.Get(Settings);
         if (row.Label == "Notifications of other apps" && Permissions.Of(Permissions.Notifications) is { State: Grant.Refused } && (now == 1 || AlertsRefused) && PermissionLine(g, Permissions.Notifications, L + 4, R - 2, cy, seen)) return;
         if (row.Paste == Do.Permit) { Pill(g, SKRect.Create(R - 84, cy - 13, 82, 26), "Open", seen, Do.Permit, PermitPage); return; }
+        if (row.Paste == Do.Mail) { Pill(g, SKRect.Create(R - 84, cy - 13, 82, 26), "Open", seen, Do.Mail, 2); return; }
         if (row.Paste == Do.Desktop) { Pill(g, SKRect.Create(R - 84, cy - 13, 82, 26), "Open", seen, Do.Desktop); return; }
         if (row.Paste == Do.Tour) { Pill(g, SKRect.Create(R - 84, cy - 13, 82, 26), now == 0 ? "Start" : "Show", seen, Do.Tour, 100 + now); return; }
         if (row.Typed)

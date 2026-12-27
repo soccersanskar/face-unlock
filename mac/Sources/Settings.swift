@@ -16,7 +16,7 @@ final class SettingsWindow {
                  .widgets: { AnyView(WidgetGallery(state: s)) },
                  .wallpaper: { AnyView(MovingPicks(wide: true) { s.did($0, bad: $1); shared.model.say($0, bad: $1) }) }]
         words = [.general: Permit.allCases.map(\.name) + ["permissions privacy allow"], .dock: DockLook.all.map(\.name) + ["design style taskbar icons apps folders left right hide preview badge processor memory network disk clock bar"],
-                 .widgets: WidgetKind.offered.flatMap { [$0.name, $0.about] } + ["desktop", "library undo reset"], .wallpaper: ["moving live video animated battery"]]
+                 .widgets: WidgetKind.offered.flatMap { [$0.name, $0.about] } + ["desktop", "library undo reset"], .wallpaper: ["moving video animated battery"]]
         Looks.widgets = Looks.Hook(get: { WidgetKeeper.shared.data }, set: { WidgetKeeper.shared.data = $0 })
         Looks.dock = Looks.Hook(get: { DockKeeper.shared.data }, set: { DockKeeper.shared.data = $0 })
     }
@@ -77,6 +77,15 @@ final class SettingsModel: ObservableObject {
     @Published var papers = 0
     /// The picture that the pointer is on, which the preview shows.
     @Published var hovered: Scenery?
+    private var aimed: Scenery?
+    /// The preview follows only a pointer that stays for a moment. One that sweeps over the tiles doesn't have a scene and a player made for each.
+    func point(_ s: Scenery, _ on: Bool) {
+        if on { aimed = s } else if aimed == s { aimed = nil } else { return }
+        let wanted = aimed
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            if let self, self.aimed == wanted, self.hovered != wanted { self.hovered = wanted }
+        }
+    }
     /// Whether it asks if the app should go.
     @Published var leaving = false
     /// The second click on Delete does it.
@@ -105,8 +114,8 @@ final class SettingsModel: ObservableObject {
         turn += 1
         let mine = turn
         if p != .face { leaveFaces() }
-        hovered = nil
-        withAnimation(.small) { if part != p { part = p; kind = p == .closed ? 0 : p == .pops ? 2 : 1 }; lit = nil }
+        aimed = nil; hovered = nil
+        withAnimation(.small) { if part != p { part = p; kind = p == .notch ? 0 : p == .pops ? 2 : 1 }; lit = nil }
         guard let row else { return }
         // The page has to be there first.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in if self?.turn == mine { withAnimation(.small) { self?.lit = row } } }
@@ -120,7 +129,7 @@ final class SettingsModel: ObservableObject {
     /// Something changed that doesn't tell by itself.
     func touch() { withAnimation(.small) { objectWillChange.send() } }
     func listen(_ s: NotchState) { ear = s.$errand.removeDuplicates().sink { [weak self] e in withAnimation(.small) { self?.errand = e } } }
-    func rest() { turn += 1; leaveFaces(); leaving = false; typed = ""; town = ""; lit = nil; mark = nil; ear = nil; kind = 1; papers = 0; hovered = nil }
+    func rest() { turn += 1; leaveFaces(); leaving = false; typed = ""; town = ""; lit = nil; mark = nil; ear = nil; kind = 1; papers = 0; aimed = nil; hovered = nil }
 }
 
 /// One row: its words, and what's at its right. The search knows the words.
@@ -154,36 +163,35 @@ extension Setting {
         "Surface": "What the notch is made of", "Gradient": "The colors in the notch", "First color": "One end of your gradient", "Second color": "The other end",
         "Shape": "For a screen without a notch", "Tint of the glass": "Darker is easier to read", "Color of the glass": "Tints the liquid glass", "Background": "The color behind everything", "See-through": "How much shines through",
         "Corners": "How round the notch is", "Color": "For what's switched on", "Your own color": "Any hue you like", "Size": "How large the open notch is", "Animations": "How lively it moves",
-        "Looks": "Wallpaper, notch, dock, clock and font in one click",
+        "Saved looks": "Use, rename or remove",
         "Font": "The letters in the notch", "Hours": "12 or 24 hour time",
         "Seconds": "Where seconds are shown", "Closed notch in your color": "Instead of white", "Date when closed": "How the date is written",
         "It shows": "What's beside the camera", "When nothing goes on": "While it's quiet", "Left": "Left of the camera", "Middle": "Beside the camera", "Right": "Right of the camera",
         "Weather when nothing goes on": "A small temperature", "Bluetooth device while connected": "Its sign stays", "Mic and camera in use": "A dot while they're on",
         "Line for timers and downloads": "Shows how far they are", "Own bubble for a second thing": "Two things at once", "Slim strip over maximized windows": "Takes less room",
         "Title of what is playing": "The name of the song", "Line that follows the song": "Shows how far it is", "Time while music plays": "Keeps the clock there", "Sound bars follow the real sound": "Needs sound recording permission",
-        "The row of tabs": "Drag to set the order", "Opens on": "The page you see first", "Music page": "Cover, lyrics and buttons", "Search for apps and files": "Type to find things", "Calendar": "A page with your events",
+        "The row of tabs": "Drag to set the order", "Opens on": "The page you see first", "Music page": "Cover, lyrics and buttons", "Controls page": "Switches, sliders and buttons", "Search for apps and files": "Type to find things", "Calendar": "A page with your events",
         "Weather page": "Now, the hours and the week", "Timer, stopwatch and reminders": "Under More", "Claude page": "Ask and follow your agents", "Tray: files": "Drop files to keep them", "Tray: what I copied": "Your clipboard history", "Tray: note": "A place to jot something",
         "Tools under More, with search": "All tools in one grid", "Calculator": "Sums in the notch", "Voice notes": "Record a thought", "Speed test": "How fast your internet is", "Photo slideshow": "Pictures from a folder",
-        "To-do": "A short task list", "Notes, clipboard and snippets on one page": "Everything you keep, together", "Set the timer with a ruler": "Drag to choose the minutes", "Processor temperature on This Mac": "How warm it is",
-        "Timer presets on Home": "Start a timer in one click", "Timer presets under More": "Start a timer in one click", "To-do on Home": "Your tasks on the first page", "To-do under More": "Your tasks under More", "Volume and brightness at the screen edge": "Bars at the side of the screen",
+        "To-do": "A short task list", "Notes, clipboard and snippets on one page": "Everything you keep, together", "Set the timer with a ruler": "Drag to choose the minutes", "Timer presets": "Start a timer in one click", "Next to-do": "Your next task at a glance", "Processor temperature on This Mac": "How warm it is",
+        "Volume and brightness at the screen edge": "Bars at the side of the screen",
         "Weather on the home page": "A tile beside the time", "Weather for": "Your town", "Temperature": "Which scale", "Calendars of this Mac": "Events from the Calendar app",
         "Remember what I copy": "Kept on this Mac only", "Zip, shrink or convert what you drop": "Buttons when you drop a file", "Focus: no pop-ups while it runs": "While a timer counts",
         "Buttons": "Drag to set the order", "Recordings have the Mac's sound": "Not only the picture", "Picked colors are copied as": "The way the color is written",
-        "Sound of notifications": "Click one to hear it", "Only those from Claude": "Hides all other apps", "Show what notifications say": "Off hides the words", "Color of the app": "Lights up in it",
+        "Sound of notifications": "Click one to hear it", "Show what notifications say": "Off hides the words", "Color of the app": "Lights up in it",
         "Volume": "Shows when it changes", "Bluetooth devices": "When one connects", "Charging and low battery": "Power news", "Finished downloads": "When a file has arrived", "Name of a new song": "When the music changes", "Caps Lock": "When it goes on or off",
-        "Calendar, 30 minutes before": "A reminder of the meeting", "Rain on its way": "Before it starts", "Sunrise, 30 minutes before": "A heads-up", "Sunset, 30 minutes before": "A heads-up", "Dawn, 30 minutes before": "A heads-up", "Dusk, 30 minutes before": "A heads-up",
+        "Calendar, 30 minutes before": "A reminder of the meeting", "Rain on its way": "Before it starts",
         "Dock": "Design, place, colors and what's in it", "On your desktop": "Drag widgets to move them", "Add a widget": "Click one, or drag it out", "Clock on the desktop": "A large clock on the wallpaper",
         "Its style": "What kind of clock", "Its color": "The color of the clock", "Its size": "How large the clock is", "Its font": "The letters of the clock", "Its place": "Nine spots, or drag it",
         "What it shows": "The lines of the clock", "Weather with the clock": "Above or below it", "Music with the clock": "The song that plays", "Which screen shows the clock": "For more than one display", "For all widgets": "Lock them, or give all one surface",
-        "Your old wallpaper": "The one from before ours", "Match the wallpaper": "Accent color, letters and corners follow the picture", "Browse": "All pictures in one row", "Animated": "Point to preview, click to use", "Gaming": "Point to preview, click to use", "Live": "Point to preview, click to use", "Moving wallpapers": "Your own videos",
+        "Your old wallpaper": "The one from before ours", "Match the wallpaper": "Notch, accent, letters and corners follow the picture", "Browse": "All pictures in one row", "Animated": "Point to preview, click to use", "Gaming": "Point to preview, click to use", "Moving wallpapers": "Your own videos",
         "Anime": "Click one to use it", "Gradients": "Click one to use it", "Calm": "Click one to use it", "Nature": "Click one to use it", "Space": "Click one to use it", "Cars": "Click one to use it",
         "Unlock with my face": "Look at the camera when locked", "Faces": "Who can open this Mac", "Test without locking": "Shows whether it knows you",
         "Claude and Codex": "Both assistants", "Ask Claude in the search box": "Type a question there", "It answers with": "Which model", "Claude Code": "Shows its work in the notch", "Answer its requests here": "Allow or deny from the notch",
         "Claude Code's limits": "How much is used", "Codex": "Only reads its log", "Sound when one is done": "A short chime", "Glow around its bubble": "Light while it works",
-        "Color while it works": "The glow then", "Color when it is done": "The glow then", "Color when it needs you": "The glow then", "Color when it fails": "The glow then",
         "Discord in the controls": "Mute and leave from the notch", "Discord call beside the notch": "Shows who is talking",
         "Walkthrough": "Everything this can do", "Website": "Downloads and help", "Open-source licenses": "What we build on", "Quit FaceNotch": "Closes the app",
-        "Version": "The one you have", "New in this version": "What changed", "What's new": "What changed", "Look for new versions": "Checks every few hours",
+        "Version": "The one you have", "What's new": "What changed", "Look for new versions": "Checks every few hours",
     ]
 }
 
@@ -199,6 +207,7 @@ struct SettingGroup: Identifiable {
     @resultBuilder enum Listing {
         static func buildExpression(_ s: Setting) -> [Setting] { [s] }
         static func buildBlock(_ l: [Setting]...) -> [Setting] { l.flatMap { $0 } }
+        static func buildArray(_ l: [[Setting]]) -> [Setting] { l.flatMap { $0 } }
         static func buildOptional(_ l: [Setting]?) -> [Setting] { l ?? [] }
         static func buildEither(first l: [Setting]) -> [Setting] { l }
         static func buildEither(second l: [Setting]) -> [Setting] { l }
@@ -218,6 +227,8 @@ struct SettingsView: View {
     @ObservedObject var keeper = DeskKeeper.shared
     @ObservedObject var looks = Looks.shared
     @ObservedObject var history = History.shared
+    @ObservedObject var films = Moving.shared
+    @ObservedObject var mail = MailAccounts.shared
     @Environment(\.accessibilityReduceMotion) private var calm
     @StateObject var behind = Behind()
     @FocusState private var searching: Bool
@@ -243,10 +254,6 @@ struct SettingsView: View {
             ScrollView {
                 VStack(spacing: 0) { if model.typed.isEmpty { ForEach(Part.shown) { item($0) } } else { results } }.pill(model.part, corner: 9, light: 0.12, upright: true)
             }.scrollIndicators(.never)
-            VStack(spacing: 0) {
-                quiet(Part.ideas.name, Part.ideas.symbol, on: model.part == .ideas) { model.go(.ideas) }
-                Button { withAnimation(.open) { model.leaving = true } } label: { Label("Uninstall FaceNotch", systemImage: "trash") }.buttonStyle(Plainly()).padding(.top, 6)
-            }
         }
         .padding(.horizontal, 12).padding(.top, 40).padding(.bottom, 8).frame(maxHeight: .infinity, alignment: .top)
         .background(Color.black)
@@ -259,14 +266,6 @@ struct SettingsView: View {
         }.padding(.horizontal, 11).frame(height: 34).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.white.opacity(0.09)))
             .contentShape(Rectangle()).onTapGesture { searching = true }
             .background { Button("") { searching = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
-    }
-    /// What's rarely needed stands below the list, smaller.
-    private func quiet(_ t: String, _ s: String, on: Bool, _ go: @escaping () -> Void) -> some View {
-        Button(action: go) {
-            HStack(spacing: 12) { Image(systemName: s).font(.system(size: 13, weight: .medium)).frame(width: 20); Text(t).font(.system(size: 12.5, weight: .medium)); Spacer(minLength: 0) }
-                .foregroundStyle(.white.opacity(on ? 1 : 0.7)).padding(.horizontal, 11).frame(height: 28)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(on ? 0.14 : 0))).contentShape(Rectangle()).animation(.small, value: on)
-        }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func item(_ p: Part) -> some View {
         let on = model.part == p
@@ -283,7 +282,7 @@ struct SettingsView: View {
     /// The rows that have what was typed. Those with it in their name come first.
     var found: [Hit] {
         var l: [Hit] = []
-        for p in Part.shown + [.ideas] { for g in groups(p) { for r in g.rows {
+        for p in Part.shown { for g in groups(p) { for r in g.rows {
             let n = Setting.score(model.typed, r.title, [r.detail ?? "", r.words, g.name, p.name].joined(separator: " "))
             if n > 0 { l.append(Hit(part: p, title: r.title, best: n)) }
         } } }
@@ -310,8 +309,8 @@ struct SettingsView: View {
             HStack(spacing: 8) {
                 Text(model.part.name).font(.system(size: 22, weight: .semibold)).tracking(-0.4).id(model.part).transition(.opacity)
                 Spacer()
-                // Nothing on these three can be taken back.
-                if ![.face, .about, .ideas].contains(model.part) {
+                // Nothing on these two can be taken back.
+                if ![.face, .about].contains(model.part) {
                 top("Undo", off: history.past.isEmpty, help: "Takes back the last change to the looks") { history.undo { model.say($0, bad: true) } }
                 top("Reset", off: !resets, help: "This page as it was at first. Undo brings yours back.") { reset() }
                 }
@@ -329,9 +328,12 @@ struct SettingsView: View {
     @ViewBuilder private func pinned(_ z: CGSize) -> some View {
         let high: CGFloat = z.height < 620 ? 130 : 200
         switch model.part {
-        case .look, .wallpaper, .fonts, .closed, .pops:
+        case .look, .wallpaper, .notch, .pops:
             let over = model.part == .wallpaper ? model.hovered : nil
-            SmallNotch(style: modes.style, kind: model.kind, image: over.flatMap { paper.picture($0.kept) } ?? behind.image, height: high, play: Self.paperMoves(model.papers) && !calm ? over : nil)
+            // With nothing pointed at, the one that moves on the desktop moves here too.
+            let chosen = model.part == .wallpaper && films.on && films.film == nil ? films.scene?.picture : nil
+            let play = over == nil ? chosen : Self.paperMoves(model.papers) ? over : nil
+            SmallNotch(style: modes.style, kind: model.kind, image: over.flatMap { paper.picture($0.kept) } ?? behind.image, height: high, play: calm ? nil : play)
                 .overlay(alignment: .bottomTrailing) { Segments(list: ["Closed", "Open", "Notification"], value: $model.kind).background(.ultraThinMaterial, in: Capsule()).padding(10) }
                 .padding(.horizontal, 34).padding(.bottom, 6).transition(.opacity)
             if model.part == .wallpaper {
@@ -548,8 +550,8 @@ struct Pref {
     private static func flag(_ part: Part, _ first: Bool, _ get: @escaping () -> Bool, _ set: @escaping (Bool) -> Void) -> Pref {
         Pref(part: part, get: { get() ? 1 : 0 }, set: { set($0 == 1) }, first: first ? 1 : 0)
     }
-    private static func tool(_ name: String, _ first: Bool) -> Pref { flag(.pages, first, { Gizmos.shared.isOn(name) }, { Gizmos.shared.set(name, $0) }) }
-    static let all: [Pref] = general + pages + rest
+    private static func tool(_ name: String, _ first: Bool) -> Pref { flag(.notch, first, { Gizmos.shared.isOn(name) }, { Gizmos.shared.set(name, $0) }) }
+    static let all: [Pref] = general + notch + rest
     private static let general: [Pref] = [
         flag(.general, false, { Prefs.byClick }, { Prefs.byClick = $0 }),
         Pref(part: .general, get: { Prefs.screen }, set: { Prefs.screen = $0 }, first: 0),
@@ -565,23 +567,23 @@ struct Pref {
         flag(.general, true, { Prefs.tapeKeys }, { Prefs.tapeKeys = $0 }),
         flag(.general, true, { Prefs.colorKeys }, { Prefs.colorKeys = $0 }),
         flag(.general, true, { Prefs.askKeys }, { Prefs.askKeys = $0 })]
-    private static let pages: [Pref] = [
-        flag(.pages, false, { Prefs.lyrics }, { Prefs.lyrics = $0 }),
-        flag(.pages, true, { Prefs.copies }, { Prefs.copies = $0 }),
-        flag(.pages, true, { Prefs.pasteOnClick }, { Prefs.pasteOnClick = $0 }),
-        flag(.pages, Locale.current.measurementSystem == .us, { Weather.shared.fahrenheit }, { Weather.shared.fahrenheit = $0 }),
+    private static let notch: [Pref] = [
+        flag(.notch, false, { Prefs.lyrics }, { Prefs.lyrics = $0 }),
+        flag(.notch, true, { Prefs.copies }, { Prefs.copies = $0 }),
+        flag(.notch, true, { Prefs.pasteOnClick }, { Prefs.pasteOnClick = $0 }),
+        flag(.notch, Locale.current.measurementSystem == .us, { Weather.shared.fahrenheit }, { Weather.shared.fahrenheit = $0 }),
         tool("grid", true), tool("calc", true), tool("voice", true), tool("speed", true), tool("photos", true), tool("todo", true), tool("clips", true), tool("ruler", true), tool("temperature", true),
         tool("homePresets", false), tool("homeTodo", false), tool("morePresets", true), tool("moreTodo", true), tool("edgeBars", false)]
     private static let rest: [Pref] = [
-        flag(.controls, true, { Prefs.tapeSound }, { Prefs.tapeSound = $0 }),
-        Pref(part: .controls, get: { Prefs.colorAs }, set: { Prefs.colorAs = $0 }, first: 0),
+        flag(.notch, true, { Prefs.tapeSound }, { Prefs.tapeSound = $0 }),
+        Pref(part: .notch, get: { Prefs.colorAs }, set: { Prefs.colorAs = $0 }, first: 0),
         Pref(part: .pops, get: { Prefs.tone }, set: { Prefs.tone = $0 }, first: 0),
         Pref(part: .pops, get: { Prefs.loud }, set: { Prefs.loud = $0 }, first: 100),
         flag(.ai, true, { Prefs.quickAsk }, { Prefs.quickAsk = $0 }),
         flag(.ai, true, { Prefs.claudeAnswers }, { Prefs.claudeAnswers = $0 }),
         flag(.ai, true, { Prefs.doneSound }, { Prefs.doneSound = $0 }),
-        flag(.ai, true, { Prefs.discord }, { Prefs.discord = $0; DiscordCall.shared.look() }),
-        flag(.ai, true, { Prefs.callSign }, { Prefs.callSign = $0 }),
+        flag(.notch, true, { Prefs.discord }, { Prefs.discord = $0; DiscordCall.shared.look() }),
+        flag(.notch, true, { Prefs.callSign }, { Prefs.callSign = $0 }),
         Pref(part: .ai, get: { Prefs.model }, set: { Prefs.model = $0 }, first: 0),
         flag(.wallpaper, true, { Moving.shared.saves }, { Moving.shared.saves = $0 }),
         flag(.widgets, false, { DesktopIcons.hidden }, { DesktopIcons.set($0) })]
@@ -589,32 +591,30 @@ struct Pref {
 
 /// What Reset does to a page.
 extension SettingsView {
-    var resets: Bool { [.general, .ai, .look, .fonts, .closed, .pages, .controls, .pops, .dock, .widgets, .wallpaper].contains(model.part) }
+    var resets: Bool { [.general, .look, .notch, .pops, .dock, .widgets, .wallpaper, .ai].contains(model.part) }
     func reset() {
         let n = Style()
         var s = modes.style
         switch model.part {
         case .general: s.spot = n.spot
-        case .ai: (s.glow, s.glowBusy, s.glowDone, s.glowAsk, s.glowFail) = (n.glow, n.glowBusy, n.glowDone, n.glowAsk, n.glowFail)
-        case .look: WallMatch.shared.set(false); s = modes.style.plainLook
-        case .fonts: (s.font, s.hours, s.seconds, s.clockColour, s.dateAs) = (n.font, n.hours, n.seconds, n.clockColour, n.dateAs)
-        case .closed:
+        case .ai: s.glow = n.glow
+        case .look:
+            WallMatch.shared.set(false); s = modes.style.plainLook
+            (s.font, s.hours, s.seconds, s.clockColour, s.dateAs) = (n.font, n.hours, n.seconds, n.clockColour, n.dateAs)
+        case .notch:
             (s.closed, s.idle, s.left, s.middle, s.right, s.closedWeather, s.gadgetSign, s.sensors) = (n.closed, n.idle, n.left, n.middle, n.right, n.closedWeather, n.gadgetSign, n.sensors)
             (s.progress, s.split, s.strip, s.songTitle, s.songLine, s.keepTime, s.realBars) = (n.progress, n.split, n.strip, n.songTitle, n.songLine, n.keepTime, n.realBars)
-        case .pages:
             (s.row, s.opensOn, s.musicPage, s.search, s.calendar, s.weather, s.timer, s.claude) = (n.row, n.opensOn, n.musicPage, n.search, n.calendar, n.weather, n.timer, n.claude)
-            (s.shelf, s.copies, s.note, s.homeWeather, s.dropTools, s.focus) = (n.shelf, n.copies, n.note, n.homeWeather, n.dropTools, n.focus)
-        case .controls: s.knobs = n.knobs
+            (s.shelf, s.copies, s.note, s.homeWeather, s.dropTools, s.focus, s.knobs) = (n.shelf, n.copies, n.note, n.homeWeather, n.dropTools, n.focus, n.knobs)
+            s.controls = n.controls
         case .pops:
             (s.volumePop, s.gadgetPop, s.powerPop, s.downloadPop, s.songPop, s.capsPop, s.meetingPop, s.rainPop) = (n.volumePop, n.gadgetPop, n.powerPop, n.downloadPop, n.songPop, n.capsPop, n.meetingPop, n.rainPop)
-            (s.sunrisePop, s.sunsetPop, s.dawnPop, s.duskPop, s.alerts, s.onlyHere, s.onlyClaude, s.alertText, s.appColour) = (n.sunrisePop, n.sunsetPop, n.dawnPop, n.duskPop, n.alerts, n.onlyHere, n.onlyClaude, n.alertText, n.appColour)
+            (s.sunrisePop, s.sunsetPop, s.dawnPop, s.duskPop, s.alerts, s.onlyHere, s.alertText, s.appColour) = (n.sunrisePop, n.sunsetPop, n.dawnPop, n.duskPop, n.alerts, n.onlyHere, n.alertText, n.appColour)
         case .dock:
             // Whether it's on, what's in it, and what happens to Apple's stay.
             DockKeeper.shared.change { b in var d = DockBook(); (d.on, d.apps, d.folders, d.firm) = (b.on, b.apps, b.folders, b.firm); b = d }
-        case .widgets:
-            keeper.change { d in var f = Desk(); (f.on, f.screen) = (d.on, d.screen); d = f }
-            WidgetKeeper.shared.plain()
-        case .wallpaper: s.takePaper(false); if paper.on { paper.putBack() }
+        case .widgets: Desktop.clear()
+        case .wallpaper: Desktop.unpaper(); s = Modes.shared.style
         default: return
         }
         withAnimation(.open) { modes.style = s }
@@ -737,66 +737,20 @@ struct Gradients: View {
     private func with(_ i: Int) -> Style { var n = style; n.gradient = i; return n }
 }
 
-/// The ready-made looks, the saved ones, and the button that saves one.
-struct LookPictures: View {
-    /// The clock of a look as a picture, drawn once and made small smoothly.
-    @MainActor private enum SmallClock {
-        private static var kept: [String: CGImage] = [:]
-        static func letGo() { kept = [:] }
-        static func of(_ d: Desk, _ hours: Int) -> CGImage? {
-            let key = "\(d.kind) \(d.tint) \(d.own) \(hours) \(d.font) \(d.date) \(d.weekday) \(d.time)"
-            if let i = kept[key] { return i }
-            var plain = d; plain.size = 100
-            let r = ImageRenderer(content: DeskClock(desk: plain, now: DeskKeeper.shared.now, hours: hours).fixedSize())
-            r.scale = 1; let i = r.cgImage; kept[key] = i; return i
-        }
-    }
-    @MainActor static func letGo() { SmallClock.letGo() }
+/// The saved looks, one line each.
+struct SavedLooks: View {
     @ObservedObject var looks: Looks
-    var style: Style, behind: CGImage?
-    /// How many beside each other, and how high they are.
-    var across = 5, high: CGFloat = 78
     var say: (String) -> Void
-    @State private var over: String?
-    @ObservedObject private var paper = Wallpaper.shared
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: across == 5 ? 18 : 14), count: across), spacing: across == 5 ? 18 : 12) {
-            ForEach(Looks.ready) { o in tile(o) { caption(o.name, looks.worn(o)) } }
+        VStack(alignment: .trailing, spacing: 6) {
             ForEach(looks.own) { o in
-                tile(o) { Rename(name: o.name) { looks.rename(o, $0) } }
-                    .overlay(alignment: .topTrailing) {
-                        if over == o.id { Button { looks.remove(o) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black).frame(width: 20, height: 20).background(Circle().fill(.white)) }.buttonStyle(Press()).help("Remove this look").offset(x: 6, y: -6).transition(.scale.combined(with: .opacity)) }
-                    }
-                    .onHover { h in withAnimation(.small) { over = h ? o.id : over == o.id ? nil : over } }.transition(.scale(scale: 0.9).combined(with: .opacity))
+                HStack(spacing: 8) {
+                    Rename(name: o.name) { looks.rename(o, $0) }.frame(width: 160)
+                    Button(looks.worn(o) ? "On" : "Use") { looks.wear(o) { if let w = $0 { say(w) } } }.accessibilityLabel("Use " + o.name)
+                    Button { looks.remove(o) } label: { Image(systemName: "xmark") }.help("Remove this look").accessibilityLabel("Remove " + o.name)
+                }.buttonStyle(.bordered).controlSize(.small)
             }
-            Button { looks.keep() } label: {
-                VStack(spacing: 9) {
-                    Image(systemName: "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(Color.dim).frame(maxWidth: .infinity).frame(height: high).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.06)))
-                    caption("Save this look", false)
-                }
-            }.buttonStyle(Press())
-        }.padding(.top, 2)
-    }
-    private func tile<C: View>(_ o: Looks.One, @ViewBuilder _ name: () -> C) -> some View {
-        VStack(spacing: 9) {
-            Button { looks.wear(o) { if let w = $0 { say(w) } } } label: {
-                Mini(style: o.on(style), image: looks.picture(o) ?? behind, song: nil, height: high, part: 0.7).overlay { clock(o) }.modifier(Chosen(on: looks.worn(o)))
-            }.buttonStyle(Press()).accessibilityLabel(o.name)
-            name()
-        }
-    }
-    /// The clock where it would be, in a small desktop of 124 x 78.
-    @ViewBuilder private func clock(_ o: Looks.One) -> some View {
-        if o.desk.on {
-            GeometryReader { g in
-                if let p = SmallClock.of(o.desk, style.hours) {
-                    let k = min(0.13 * CGFloat(o.desk.size) / 100, 0.64 * g.size.width / CGFloat(p.width), 0.4 * g.size.height / CGFloat(p.height))
-                    Image(decorative: p, scale: 1).resizable().interpolation(.high).frame(width: CGFloat(p.width) * k, height: CGFloat(p.height) * k)
-                        // Below the small notch, which is much larger than a real one would be here.
-                        .position(x: max(26, min(g.size.width - 26, g.size.width * o.desk.x)), y: g.size.height * 0.7)
-                }
-            }.allowsHitTesting(false)
-        }
+        }.padding(.vertical, 10)
     }
     /// A name that can be typed over.
     private struct Rename: View {
@@ -804,7 +758,7 @@ struct LookPictures: View {
         @State private var typed = ""
         @FocusState private var on: Bool
         var body: some View {
-            TextField("", text: $typed).textFieldStyle(.plain).multilineTextAlignment(.center).font(.system(size: 12, weight: .medium)).focused($on)
+            TextField("", text: $typed).textFieldStyle(.plain).multilineTextAlignment(.trailing).font(.system(size: 12, weight: .medium)).focused($on)
                 .onAppear { typed = name }.onSubmit { on = false }.onChange(of: on) { _, o in if !o { done(typed); if typed.trimmingCharacters(in: .whitespaces).isEmpty { typed = name } } }.help("Click to rename")
         }
     }

@@ -16,14 +16,15 @@ static class Program
         if (args is ["--claude"]) return Edition.Ai ? Claude.Hook() : 0;
         if (args is [Claude.StatusFlag]) return Claude.Status();
         if (args.Contains("--install")) return Install() ? 0 : 1;
-        if (args.Contains("--uninstall")) { Claude.Connect(false, ""); Claude.StatusLine(false, ""); Leave(); Startup.List(false); return Schtasks("/delete", "/tn", TaskName, "/f"); }
+        if (args.Contains("--uninstall")) { Claude.Connect(false, ""); Claude.StatusLine(false, ""); Leave(); Shell.PutAllBack(); Startup.List(false); return Schtasks("/delete", "/tn", TaskName, "/f"); }
         bool show = args.Contains("--show");
         var settings = Settings.Load();
         if (args.Contains("--permissions")) return Shell.AskOnly(settings);
         if (show && (!settings.StartWithWindows || Startup.Refused)) { settings.StartWithWindows = true; settings.Save(); Startup.List(true, true); }
         // Windows' own list of startup apps has the same switch.
         else if (settings.StartWithWindows && Startup.Refused) { settings.StartWithWindows = false; settings.Save(); }
-        if (!settings.StartWithWindows) { Leave(); return 0; }
+        // "Restart" in the menu, and the watcher after a crash: it was running, whatever Windows' sign-in is to do.
+        if (!settings.StartWithWindows && !args.Contains("--restart")) { Leave(); return 0; }
         using var only = new Mutex(true, @"Local\FaceUnlockNotch", out bool first);
         if (!first && args.Contains("--restart"))
             try { first = only.WaitOne(8000); } catch (AbandonedMutexException) { first = true; }
@@ -33,6 +34,8 @@ static class Program
             return 0;
         }
         Startup.Mark("ready");
+        // With the dock off nothing else would look for a taskbar that was left away, as after the power failed.
+        if (!settings.Dock) Taskbar.Recover();
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { Crash.Note(e.ExceptionObject); Leave(); };
         new Shell(settings).Run(show);
         return 0;

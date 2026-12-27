@@ -44,7 +44,7 @@ if face:
     parts += [("YuNet, a face model", kept("yunet.txt")), ("Inside OpenCV. This software is based in part on the work of the Independent JPEG Group", kept("opencv-parts.txt")), ("Leptonica", kept("leptonica.txt")),
               ("Avalonia", kept("avalonia.txt")), ("MicroCom", kept("microcom.txt")), ("Inside Avalonia", kept("avalonia-parts.txt")), ("Tmds.DBus", kept("tmds.dbus.txt")), ("ANGLE", package("avalonia.angle.windows.natives", "LICENSE"))]
 if notch:
-    parts += [("Ical.Net", kept("ical.net.txt"))]
+    parts += [("Ical.Net", kept("ical.net.txt")), ("MailKit and MimeKit", kept("mailkit.txt")), ("BouncyCastle", package("bouncycastle.cryptography", "LICENSE.md"))]
 if ai:
     parts += [("Anthropic C# SDK", package("anthropic", "LICENSE"))]
 parts += [("SkiaSharp and HarfBuzzSharp", package("skiasharp", "LICENSE.txt")), ("Inside SkiaSharp and HarfBuzzSharp, with Skia and HarfBuzz", package("skiasharp.nativeassets.win32", "THIRD-PARTY-NOTICES.txt")),

@@ -26,6 +26,9 @@ sealed unsafe partial class Shell
         /// <summary>How fast all four of them are, and how far it is lifted.</summary>
         public double VX, VY, VW, VH, Lift;
         public double Seen, Mix = 1, Press, Glow;
+        /// <summary>How far the × has come, whether the pointer is on the widget, and whether it pressed the ×.</summary>
+        public double Cross;
+        public bool Hovered, Crossing;
         public bool Goes, Lifted, Shown, Waits;
         public SKPicture? New, Old;
         public SKSize NewSize, OldSize;
@@ -92,6 +95,8 @@ sealed unsafe partial class Shell
         bool fresh = _deskFresh && !_locked;
         Clocks(now);
         Widgets(now, fresh);
+        // The clock learns that the pointer is on it by looking, also between its letters.
+        if (_desks.Count > 0) _widgetWait = Math.Min(_widgetWait, 250);
         if (fresh) _deskFresh = false;
         _deskMoves |= _widgetsMove;
         if (!_deskMoves && !MovingDesk) ClearEasel();
@@ -133,6 +138,7 @@ sealed unsafe partial class Shell
             if (d == _carried) { double soft = Math.Exp(-dt * 26); (d.VX, d.VY) = ((x - d.X) / dt * (1 - soft) + d.VX * soft, (y - d.Y) / dt * (1 - soft) + d.VY * soft); }
             bool whole = d.Held != default && All(d, d.Held);
             double press = d.Touch.Whole(whole, dt, calm), glow = Fades.Near(d.Glow, d.Over != default && All(d, d.Over) ? 1 : 0, dt, 14, calm);
+            double cross = Toward(d.Cross, d.Hovered && d != _carried && !d.Goes ? 1 : 0, calm ? 1 : dt * 7);
             bool moved = x != d.X || y != d.Y, drips = !calm && Surfaces.Flows(Surfaces.Real(_view.WidgetSurface(d.Is), d.Behind)) && NotchView.WidgetClear(d.Is.Kind), bends = false;
             if (!drips) { if (!d.Wobble.Still) (d.Wobble, bends) = (new(), true); }
             // It only bends in the hand and right after. Finding its place on another screen isn't being dragged.
@@ -140,10 +146,10 @@ sealed unsafe partial class Shell
             (d.X, d.Y) = (x, y);
             bool painted = DrawnAgain(d, time, now, moved, bends, dt) | bends;
             if (d.Waits) continue;
-            painted |= seen != d.Seen || mix != d.Mix || w != d.W || h != d.H || press != d.Press || lift != d.Lift || glow != d.Glow || !d.Shown;
+            painted |= seen != d.Seen || mix != d.Mix || w != d.W || h != d.H || press != d.Press || lift != d.Lift || glow != d.Glow || cross != d.Cross || !d.Shown;
             painted |= Shines(d, dt, calm) | Wiped(d);
             if (d.Mix == 0 && d.Old != null) mix = Math.Min(mix, dt * 4); // it has only just begun to change
-            (d.Seen, d.Mix, d.W, d.H, d.Press, d.Glow, d.Lift) = (seen, mix, w, h, press, glow, lift);
+            (d.Seen, d.Mix, d.W, d.H, d.Press, d.Glow, d.Lift, d.Cross) = (seen, mix, w, h, press, glow, lift, cross);
             if (!painted && !moved) continue;
             _widgetsMove = true;
             if (mix >= 1 && d.Old != null) { d.Old.Dispose(); d.Old = null; }
@@ -396,6 +402,7 @@ sealed unsafe partial class Shell
                 NotchView.WipeEdge(g, new((float)((_wipeAt.X - x) / d.Unit), (float)((_wipeAt.Y - y) / d.Unit)), (float)(WipeEdge / d.Unit), _view.WipePart, SKRect.Create((float)(w / d.Unit), (float)(h / d.Unit)), SKBlendMode.SrcATop);
                 g.Restore();
             }
+            if (d.Cross > 0) NotchView.DrawCross(g, NotchView.CrossAt(w, (float)d.Scale), (float)d.Scale, d.Cross);
             g.Flush();
             var at = new Pt { X = x, Y = y };
             var size = new Sz { W = w, H = h };
@@ -627,6 +634,13 @@ sealed unsafe partial class Shell
                 {
                     var file = files.FirstOrDefault(f => f.Screen.Equals(r)).File ?? files.FirstOrDefault().File;
                     if (file is { Length: > 0 } && File.Exists(file) && Wallpapers.Read(file, r.Right - r.Left, r.Bottom - r.Top) is { } picture) made[monitor] = picture;
+                    // A desktop of just a color has glass too, like the notch.
+                    else if (string.IsNullOrEmpty(file))
+                    {
+                        using var plain = SKSurface.Create(new SKImageInfo(r.Right - r.Left, r.Bottom - r.Top));
+                        plain.Canvas.Clear(Wall.Of(r).Colour);
+                        made[monitor] = plain.Snapshot();
+                    }
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or COMException or ArgumentException) { }
@@ -668,15 +682,18 @@ sealed unsafe partial class Shell
         GetCursorPos(out var p);
         switch (msg)
         {
-            case 0x20: SetCursor(d.Over != default ? _hand : _arrow); return 1;
+            case 0x20: SetCursor(d.Over != default || OnCross(d, p) ? _hand : _arrow); return 1;
             case 0x201: case 0x203:
                 if (d.Goes) return 0;
+                if (OnCross(d, p)) { d.Crossing = true; SetCapture(hwnd); return 0; }
                 d.Held = d.Over = WidgetHit(d, p);
                 (_widgetDownAt, _carryFrom) = (p, new Pt { X = p.X - (int)d.X, Y = p.Y - (int)d.Y });
                 SetCapture(hwnd);
                 _widgetPressed = d;
                 return 0;
             case 0x200:
+                d.Hovered = true;
+                if (d.Crossing) return 0;
                 if (_carried == d) { Carry(d, p); return 0; }
                 if (_widgetPressed == d)
                 {
@@ -691,8 +708,15 @@ sealed unsafe partial class Shell
                 var t = new Native.Track { Size = sizeof(Native.Track), Flags = 2, Hwnd = hwnd };
                 TrackMouseEvent(ref t);
                 return 0;
-            case 0x2A3: d.Over = default; return 0;
+            case 0x2A3: (d.Over, d.Hovered) = (default, false); return 0;
             case 0x202:
+                if (d.Crossing)
+                {
+                    d.Crossing = false;
+                    ReleaseCapture();
+                    if (OnCross(d, p) && !d.Goes) DropWidget(d.Is.Id, d.Is.Kind);
+                    return 0;
+                }
                 if (_carried == d) { ReleaseCapture(); Drop(d, p); return 0; }
                 if (_widgetPressed != d) return 0;
                 var hot = d.Held;
@@ -702,6 +726,7 @@ sealed unsafe partial class Shell
                 return 0;
             case 0x215:
                 if (l == hwnd) return 0;
+                d.Crossing = false;
                 (d.Held, _widgetPressed) = (default, null);
                 if (_carried == d) Drop(d, p); // something else took the mouse, so it stays where it is
                 return 0;
@@ -710,6 +735,9 @@ sealed unsafe partial class Shell
         return DefWindowProcW(hwnd, msg, w, l);
     }
     WidgetWindow? _widgetPressed;
+
+    /// <summary>The × takes the click only once it can be seen.</summary>
+    static bool OnCross(WidgetWindow d, Pt p) => d.Cross > 0.3 && NotchView.OnCross((float)(p.X - d.X), (float)(p.Y - d.Y), (float)d.W, (float)d.Scale);
 
     void Do_(WidgetWindow d, Hot hot)
     {
@@ -861,7 +889,12 @@ sealed unsafe partial class Shell
             case >= 50 and < 70: Restyle(now, now with { Colour = chosen == 50 ? -1 : NotchView.Paints[chosen - 51].Rgb }); break;
             case >= 70 and < 90: Restyle(now, now with { Ink = chosen == 70 ? -1 : NotchView.Paints[chosen - 71].Rgb }); break;
             case 5: Restyle(now, NotchView.Plain_(now)); break;
-            case 6: _view.Styled = now.Id; ShowDesktop(); break;
+            case 6:
+                _view.Styled = now.Id;
+                ShowDesktop();
+                // The window keeps its own choice of which widget it shows.
+                if (_win != null) (_win.Styled, _winDirty) = (now.Id, true);
+                break;
             case 7: ChooseFolder(now); break;
             case >= 90 and < 94: Replace(now, now with { More = Slideshow.Keep(Slideshow.Read(now.More).Path, Slideshow.Every[chosen - 90].Seconds) }); break;
             case 20: Replace(now, now with { Surface = null }); break;

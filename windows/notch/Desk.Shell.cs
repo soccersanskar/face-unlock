@@ -26,7 +26,8 @@ sealed unsafe partial class Shell
         /// <summary>What it shows, and what it showed until just now.</summary>
         public DeskPicture? New, Old;
         public (DeskLook Look, double Scale)? Is;
-        public double Mix = 1, Seen, X = double.NaN, Y, ToX, ToY;
+        public double Mix = 1, Seen, X = double.NaN, Y, ToX, ToY, Cross;
+        public bool Crossing;
         public bool Goes, Painted;
         public Rc Room;
 
@@ -47,7 +48,7 @@ sealed unsafe partial class Shell
     FrontChanged? _front;
     /// <summary>All clocks are painted on this one, one after the other. It's only there while one of them changes.</summary>
     (nint Dc, nint Bitmap, SKSurface? Surface, int Wide, int High) _easel;
-    (DeskPicture New, DeskPicture? Old, double Mix, bool Moving)? _onEasel;
+    (DeskPicture New, DeskPicture? Old, double Mix, bool Moving, double Cross)? _onEasel;
     List<nint> _screens = [];
     double _screensAt;
     object? _arranged;
@@ -100,7 +101,9 @@ sealed unsafe partial class Shell
             var d = _desks[i];
             if (_quit) d.Goes = true;
             double seen = Toward(d.Seen, d.Goes ? 0 : 1, dt * (_quit ? 5 : 2.6)), mix = Toward(d.Mix, 1, dt * 2.8), x = Near(d.X, d.ToX, dt), y = Near(d.Y, d.ToY, dt);
-            bool moves = seen != d.Seen || mix != d.Mix || x != d.X || y != d.Y || !d.Painted;
+            double cross = Toward(d.Cross, PointerOn(d) ? 1 : 0, dt * 7);
+            bool moves = seen != d.Seen || mix != d.Mix || x != d.X || y != d.Y || cross != d.Cross || !d.Painted;
+            d.Cross = cross;
             (d.Seen, d.Mix, d.X, d.Y) = (seen, mix, x, y);
             if (d.Goes && seen <= 0) { _desks.RemoveAt(i); d.Dispose(); continue; }
             if (!moves) continue;
@@ -127,6 +130,8 @@ sealed unsafe partial class Shell
         List<nint> screens = !settings.Desk ? [] : on >= _screens.Count ? _screens : [_screens[on]];
         foreach (var d in _desks) if (d.Goes == screens.Contains(d.Monitor) && !(d.Goes && _desks.Any(o => o != d && !o.Goes && o.Monitor == d.Monitor))) d.Goes = !d.Goes;
         foreach (var m in screens) if (_desks.All(d => d.Monitor != m)) AddDesk(m);
+        // The one font for everything. Whatever was drawn last may have left another.
+        Text.Family = settings.Font;
         var natural = DeskClock.Room(look);
         foreach (var d in _desks)
         {
@@ -177,7 +182,8 @@ sealed unsafe partial class Shell
             RegisterClassExW(ref c);
             HearFront();
         }
-        nint made = CreateWindowExW(0x80000 | Through | 0x80 | 0x8000000, DeskClass, "FaceNotch clock", 0x80000000, 0, 0, 1, 1, 0, 0, GetModuleHandleW(null), 0);
+        // Not click-through: its letters take the right-click and the ×.
+        nint made = CreateWindowExW(0x80000 | 0x80 | 0x8000000, DeskClass, "FaceNotch clock", 0x80000000, 0, 0, 1, 1, 0, 0, GetModuleHandleW(null), 0);
         if (made == 0) return;
         SetWindowPos(made, 1, 0, 0, 0, 0, KeepPlace);
         _desks.Add(new(made, monitor));
@@ -227,7 +233,7 @@ sealed unsafe partial class Shell
         var old = d.Old?.Image;
         int w = Math.Max(now.Width, old?.Width ?? 0), h = Math.Max(now.Height, old?.Height ?? 0);
         // Two screens of the same size change in the same way, so it's painted once for both.
-        if (_onEasel != (shown, d.Old, d.Mix, MovingDesk))
+        if (_onEasel != (shown, d.Old, d.Mix, MovingDesk, d.Cross))
         {
             if (!Easel(w, h)) return;
             var g = _easel.Surface!.Canvas;
@@ -249,8 +255,9 @@ sealed unsafe partial class Shell
             }
             if (MovingDesk) { using var p = new SKPaint(); g.DrawImage(now, (w - now.Width) / 2, (h - now.Height) / 2, SKSamplingOptions.Default, p); }
             else { if (old != null) Put(old, 1 - mix); Put(now, old == null ? 1 : mix); }
+            if (d.Cross > 0 && !MovingDesk) { float s = (float)WidgetScale(d.Monitor); NotchView.DrawCross(g, NotchView.CrossAt(w, s), s, d.Cross); }
             g.Flush();
-            _onEasel = (shown, d.Old, d.Mix, MovingDesk);
+            _onEasel = (shown, d.Old, d.Mix, MovingDesk, d.Cross);
         }
         var at = new Pt { X = (int)Math.Round(d.X - w / 2.0), Y = (int)Math.Round(d.Y - h / 2.0) };
         var size = new Sz { W = w, H = h };
@@ -294,7 +301,6 @@ sealed unsafe partial class Shell
         _movingTill = Now + 20;
         foreach (var d in _desks)
         {
-            SetWindowLongW(d.Hwnd, -20, GetWindowLongW(d.Hwnd, -20) & ~Through);
             SetWindowPos(d.Hwnd, -1, 0, 0, 0, 0, KeepPlace);
             d.Painted = false;
         }
@@ -309,7 +315,6 @@ sealed unsafe partial class Shell
         ReleaseCapture();
         foreach (var d in _desks)
         {
-            SetWindowLongW(d.Hwnd, -20, GetWindowLongW(d.Hwnd, -20) | Through);
             SetWindowPos(d.Hwnd, -2, 0, 0, 0, 0, KeepPlace);
             SetWindowPos(d.Hwnd, 1, 0, 0, 0, 0, KeepPlace);
             d.Painted = false;
@@ -348,7 +353,74 @@ sealed unsafe partial class Shell
                 case 0x215 when _dragged == desk && l != hwnd: _dragged = null; return 0;
             }
         }
+        if (!MovingDesk && _desks.Find(d => d.Hwnd == hwnd) is { } clock)
+        {
+            GetCursorPos(out var p);
+            switch (msg)
+            {
+                case 0x20: SetCursor(OnCross(clock, p) ? _hand : _arrow); return 1;
+                case 0x200: _deskMoves = true; return 0;
+                case 0x201: case 0x203:
+                    if (OnCross(clock, p)) { clock.Crossing = true; SetCapture(hwnd); }
+                    return 0;
+                case 0x202 when clock.Crossing:
+                    clock.Crossing = false;
+                    ReleaseCapture();
+                    if (OnCross(clock, p)) DropDesk();
+                    return 0;
+                case 0x215: clock.Crossing = false; return 0;
+                case 0x205: ClockMenu(); return 0;
+            }
+        }
         return DefWindowProcW(hwnd, msg, w, l);
+    }
+
+    /// <summary>The size of what a clock window shows, as it was last painted.</summary>
+    static (int W, int H) Painted(DeskWindow d) => d.New?.Image is not { } now ? (0, 0) : (Math.Max(now.Width, d.Old?.Image.Width ?? 0), Math.Max(now.Height, d.Old?.Image.Height ?? 0));
+
+    /// <summary>Whether the pointer is where a clock is, with no window of another program over it.</summary>
+    bool PointerOn(DeskWindow d)
+    {
+        if (d.Goes || MovingDesk || _locked || !GetCursorPos(out var p)) return false;
+        var (w, h) = Painted(d);
+        if (Math.Abs(p.X - d.X) > w / 2.0 || Math.Abs(p.Y - d.Y) > h / 2.0) return false;
+        nint under = WindowFromPoint(p);
+        return under == d.Hwnd || ClassOf(under) is "Progman" or "WorkerW" or "SysListView32" or "SHELLDLL_DefView";
+    }
+
+    bool OnCross(DeskWindow d, Pt p)
+    {
+        var (w, h) = Painted(d);
+        return d.Cross > 0.3 && NotchView.OnCross((float)(p.X - (d.X - w / 2.0)), (float)(p.Y - (d.Y - h / 2.0)), w, (float)WidgetScale(d.Monitor));
+    }
+
+    /// <summary>The clock leaves the desktop, on every screen, and stays away.</summary>
+    void DropDesk()
+    {
+        _view.TakeDesk();
+        Changed();
+        _deskAt = 0;
+        _deskFresh = true;
+        if (!_view.Open) Show(new("", "Clock removed", "It was on your desktop", "undo:", null, "undo", Button: "Undo"), NotchView.UndoFor);
+    }
+
+    void ClockMenu()
+    {
+        nint menu = CreatePopupMenu();
+        AppendMenuW(menu, 0, 2, "Clock settings...");
+        AppendMenuW(menu, 0, 3, "Move it");
+        AppendMenuW(menu, 0x800, 0, null);
+        AppendMenuW(menu, 0, 1, "Remove");
+        GetCursorPos(out var p);
+        SetForegroundWindow(_hwnd); // or the menu wouldn't close when clicking elsewhere
+        _menu = true;
+        int chosen = TrackPopupMenu(menu, 0x100 | 0x2, p.X, p.Y, 0, _hwnd, 0);
+        _menu = false;
+        PostMessageW(_hwnd, 0, 0, 0);
+        DestroyMenu(menu);
+        if (chosen == 1) DropDesk();
+        else if (chosen == 2) ShowDesktop("Desktop clock");
+        else if (chosen == 3) MoveDesk();
     }
 
     // ---- the page about it ----
@@ -441,10 +513,10 @@ sealed unsafe partial class Shell
         (_view.Hanging, _view.Loaded) = (which, 0);
         var (wall, screens) = (Wallpapers.All[which], Monitors().Select(MonitorRect).ToArray());
         int w = Math.Clamp(screens.Select(r => r.Right - r.Left).DefaultIfEmpty(1920).Max(), 1280, 3840), h = Math.Clamp(screens.Select(r => r.Bottom - r.Top).DefaultIfEmpty(1080).Max(), 720, 2400);
+        // A video plays over its picture, so both are left as they are.
+        var made = wall.Video == null ? settings.WallAdjusted : "";
         Hang(() =>
         {
-            // A video plays over its picture, so both are left as they are.
-            var made = wall.Video == null ? settings.WallAdjusted : "";
             if (wall.Video is { } video)
             {
                 Wallpapers.FetchVideo(WallWeb.Value, wall, WallFolder, x => Later(() => { _view.Loaded = x * 0.85; _dirty = true; })).GetAwaiter().GetResult();
@@ -465,7 +537,8 @@ sealed unsafe partial class Shell
             settings.WallFilm = "";
             if (wall.Video != null) settings.WallMoves = true;
             else if (moving is { } m) settings.WallMoves = m;
-            settings.WallMade = settings.WallAdjusted;
+            // What this picture was made with: a slider moved while it loaded still counts.
+            settings.WallMade = wall.Video == null ? made : settings.WallAdjusted;
         });
     }
 
@@ -579,7 +652,7 @@ sealed unsafe partial class Shell
             {
                 _view.Hanging = -1;
                 if (!done) { Trouble("The old picture isn't there any more"); return; }
-                (settings.WallBefore, settings.Wall) = ("", "");
+                (settings.WallBefore, settings.Wall, settings.WallFilm) = ("", "", "");
                 settings.Save();
                 Did("Your old wallpaper is back");
             });
@@ -709,8 +782,10 @@ static unsafe partial class Wall
             lines = [$"old\t{key?.GetValue("WallpaperStyle") as string ?? "10"},{key?.GetValue("TileWallpaper") as string ?? "0"}", "\t" + (key?.GetValue("WallPaper") as string ?? "")];
         }
         var pictures = lines.Skip(1).Select(l => l.Split('\t')[1]).ToArray();
-        if (!always && pictures.All(p => p.StartsWith(ours, StringComparison.OrdinalIgnoreCase))) return null;
-        if (pictures.All(p => p.StartsWith(ours, StringComparison.OrdinalIgnoreCase)) && pictures.Any(p => p != "")) return null;
+        // A copy of their old one that we put back is theirs, though it lies with our pictures.
+        bool Ours(string p) => p.StartsWith(ours, StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(p).StartsWith("Before ", StringComparison.OrdinalIgnoreCase);
+        if (!always && pictures.All(Ours)) return null;
+        if (pictures.All(Ours) && pictures.Any(p => p != "")) return null;
         Directory.CreateDirectory(ours);
         for (int i = 1; i < lines.Count; i++)
         {

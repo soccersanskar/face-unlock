@@ -20,7 +20,7 @@ public sealed partial class NotchView
     double DeskHeight => Below + DeskPart switch { 0 => WidgetsHeight, 1 => RowsAt + DeskRows.Length * RowH + 8, 2 => WallsHeight, _ => LooksHeight };
 
     /// <summary>What the clock on the desktop looks like now.</summary>
-    public DeskLook DeskLook => new(Math.Clamp(Settings.DeskStyle, 0, DeskClock.Styles.Length - 1), Clock, Settings.DeskInk, ClockLines(2), CultureInfo.CurrentCulture) { Above = ClockLines(1), More = Settings.DeskExtras, Accent = Settings.Accent == Look.Own ? Settings.OwnColour : Look.Colour(Settings.Accent) };
+    public DeskLook DeskLook => new(Math.Clamp(Settings.DeskStyle, 0, DeskClock.Styles.Length - 1), Clock, Settings.DeskInk, ClockLines(2), CultureInfo.CurrentCulture) { Above = ClockLines(1), Family = Settings.Font, Hours = Settings.Hours, More = Settings.DeskExtras, Accent = Settings.Accent == Look.Own ? Settings.OwnColour : Look.Colour(Settings.Accent) };
 
     /// <summary>What is written above the clock (1) or below it (2). The weather comes before the music.</summary>
     string ClockLines(int where) => DeskLook.Lines(

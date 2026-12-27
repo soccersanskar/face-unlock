@@ -7,8 +7,10 @@ struct Ahead: Equatable {
     enum Kind: Equatable { case sun(Sun.Turn), meeting(Meeting) }
 
     static let before = 1800.0
-    /// It may come this much later, when something was in the way. After that it's old.
+    /// A calendar's own reminder may come this much later, when something was in the way. After that it's old.
     static let late = 600.0
+    /// The heads-up half an hour before stays good until this close to the moment, because it says how long is really left.
+    static let last = 60.0
 
     /// What should be said now, and everything that counts as said with it.
     static func due(_ meetings: [Meeting], _ sun: [(turn: Sun.Turn, at: Date)], _ now: Date, told: Set<String>) -> [(say: Ahead, ids: [String])] {
@@ -21,15 +23,30 @@ struct Ahead: Equatable {
                 continue
             }
             // Several that wait at the same time are one, because they'd all say the same.
-            let waiting: [Double] = Array(Set(m.alarms + [before])).filter { (a: Double) -> Bool in a >= 60 && left <= a && left > a - late }
+            let waiting: [Double] = Array(Set(m.alarms + [before])).filter { (a: Double) -> Bool in a >= 60 && left <= a && left > (a == before ? last : a - late) }
             let names: [String] = waiting.map { (a: Double) -> String in "\(Int(a)) \(m.id)" }
             let ids: [String] = names.filter { !told.contains($0) }
             if let first = ids.first { l.append((Ahead(id: first, at: m.start, kind: .meeting(m)), ids)) }
         }
         for s in sun {
             let left = s.at.timeIntervalSince(now), id = "\(s.turn.rawValue) \(Int(s.at.timeIntervalSince1970 / 43_200))"
-            if left <= before, left > before - late, !told.contains(id) { l.append((Ahead(id: id, at: s.at, kind: .sun(s.turn)), [id])) }
+            if left <= before, left > last, !told.contains(id) { l.append((Ahead(id: id, at: s.at, kind: .sun(s.turn)), [id])) }
         }
+        return l
+    }
+
+    /// Why a heads-up that's switched on can never come. `page` is where it's put right.
+    struct Block: Equatable { var id: String, title: String, text: String, page: Page }
+
+    /// `refused` means this Mac's calendars are switched on here, but macOS doesn't give them out.
+    static func blocked(meetings: Bool, connected: Bool, signedOut: Bool, refused: Bool, sun: Bool, town: Bool) -> [Block] {
+        var l: [Block] = []
+        if meetings {
+            if signedOut { l.append(Block(id: "google", title: "No calendar reminders", text: "Google signed you out. Point here to sign in again.", page: .calendar)) }
+            else if refused { l.append(Block(id: "access", title: "No calendar reminders", text: "macOS doesn\u{2019}t let FaceNotch read your calendars. Allow it in System Settings, under Privacy, Calendars.", page: .calendar)) }
+            else if !connected { l.append(Block(id: "calendar", title: "No calendar reminders", text: "No calendar is connected. Point here to connect one.", page: .calendar)) }
+        }
+        if sun, !town { l.append(Block(id: "town", title: "No sunrise or sunset heads-ups", text: "Your town isn\u{2019}t set. Point here to choose it.", page: .weather)) }
         return l
     }
 

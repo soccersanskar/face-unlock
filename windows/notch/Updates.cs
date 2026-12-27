@@ -68,7 +68,9 @@ public static class Updates
             await using var save = File.Create(file);
             var part = new byte[1 << 17];
             long got = 0;
-            for (int n; (n = await stream.ReadAsync(part)) > 0;) { await save.WriteAsync(part.AsMemory(0, n)); got += n; if (all > 0) sofar(got / all); }
+            // The client's time limit ends once the download has begun, so a connection that goes quiet would wait for ever.
+            using var quiet = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            for (int n; (n = await stream.ReadAsync(part, quiet.Token)) > 0; quiet.CancelAfter(TimeSpan.FromMinutes(1))) { await save.WriteAsync(part.AsMemory(0, n)); got += n; if (all > 0) sofar(got / all); }
         }
         // Held open from the check until it has started, so that nothing can take its place in between.
         using var held = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -78,9 +80,10 @@ public static class Updates
     }
 
     /// <summary>Clears away what earlier updates left behind.</summary>
-    public static void Tidy()
+    /// <param name="all">Also the latest ones, as when it's uninstalled.</param>
+    public static void Tidy(bool all = false)
     {
-        try { foreach (var old in Directory.EnumerateDirectories(Path.GetTempPath(), "FaceUnlock-*")) if (Path.GetFileName(old).Length == 43 && Directory.GetCreationTimeUtc(old) < DateTime.UtcNow.AddHours(-1)) Directory.Delete(old, true); }
+        try { foreach (var old in Directory.EnumerateDirectories(Path.GetTempPath(), "FaceUnlock-*")) if (Path.GetFileName(old).Length == 43 && (all || Directory.GetCreationTimeUtc(old) < DateTime.UtcNow.AddHours(-1))) Directory.Delete(old, true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }

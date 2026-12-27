@@ -4,7 +4,7 @@ using SkiaSharp;
 
 namespace FaceUnlock.Notch;
 
-// The wallpaper maker: what a made wallpaper consists of, and how it's painted. The page is in MakerView.cs, hanging it in Maker.Shell.cs.
+// The wallpaper maker: what a made wallpaper consists of, and how it's painted. Hanging it is in Maker.Shell.cs.
 
 /// <summary>One thing on a made wallpaper.</summary>
 public sealed record MakerLayer

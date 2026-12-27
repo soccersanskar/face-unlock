@@ -1,5 +1,6 @@
 import AppKit
 import CoreAudio
+import ImageIO
 import IOKit.ps
 import IOKit.pwr_mgt
 import SwiftUI
@@ -110,8 +111,15 @@ final class Music: ObservableObject {
     private func show() {
         guard sleeve.art != shown else { return }
         shown = sleeve.art
-        let image = Data(base64Encoded: shown, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:)), colour = image.map { Self.average($0) } ?? .white, two = image.map { (Self.average($0, 0, deep: true), Self.average($0, 1, deep: true)) }
+        let image = Data(base64Encoded: shown, options: .ignoreUnknownCharacters).flatMap(Self.picture), colour = image.map { Self.average($0) } ?? .white, two = image.map { (Self.average($0, 0, deep: true), Self.average($0, 1, deep: true)) }
         DispatchQueue.main.async { self.cover = image; self.tint = colour; self.pair = two }
+    }
+
+    /// Some players send a very large one. Kept whole, it would be unpacked on the main thread when it's first drawn.
+    private static func picture(_ d: Data) -> NSImage? {
+        let how: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: 1024]
+        guard let s = CGImageSourceCreateWithData(d as CFData, nil), let t = CGImageSourceCreateThumbnailAtIndex(s, 0, how as CFDictionary) else { return NSImage(data: d) }
+        return NSImage(cgImage: t, size: .zero)
     }
 
     /// Looks for the picture of a new song a few more times, until one comes that isn't the last song's.

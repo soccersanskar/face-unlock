@@ -158,7 +158,8 @@ public static class Store
 
     public static void DeleteUser(string sid)
     {
-        foreach (var f in new[] { PasswordFile(sid), FaceFile(sid), FailsFile(sid), TestedFile(sid) }) File.Delete(f);
+        // The ".new" ones are left when a save was cut off, and hold the same password or face.
+        foreach (var f in new[] { PasswordFile(sid), PasswordFile(sid) + ".new", FaceFile(sid), FaceFile(sid) + ".new", FailsFile(sid), TestedFile(sid) }) File.Delete(f);
         Visitors.Forget(sid);
         Status.Write(sid);
     }

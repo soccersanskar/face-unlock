@@ -109,7 +109,7 @@ sealed partial class Shell
                     (settings.DeskOwn, settings.DeskColour) = (picked.Red << 16 | picked.Green << 8 | picked.Blue, Look.Own);
                     settings.Save();
                     _deskFresh = true;
-                    ShowDesktop();
+                    ShowDesktop("Desktop clock");
                     Did("Saved", Settings.Find("Any other color"));
                     return;
                 }

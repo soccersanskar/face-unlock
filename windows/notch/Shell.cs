@@ -159,7 +159,7 @@ sealed partial class Shell(Settings settings)
                 continue;
             }
             if (_windowMoves || _dockMoves && !_locked) { InStep(now, 0); last = Now - 1 / 60.0; _pace.Restart(); continue; }
-            Wait(Math.Min(Math.Min(_deskMoves ? 12 : Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : Following ? 150 : 500, (int)(Math.Min(_view.Until, _dockUntil) * 1000) + 5), (_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && !_locked ? 1003 - DateTime.Now.Millisecond : _widgetWait));
+            Wait(Math.Min(Math.Min(_deskMoves ? 12 : Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : Following ? 150 : 500, (int)(Math.Min(_view.Until, _dockUntil) * 1000) + 5), (_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && !_locked ? 1003 - DateTime.Now.Millisecond : Math.Min(_widgetWait, _winWait)));
             last = Now - 1 / 60.0;
             _pace.Restart();
         }
@@ -356,6 +356,7 @@ sealed partial class Shell(Settings settings)
         int held = _held;
         _held = 0;
         _view.NoteDone(held > 0 ? $"Time's up, {held} waited" : "Time's up", 8);
+        if (settings.FocusLent) { settings.FocusBack(); settings.Save(); }
         Chime.Up(settings.Tone);
         _dirty = true;
     }
@@ -535,6 +536,7 @@ sealed partial class Shell(Settings settings)
         }
         if (Now >= _agendaAt) { _agendaAt = Now + 300; ReadAgenda(); }
         LookAtPermits();
+        FollowMail();
         if (settings.MeetingPopup) Remind();
         if (Now >= _sunAt) { _sunAt = Now + 20; SunAhead(); }
         if (settings.Progress || settings.DownloadPopup) LookAtDownloads(); else _view.Downloading = 0;
@@ -542,12 +544,13 @@ sealed partial class Shell(Settings settings)
         if (settings.Alerts && Now >= _alertsAt)
         {
             _alertsAt = Now + 1.4;
-            _alerts ??= new(a => Later(() => { if (!settings.OnlyClaude || a.From.Contains("Claude", StringComparison.OrdinalIgnoreCase)) { if (Show(a, 6)) Chime.Came(settings.Tone); } }));
+            _alerts ??= new(a => Later(() => { if (a.Icon == "mail" && !MailNew(a.Title, a.Body)) return; if (Show(a, 6)) Chime.Came(settings.Tone); }));
+            _alerts.MailCards = settings.MailCards;
             _ = Task.Run(_alerts.Look);
         }
         if (!PermitsFirst) TellHere();
         // Only while the notch really shows them all, so that nothing stays unseen.
-        bool hush = settings is { Alerts: true, OnlyHere: true, OnlyClaude: false };
+        bool hush = settings is { Alerts: true, OnlyHere: true };
         if (hush != _hushed || hush && Now >= _hushAt)
         {
             (_hushed, _hushAt) = (hush, Now + 20);
@@ -588,7 +591,7 @@ sealed partial class Shell(Settings settings)
         if (_news || settings.SetUp < NotchView.SetupVersion || Busy || _view.Alert != null || _view.Quiet) return;
         settings.HereSaid = true;
         settings.Save();
-        if (!settings.OnlyHere || settings.OnlyClaude) return;
+        if (!settings.OnlyHere) return;
         bool on = settings.Alerts || Alerts.IsAllowed;
         if (on && !settings.Alerts) { settings.Alerts = true; settings.Save(); }
         Show(on ? new("", "Notifications show only here now", "They no longer slide in at the side", "here:", null, "bell", Button: "Change")
@@ -683,6 +686,7 @@ sealed partial class Shell(Settings settings)
             bool now = left <= TimeSpan.FromSeconds(6);
             // A meeting doesn't wait for a focus timer.
             _view.ShowAlert(new("", m.Title, now ? "Starts now" : left > TimeSpan.FromHours(1) ? "Starts " + Agenda.When(m, DateTime.Now) : $"Starts in {Math.Ceiling(left.TotalMinutes):0} min", m.Link, null, "calendar", Button: m.Link == "" ? "" : "Join"), now ? 12 : 8);
+            Chime.Came(settings.Tone);
             _dirty = true;
             return; // the next one half a second later, once this one has been seen
         }
@@ -693,10 +697,11 @@ sealed partial class Shell(Settings settings)
     {
         if (settings.Spot is not { } at || Busy || _view.Alert != null) return;
         var utc = DateTime.UtcNow;
-        if (Sun.Next(at.Lat, at.Lon, utc, settings.Tells) is not { } next || !_ahead.Due(next.Turn.ToString(), next.At, utc, Ahead.Usual) || Waits()) return;
+        if (Sun.Next(at.Lat, at.Lon, utc, settings.Tells) is not { } next || !_ahead.Due(next.Turn.ToString(), next.At, utc, Ahead.Usual)) return;
+        var card = new Alert("", $"{next.Turn} in {Math.Ceiling((next.At - utc).TotalMinutes):0} min", "At " + Times.Digits(next.At.ToLocalTime()), "", null, next.Turn == SunTurn.Sunrise ? "sunrise" : "sunset");
+        if (!Show(card, 8)) return;
         _ahead.Told(next.Turn.ToString(), next.At, utc, Ahead.Usual);
-        _view.Note($"{next.Turn} in {Math.Ceiling((next.At - utc).TotalMinutes):0} min", false, 5, next.Turn is SunTurn.Dawn or SunTurn.Sunrise ? "sunrise" : "sunset");
-        _dirty = true;
+        Chime.Came(settings.Tone);
     }
 
     void RainAhead(WeatherNow w)
@@ -1211,6 +1216,7 @@ sealed partial class Shell(Settings settings)
             case Do.Agenda: if (n == 0) SetAgenda(""); else Connect(n == 1 && _google != null ? Connects.Google : Connects.Address); break;
             case Do.Help: Close(); Start("ms-settings:privacy-webcam"); break;
             case Do.Key: if (n == 1) Connect(Connects.Key); else SetKey(""); break;
+            case Do.Mail: if (n == 2) { Tuck(false); ShowSettings(); } break;
             case Do.Guide:
                 if (n == 0) _view.Go(Page.Home);
                 else if (_view.Connecting == Connects.Google) SignIn(); else Await(_view.Connecting == Connects.Key ? Do.Key : Do.Agenda);
@@ -1248,7 +1254,7 @@ sealed partial class Shell(Settings settings)
             case Do.ClearShelf: _view.TakeFiles(null); settings.Save(); LoadFiles(); break;
             case Do.Preset: _view.Timer.Length = TimeSpan.FromMinutes(NotchView.Presets[n % NotchView.PresetStarts]); if (n >= NotchView.PresetStarts) _view.Timer.Start(DateTime.UtcNow); break;
             case Do.StartTimer: if (_view.Timer.Running) _view.Timer.Pause(DateTime.UtcNow); else _view.Timer.Start(DateTime.UtcNow); break;
-            case Do.ResetTimer: _view.Timer.Reset(); _held = 0; break;
+            case Do.ResetTimer: _view.Timer.Reset(); _held = 0; if (settings.FocusLent) { settings.FocusBack(); settings.Save(); } break;
             case Do.LapGo: if (_view.FocusLap.Running) _view.FocusLap.Pause(DateTime.UtcNow); else _view.FocusLap.Start(DateTime.UtcNow); break;
             case Do.LapLess: case Do.LapMore: _view.LapStep(hot.What == Do.LapMore ? 1 : -1, DateTime.UtcNow); break;
             case Do.Mode: StopTyping(); _view.TimerMode = n; break;

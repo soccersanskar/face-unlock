@@ -80,7 +80,8 @@ static class Program
                 case "keep": Visitors.Set(sid, true); break;
                 case "nokeep": Visitors.Set(sid, false); break;
                 case "try" when ready && Win.IsOn: new WindowsBackend().LockNow(); break;
-                default: return NotReady;
+                // The page may still show what was true before the lock screen dropped a refused password.
+                default: Status.Write(sid); return NotReady;
             }
             Status.Write(sid);
             return 0;

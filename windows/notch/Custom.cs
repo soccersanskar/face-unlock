@@ -62,7 +62,6 @@ public sealed partial class Settings
         if (to == MatchedTo) return false;
         MatchedTo = to;
         string kind = Wallpapers.Find(Wall) is >= 0 and var i ? Wallpapers.Kinds[Wallpapers.All[i].Kind] : "";
-        if (kind == "Live") kind = Wall.Split('-')[0] switch { "calm" => "Calm", "space" => "Space", "cars" => "Cars", _ => "Anime" };
         (Surface, Corners, Font, Pointing) = kind switch
         {
             "Anime" => (3, 100, 1, 2),
@@ -103,7 +102,6 @@ public sealed partial class Settings
         Range("Wallpaper", "Dim the wallpaper", 0, 60, s => s.WallDim, (s, v) => s.WallDim = v),
         Range("Wallpaper", "Blur the wallpaper", 0, 40, s => s.WallBlur, (s, v) => s.WallBlur = v),
         Range("Wallpaper", "Color strength", 0, 150, s => s.WallVivid, (s, v) => s.WallVivid = v),
-        Range("Wallpaper", "How much moves", 40, 160, s => s.MoveStrength, (s, v) => s.MoveStrength = v),
         Range("Wallpaper", "How fast it moves", 40, 160, s => s.MoveSpeed, (s, v) => s.MoveSpeed = v),
         new("Look", "Buttons under the pointer", ["Light up", "Grow", "Grow more"], s => s.Pointing, (s, v) => s.Pointing = v),
     ];

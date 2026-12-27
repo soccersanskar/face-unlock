@@ -10,8 +10,8 @@ public sealed partial class NotchView
     const string Feedback = "Suggestions and bugs";
     static (string Name, string Icon)[] AllPages => _allPages ??=
     [
-        ("General", "grid"), ("Look", "palette"), ("Looks", "stack"), ("Clock and fonts", "type"), ("Closed notch", "notch"), ("Pages", "window"), ("Controls", "sliders"),
-        ("Notifications", "bell"), ("Dock", "dock"), ("Widgets", "puzzle"), ("Desktop clock", "clock"), ("Wallpaper", "wallpaper"), (MakerPage, "maker"), ("Face unlock", "scan"), ("AI", "stars"), .. Strangers.Select(s => (s, "more")), ("About", "info")
+        ("General", "grid"), ("Look", "palette"), ("Notch", "notch"),
+        ("Notifications", "bell"), ("Dock", "dock"), ("Widgets", "puzzle"), ("Wallpaper", "wallpaper"), ("Face unlock", "scan"), ("AI", "stars"), .. Strangers.Select(s => (s, "more")), ("About", "info")
     ];
     static (string, string)[]? _allPages; // not filled at the start, as that would need the settings before their time
 
@@ -19,43 +19,42 @@ public sealed partial class NotchView
     static readonly (string Page, string Title, string[] Rows)[] Plan =
     [
         ("General", "", ["Open it by", "Place", "Screen", "Hide in full screen"]),
+        ("General", "", ["Permissions"]),
         ("General", "Start and updates", ["Start with Windows", "Icon by the clock", "Look for new versions"]),
         ("General", "Shortcuts", ["Ctrl+"]),
-        ("General", "Help", ["Walkthrough", "What's new"]),
         ("Look", "", ["Gradient", "First color", "Second color", "Tint", "Glass color", "Background", "Corners", "Color", "Your own color", "Size", "Animations", "Buttons under the pointer"]),
-        ("Look", "On the desktop", ["Desktop clock and wallpapers"]),
-        ("Clock and fonts", "Fonts", ["Font"]),
-        ("Clock and fonts", "The clock", ["Hours", "Seconds", "Closed notch in your color", "Date when closed"]),
-        ("Closed notch", "What it shows", ["When nothing goes on", "Left", "Middle", "Right", "Width", "Only a few things at once"]),
-        ("Closed notch", "While music plays", ["Title of what is playing", "Time while music plays", "Line that follows the song", "Sound bars follow the real sound", "Cleaner while something plays"]),
-        ("Closed notch", "Also there", ["Own bubble for a second thing", "Bluetooth device while connected", "Mic and camera in use", "Line for timers and downloads", "Slim strip over maximised windows"]),
-        ("Pages", "", ["Opens on"]),
-        ("Pages", "Music", ["Music", "Music page", "Lyrics while a song plays"]),
-        ("Pages", "Home", ["Weather on the home page", "To-do and timers on Home"]),
-        ("Pages", "Tools", ["Tools page"]),
-        ("Pages", "Weather", ["Weather page", "Weather for", "Temperature"]),
-        ("Pages", "Calendar", ["Calendar", "Google Calendar"]),
-        ("Pages", "Tray", ["Copy bar", "Copy bar pastes when you click", "File shelf", "Zip, shrink or convert what you drop", "Note", "Snippets"]),
-        ("Pages", "More pages", ["Search for apps and files", "Timer, stopwatch and reminders", "Focus: no pop-ups while it runs"]),
-        ("Controls", "", ["Quick controls"]),
-        ("Controls", "Discord", ["Discord in the controls", "Discord call beside the notch"]),
-        ("Controls", "Tools", ["Recordings have the PC's sound", "Picked colors are copied as"]),
-        ("Notifications", "From other apps", ["Notifications of other apps", "Only in the notch", "Only those from Claude", "Show what notifications say", "Color of the app"]),
+        ("Look", "Fonts", ["Font"]),
+        ("Look", "The clock", ["Hours", "Seconds", "Closed notch in your color", "Date when closed"]),
+        ("Notch", "What it shows", ["When nothing goes on", "Left", "Middle", "Right", "Width", "Only a few things at once"]),
+        ("Notch", "While music plays", ["Title of what is playing", "Time while music plays", "Line that follows the song", "Sound bars follow the real sound", "Cleaner while something plays"]),
+        ("Notch", "Also there", ["Own bubble for a second thing", "Bluetooth device while connected", "Mic and camera in use", "Line for timers and downloads", "Slim strip over maximised windows"]),
+        ("Notch", "", ["Opens on"]),
+        ("Notch", "Music", ["Music", "Music page", "Lyrics while a song plays"]),
+        ("Notch", "Home", ["Weather on the home page", "To-do and timers on Home"]),
+        ("Notch", "Tools", ["Tools page"]),
+        ("Notch", "Weather", ["Weather page", "Weather for", "Temperature"]),
+        ("Notch", "Tray", ["Copy bar", "Copy bar pastes when you click", "File shelf", "Zip, shrink or convert what you drop", "Note", "Snippets"]),
+        ("Notch", "Timer and search", ["Timer, stopwatch and reminders", "Focus: no pop-ups while it runs", "Search for apps and files"]),
+        ("Notch", "Calendar", ["Calendar", "Google Calendar"]),
+        ("Notch", "Controls", ["Quick controls", "Recordings have the PC's sound", "Picked colors are copied as"]),
+        ("Notch", "Discord", ["Discord in the controls", "Discord call beside the notch"]),
+        ("Notifications", "From your apps", ["Notifications of other apps", "Only in the notch", "Show what notifications say", "Color of the app"]),
+        ("Notifications", "Email", ["Email cards", "Your inbox"]),
+        ("Notifications", "Reminders", ["Calendar, 30 minutes before", "Rain on its way", "Sunrise and sunset"]),
+        ("Notifications", "From the notch", ["Finished downloads", "Bluetooth devices", "Volume", "Volume and brightness", "Name of a new song", "Caps Lock and Num Lock"]),
         ("Notifications", "Sound", ["Sound of notifications", "Volume of notifications"]),
-        ("Notifications", "From the notch", ["Volume", "Volume and brightness", "Bluetooth devices", "Finished downloads", "Name of a new song", "Caps Lock and Num Lock", "Calendar, 30 minutes before"]),
-        ("Notifications", "Sun and weather", ["Rain on its way", "Sunrise, 30 minutes before", "Sunset, 30 minutes before", "Dawn, 30 minutes before", "Dusk, 30 minutes before"]),
-        ("Desktop clock", "", ["Clock on the desktop", "Its place", "Its screen", "Its size"]),
-        ("Desktop clock", "What it shows", ["Show the day", "Show the date", "Show the time", "Second city", "Weather with the clock", "Music with the clock"]),
-        ("Desktop clock", "Letters and colors", ["Its color", "Any other color", "Color of the date", "Size of the date"]),
-        ("Desktop clock", "Behind and around", ["Its shadow", "How solid it is", "Behind the clock"]),
-        ("Wallpaper", "", ["Match everything to the wallpaper", "Notch in the colors of the wallpaper"]),
+        ("About", "Help", ["Walkthrough", "What's new"]),
+        ("Widgets", "Desktop clock", ["Clock on the desktop", "Its place", "Its screen", "Its size"]),
+        ("Widgets", "What the clock shows", ["Show the day", "Show the date", "Show the time", "Second city", "Weather with the clock", "Music with the clock"]),
+        ("Widgets", "The clock's letters and colors", ["Its color", "Any other color", "Color of the date", "Size of the date"]),
+        ("Widgets", "Behind and around the clock", ["Its shadow", "How solid it is", "Behind the clock"]),
+        ("Wallpaper", "", ["Match everything to the wallpaper"]),
         ("Wallpaper", "Adjust", ["Dim the wallpaper", "Blur the wallpaper", "Color strength"]),
-        ("Wallpaper", "Movement", ["How much moves", "How fast it moves"]),
+        ("Wallpaper", "Movement", ["How fast it moves"]),
         ("Dock", "", ["Dock instead of the taskbar", "Hides Windows' taskbar while it's on. Ctrl+Alt+D brings it back.", "Side", "Size of the dock", "Icons grow under the pointer", "Show the dock", "Screen of the dock"]),
         ("Face unlock", "In the notch", ["Face unlock animation"]),
         ("AI", "Ask Claude", ["Ask Claude in the search box", "Claude API key", "It answers with"]),
-        ("AI", "Claude Code and Codex", ["Claude Code", "Answer its requests here", "Claude Code's limits", "Codex", "Sound when one is done"]),
-        ("AI", "Colors", ["Glow around its bubble", "Color while it works", "Color when it is done", "Color when it needs you", "Color when it fails"]),
+        ("AI", "Claude Code and Codex", ["Claude Code", "Answer its requests here", "Claude Code's limits", "Codex", "Sound when one is done", "Glow around its bubble"]),
     ];
 
     /// <summary>Another name than in the notch, where there is more room or a better word.</summary>
@@ -69,13 +68,13 @@ public sealed partial class NotchView
     static string MoreOf(Settings.Row row) => row.Label switch
     {
         "Tint" => "Darker is easier to read", "Hide in full screen" => "Out of the way of games and videos",
-        "Look for new versions" => "You are always asked first", "Slim strip over maximised windows" => "So that nothing at the top is covered", "Only in the notch" => "Windows' own pop-ups stay quiet",
+        "Look for new versions" => "You are always asked first", "Permissions" => "What the notch may use, and why", "Slim strip over maximised windows" => "So that nothing at the top is covered", "Only in the notch" => "Windows' own pop-ups stay quiet", "Email cards" => "Who wrote and the subject, never the rest", "Your inbox" => "Optional. Gmail, iCloud or Yahoo",
         "Cleaner while something plays" => "No weather or battery beside a song", "Own bubble for a second thing" => "A timer sits beside your music", "Focus: no pop-ups while it runs" => "No pop-ups while the timer runs",
         "Mic and camera in use" => "An orange dot while an app listens or looks", "Claude Code" => "See what it does, and answer it from the notch", "Claude Code's limits" => "Adds a line to its status line",
         "Walkthrough" => "Two minutes through everything it can do",
-        "Match everything to the wallpaper" => "Color, corners, font and material follow the picture", "Notch in the colors of the wallpaper" => "A gradient taken from your picture",
+        "Match everything to the wallpaper" => "Color, corners, font and material follow the picture",
         "Dim the wallpaper" => "Easier to read icons", "Blur the wallpaper" => "Calmer behind your windows", "Color strength" => "0 is black and white",
-        "How much moves" => "Petals, clouds and stars", "How fast it moves" => "Slower is calmer", "Behind the clock" => "A soft plate, for busy pictures",
+        "How fast it moves" => "Slower is calmer", "Behind the clock" => "A soft plate, for busy pictures",
         "Its shadow" => "So it reads on light pictures", "Second city" => "For the style with two cities", "Buttons under the pointer" => "How they answer you",
         "Shape" => "Grown from the edge, or floating", "Corners" => "From square to round", "Size" => "Of the whole notch", "Animations" => "How lively it moves",
         "Color" => "For switches, lines and highlights", "Background" => "The color behind the notch", "Font" => "For the whole notch",
@@ -89,8 +88,8 @@ public sealed partial class NotchView
     static string[] Strangers => [.. Settings.Rows.Where(r => Home(r.Group) == null).Select(r => r.Group).Distinct()];
     static string? Home(string group) => group switch
     {
-        "Look" => "Look", "Fonts" => "Clock and fonts", "Closed" => "Closed notch", "Pages" or "" => "Pages", "AI" => "AI", "Pop-ups" => "Notifications", "General" or "Permissions" => "General",
-        "Desktop" or "Widgets" => "Widgets", "Dock" => "Dock", "Wallpaper" or "Wallpapers" => "Wallpaper", "Looks" => "Looks", "Controls" => "Controls", "Face unlock" => "Face unlock", _ => null
+        "Look" => "Look", "Fonts" => "Look", "Closed" or "Pages" or "" => "Notch", "AI" => "AI", "Pop-ups" => "Notifications", "General" or "Permissions" => "General",
+        "Desktop" or "Widgets" => "Widgets", "Dock" => "Dock", "Wallpaper" or "Wallpapers" => "Wallpaper", "Looks" => "Look", "Controls" => "Notch", "Face unlock" => "Face unlock", _ => null
     };
 
     static bool Fits(string rule, Settings.Row row) => rule == row.Label || rule == "Ctrl+" && row.Label.StartsWith(rule);
@@ -106,13 +105,16 @@ public sealed partial class NotchView
         return Home(row.Group) ?? row.Group;
     }
 
-    int[] ShownPages => [.. Enumerable.Range(0, AllPages.Length).Where(p => AllPages[p].Name is "Look" or "Looks" or "About" or "General" or MakerPage || AllPages[p].Name == "Wallpaper" && Wallpapers.All.Length > 0 || AllPages[p].Name == "Face unlock" && Edition.Face || Placed_.Any(x => x.Page == AllPages[p].Name))];
+    int[] ShownPages => [.. Enumerable.Range(0, AllPages.Length).Where(p => AllPages[p].Name is "Look" or "About" or "General" || AllPages[p].Name == "Wallpaper" && Wallpapers.All.Length > 0 || AllPages[p].Name == "Face unlock" && Edition.Face || Placed_.Any(x => x.Page == AllPages[p].Name))];
     static (int Row, string Page)[] Placed_ => _placedRows ??= [.. Enumerable.Range(0, Settings.Rows.Length).Where(i => Settings.Find(Settings.Rows[i].Label) == i && Settings.Rows[i].Label != "Wallpapers that move").Select(i => (i, PageOf(i)))];
     static (int, string)[]? _placedRows;
 
     /// <summary>The Animated section of the wallpapers is the open one.</summary>
     bool _aliveTab;
     static bool Movement(Settings.Row row) => row.Label is "How much moves" or "How fast it moves";
+
+    /// <summary>Everything about the clock on the desktop but its switch.</summary>
+    static bool OfTheClock(Settings.Row row) => row.Label != "Clock on the desktop" && PlannedAt(row) is >= 0 and var at && Plan[at].Page == "Widgets";
 
     /// <summary>Rows that would do nothing right now stay away.</summary>
     bool Useful(Settings.Row row) => row.Label switch
@@ -124,7 +126,7 @@ public sealed partial class NotchView
         "Show the day" => Settings.DeskStyle == 0, "Second city" => Settings.DeskStyle == 4,
         "Color of the date" or "Size of the date" => Settings.DeskDate,
         "Icons grow under the pointer" => DockShape.Of(Settings.DockStyle).Most > 0,
-        _ => !Movement(row) || _aliveTab
+        _ => (!Movement(row) || _aliveTab) && (Settings.Desk || !OfTheClock(row))
     };
 
     // ---- a page, made of blocks ----
@@ -142,10 +144,17 @@ public sealed partial class NotchView
         float tall = more != "" ? 54 : 48;
         if (row.Paste == Do.Key && !CanAsk && Awaited == Do.Key) (more, tall) = ("Copy your new key, and it's saved by itself", 54);
         if (row.Paste == Do.Agenda && AgendaMore is { Length: > 0 } state) (more, tall) = (state, 54);
+        if (row.Label == "Sunrise and sunset") (more, tall) = (Settings.Spot == null ? "Needs your town first, under Notch, Weather" : "A card 30 minutes before", 54);
+        if (row.Label == "Calendar, 30 minutes before") (more, tall) = (Settings.Agenda == "" ? "Needs Google Calendar, under Notch, Calendar" : "A card with a sound", 54);
+        if (row.Paste == Do.Mail) (more, tall) = (MailMore ?? more, 54);
         if (row.Typed) (more, tall) = (TownTrouble != "" ? TownTrouble : "Find me can use your internet address", 54);
         if (row.Choices is { } all && !Abreast(row, name)) tall = (more != "" ? 50 : 42) + Rowed(row, all).Count * 34 + 8;
         return new($"row {i}", name, more, tall, (g, at, a) => DrawRow(g, i, name, more, at, a)) { Row = i, There = Useful(row) || _winFound == i || Seeking, Words = row.Label + " " + row.Group + " " + (row.Choices != null ? string.Join(' ', row.Choices) : "") };
     }
+
+    /// <summary>What the inbox row says once there is something to say.</summary>
+    string? MailMore => MailState != "" ? MailState : Awaited == Do.Mail ? "Make an app password and copy it. It's saved by itself"
+        : Settings.MailAddress != "" ? "Only sender and subject are read" : null;
 
     string AgendaMore
     {
@@ -160,12 +169,9 @@ public sealed partial class NotchView
     {
         var all = new List<Block>();
         if (page == "Look") all.Add(new("Surface", [new("surfaces", "Surface", "", 86, SurfacePictures) { Row = Settings.Find("Surface"), Words = "Surface glass material " + string.Join(' ', Surfaces.Names) }], false));
-        if (page == "Looks") LookBlocks(all);
         if (page == "Dock") all.Add(new("Design", [new("bars", "Design", "", 196, BarPictures) { Row = Settings.Find("Design"), Words = "Design taskbar dock bar " + string.Join(' ', DockShape.Names) }], false));
         if (page == "Wallpaper") WallBlocks(all);
-        if (page == "Desktop clock") ClockBlocks(all);
         if (page == "Look") all.Add(new("Shape", [new("shapes", "Shape", "", 90, ShapePictures) { Row = Settings.Find("Shape"), Words = "Shape notch island" }], false));
-        if (page == MakerPage) MakerBlocks(all);
         if (page == "Face unlock" && Edition.Face) FaceBlocks(all);
         if (page == "Widgets") WidgetBlocks(all);
         if (page == "About") AboutBlocks(all);
@@ -176,13 +182,29 @@ public sealed partial class NotchView
         {
             if (Plan[p].Page != page) continue;
             var rows = Plan[p].Rows.SelectMany(rule => Placed_.Where(x => Fits(rule, Settings.Rows[x.Row]))).Select(x => Of(x.Row)).ToList();
-            if (page == "Desktop clock" && Plan[p].Title == "") rows.Add(Link("desk move", "Put it anywhere", "Drag the clock where you want it", "Move it", new(Do.DeskMove), Settings.Desk));
-            if (page == "Controls" && Plan[p].Title == "") rows.Add(Link("arrange", "Arrange the controls", "Take buttons out, or move them", "Arrange", new(Do.Window, WinArrange), Settings.Quick));
+            if (Plan[p].Title == "Desktop clock") rows.Add(Link("desk move", "Put it anywhere", "Drag the clock where you want it", "Move it", new(Do.DeskMove), Settings.Desk));
+            if (page == "Notch" && Plan[p].Title == "Controls") rows.Add(Link("arrange", "Arrange the controls", "Take buttons out, or move them", "Arrange", new(Do.Window, WinArrange), Settings.Quick));
             if (Plan[p].Title == "Start and updates" && Updates.Page != "") rows.Add(Link("look now", Newer != "" ? "Version " + Newer + " is here" : "Look now", "", Newer != "" ? "Update" : "Look", Newer != "" ? new(Do.Update) : new(Do.Window, WinLook)));
             if (rows.Count > 0) all.Add(new(Plan[p].Title, rows));
         }
         if (page == "Dock") DockLibraryBlocks(all);
-        var rest = Placed_.Where(x => x.Page == page && PlannedAt(Settings.Rows[x.Row]) < 0 && !(page == "Look" && Settings.Rows[x.Row].Label is "Surface" or "Shape" || Settings.Rows[x.Row].Label is "Design" or TonesRow or "Lock widgets")).Select(x => Of(x.Row)).ToList();
+        if (page == "About") AboutEnd(all);
+        if (page == "Look")
+        {
+            // Saving a look and putting one on, between the notch and the letters.
+            var looks = new List<Block>();
+            LookBlocks(looks);
+            int fonts = all.FindIndex(b => b.Title == "Fonts");
+            all.InsertRange(fonts < 0 ? all.Count : fonts, looks);
+        }
+        if (page == "Widgets")
+        {
+            // The clock's styles come with its switch, and the long row of widgets to add goes last.
+            int clock = all.FindIndex(b => b.Title == "Desktop clock");
+            if (clock >= 0 && (Settings.Desk || Seeking)) ClockBlocks(all, clock + 1);
+            if (all.Find(b => b.Title == "Add widgets") is { } add) { all.Remove(add); all.Add(add); }
+        }
+        var rest = Placed_.Where(x => x.Page == page && PlannedAt(Settings.Rows[x.Row]) < 0 && !(page == "Look" && Settings.Rows[x.Row].Label is "Surface" or "Shape" || Settings.Rows[x.Row].Label is "Design" or TonesRow or "Lock widgets" or "Desktop clock and wallpapers")).Select(x => Of(x.Row)).ToList();
         if (rest.Count > 0) all.Add(new(all.Count > 0 ? "More" : "", rest));
         // Matching everything belongs on top, above the pictures.
         if (page == "Wallpaper" && all.FindIndex(b => b.Entries.Any(e => e.Row >= 0 && Settings.Rows[e.Row].Label == "Match everything to the wallpaper")) is > 0 and var match)
@@ -198,7 +220,7 @@ public sealed partial class NotchView
             all.RemoveAt(moving);
             all.Insert(all.FindIndex(b => b.Entries.Any(e => e.Key == "walls")) + 1, block);
         }
-        if (page == "General" && PermissionsThere) all.Insert(1, new("", [Link("permissions", "Permissions", "What the notch may use, and why", "Open", new(Do.Window, WinPages + 99))]));
+        if (page is "Widgets" or "Wallpaper") all.Add(new("Start over", [Link("reset desktop", "Reset desktop", "Removes widgets, the clock and moving wallpaper", "Reset", new(Do.Window, WinResetDesk))]));
         return all;
     }
 
@@ -209,23 +231,6 @@ public sealed partial class NotchView
         Titled_(g, name, more, at, a, at.Width - 2 * WinIn - w - 16);
         Knob(g, SKRect.Create(at.Right - WinIn - w, at.MidY - 14, w, 28), button, a, hot);
     }) { There = there, Words = button };
-
-    bool? _permits;
-    /// <summary>Whether somebody has drawn that page yet.</summary>
-    bool PermissionsThere
-    {
-        get
-        {
-            if (_permits is { } known) return known;
-            int hots = _hot.Count;
-            using var r = new SKPictureRecorder();
-            PermissionsPage(r.BeginRecording(new SKRect(0, 0, WindowWide, WindowHigh)), new SKRect(WinL, WinTop, WinR, WindowHigh - 20), 1);
-            using var made = r.EndRecording();
-            _hot.RemoveRange(hots, _hot.Count - hots);
-            _permits = made.ApproximateOperationCount > 0;
-            return _permits.Value;
-        }
-    }
 
     /// <summary>What the search finds, page by page.</summary>
     List<Block> FoundBlocks()
@@ -320,9 +325,9 @@ public sealed partial class NotchView
                 double seen = heights[i].Seen_;
                 if (seen < 0.01) continue;
                 var at = SKRect.Create(WinL, y, WinR - WinL, heights[i].Tall);
-                if (_winBring && e.Row == _winFound && e.Row >= 0)
+                if (_winBring && e.Row == _winFound && e.Row >= 0 || e.Key == _bringKey)
                 {
-                    _winBring = false;
+                    (_winBring, _bringKey) = (false, "");
                     _winTo = Math.Max(0, at.MidY - off + _winScroll - _winFrom - (h - _winFrom) / 2);
                     _winScroll = _winTo;
                     _fading = true;
@@ -457,6 +462,7 @@ public sealed partial class NotchView
         if (row.Slide is { } slide) { Say(300); Slidden(g, i, row, slide, right, cy, a, idle); return; }
         if (row.Swatches is { } colours) { Say(colours.Length * 35); Spots_(g, i, row, colours, now, right, cy, a); return; }
         if (row.Typed) { Say(320, TownTrouble != "" ? 1 : 0); TownField(g, right, cy, a); return; }
+        if (row.Paste == Do.Mail) { Say(320, MailState != "" ? 1 : 0); MailField(g, right, cy, a); return; }
         if (row.Paste != Do.None) { Say(230, more == SignedOut || more == "Can't read it" ? 1 : 0); PasteButton(g, row, now, right, cy, a); return; }
 
         if (row.Words) { Write(g, name, at.Left + WinIn, cy + 4.6f, 12.5f, a * 0.62, room: inner); return; }
@@ -484,7 +490,8 @@ public sealed partial class NotchView
         using (var back = Ink(White, a * 0.08)) g.DrawRoundRect(rail, 16, 16, back);
         var pill = Spring("choice " + i, now, Pilled);
         double place = pill.X;
-        Capsule(g, at, pill, a, 0.19);
+        // Nothing is chosen in a mix of their own, as for what shows while nothing goes on.
+        if (now >= 0) Capsule(g, at, pill, a, 0.19);
         for (int c = 0; c < all.Length; c++)
         {
             int which = i * 10 + c;
@@ -594,12 +601,24 @@ public sealed partial class NotchView
         Knob(g, new SKRect(box.Right - w - 2, cy - 13, box.Right - 2, cy + 13), word, a, new(Do.Locate, which), word is "Set" or "Find me");
     }
 
+    void MailField(SKCanvas g, float right, float cy, double a)
+    {
+        var box = new SKRect(right - 316, cy - 15, right, cy + 15);
+        bool has = Settings.MailAddress != "";
+        var word = has ? "Remove" : Awaited == Do.Mail ? "Open again" : "Get password";
+        float w = Math.Max(82, Text.Width(word, 13, Semi) + 24);
+        Field(g, box, MailName, has && !MailName.Focused ? Settings.MailAddress : MailName.Text, "Your address", a, new(Do.MailField), w);
+        Knob(g, new SKRect(box.Right - w - 2, cy - 13, box.Right - 2, cy + 13), word, a, new(Do.Mail, has ? 0 : 1), !has);
+    }
+
     void PasteButton(SKCanvas g, Settings.Row row, int now, float right, float cy, double a)
     {
         var hot = new Hot(row.Paste, 0);
         var word = "Open";
         bool strong = false;
         if (row.Paste == Do.Tour) (hot, word) = (new(Do.Tour, 100 + now), now == 0 ? "Start" : "Show");
+        // The page of the window, not the first permission on it.
+        else if (row.Paste == Do.Permit) hot = new(Do.Permit, PermitPage);
         else if (row.Paste == Do.Key) (hot, word, strong) = (new(Do.Key, CanAsk ? 0 : 1), CanAsk ? "Remove" : Awaited == Do.Key ? "Open again" : "Get key", !CanAsk);
         else if (row.Paste == Do.Agenda)
         {
@@ -885,7 +904,7 @@ public sealed partial class NotchView
     void Clocked(SKCanvas g, SKRect box, int style, SKColor ink, float full, double a, bool lines = false)
     {
         // With its lines, so it can be seen where they go. A look that somebody saved has none.
-        var look = new DeskLook(Math.Clamp(style, 0, DeskClock.Styles.Length - 1), Clock, ink, lines ? ClockLines(2) : "", CultureInfo.CurrentCulture) { Above = lines ? ClockLines(1) : "", More = Settings.DeskExtras, Accent = Settings.Accent == Look.Own ? Settings.OwnColour : Look.Colour(Settings.Accent) };
+        var look = new DeskLook(Math.Clamp(style, 0, DeskClock.Styles.Length - 1), Clock, ink, lines ? ClockLines(2) : "", CultureInfo.CurrentCulture) { Above = lines ? ClockLines(1) : "", Family = Settings.Font, Hours = Settings.Hours, More = Settings.DeskExtras, Accent = Settings.Accent == Look.Own ? Settings.OwnColour : Look.Colour(Settings.Accent) };
         var room = DeskClock.Room(look);
         float s = Math.Min(box.Width * full / (room.Width - 2 * DeskClock.Edge), box.Height * full / (room.Height - 2 * DeskClock.Edge));
         using var seen = Ink(White, a);
@@ -937,9 +956,14 @@ public sealed partial class NotchView
         }) { Words = "version beta" }], false));
         var rows = new List<Entry>();
         if (Updates.Page != "") rows.Add(Link("about look", Newer != "" ? "Version " + Newer + " is here" : "Updates", Newer != "" ? "It takes a minute, and then the notch is back" : "Look for a new version now", Newer != "" ? "Update" : "Look", Newer != "" ? new(Do.Update) : new(Do.Window, WinLook)));
-        rows.Add(Link("about news", "What's new", "What the last update brought", "Show", new(Do.Tour, 101)));
-        rows.Add(Link("about walk", "Walkthrough", "Two minutes through everything it can do", "Start", new(Do.Tour, 100)));
-        all.Add(new("", rows));
+        if (rows.Count > 0) all.Add(new("", rows));
+    }
+
+    void AboutEnd(List<Block> all)
+    {
+        all.Add(new("", [
+            Link("about ideas", "Suggestions and bugs", "Tell us what to change", "Send", new(Do.Window, WinFeedback)),
+            Link("about remove", "Uninstall FaceNotch", "Removes the app from this PC", "Uninstall", new(Do.Window, WinUninstall))]));
         all.Add(new("Thanks to", [Plain("Fonts", "Inter, Nunito and the others are free, under the SIL Open Font License"), Plain("Weather", "Open-Meteo.com, under CC BY 4.0")]));
     }
 

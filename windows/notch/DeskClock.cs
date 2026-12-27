@@ -11,6 +11,9 @@ public sealed record DeskLook(int Style, DateTime Clock, SKColor Colour, string 
     public string Above { get; init; } = "";
     public ClockExtras More { get; init; } = new();
     public SKColor Accent { get; init; } = SKColors.White;
+    /// <summary>The font and the way of the hours that were chosen. Without them, those of whatever was drawn last.</summary>
+    public int? Family { get; init; }
+    public int? Hours { get; init; }
 
     /// <summary>Several lines as one text.</summary>
     public static string Lines(params IEnumerable<string> all) => string.Join('\n', all.Where(l => l != "").Select(l => l.ReplaceLineEndings(" ")));
@@ -26,7 +29,7 @@ public static class DeskClock
     const SKFontStyleWeight Light = SKFontStyleWeight.Light, Regular = SKFontStyleWeight.Normal, Semi = SKFontStyleWeight.SemiBold;
     const int Soft = 8; // the font it comes with, one of Text.Families
     /// <summary>One font for everything: whoever chose one has it here too. Left alone, the clock keeps its own.</summary>
-    static int Font(DeskLook l) => Text.Family > 0 ? Text.Family : Soft;
+    static int Font(DeskLook l) => (l.Family ?? Text.Family) is > 0 and var chosen ? chosen : Soft;
     /// <summary>Room around it, for its soft shadow.</summary>
     public const float Edge = 26;
 
@@ -98,6 +101,7 @@ public static class DeskClock
     {
         var x = l.More;
         int font = Font(l);
+        if (l.Hours is { } way) Times.Way = way;
         var c = l.Colour;
         var second = x.DateInk switch { 1 => SKColors.White, 2 => SKColors.Black, 3 => l.Accent, _ => c };
         float k = x.DateSize / 100f;

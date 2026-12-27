@@ -11,7 +11,7 @@ The other 39 are unchanged: see wallpapers-3.4/SOURCES.md and wallpapers-4.0/SOU
 
 ## Animated and Gaming wallpapers for 4.1
 
-18 seamless 12 s loops, 1920x1200, 24 fps, no sound, H.264, made for FaceNotch, free to use under CC0 1.0. No one's files, characters, textures or names were used or traced. The block scenes are our own pictures in a block style, not from any game.
+12 seamless 12 s loops, 1920x1200, 24 fps, no sound, H.264, made for FaceNotch, free to use under CC0 1.0. No one's files, characters, textures or names were used or traced. The block scenes are our own pictures in a block style, not from any game.
 - Black hole, Light falls: drawn entirely by our own programs (work/bha2.py, fall.py).
 - The others: a still made with FLUX.2 [klein] 4B (Apache 2.0, texts in work/prompts.py), enlarged with Real-ESRGAN (BSD 3-Clause), moved by our own programs (work/anim.py, gaming.py, anime.py). Wormhole's astronaut is from our Astronaut picture.
 

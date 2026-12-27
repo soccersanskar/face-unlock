@@ -69,12 +69,13 @@ public enum Do { None, Previous, Play, Next, Seek, Page, Clip, Pin, Forget, Clea
     Guide,
     // looks and surfaces
     LookPick, LookSave, LookBack, Surface, Window,
+    // the inbox: its address field and its button
+    MailField, Mail,
     // moving wallpapers
     WallMove, WallFilm,
     // permissions
     Permit,
     // the wallpaper maker
-    Maker,
     // a wallpaper seen large
     WallLook, WallSlide, WallAlive,
     // the tools: the grid, and what each tool page can do

@@ -113,6 +113,8 @@ struct Pop: Equatable {
     var from = "", light: Color?
     /// The notification itself, to press its banner later.
     var notice: Notice?
+    /// A card of a mail, with its button, and where that leads once there's no banner to press.
+    var mail = false, link: URL?
 }
 /// A tick or a cross in the open notch.
 struct Mark: Equatable { let id = UUID(); var words: String; var bad: Bool; var swatch: Color?; var says = false }
@@ -160,6 +162,8 @@ final class NotchState: ObservableObject {
     @Published var pop: Pop? { didSet { if let p = pop, p.kind == .card, p != oldValue { cards += 1 }; if pop == nil, !pile.isEmpty { pile = [] } } }
     /// The notifications behind the one in front, the newest first. Empty unless several came at once.
     @Published var pile: [Pop] = []
+    /// The mails told of lately, by either way they come.
+    var mails = MailSeen()
     /// They were just cleared with the pointer on them, so the notch doesn't open until it has been away.
     var hush = false
     /// Goes where a notification of several leads.
@@ -549,6 +553,23 @@ final class NotchState: ObservableObject {
         }
     }
 
+    /// Something short whose words are too long to stand beside the camera. They go below it, and the notch grows down for them.
+    struct Hang { var words: String; var rows: Int; var room: CGFloat; var size: CGSize }
+    func hang(_ p: Pop) -> Hang? {
+        func long(_ s: String, _ most: CGFloat) -> Bool { Glide.width(s, 12.5, .semibold) > most }
+        let words: String
+        switch p.kind {
+        case .plain: guard long(p.left, 104) || long(p.right, 126) else { return nil }; words = [p.left, p.right].filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
+        case .done, .wrong: guard long(p.right, 164) else { return nil }; words = p.right
+        case .song: guard long(p.left, place.real ? 102 : 150) || long(p.right, place.real ? 128 : 110) else { return nil }; words = [p.left, p.right].filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
+        case .level, .card: return nil
+        }
+        // Beside a camera the picture stays at its side. Without one it's in front of the words.
+        let width = max(place.real ? place.width + 120 : 0, 340), room = width - 2 * 22 - (place.real ? 0 : 30)
+        let rows = Letters.rows(words, 12.5, .semibold, room, most: 3), tall = CGFloat(rows) * 16
+        return Hang(words: words, rows: rows, room: room, size: CGSize(width: width, height: place.real ? place.height + tall + 10 : max(38, tall + 18)))
+    }
+
     /// The visible black shape, without the small curves that join it to the edge of the screen.
     var size: CGSize {
         let h = place.height
@@ -585,10 +606,12 @@ final class NotchState: ObservableObject {
             return CGSize(width: openWidth * scale, height: (above + 2 + body + (guide == nil ? 0 : Guide.height)) * scale)
         }
         if pop?.kind == .card { return CGSize(width: max(place.real ? place.width + 150 : 0, CardView.width), height: (place.real ? h - 6 : 6) + CardView.height(pop!) + (spread ? Pile.height(pile.count) : 0)) }
+        if let p = pop, let d = hang(p) { return d.size }
         let under: CGFloat = line == nil ? 0 : 4
         // With nothing to say, macOS' own island stands there alone.
         if place.pill, wing == 0 { return CGSize(width: place.width, height: 0) }
-        if place.real { return CGSize(width: place.width + 2 * wing, height: h + under + (hover ? 3 : 0)) }
+        // A twentieth lower than the camera, so there's an edge below it that can have a color.
+        if place.real { return CGSize(width: place.width + 2 * wing, height: h + under + (place.pill || thin ? 0 : (h * 0.05).rounded(.up)) + (hover ? 3 : 0)) }
         if pop != nil { return CGSize(width: max(300, 2 * wing + 30), height: max(h, 38)) }
         if thin { return hover ? CGSize(width: 112, height: 10) : CGSize(width: 104, height: 7) }
         if pieces.isEmpty { return CGSize(width: 90, height: hover ? 8 : 4) }
@@ -655,13 +678,17 @@ final class NotchState: ObservableObject {
         // Something small doesn't push away what has to be read.
         if pop?.kind == .card, p.kind != .card, !p.pressing { return }
         withAnimation(.open) { pile = Pile.behind(pop, pile, p); pop = p }
-        // What doesn't fit glides past, and that takes a moment.
-        let over = p.kind == .card ? CardView.line(p) - CardView.room : 0
-        fade(p, over > 0 ? min(16, max(seconds, Glide.rest + 1 + over / Glide.speed)) : seconds)
+        // What's long takes longer to read.
+        let over = p.kind == .card ? CardView.line(p) - CardView.space(p) : 0
+        fade(p, over > 0 ? min(16, max(seconds, Glide.rest + 1 + over / Glide.speed)) : hang(p) != nil ? max(seconds, 4.5) : seconds)
     }
+    /// The newest wait counts. The same thing shown again, such as Caps Lock on, off and on, isn't ended by the first one's.
+    private var wait = 0
     private func fade(_ p: Pop, _ seconds: Double) {
+        wait += 1
+        let mine = wait
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
-            guard let self, self.pop == p else { return }
+            guard let self, self.wait == mine, self.pop == p else { return }
             // Several of them stay as long as somebody points at them.
             if self.spread || !self.pile.isEmpty && MenuWatch.shared.open { return self.fade(p, 1) }
             withAnimation(.close) { self.pop = nil }
@@ -712,6 +739,10 @@ final class NotchPanel: NSPanel {
     }
     /// Only while a question is being typed. The app in front stays in front.
     var types = false
+    // Liquid glass is only clear in a window that macOS draws as the active one, which this one never is. Otherwise it's a flat
+    // gray. These are AppKit's own questions about that, without a public way. A macOS that doesn't ask them isn't changed.
+    @objc(_hasActiveAppearance) func looksActive() -> Bool { true }
+    @objc(_hasActiveAppearanceIgnoringKeyFocus) func looksActiveWithoutKeys() -> Bool { true }
     override var canBecomeKey: Bool { types }
     override var canBecomeMain: Bool { false }
     // macOS would otherwise push the window down, below the menu bar.
@@ -766,6 +797,12 @@ final class NotchController {
         if !Edition.notch { return }
         watchers.append(state.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.echo() })
         let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
+        // Nobody looks into the mirror on a sleeping Mac, so it closes and the camera goes off.
+        for n in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            watchers.append(NSWorkspace.shared.notificationCenter.publisher(for: n).sink { [weak self] _ in
+                DispatchQueue.main.async { if let self, self.state.isOpen, self.state.page == .mirror { self.close() } }
+            })
+        }
         // Following the mouse needs no permission, unlike the keyboard.
         if let m = NSEvent.addGlobalMonitorForEvents(matching: moves.union(.leftMouseDown), handler: { [weak self] e in self?.moved(e) }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: moves.union(.leftMouseDown), handler: { [weak self] e in
@@ -852,13 +889,22 @@ final class NotchController {
             s.show(Pop(symbol: "arrow.down", left: u.lastPathComponent, right: s.style.shelf ? "Downloaded, in the tray" : "Downloaded", kind: .card, picture: NSWorkspace.shared.icon(forFile: u.path), page: s.style.shelf ? .shelf : nil), for: 6)
         }
         w.onNotice = { [weak self] n in
-            guard let s = self?.state, s.style.alerts, !n.app.hasPrefix("FaceNotch"), !s.style.onlyClaude || n.fromClaude else { return false }
+            guard let s = self?.state, s.style.alerts, !n.app.hasPrefix("FaceNotch") else { return false }
             let from = NSWorkspace.shared.runningApplications.first { $0.localizedName == n.app }?.bundleURL?.path ?? (n.app.isEmpty ? nil : NSWorkspace.shared.fullPath(forApplication: n.app))
+            if let m = Mail.of(n, bundle: from.flatMap { Bundle(path: $0)?.bundleIdentifier }) {
+                return s.mail(m.service, from: m.from, subject: m.subject, inbox: false, app: from ?? "", link: m.link, notice: n)
+            }
             let icon = from.map { NSWorkspace.shared.icon(forFile: $0) }
             let told = s.style.alertText
             s.show(Pop(symbol: "bell.fill", left: told ? n.title : n.app.isEmpty ? "Notification" : n.app, right: told ? n.text : "New notification", kind: .card, picture: icon, app: from ?? "", from: n.app, light: icon.map { IconTint.of($0, key: from ?? "") }, notice: n), for: 6)
-            return s.pop?.app != nil
+            // An older card may still be there when this one was turned away. Its banner then has to stay.
+            return s.pop?.notice == n
         }
+        MailAccounts.shared.came = { [weak self] service, from, subject in _ = self?.state.mail(service, from: from, subject: subject, inbox: true, link: service.web) }
+        MailAccounts.shared.refused = { [weak self] service in
+            self?.state.show(Pop(symbol: "envelope", left: "\(service.name) refused the password", right: "Add the account again in Settings, Notifications", tint: .orange, kind: .card), for: 9)
+        }
+        MailAccounts.shared.start()
         Agenda.shared.ticked = { [weak self] in self?.tellAhead() }
         state.reminders.hidden = { [weak self] in self?.state.locked == true || Typist.isLocked }
         state.reminders.due = { [weak self] r in
@@ -890,8 +936,13 @@ final class NotchController {
         let s = state, now = Date(), look = s.style
         let sun = Weather.shared.spot.map { Sun.soon($0, now) }?.filter { switch $0.turn { case .dawn: return look.dawnPop; case .sunrise: return look.sunrisePop; case .sunset: return look.sunsetPop; case .dusk: return look.duskPop } } ?? []
         let busy = look.focus && s.timer.active
-        guard let (a, ids) = Ahead.due(look.meetingPop && look.calendar ? Agenda.shared.list : [], busy ? [] : sun, now, told: told).first else { return }
-        guard !s.isOpen, !s.locked, !s.hidden, s.pop?.kind != .card, !Typist.isLocked, !(Prefs.hideFull && NSApp.currentSystemPresentationOptions.contains(.fullScreen)) else { return }
+        // Nothing is counted as told while nobody can see it.
+        let unseen = s.isOpen || s.locked || s.hidden || s.pop?.kind == .card || Typist.isLocked || CGDisplayIsAsleep(CGMainDisplayID()) != 0 || Prefs.hideFull && NSApp.currentSystemPresentationOptions.contains(.fullScreen)
+        guard let (a, ids) = Ahead.due(look.meetingPop && look.calendar ? Agenda.shared.list : [], busy ? [] : sun, now, told: told).first else {
+            if !unseen, !busy { tellBlocked() }
+            return
+        }
+        guard !unseen else { return }
         if told.count > 300 { told = [] }
         told.formUnion(ids)
         switch a.kind {
@@ -902,6 +953,17 @@ final class NotchController {
             let there = Weather.shared.spot?.name.components(separatedBy: ",").first ?? ""
             s.show(Pop(symbol: t.symbol, left: "\(t.name) \(Ahead.left(a.at, now))", right: "At \(Words.time(a.at, look))" + (there.isEmpty ? "" : " in \(there)"), tint: .orange, kind: .card, page: .weather), for: 7)
         }
+    }
+    /// A heads-up that can't work says why, once. It's said again only if it was put right and then broke again.
+    private func tellBlocked() {
+        let s = state, look = s.style, a = Agenda.shared, d = UserDefaults.standard
+        let all = Ahead.blocked(meetings: look.meetingPop && look.calendar, connected: a.connected, signedOut: a.link == .again, refused: a.refused,
+                                sun: look.sunrisePop || look.sunsetPop || look.dawnPop || look.duskPop, town: Weather.shared.spot != nil)
+        var said = (d.stringArray(forKey: "blockedTold") ?? []).filter { id in all.contains { $0.id == id } }
+        let next = all.first { !said.contains($0.id) }
+        if let next { said.append(next.id) }
+        d.set(said, forKey: "blockedTold")
+        if let b = next { s.show(Pop(symbol: b.page == .calendar ? "calendar" : "sunset.fill", left: b.title, right: b.text, tint: .orange, kind: .card, page: b.page), for: 12) }
     }
     private var rained = Date.distantPast
     private func rain(_ f: Forecast?) {
@@ -928,7 +990,7 @@ final class NotchController {
         if state.hidden { hide(false) }
         if state.isOpen, p == nil || state.page == p { close(); return }
         if let p { guard state.has(p) || p == .home else { return }; state.go(p) }
-        open(); byKey = true
+        open(chosen: p != nil); byKey = true
         if panel.types { panel.makeKey() }
     }
     func hide(_ on: Bool? = nil) {
@@ -982,7 +1044,7 @@ final class NotchController {
         a.wants = { [weak self] in
             guard let self else { return }
             withAnimation(.open) { self.state.page = .claude }
-            self.open()
+            self.open(chosen: true)
         }
         // Without the mouse there, it closes again a moment after the answer.
         a.settled = { [weak self] in self?.since = Date().addingTimeInterval(0.4) }
@@ -995,7 +1057,7 @@ final class NotchController {
         guard Edition.ai, !state.locked else { return }
         if state.isOpen, state.page == .ask { close(); return }
         withAnimation(.open) { state.page = .ask }
-        open(); byKey = true
+        open(chosen: true); byKey = true
     }
 
     /// Whether what's shown is typed into. The pages of the tools only after a click in a field.
@@ -1043,7 +1105,7 @@ final class NotchController {
         guard !l.isEmpty else { return }
         if state.hidden { hide(false) }
         if state.locked || state.taping { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in if self?.state.guide == nil { self?.walk(l) } }; return }
-        state.walk(l); open(); byKey = true
+        state.walk(l); open(chosen: true); byKey = true
     }
     /// After an update, for as long as an update itself is offered.
     func news() {
@@ -1170,7 +1232,9 @@ final class NotchController {
         state.fit(s.frame.size)
         // As wide as the screen, so that it can flow from one side to the other.
         let k = max(1, state.scale), room = CGSize(width: s.frame.width, height: min(s.frame.height, 640 * k))
-        panel.setFrame(NSRect(x: s.frame.midX + p.shift - room.width / 2, y: s.frame.maxY - room.height, width: room.width, height: room.height), display: true)
+        let frame = NSRect(x: s.frame.midX + p.shift - room.width / 2, y: s.frame.maxY - room.height, width: room.width, height: room.height)
+        // This runs with every step of a slider in the settings, and setting it draws the window again.
+        if panel.frame != frame { panel.setFrame(frame, display: true) }
         // Without the last one, macOS leaves it out where an app fills the whole screen.
         var how: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         how.insert(Prefs.hideFull ? .fullScreenNone : .fullScreenAuxiliary)
@@ -1237,7 +1301,9 @@ final class NotchController {
     /// Where a notification leads: a click on its banner, or without one its app. It's the one in front unless another is meant.
     private func follow(_ one: Pop? = nil) -> Bool {
         guard let p = one ?? state.pop, let app = p.app else { return false }
-        if !state.watch.pressNotice(p.notice), !app.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: app)) }
+        if !state.watch.pressNotice(p.notice) {
+            if let u = p.link { NSWorkspace.shared.open(u) } else if !app.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: app)) }
+        }
         if state.pile.isEmpty { withAnimation(.close) { state.pop = nil } } else { state.toss(p) }
         return true
     }
@@ -1283,12 +1349,14 @@ final class NotchController {
         } else { poll?.invalidate(); poll = nil; panel.ignoresMouseEvents = true }
     }
 
-    func open() {
+    /// - Parameter chosen: The page was picked already, so what pops up or lies under the pointer doesn't lead elsewhere.
+    func open(chosen: Bool = false) {
         guard !state.isOpen, !state.locked else { return }
         openedAt = Date(); byKey = false; keyed = false; visited = false
         let was = pointed, m = NSEvent.mouseLocation
         // What popped up leads to its own page.
-        if let p = state.pop, let to = p.page, state.has(to) { state.page = to; if let n = p.part { state.timerPart = n } }
+        if chosen {}
+        else if let p = state.pop, let to = p.page, state.has(to) { state.page = to; if let n = p.part { state.timerPart = n } }
         else if let s = bubble {
             switch s {
             case .claude: if state.tabs.contains(.claude) { state.page = .claude }

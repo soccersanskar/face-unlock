@@ -4,48 +4,13 @@ using static FaceUnlock.Notch.Native;
 
 namespace FaceUnlock.Notch;
 
-// What the wallpaper maker needs Windows for: choosing a picture, painting at the size of the screen and hanging it,
-// and painting it again as the time on it changes.
+// Wallpapers made with the maker of 4.1: there is no page to make one any more, but one that hangs, or is part of a saved look,
+// is still painted at the size of the screen, and again as the time on it changes.
 sealed partial class Shell
 {
     /// <summary>Which minute the made wallpaper shows.</summary>
     string _madeShows = "";
     bool _making;
-
-    void ActMaker(int which)
-    {
-        switch ((NotchView.Make)(which / 100))
-        {
-            case NotchView.Make.Set: HangMade(_win!.Made_.Copy()); break;
-            case NotchView.Make.Add: ChooseForMaker(behind: false, replace: false); break;
-            case NotchView.Make.Replace: ChooseForMaker(behind: false, replace: true); break;
-            case NotchView.Make.BackPicture or NotchView.Make.Back: ChooseForMaker(behind: true, replace: false); break;
-        }
-    }
-
-    bool _choosing;
-    void ChooseForMaker(bool behind, bool replace)
-    {
-        if (_choosing) return;
-        _choosing = true;
-        var t = new Thread(() =>
-        {
-            string? file = null;
-            try { file = Wall.Ask("Choose a picture"); }
-            finally
-            {
-                Later(() =>
-                {
-                    _choosing = false;
-                    if (file == null || _win == null) return;
-                    _win.MakerPicked(file, behind, replace);
-                    _winDirty = true;
-                });
-            }
-        }) { IsBackground = true };
-        t.SetApartmentState(ApartmentState.STA);
-        t.Start();
-    }
 
     /// <summary>The size of the main screen, in its own dots.</summary>
     static (int Wide, int High) MainScreen()
@@ -137,11 +102,9 @@ sealed partial class Shell
         });
     }
 
-    /// <summary>Every time around: saves what was changed, and keeps the time on a made wallpaper current.</summary>
+    /// <summary>Every time around: keeps the time on a made wallpaper current.</summary>
     void MakerTick()
     {
-        if (_win is { MakerUnsaved: true, MakerHeld: false, MakerWords.Focused: false } w) { w.MakerUnsaved = false; settings.Save(); }
-        if (_win != null) { var (wide, high) = MainScreenKept(); _win.MakerShape = (float)wide / high; }
         if (settings.Wall != "made" || settings.Maker.Hung is not { Ticks: true } design || _locked || _quit || _making || _view.Hanging >= 0) return;
         var at = DateTime.Now;
         if (_madeShows == Shows(at)) return;
@@ -163,13 +126,5 @@ sealed partial class Shell
             t.SetApartmentState(ApartmentState.STA);
             t.Start();
         });
-    }
-
-    (int, int) _mainScreen;
-    double _mainScreenAt = -10;
-    (int, int) MainScreenKept()
-    {
-        if (Now - _mainScreenAt > 2) (_mainScreen, _mainScreenAt) = (MainScreen(), Now);
-        return _mainScreen;
     }
 }
