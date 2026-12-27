@@ -147,7 +147,7 @@
           "Six surfaces: black, graphite, frosted glass, liquid glass, gradient, colors of your music"
         ],
         [
-          "Looks: change everything together, and save your own"
+          "Save your own looks"
         ],
         [
           "Choose which pages and buttons the notch has"
@@ -327,7 +327,7 @@
         ],
         [
           "Is it listening to me all the time?",
-          "No. The microphone opens for a voice command only when you press the mic in the notch or Ctrl+Alt+Shift+V (on a Mac, Control+Option+Shift+V), and closes after one command. Your computer turns it into text itself. It understands English only, and we haven't tried it with real speech on a real PC or Mac yet. \"Call\" someone opens their Discord chat, and you press call."
+          "No. The microphone opens for a voice command only when you press the mic in the notch or Ctrl+Alt+/ (on a Mac, Control+Option+/), and closes after one command. Your computer turns it into text itself. It understands English only, and we haven't tried it with real speech on a real PC or Mac yet. \"Call\" someone opens their Discord chat, and you press call."
         ]
       ]
     },
@@ -360,6 +360,12 @@
   ],
   "versions": {
     "windows": [
+      {
+        "tag": "v4.2.1",
+        "version": "4.2.1",
+        "title": "Volume, End task and a new voice shortcut",
+        "notes": "FaceNotch 4.2.1 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- Windows' own volume pop-up is hidden while the notch shows the volume. It comes back when the notch closes.\n- \"End task\" is back, in the dock's right-click menu.\n- On Lenovo gaming laptops the power mode buttons now switch the laptop's own mode too.\n- App icons that showed tiny inside a square frame now fill their place in the dock.\n- The voice shortcut is now Ctrl+Alt+/.\n- The ready-made looks are gone, as on the Mac. Your own saved looks stay.\n- \"Remove all widgets\" in the Widgets settings, and reset also switches the dock off.\n\n**Not tried yet:** the update from 4.2 on a real PC, and the Lenovo power mode switch on a real laptop."
+      },
       {
         "tag": "v4.2",
         "version": "4.2",
@@ -572,6 +578,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v4.2.1",
+        "version": "4.2.1",
+        "title": "Volume, Force Quit and a new voice shortcut",
+        "notes": "- Only the notch shows the volume\n- Force Quit is back in the dock menu\n- Voice shortcut is now Control+Option+/\n\nThis is a **beta**. It works, but expect small things to change.\n\n**Changed**\n- The volume keys show only the notch, not macOS' own pop-up as well (needs the Accessibility permission).\n- Right-click a running app in the dock to Force Quit it.\n- The voice shortcut is now Control+Option+/. You can change it under Notch.\n- A search button in the dock.\n- A hint when calendar reminders have no calendar to read.\n\n**Not tried yet:** on a real Mac."
+      },
       {
         "tag": "mac-v4.2",
         "version": "4.2",
