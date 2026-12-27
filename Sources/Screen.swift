@@ -204,9 +204,8 @@ final class Tools {
         keys = []
         for (id, k) in Self.wanted {
             var ref: EventHotKeyRef?
-            // The voice commands have keys of their own.
-            let with = (id == 30 ? Spoken.shortcut(Spoken.keys)?.modifiers : nil) ?? controlKey | optionKey
-            RegisterEventHotKey(UInt32(k), UInt32(with), EventHotKeyID(signature: 0x46554E4C, id: UInt32(id)), GetApplicationEventTarget(), 0, &ref)
+            // The voice commands may have Shift too, with V.
+            RegisterEventHotKey(UInt32(k), UInt32(controlKey | optionKey | (id == 30 && k == kVK_ANSI_V ? shiftKey : 0)), EventHotKeyID(signature: 0x46554E4C, id: UInt32(id)), GetApplicationEventTarget(), 0, &ref)
             keys.append(ref)
         }
     }

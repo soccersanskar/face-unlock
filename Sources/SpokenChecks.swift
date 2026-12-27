@@ -1,4 +1,3 @@
-import Carbon.HIToolbox
 /// Tests of what's made of the words. They need no microphone and nothing of macOS.
 enum SpokenChecks {
     static func run(_ check: (Bool, String) -> Void) {
@@ -20,9 +19,6 @@ enum SpokenChecks {
         ]
         let wrong = said.filter { SpokenMatch.match($0.0) != $0.1 }.map { "\($0.0) -> \(String(describing: SpokenMatch.match($0.0)))" }
         check(wrong.isEmpty, "understands \(said.count) commands\(wrong.isEmpty ? "" : ", but not \(wrong)")")
-        let usual = Spoken.shortcut(0), other = Spoken.shortcut(1)
-        check(usual?.code == kVK_ANSI_Slash && usual?.modifiers == controlKey && usual?.name == "\u{2303} /", "Control and the slash start it, unless chosen otherwise")
-        check(other?.code == kVK_ANSI_S && other?.modifiers == controlKey | optionKey | shiftKey && Spoken.shortcut(2) == nil, "or the other keys, or none")
         // Unclear does nothing, and what isn't offered stays that way.
         let not = ["", "hello there", "shut down", "shut down my mac", "restart the computer", "sign out", "log out", "empty the trash", "empty the bin", "don't turn off wifi", "turn off the computer", "play despacito", "call", "message me", "copy", "set a timer", "set a timer for bananas", "volume 300", "copy 99 copies ago", "stop", "turn on", "open", "i was saying that we should play music later"]
         let did = not.filter { SpokenMatch.match($0) != nil }.map { "\($0) -> \(String(describing: SpokenMatch.match($0)))" }

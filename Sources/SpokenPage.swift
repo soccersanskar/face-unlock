@@ -140,8 +140,8 @@ extension SettingsView {
             Setting("Voice commands", "Press the mic in the open notch and say what you want", words: "speech talk microphone listen") {
                 Toggle("", isOn: Binding(get: { Spoken.enabled }, set: { Spoken.enable($0); model.touch(); state.changed() })).labelsHidden().toggleStyle(GreenSwitch()).accessibilityLabel("Voice commands")
             }
-            Setting("Voice shortcut", "Press once to talk, again when you're done", words: "keys keyboard control option slash") {
-                Segments(list: ["\u{2303} /", "\u{2303}\u{2325}\u{21E7} S", "None"], value: Binding(get: { Spoken.keys }, set: { Spoken.keys = $0; model.touch(); state.changed() }))
+            Setting("Voice shortcut", "Press once to talk, again when you're done", words: "keys keyboard control option") {
+                Segments(list: ["\u{2303}\u{2325} /", "\u{2303}\u{2325}\u{21E7} V", "None"], value: Binding(get: { Spoken.keys }, set: { Spoken.keys = $0; model.touch(); state.changed() }))
             }
             Setting("Speech on this Mac", "What you say never leaves this Mac", words: "privacy offline dictation") { SpokenStatus() }
             Setting("Focus by voice", "Make two shortcuts named \u{201C}\(Spoken.focusOn)\u{201D} and \u{201C}\(Spoken.focusOff)\u{201D}", words: "do not disturb shortcuts") { EmptyView() }
