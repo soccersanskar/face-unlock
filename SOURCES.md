@@ -59,4 +59,4 @@
 
 ## Animated (for 4.1)
 
-Ten 12 s loops and their first frames, made for FaceNotch, free to use under CC0 1.0. Black hole, Night drive and Liquid color are drawn by our own programs. The other seven are stills made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN and moved by our own program.
+Twelve seconds loops and their first frames, made for FaceNotch, free to use under CC0 1.0. Black hole and Block world are drawn by our own programs. The other eight are stills made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN and moved by our own program. Night drive and Liquid color stay here for earlier test builds (both drawn by our own programs).
