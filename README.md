@@ -9,7 +9,7 @@
 | Windows | Mac |
 | :---: | :---: |
 | **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.1/FaceNotch-Mac.dmg)** |
-| Version 4.1. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.1. macOS 14 or newer, Apple silicon |
+| Version 4.1.1. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.1. macOS 14 or newer, Apple silicon |
 
 One download for each. Setup first asks which version you want:
 
@@ -28,6 +28,8 @@ Installing one replaces the other. Your saved faces and password stay when you s
 - New still and animated wallpapers, or your own picture or video
 - New surfaces for the notch, such as frosted and liquid glass, and desktop widgets
 - A setup that says what each permission is for
+
+**Fixed in 4.1.1 for Windows:** right-click menus have the app's own look, the dock's up arrow no longer brings out Windows' taskbar, and moving wallpapers no longer stay still. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/v4.1.1)
 
 **Known bug on the Mac:** the camera can stay on after face unlock. A fix comes in a small update soon. To avoid it until then, turn face unlock off.
 
