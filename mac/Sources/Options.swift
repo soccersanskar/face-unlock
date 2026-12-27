@@ -103,8 +103,8 @@ extension SettingsView {
     private var look: [SettingGroup] { [theme, gradients, colors, shapeAndSize, textAndClock, savedLooks] }
     private var theme: SettingGroup {
         SettingGroup("Theme") {
-            Setting("Surface", words: "black graphite frosted liquid glass gradient music wallpaper background material") {
-                Segments(list: ["Black", "Graphite", "Frosted", "Glass", "Gradient", "Music", "Wallpaper"], pad: 9, value: Binding(get: { modes.style.surface.rawValue }, set: { change(\.surface, Surface(rawValue: $0) ?? .black) }))
+            Setting("Surface", words: "color black graphite frosted liquid glass gradient music wallpaper background material") {
+                Segments(list: ["Color", "Graphite", "Frosted", "Glass", "Gradient", "Music", "Wallpaper"], pad: 9, value: Binding(get: { modes.style.surface.rawValue }, set: { change(\.surface, Surface(rawValue: $0) ?? .black) }))
             }
         }
     }
@@ -120,8 +120,9 @@ extension SettingsView {
             if s.surface == .gradient, s.gradient >= Surface.gradients.count { well("First color", \.gradientOne); well("Second color", \.gradientTwo) }
             if s.surface.isGlass { slider("Tint of the glass", 0...100, \.shade, words: "dark transparent") }
             if s.surface == .liquid { Setting("Color of the glass", words: "liquid tint colour") { Tones(none: "None", list: Tones.glass, value: s.glassTint < 0 ? nil : s.glassTint) { v in change(\.glassTint, v ?? -1) } } }
+            // One plain color, black to begin with.
             if s.surface == .black {
-                swatches("Background", Style.backs, style(\.ground))
+                swatches("Background", Style.backs, style(\.ground), words: "black plain")
                 slider("See-through", 0...60, \.through, words: "transparent opacity")
             }
             swatches("Color", Style.colours + [mine], style(\.accent), words: "accent tint")
@@ -407,7 +408,9 @@ extension SettingsView {
     }
     private var clockGroup: SettingGroup {
         SettingGroup("The clock") {
-            toggle("Clock on the desktop", Binding(get: { keeper.desk.on }, set: { v in withAnimation(.open) { keeper.change { $0.on = v } } }), words: "day time date")
+            // The lock keeps a clock that's on. One that's off can still be switched on.
+            let stays = widgetsKept.locked && keeper.desk.on
+            toggle("Clock on the desktop", stays ? "Unlock widgets to remove it" : nil, Binding(get: { keeper.desk.on }, set: { v in withAnimation(.open) { keeper.change { $0.on = v } } }), words: "day time date", off: stays)
             // Also while it's off: a click on a style puts it on the desktop.
             choice("Its style", Desk.kinds, Binding(get: { keeper.desk.on ? keeper.desk.kind : -1 }, set: { v in keeper.change { $0.on = true; $0.kind = v } }), words: "clock")
             if keeper.desk.on {
@@ -453,8 +456,8 @@ extension SettingsView {
     /// At the top of the pages for widgets and wallpapers.
     private var resetting: SettingGroup {
         SettingGroup("") {
-            Setting("Reset desktop", "Removes widgets and the clock, puts back your wallpaper, icons and Apple's Dock", words: "remove all clear start over clock widgets wallpaper") {
-                ResetDesktopButton { model.touch(); model.say("Your desktop is as it was") }
+            Setting("Reset desktop", WidgetKeeper.shared.locked ? "Puts back your wallpaper, icons and Apple's Dock. Locked widgets and the clock stay." : "Removes widgets and the clock, puts back your wallpaper, icons and Apple's Dock", words: "remove all clear start over clock widgets wallpaper") {
+                ResetDesktopButton { model.touch(); model.say(ResetDesktopButton.said) }
             }
         }
     }

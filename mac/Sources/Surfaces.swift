@@ -160,7 +160,7 @@ struct Ground: View {
     /// macOS can't draw it (before macOS 26, or a window that isn't the active one).
     private var liquidLight: some View {
         let dark = Color(red: 0.04, green: 0.04, blue: 0.063), more = Double(style.shade) / 100 * 0.45
-        let top = min(Self.real ? 0.34 : 0.42, backdrop.tint(Self.real ? 0.18 : 0.28)) + more
+        let top = min(Self.real ? 0.24 : 0.42, backdrop.tint(Self.real ? 0.12 : 0.28)) + more
         return ZStack {
             fall(dark.opacity(top), dark.opacity(top * 0.45))
             if style.glassTint >= 0 { Surface.rgb(style.glassTint).opacity(0.28) }
@@ -209,7 +209,7 @@ private struct Pane: NSViewRepresentable {
                 liquid = l; inner?.removeFromSuperview(); rounded = -1
                 let v: NSView
                 #if compiler(>=6.2)
-                if #available(macOS 26, *), l { let g = NSGlassEffectView(); g.style = .clear; g.contentView = NSView(); v = g } else { v = Self.blur(l) }
+                if #available(macOS 26, *), l { let g = NSGlassEffectView(); g.style = .regular; g.contentView = NSView(); v = g } else { v = Self.blur(l) }
                 #else
                 v = Self.blur(l)
                 #endif
