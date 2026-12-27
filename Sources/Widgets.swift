@@ -505,9 +505,11 @@ final class WidgetKeeper: ObservableObject {
         if began == nil { began = b }
         before = Array((before + [b]).suffix(30))
     }
+    /// While locked nothing goes: what a step back or a look wouldn't have stays.
+    private func staying(_ l: [DeskWidget]) -> [DeskWidget] { locked ? l + list.filter { w in !l.contains { $0.id == w.id } } : l }
     private func restore(_ b: Before) {
         stopTrip(); naming = nil
-        withAnimation(.open) { list = b.list; surface = b.surface }
+        withAnimation(.open) { list = staying(b.list); surface = b.surface }
         save(); put()
     }
     func back() { if let b = before.popLast() { restore(b); if before.isEmpty { began = nil } } }
@@ -529,7 +531,9 @@ final class WidgetKeeper: ObservableObject {
     var data: Data? {
         get { list.isEmpty ? nil : kept }
         set {
-            let k = newValue.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept(list: [], surface: nil, locked: locked)
+            var k = newValue.flatMap { try? JSONDecoder().decode(Kept.self, from: $0) } ?? Kept(list: [], surface: nil, locked: locked)
+            // A look can't take locked widgets away, or unlock them.
+            if locked { if !list.isEmpty { k.list = list }; k.locked = true }
             stopTrip(); done()
             withAnimation(.open) { (list, surface, locked) = (k.list, k.surface, k.locked) }
             save(); put()
@@ -619,6 +623,7 @@ final class WidgetKeeper: ObservableObject {
         let room = area(s).size
         change(id) { $0.screen = screen; $0.sit(r, room) }
     }
+    /// Not while locked, and neither does `removeAll`.
     func remove(_ id: UUID) {
         let f = panels[id]?.frame, l = panels[id]?.level
         guard let step = take([id]) else { return }
@@ -629,7 +634,7 @@ final class WidgetKeeper: ObservableObject {
     func removeAll(_ also: @escaping () -> Void = {}) { take(list.map(\.id), also) }
     @discardableResult private func take(_ ids: [UUID], _ also: @escaping () -> Void = {}) -> UUID? {
         let gone = list.enumerated().filter { ids.contains($0.element.id) }.map { (at: $0.offset, one: $0.element) }
-        guard !gone.isEmpty else { return nil }
+        guard !locked, !gone.isEmpty else { return nil }
         mark()
         withAnimation(.open) { list.removeAll { ids.contains($0.id) } }
         save(); put()
@@ -640,7 +645,7 @@ final class WidgetKeeper: ObservableObject {
         }
     }
     func lock(_ on: Bool) { guard on != locked else { return }; stopTrip(); withAnimation(.small) { locked = on }; if on { panels.values.forEach { $0.drop() } }; save() }
-    /// Removes one from the desktop itself, which the lock forbids. The settings use `remove`.
+    /// Removes one from the desktop itself, and lets go of it in the settings.
     func erase(_ id: UUID) {
         guard !locked else { return }
         if chosen == id { chosen = nil }
@@ -666,6 +671,7 @@ final class WidgetKeeper: ObservableObject {
     }
     /// For Undo.
     func hold(_ l: [DeskWidget], _ s: Surface?, _ lock: Bool) {
+        let l = staying(l)
         guard l != list || s != surface || lock != locked else { return }
         stopTrip(); done()
         withAnimation(.open) { (list, surface, locked) = (l, s, lock) }

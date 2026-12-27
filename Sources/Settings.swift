@@ -225,6 +225,8 @@ struct SettingsView: View {
     @ObservedObject var updates = Updates.shared
     @ObservedObject var paper = Wallpaper.shared
     @ObservedObject var keeper = DeskKeeper.shared
+    /// For the lock of the widgets.
+    @ObservedObject var widgetsKept = WidgetKeeper.shared
     @ObservedObject var looks = Looks.shared
     @ObservedObject var history = History.shared
     @ObservedObject var films = Moving.shared
@@ -620,7 +622,7 @@ extension SettingsView {
         withAnimation(.open) { modes.style = s }
         for p in Pref.all where p.part == model.part && p.get() != p.first { p.set(p.first) }
         state.changed(); model.touch()
-        model.say("Back to how it was at first. Undo brings yours back.")
+        model.say(model.part == .widgets && WidgetKeeper.shared.locked ? "Your widgets and clock are locked, so they stayed." : "Back to how it was at first. Undo brings yours back.")
     }
 }
 

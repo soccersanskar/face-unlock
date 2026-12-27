@@ -62,6 +62,12 @@ enum WidgetChecks {
         check(again.list == k.list && again.surface == .liquid && again.locked, "it's all there after a restart")
         if let w = k.list.first {
             k.erase(w.id); check(k.list.count == 1, "a locked widget can't be removed from the desktop")
+            k.remove(w.id); k.removeAll(); check(k.list == [w], "nor from anywhere else")
+            k.data = nil; check(k.list == [w] && k.locked, "an empty look leaves it, and locked")
+            k.hold([], nil, false); check(k.list == [w] && !k.locked, "a step back unlocks without taking it")
+            k.lock(true)
+            var on = Desk(); on.on = true
+            check(DeskKeeper.allowed(Desk(), after: on, locked: true).on && !DeskKeeper.allowed(Desk(), after: on, locked: false).on && DeskKeeper.allowed(on, after: Desk(), locked: true).on, "a locked clock stays on, and one that's off can be switched on")
             k.lock(false); k.erase(w.id); check(k.list.isEmpty, "an unlocked one can")
             Undo.shared.back(.widgets); check(k.list == [w], "and Undo brings it back"); Undo.shared.drop(.widgets)
         }

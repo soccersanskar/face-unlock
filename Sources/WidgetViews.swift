@@ -728,7 +728,7 @@ struct WidgetOptions: View {
     private var listed: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) { Text("Lock widgets").font(.system(size: 13, weight: .semibold)); Text("The widgets and the clock stay, and can't be removed from the desktop").font(.system(size: 11)).foregroundStyle(Color.dim) }
+                VStack(alignment: .leading, spacing: 1) { Text("Lock widgets").font(.system(size: 13, weight: .semibold)); Text("The widgets and the clock stay, and can't be removed").font(.system(size: 11)).foregroundStyle(Color.dim) }
                 Spacer(minLength: 0)
                 Toggle("Lock widgets", isOn: Binding(get: { keeper.locked }, set: { keeper.lock($0) })).toggleStyle(GreenSwitch()).labelsHidden()
             }.frame(height: 48)
@@ -744,7 +744,8 @@ struct WidgetOptions: View {
                 HStack(spacing: 10) {
                     Text("On your desktop").font(.system(size: 13, weight: .semibold))
                     Spacer(minLength: 0); UndoWord(.widgets)
-                    Chip(sure ? "Remove all \(keeper.list.count)?" : "Remove all") { if sure { keeper.removeAll(); sure = false } else { ask() } }
+                    if keeper.locked { Text("Unlock to remove").font(.system(size: 11)).foregroundStyle(Color.dim) }
+                    Chip(sure && !keeper.locked ? "Remove all \(keeper.list.count)?" : "Remove all") { if sure { keeper.removeAll(); sure = false } else { ask() } }.disabled(keeper.locked).opacity(keeper.locked ? 0.4 : 1)
                 }.frame(height: 48)
             }
         }.padding(.horizontal, 16).modifier(Plate(corner: 18)).animation(.small, value: keeper.list.isEmpty)

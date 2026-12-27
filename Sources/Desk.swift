@@ -236,9 +236,11 @@ final class DeskKeeper: ObservableObject {
     /// Whether the clock on the desktop can be clicked and removed there. The lock of the widgets goes for it too.
     var removable: Bool { desk.on && !moving && !WidgetKeeper.shared.locked }
     private func cover() { panels.values.forEach { $0.cover() } }
-    /// Takes the clock off the desktop, and gives what brings it back.
+    /// What a change may make of it: while the widgets are locked, a clock that's on stays on.
+    static func allowed(_ new: Desk, after old: Desk, locked: Bool) -> Desk { var d = new; if locked, old.on { d.on = true }; return d }
+    /// Takes the clock off the desktop, and gives what brings it back. Not while locked.
     func takeOff() -> () -> Void {
-        guard desk.on else { return {} }
+        guard desk.on, !WidgetKeeper.shared.locked else { return {} }
         change { $0.on = false }
         return { [weak self] in self?.change { $0.on = true } }
     }
@@ -250,7 +252,7 @@ final class DeskKeeper: ObservableObject {
     }
 
     func change(_ f: (inout Desk) -> Void) {
-        var d = desk; f(&d); guard d != desk else { return }
+        var d = desk; f(&d); d = Self.allowed(d, after: desk, locked: WidgetKeeper.shared.locked); guard d != desk else { return }
         withAnimation(.open) { desk = d }
         Desk.kept = d; put()
     }
@@ -371,9 +373,10 @@ final class DeskPanel: NSPanel {
 
 /// Everything FaceNotch put on the desktop, taken off again. No file of the person's own is deleted.
 enum Desktop {
-    /// The widgets and the clock, with all that was chosen for them.
+    /// The widgets and the clock, with all that was chosen for them. Locked ones stay as they are.
     static func clear() {
         DeskKeeper.shared.move(false)
+        guard !WidgetKeeper.shared.locked else { return }
         DeskKeeper.shared.change { $0 = Desk() }
         WidgetKeeper.shared.hold([], nil, false)
         // An Undo that's still offered would put the clock or a widget right back.
@@ -401,6 +404,8 @@ struct ResetDesktopMenu: View {
 
 /// In the settings: the first click asks, the second does it.
 struct ResetDesktopButton: View {
+    /// What to say afterwards.
+    static var said: String { WidgetKeeper.shared.locked ? "Reset. Your widgets and clock are locked, so they stayed." : "Your desktop is as it was" }
     var done: () -> Void
     @State private var sure = false
     var body: some View {

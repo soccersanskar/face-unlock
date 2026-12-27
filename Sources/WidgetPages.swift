@@ -114,7 +114,7 @@ struct DesktopMap: View {
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }.frame(height: Self.most)
             if let w = keeper.list.first(where: { $0.id == keeper.chosen }) { WidgetChoices(w: w).id(w.id).transition(.opacity) }
-            else { Text(!keeper.list.isEmpty ? "Drag them where you like. Click one for its size and surface." : desk.desk.on ? "The desktop clock is on. Remove it here, or change it below." : "Your desktop is empty. Click a widget below to add it.").font(.system(size: 12.5)).foregroundStyle(Color.dim).frame(height: 24).transition(.opacity) }
+            else { Text(!keeper.list.isEmpty ? "Drag them where you like. Click one for its size and surface." : desk.desk.on ? (keeper.locked ? "The desktop clock is on. Change it below." : "The desktop clock is on. Remove it here, or change it below.") : "Your desktop is empty. Click a widget below to add it.").font(.system(size: 12.5)).foregroundStyle(Color.dim).frame(height: 24).transition(.opacity) }
             onIt
         }.animation(.open, value: keeper.chosen)
     }
@@ -124,7 +124,8 @@ struct DesktopMap: View {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
                     Text("On your desktop").font(.system(size: 13.5, weight: .semibold)); Spacer(minLength: 0)
-                    UndoWord(.widgets); Chip("Remove all") { removeEverything() }
+                    if keeper.locked { Text("Unlock to remove").font(.system(size: 11.5)).foregroundStyle(Color.dim) }
+                    UndoWord(.widgets); Chip("Remove all") { removeEverything() }.disabled(keeper.locked).opacity(keeper.locked ? 0.4 : 1)
                 }.frame(height: 40)
                 if desk.desk.on { item("Desktop clock") { Undo.shared.keep(.widgets, desk.takeOff()) } }
                 ForEach(keeper.list) { w in item(w.kind.name) { if keeper.chosen == w.id { keeper.chosen = nil }; keeper.remove(w.id) } }
@@ -132,9 +133,10 @@ struct DesktopMap: View {
         } else { UndoWord(.widgets, alone: true) }
     }
     private func item(_ name: String, _ go: @escaping () -> Void) -> some View {
-        HStack(spacing: 10) { Text(name).font(.system(size: 13)); Spacer(minLength: 0); Chip("Remove", "xmark", go: go) }.frame(height: 38)
+        HStack(spacing: 10) { Text(name).font(.system(size: 13)); Spacer(minLength: 0); Chip("Remove", "xmark", go: go).disabled(keeper.locked).opacity(keeper.locked ? 0.4 : 1) }.frame(height: 38)
     }
     private func removeEverything() {
+        guard !keeper.locked else { return }
         keeper.chosen = nil
         let clock = desk.takeOff()
         if keeper.list.isEmpty { Undo.shared.keep(.widgets, clock) } else { keeper.removeAll(clock) }
@@ -187,7 +189,8 @@ private struct WidgetChoices: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Text(w.kind.name).font(.system(size: 14, weight: .semibold)); Spacer(minLength: 0)
-                Chip("Remove") { let id = w.id; keeper.chosen = nil; keeper.remove(id) }
+                if keeper.locked { Text("Unlock to remove").font(.system(size: 11.5)).foregroundStyle(Color.dim) }
+                Chip("Remove") { let id = w.id; keeper.chosen = nil; keeper.remove(id) }.disabled(keeper.locked).opacity(keeper.locked ? 0.4 : 1)
             }.frame(height: 48)
             if w.kind.sizes.count > 1 {
                 line; row("Size") { Segments(list: w.kind.sizes.map(\.name), value: Binding(get: { w.kind.sizes.firstIndex(of: w.size) ?? 0 }, set: { i in resize(w.kind.sizes[i]) })) }

@@ -408,7 +408,9 @@ extension SettingsView {
     }
     private var clockGroup: SettingGroup {
         SettingGroup("The clock") {
-            toggle("Clock on the desktop", Binding(get: { keeper.desk.on }, set: { v in withAnimation(.open) { keeper.change { $0.on = v } } }), words: "day time date")
+            // The lock keeps a clock that's on. One that's off can still be switched on.
+            let stays = widgetsKept.locked && keeper.desk.on
+            toggle("Clock on the desktop", stays ? "Unlock widgets to remove it" : nil, Binding(get: { keeper.desk.on }, set: { v in withAnimation(.open) { keeper.change { $0.on = v } } }), words: "day time date", off: stays)
             // Also while it's off: a click on a style puts it on the desktop.
             choice("Its style", Desk.kinds, Binding(get: { keeper.desk.on ? keeper.desk.kind : -1 }, set: { v in keeper.change { $0.on = true; $0.kind = v } }), words: "clock")
             if keeper.desk.on {
@@ -454,8 +456,8 @@ extension SettingsView {
     /// At the top of the pages for widgets and wallpapers.
     private var resetting: SettingGroup {
         SettingGroup("") {
-            Setting("Reset desktop", "Removes widgets and the clock, puts back your wallpaper, icons and Apple's Dock", words: "remove all clear start over clock widgets wallpaper") {
-                ResetDesktopButton { model.touch(); model.say("Your desktop is as it was") }
+            Setting("Reset desktop", WidgetKeeper.shared.locked ? "Puts back your wallpaper, icons and Apple's Dock. Locked widgets and the clock stay." : "Removes widgets and the clock, puts back your wallpaper, icons and Apple's Dock", words: "remove all clear start over clock widgets wallpaper") {
+                ResetDesktopButton { model.touch(); model.say(ResetDesktopButton.said) }
             }
         }
     }
