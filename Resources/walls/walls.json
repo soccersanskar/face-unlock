@@ -5094,20 +5094,6 @@
     }
   },
   {
-    "id": "gaming-block-valley",
-    "section": "Gaming",
-    "name": "Block valley",
-    "file": "gaming-block-valley.webp",
-    "bytes": 333348,
-    "sha256": "f7f90c73e83de34f2c3d00bd5501d4f3575af5b08760a261598e8ea302a75128",
-    "credit": "FaceNotch",
-    "video": {
-      "file": "gaming-block-valley.mp4",
-      "bytes": 2885407,
-      "sha256": "c280f86949b2807ffd0c2bb65f1e42280666c1139cf7d268a12a966f67a7e022"
-    }
-  },
-  {
     "id": "gaming-block-grove",
     "section": "Gaming",
     "name": "Block blossoms",

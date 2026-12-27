@@ -233,7 +233,7 @@ enum SelfTest {
     private static func desktop() throws {
         func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
         check(Strokes.all.count == 26 && Strokes.wide("WEDNESDAY") != nil && Strokes.wide("DÍA") == nil, "all our letters are there")
-        check(Scenery.sections.count == 8 && Scenery.sections.allSatisfy { Scenery.of($0).count == ($0 == "Animated" ? 10 : 9) } && Set(Scenery.all.map(\.id)).count == 73 && Scenery.all.allSatisfy { $0.small() != nil && ($0.video != nil || $0.web != nil) && $0.sha256.count == 64 }, "a small one of all our wallpapers is there")
+        check(Scenery.sections.count == 8 && Scenery.sections.allSatisfy { Scenery.of($0).count == ($0 == "Animated" ? 10 : $0 == "Gaming" ? 8 : 9) } && Set(Scenery.all.map(\.id)).count == 72 && Scenery.all.allSatisfy { $0.small() != nil && ($0.video != nil || $0.web != nil) && $0.sha256.count == 64 }, "a small one of all our wallpapers is there")
         check(Scenery.videoSections == ["Animated", "Gaming"] && Scenery.videoSections.flatMap(Scenery.of).allSatisfy { $0.loop != nil && $0.video?.sha256.count == 64 && $0.videoWeb != nil && $0.web != nil }, "each video has its small loop, and a place to come from")
         check(Scenery.all.first?.right(Data("no".utf8)) == false, "takes no other file for a wallpaper")
         let d = try JSONDecoder().decode(Desk.self, from: Data(#"{"on":true,"kind":2}"#.utf8))
