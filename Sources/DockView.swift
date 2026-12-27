@@ -36,8 +36,6 @@ final class DockScreen {
     private var coming: DispatchWorkItem?
     /// While it's away, this also watches for the pointer at the edge, in case the strip there doesn't hear it.
     private var scout: Any?
-    /// Something is open that belongs to it, so it doesn't go away.
-    private var busy = false
     /// A window reaches over its place.
     var covered = false { didSet { if covered != oldValue, !gone { rest() } } }
     private var shy: Bool { keeper.book.hides || covered }
@@ -118,6 +116,7 @@ final class DockScreen {
     func leave(now: Bool) {
         gone = true; going?.cancel(); coming?.cancel(); coming = nil; search(false); ears.forEach { $0.orderOut(nil) }
         if DockPlayer.shared.here(self) { DockPlayer.shared.close() }
+        if DockMenu.shared.here(self) { DockMenu.shared.close() }
         withAnimation(.close) { hand.out = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + (now ? 0 : 0.4)) { [art] in art.orderOut(nil) }
     }
@@ -133,10 +132,10 @@ final class DockScreen {
     func rest() {
         going?.cancel()
         if !shy { show(true); return }
-        guard hand.out, hand.at == nil, hand.held == nil, !busy, !DockPlayer.shared.here(self) else { return }
+        guard hand.out, hand.at == nil, hand.held == nil, !DockPlayer.shared.here(self), !DockMenu.shared.here(self) else { return }
         let w = DispatchWorkItem { [weak self] in
             // While the windows of an app are shown it stays, and they ask again when they go.
-            guard let self, self.shy, self.hand.at == nil, !self.busy, !DockPeek.shared.here(self), !DockPlayer.shared.here(self) else { return }
+            guard let self, self.shy, self.hand.at == nil, !DockPeek.shared.here(self), !DockPlayer.shared.here(self), !DockMenu.shared.here(self) else { return }
             self.show(false)
         }
         going = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45, execute: w)
@@ -177,7 +176,7 @@ final class DockScreen {
     private func point(_ id: String?) {
         guard id != hand.over else { return }
         hand.over = id
-        if let id, hand.note == nil, let i = keeper.item(id), i.kind == .app, i.open, keeper.book.previews { DockPeek.shared.point(i, self) } else { DockPeek.shared.away() }
+        if let id, hand.note == nil, !DockMenu.shared.here(self), let i = keeper.item(id), i.kind == .app, i.open, keeper.book.previews { DockPeek.shared.point(i, self) } else { DockPeek.shared.away() }
     }
     func left() {
         // Its own change of size isn't the pointer leaving.
@@ -203,7 +202,7 @@ final class DockScreen {
     // MARK: Clicks
 
     private var from = CGPoint.zero
-    func press() { from = place; hand.down = hand.row.hit(from.x)?.id }
+    func press() { DockMenu.shared.close(); from = place; hand.down = hand.row.hit(from.x)?.id }
     func release() {
         let id = hand.down
         hand.down = nil
@@ -273,63 +272,167 @@ final class DockScreen {
     // MARK: The menu
 
     func menu(_ view: NSView) {
-        let id = hand.row.hit(place.x)?.id, i = id.flatMap { keeper.item($0) }, m = NSMenu()
-        m.autoenablesItems = false
-        func add(_ t: String, on: Bool = false, _ go: @escaping () -> Void) { m.addItem(DockChoice(t, on, go)) }
-        let k = keeper
+        DockPeek.shared.close(now: true); DockPlayer.shared.close(); DockMenu.shared.close(); going?.cancel()
+        let (lines, sets) = choices()
+        DockMenu.shared.open(lines, sets, self)
+    }
+    /// The lines of the menu for what's under the pointer, and the ready sets for its second page.
+    private func choices() -> ([DockLine], [DockLine]) {
+        let id = hand.row.hit(place.x)?.id, i = id.flatMap { keeper.item($0) }, k = keeper
+        var l: [DockLine] = []
+        func add(_ t: String, on: Bool = false, _ go: @escaping () -> Void) { l.append(DockLine(title: t, on: on, go: go)) }
+        func gap() { l.append(DockLine()) }
         if let i {
             switch i.kind {
             case .app:
-                let l = i.open ? DockWindows.named(i.pids) : []
-                for w in l.prefix(12) { add(w.title) { DockWindows.raise(w, i) } }
-                if !l.isEmpty { m.addItem(.separator()) }
+                let w = i.open ? DockWindows.named(i.pids) : []
+                for x in w.prefix(12) { add(x.title) { DockWindows.raise(x, i) } }
+                if !w.isEmpty { gap() }
                 if i.id != DockItem.finder { add("Keep in dock", on: i.kept) { k.keep(i, !i.kept) } }
                 if !i.path.isEmpty { add("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: i.path)]) } }
-                m.addItem(.separator())
-                if i.open {
-                    add("Hide") { k.hide(i) }
-                    if i.id != DockItem.finder { add("Quit") { k.quit(i) } }
-                } else { add("Open") { k.open(i) } }
+                gap()
+                if i.open { add("Hide") { k.hide(i) } } else { add("Open") { k.open(i) } }
             case .folder:
                 add("Open") { k.press(i) }
                 add("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: i.path)]) }
-                m.addItem(.separator()); add("Remove from the dock") { k.keep(i, false) }
+                gap(); add("Remove from the dock") { k.keep(i, false) }
             case .trash: add("Open") { k.press(i) }
             }
-        } else if id == DockRow.song, let s = k.state?.music {
-            add(s.track?.playing == true ? "Pause" : "Play") { s.toggle() }; add("Next") { s.next() }; add("Previous") { s.previous() }
-            m.addItem(.separator()); add("Open the player") { s.openPlayer() }
-        } else {
-            for (n, t) in ["Smart hide", "Always show", "Only on hover"].enumerated() { add(t, on: k.book.showing == n) { k.change { $0.showing = n } } }
-            m.addItem(.separator())
-            for (n, t) in ["At the bottom", "At the left", "At the right"].enumerated() { add(t, on: k.book.edge == n) { k.change { $0.side = n; if DockLook.all[$0.design].stands, n != 1 { $0.design = 1 } } } }
-            m.addItem(.separator())
-            for (n, d) in DockLook.all.enumerated() { add(d.name, on: k.book.design == n) { k.change { $0.design = n } } }
-            m.addItem(.separator())
-            let ready = NSMenu(); ready.autoenablesItems = false
-            for p in DockPreset.allCases { ready.addItem(DockChoice(p.name, false) { k.change { p.apply(&$0) } }) }
-            let head = NSMenuItem(title: "Ready sets", action: nil, keyEquivalent: ""); head.submenu = ready; m.addItem(head)
-            add("Settings\u{2026}") { k.state?.openSettings() }
-            add("Back to Apple's Dock") { k.on = false }
+            return (l, [])
         }
-        DockPeek.shared.close(now: true); DockPlayer.shared.close(); going?.cancel()
-        busy = true
-        // Beside the dock, not over it.
-        let p = view.convert(view.window?.convertPoint(fromScreen: NSEvent.mouseLocation) ?? .zero, from: nil), z = m.size
-        let at: NSPoint = hand.side == 1 ? NSPoint(x: view.bounds.maxX + 6, y: p.y + z.height / 2) : hand.side == 2 ? NSPoint(x: view.bounds.minX - z.width - 6, y: p.y + z.height / 2) : NSPoint(x: p.x - z.width / 2, y: view.bounds.maxY + z.height + 6)
-        m.popUp(positioning: nil, at: at, in: view)
-        busy = false
-        if !gone { if hears() { move() } else { still() } }
+        if id == DockRow.song, let s = k.state?.music {
+            add(s.track?.playing == true ? "Pause" : "Play") { s.toggle() }; add("Next") { s.next() }; add("Previous") { s.previous() }
+            gap(); add("Open the player") { s.openPlayer() }
+            return (l, [])
+        }
+        for (n, t) in ["Smart hide", "Always show", "Only on hover"].enumerated() { add(t, on: k.book.showing == n) { k.change { $0.showing = n } } }
+        gap()
+        for (n, t) in ["At the bottom", "At the left", "At the right"].enumerated() { add(t, on: k.book.edge == n) { k.change { $0.side = n; if DockLook.all[$0.design].stands, n != 1 { $0.design = 1 } } } }
+        gap()
+        for (n, d) in DockLook.all.enumerated() { add(d.name, on: k.book.design == n) { k.change { $0.design = n } } }
+        gap()
+        l.append(DockLine(title: "Ready sets", turns: true))
+        add("Settings\u{2026}") { k.state?.openSettings() }
+        add("Back to Apple's Dock") { k.on = false }
+        let sets = DockPreset.allCases.map { p in DockLine(title: p.name, go: { k.change { p.apply(&$0) } }) }
+        return (l, sets)
+    }
+    /// After the menu is gone: whether the pointer is still on the dock.
+    func settle() { if !gone { if hears() { move() } else { still() } } }
+}
+
+/// One line of the dock's menu. Without a title it's a thin line between two parts.
+struct DockLine {
+    var title = "", on = false
+    /// It turns to the second page, or back.
+    var turns = false, back = false
+    var go: (() -> Void)?
+    var tall: CGFloat { title.isEmpty ? 9 : 26 }
+}
+
+/// The dock's own menu. A click anywhere else or Escape puts it away.
+final class DockMenu {
+    static let shared = DockMenu()
+    static let wide: CGFloat = 240
+    private var panel: DockPanel?, monitors: [Any] = []
+    private weak var at: DockScreen?
+
+    func here(_ d: DockScreen) -> Bool { at === d }
+    func open(_ lines: [DockLine], _ sets: [DockLine], _ d: DockScreen) {
+        close()
+        let second = sets.isEmpty ? [] : [DockLine(title: "Back", turns: true, back: true), DockLine()] + sets
+        let f = Self.place(Self.height(lines, second), d)
+        let p = DockPanel()
+        p.level = NSWindow.Level(rawValue: p.level.rawValue + 3)
+        p.types = true
+        p.contentView = MenuHost(rootView: DockMenuCard(first: lines, second: second))
+        p.setFrame(f, display: true)
+        p.makeKeyAndOrderFront(nil)
+        panel = p; at = d
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { [weak self] _ in self?.close() }) { monitors.append(m) }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown], handler: { [weak self] e -> NSEvent? in
+            guard let self else { return e }
+            if e.type == .keyDown { if e.keyCode == 53 { self.close(); return nil }; return e }
+            if e.window !== self.panel, !(e.window?.contentView is DockEar) { self.close() }
+            return e
+        }) { monitors.append(m) }
+    }
+    func close() {
+        guard let p = panel else { return }
+        let d = at
+        monitors.forEach { NSEvent.removeMonitor($0) }; monitors = []
+        panel = nil; at = nil
+        p.orderOut(nil)
+        d?.settle()
+    }
+    static func height(_ a: [DockLine], _ b: [DockLine]) -> CGFloat { max(a.reduce(0) { $0 + $1.tall }, b.reduce(0) { $0 + $1.tall }) + 14 }
+    /// Beside the dock at the pointer, and all of it on the screen. With room for the shadow.
+    private static func place(_ tall: CGFloat, _ d: DockScreen) -> CGRect {
+        let s = d.on.frame, top = d.on.visibleFrame.maxY - 8, m = NSEvent.mouseLocation, g = d.ground
+        let h = min(tall, top - s.minY - 16)
+        var x = m.x - wide / 2, y = g.maxY + 8
+        if d.hand.side == 1 { x = g.maxX + 8; y = m.y - h / 2 }
+        if d.hand.side == 2 { x = g.minX - 8 - wide; y = m.y - h / 2 }
+        x = max(s.minX + 8, min(s.maxX - 8 - wide, x)); y = max(s.minY + 8, min(top - h, y))
+        return CGRect(x: x, y: y, width: wide, height: h).insetBy(dx: -DockPeek.room, dy: -DockPeek.room)
     }
 }
 
-/// A line of the menu that does something.
-private final class DockChoice: NSMenuItem {
-    private let go: () -> Void
-    init(_ t: String, _ on: Bool, _ go: @escaping () -> Void) { self.go = go; super.init(title: t, action: #selector(DockChoice.run), keyEquivalent: ""); target = self; state = on ? .on : .off }
-    @available(*, unavailable) required init(coder: NSCoder) { fatalError("not from a file") }
-    // After the menu is closed, because some of this takes the dock away.
-    @objc private func run() { DispatchQueue.main.async(execute: go) }
+private final class MenuHost: NSHostingView<DockMenuCard> {
+    required init(rootView: DockMenuCard) { super.init(rootView: rootView); sizingOptions = [] }
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+    override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+}
+
+private struct DockMenuCard: View {
+    var first: [DockLine], second: [DockLine]
+    @State private var turned = false
+    @ObservedObject private var modes = Modes.shared
+    var body: some View {
+        list.padding(7).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .ground(modes.style.surface, corner: 18, shadow: true).padding(DockPeek.room)
+            .environment(\.style, modes.style).environment(\.colorScheme, .dark)
+    }
+    private var list: some View {
+        let l = turned ? second : first
+        return ScrollView(showsIndicators: false) {
+            VStack(spacing: 0) {
+                ForEach(l.indices, id: \.self) { n in
+                    DockMenuRow(line: l[n]) { pick(l[n]) }.id((turned ? 100 : 0) + n)
+                }
+            }
+        }
+    }
+    private func pick(_ line: DockLine) {
+        if line.turns { turned.toggle(); return }
+        DockMenu.shared.close()
+        // After the menu is gone, because some of this takes the dock away.
+        if let go = line.go { DispatchQueue.main.async(execute: go) }
+    }
+}
+
+private struct DockMenuRow: View {
+    var line: DockLine, go: () -> Void
+    @State private var over = false
+    var body: some View {
+        if line.title.isEmpty { Rectangle().fill(.white.opacity(0.14)).frame(height: 1).padding(.horizontal, 8).frame(height: line.tall) }
+        else { button }
+    }
+    private var button: some View {
+        Button(action: go) {
+            label.padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: line.tall)
+                .background { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(over ? 0.18 : 0)) }.contentShape(Rectangle())
+        }.buttonStyle(.plain).onHover { over = $0 }.accessibilityAddTraits(line.on ? .isSelected : [])
+    }
+    private var label: some View {
+        HStack(spacing: 6) {
+            Image(systemName: line.back ? "chevron.left" : "checkmark").font(.system(size: 10, weight: .bold)).opacity(line.on || line.back ? 1 : 0).frame(width: 14)
+            Text(line.title).font(Letters.face(12.5, .medium)).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 0)
+            if line.turns, !line.back { Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold)).opacity(0.6) }
+        }.foregroundStyle(.white)
+    }
 }
 
 /// What's playing, beside the dock, with its buttons. A click anywhere else puts it away.
@@ -430,6 +533,8 @@ private struct DockSongCard: View {
 
 /// Over all windows and above Apple's Dock, but not over apps that fill the whole screen.
 final class DockPanel: NSPanel {
+    /// Only the menu takes the keyboard, for Escape.
+    var types = false
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false; backgroundColor = .clear; hasShadow = false; isMovable = false; isReleasedWhenClosed = false; hidesOnDeactivate = false; animationBehavior = .none
@@ -438,7 +543,7 @@ final class DockPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         appearance = NSAppearance(named: .darkAqua)
     }
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { types }
     override var canBecomeMain: Bool { false }
     override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
 }
