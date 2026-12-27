@@ -1,7 +1,7 @@
 // The setup guide: one step at a time on a drawn screen, where a pointer shows what to click.
 // A step's scene is one picture or several in a row. at: the spot to click, in percent of the picture (left, top, width, height).
 {
-const icon = '<img src="images/icon.png" alt="">';
+const icon = '<img src="images/icon.png?v=fn" alt="">';
 const pic = (name, at, kind = 'win') => ({ html: `<img class="g-${kind}" src="images/setup/${name}.webp" alt="">`, at });
 const face = (name, at) => pic('windows-face-' + name, at), mac = (name, at) => pic('mac-' + name, at, 'mac'), notch = (name, at) => pic('windows-' + name, at, 'top');
 const panel = (name, at) => pic('windows-' + name, at, 'top g-exact'), sheet = (name, at) => pic('mac-' + name, at, 'top g-small');

@@ -46,7 +46,7 @@ const panels = {
 const bar = file => { const here = h => h === file ? ' aria-current="page"' : '', li = ([h, n]) => `<li><a href="${h}" data-panel="${h.slice(0, -5)}"${here(h)}>${n}</a></li>`;
 return `<header class="bar" data-tone="${file === 'index.html' ? 'clear' : 'dark'}">
   <div class="b-row">
-    <a class="b-brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt=""><span class="name">FaceNotch</span><span class="beta">Beta</span></a>
+    <a class="b-brand" href="index.html"><img src="images/icon.png?v=fn" width="28" height="28" alt=""><span class="name">FaceNotch</span><span class="beta">Beta</span></a>
     <nav aria-label="Main"><ul>${nav.slice(0, 2).map(li).join('')}</ul><ul>${nav.slice(2).map(li).join('')}</ul></nav>
     <a class="b-get" href="download.html" data-panel="download"${here('download.html')}>Download</a><button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="p-menu"><span></span></button>
   </div>
@@ -107,8 +107,8 @@ ${file === 'index.html' ? '<meta name="google-site-verification" content="ipLePy
 <meta property="og:description" content="${esc(about)}">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#000000">
-<link rel="icon" href="images/icon.png">
-<link rel="apple-touch-icon" href="images/icon-180.png">
+<link rel="icon" href="images/icon.png?v=fn">
+<link rel="apple-touch-icon" href="images/icon-180.png?v=fn">
 ${css.map(c => `<link rel="stylesheet" href="${fresh(c + '.css')}">`).join('\n')}
 ${js.map(j => `<script src="${fresh(j + '.js')}" defer></script>`).join('\n')}
 ${file === 'index.html' ? NIGHT : ''}</head>
@@ -123,7 +123,7 @@ ${file === 'guide.html' ? '' : guide}
 <footer>
   <div class="wrap">
     <div class="cols">
-      <div><a class="brand" href="index.html"><img src="images/icon.png" width="28" height="28" alt="">FaceNotch<span class="beta">Beta</span></a><p>Free, open source and built by one person. Still in beta, so some things may not work yet.</p></div>
+      <div><a class="brand" href="index.html"><img src="images/icon.png?v=fn" width="28" height="28" alt="">FaceNotch<span class="beta">Beta</span></a><p>Free, open source and built by one person. Still in beta, so some things may not work yet.</p></div>
       <div><b>App</b><a href="features.html">Features</a><a href="download.html">Download</a><a href="changelog.html">What's new</a></div>
       <div><b>Help</b><a href="guide.html">Setup guide</a><a href="faq.html">Questions</a><a href="https://github.com/soccersanskar/face-unlock/issues">Report a problem</a></div>
       <div><b>Project</b><a href="safety.html">Safety</a><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="about.html">About</a><a href="https://github.com/soccersanskar/face-unlock">Code on GitHub</a></div>
