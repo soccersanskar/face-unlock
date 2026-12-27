@@ -19,7 +19,7 @@ enum Surface: Int, Codable, CaseIterable, Identifiable {
     /// How strong the three lights are, and the ground they lie on.
     static let recipe: (lights: [Double], ground: (Color, Color)) = ([0.8, 0.73, 0.67], (rgb(0x050509), rgb(0x0C0B16)))
     /// Up to 4.x "Your wallpaper" was a gradient with this number.
-    static let paper = 100
+    static let oldPaper = 100
     static func rgb(_ n: Int) -> Color { Color(red: Double(n >> 16 & 255) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255) }
 }
 extension Style {
@@ -31,7 +31,7 @@ extension Style {
         guard on != fromPaper else { return }
         if on { store.set([surface.rawValue, gradient], forKey: "beforePaper"); surface = .paper } else {
             let was = store.array(forKey: "beforePaper") as? [Int] ?? []
-            (surface, gradient) = was.count == 2 && was[0] != Surface.paper.rawValue && was[1] != Surface.paper ? (Surface(rawValue: was[0]) ?? .black, was[1]) : (.black, 0)
+            (surface, gradient) = was.count == 2 && was[0] != Surface.paper.rawValue && was[1] != Surface.oldPaper ? (Surface(rawValue: was[0]) ?? .black, was[1]) : (.black, 0)
         }
     }
 }

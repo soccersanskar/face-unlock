@@ -35,7 +35,7 @@ final class Looks: ObservableObject {
             if let v = corners { s.corners = v }
             if let v = font { s.font = v }
             s.glassTint = glassTint ?? -1
-            if s.surface == .gradient, s.gradient == Surface.paper { (s.surface, s.gradient) = (.paper, 0) }
+            if s.surface == .gradient, s.gradient == Surface.oldPaper { (s.surface, s.gradient) = (.paper, 0) }
             return s
         }
         /// Which screens it's on, and whether the weather is under it, isn't a matter of looks.

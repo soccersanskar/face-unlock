@@ -118,7 +118,7 @@ extension Style {
         try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
         try get(.surface, &surface); try get(.gradient, &gradient); try get(.gradientOne, &gradientOne); try get(.gradientTwo, &gradientTwo); try get(.shade, &shade); try get(.glassTint, &glassTint); try get(.row, &row); if !c.contains(.musicPage), !row.contains("music") { row.insert("music", at: min(1, row.count)) }; if !c.contains(.weatherFirst) { row = Style.weatherIn(row) }; try get(.knobs, &knobs); if c.contains(.songFirst) { try get(.player, &player) }; try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
         // "Your wallpaper" was one of the gradients before.
-        if surface == .gradient, gradient == Surface.paper { (surface, gradient) = (.paper, 0) }
+        if surface == .gradient, gradient == Surface.oldPaper { (surface, gradient) = (.paper, 0) }
         if !c.contains(.tidy) {
             row = Style.tidied(row); musicPage = true
             // Whoever never arranged the buttons gets the new order, with the first five beside the switches.
