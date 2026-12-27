@@ -871,7 +871,7 @@ final class NotchController {
             s.show(Pop(symbol: "arrow.down", left: u.lastPathComponent, right: s.style.shelf ? "Downloaded, in the tray" : "Downloaded", kind: .card, picture: NSWorkspace.shared.icon(forFile: u.path), page: s.style.shelf ? .shelf : nil), for: 6)
         }
         w.onNotice = { [weak self] n in
-            guard let s = self?.state, s.style.alerts, !n.app.hasPrefix("FaceNotch"), !s.style.onlyClaude || n.fromClaude else { return false }
+            guard let s = self?.state, s.style.alerts, !n.app.hasPrefix("FaceNotch") else { return false }
             let from = NSWorkspace.shared.runningApplications.first { $0.localizedName == n.app }?.bundleURL?.path ?? (n.app.isEmpty ? nil : NSWorkspace.shared.fullPath(forApplication: n.app))
             let icon = from.map { NSWorkspace.shared.icon(forFile: $0) }
             let told = s.style.alertText
@@ -909,8 +909,13 @@ final class NotchController {
         let s = state, now = Date(), look = s.style
         let sun = Weather.shared.spot.map { Sun.soon($0, now) }?.filter { switch $0.turn { case .dawn: return look.dawnPop; case .sunrise: return look.sunrisePop; case .sunset: return look.sunsetPop; case .dusk: return look.duskPop } } ?? []
         let busy = look.focus && s.timer.active
-        guard let (a, ids) = Ahead.due(look.meetingPop && look.calendar ? Agenda.shared.list : [], busy ? [] : sun, now, told: told).first else { return }
-        guard !s.isOpen, !s.locked, !s.hidden, s.pop?.kind != .card, !Typist.isLocked, !(Prefs.hideFull && NSApp.currentSystemPresentationOptions.contains(.fullScreen)) else { return }
+        // Nothing is counted as told while nobody can see it.
+        let unseen = s.isOpen || s.locked || s.hidden || s.pop?.kind == .card || Typist.isLocked || CGDisplayIsAsleep(CGMainDisplayID()) != 0 || Prefs.hideFull && NSApp.currentSystemPresentationOptions.contains(.fullScreen)
+        guard let (a, ids) = Ahead.due(look.meetingPop && look.calendar ? Agenda.shared.list : [], busy ? [] : sun, now, told: told).first else {
+            if !unseen, !busy { tellBlocked() }
+            return
+        }
+        guard !unseen else { return }
         if told.count > 300 { told = [] }
         told.formUnion(ids)
         switch a.kind {
@@ -921,6 +926,17 @@ final class NotchController {
             let there = Weather.shared.spot?.name.components(separatedBy: ",").first ?? ""
             s.show(Pop(symbol: t.symbol, left: "\(t.name) \(Ahead.left(a.at, now))", right: "At \(Words.time(a.at, look))" + (there.isEmpty ? "" : " in \(there)"), tint: .orange, kind: .card, page: .weather), for: 7)
         }
+    }
+    /// A heads-up that can't work says why, once. It's said again only if it was put right and then broke again.
+    private func tellBlocked() {
+        let s = state, look = s.style, a = Agenda.shared, d = UserDefaults.standard
+        let all = Ahead.blocked(meetings: look.meetingPop && look.calendar, connected: a.connected, signedOut: a.link == .again, refused: a.refused,
+                                sun: look.sunrisePop || look.sunsetPop || look.dawnPop || look.duskPop, town: Weather.shared.spot != nil)
+        var said = (d.stringArray(forKey: "blockedTold") ?? []).filter { id in all.contains { $0.id == id } }
+        let next = all.first { !said.contains($0.id) }
+        if let next { said.append(next.id) }
+        d.set(said, forKey: "blockedTold")
+        if let b = next { s.show(Pop(symbol: b.page == .calendar ? "calendar" : "sunset.fill", left: b.title, right: b.text, tint: .orange, kind: .card, page: b.page), for: 12) }
     }
     private var rained = Date.distantPast
     private func rain(_ f: Forecast?) {

@@ -227,11 +227,19 @@ final class Agenda: ObservableObject {
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: events, queue: .main) { [weak self] _ in self?.gather() }
         timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.tick() }
         timer?.tolerance = 5
+        // What was read before the Mac slept may be hours old.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.readAt = .distantPast; self?.tick() }
     }
+    private var allowed: Bool { Prefs.macCalendar && EKEventStore.authorizationStatus(for: .event) == .fullAccess }
+    /// Switched on here, and macOS doesn't give them out.
+    var refused: Bool { !still && Prefs.macCalendar && EKEventStore.authorizationStatus(for: .event) != .fullAccess }
     func look() {
         hasAddress = FileManager.default.fileExists(atPath: Self.file.path)
         if link == .off, google != nil, FileManager.default.fileExists(atPath: Self.googleFile.path) { link = .on }
-        mac = Prefs.macCalendar && EKEventStore.authorizationStatus(for: .event) == .fullAccess
+        let was = mac
+        mac = allowed
+        // A store that was made before the permission was given sees nothing until it starts over.
+        if mac, !was { events.reset() }
         gather(); refresh()
     }
 
@@ -306,7 +314,8 @@ final class Agenda: ObservableObject {
     func removeAddress() { try? FileManager.default.removeItem(at: Self.file); online = []; trouble = nil; look() }
 
     private func tick() {
-        gather()
+        // The permission may have been given or taken away in System Settings since.
+        if !still, mac != allowed { look() } else { gather() }
         if Date().timeIntervalSince(readAt) > 300 { refresh() }
         ticked?()
     }
