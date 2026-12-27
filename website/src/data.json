@@ -351,6 +351,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.1.1",
+        "version": "4.1.1",
+        "title": "Menus, dock and wallpaper fixes",
+        "notes": "FaceNotch 4.1.1 **Beta** for Windows: fixes for 4.1. If you have an older version, it offers this one by itself. What's new in 4.1 is on [its page](https://github.com/soccersanskar/face-unlock/releases/tag/v4.1).\n\n**Fixed**\n- **The dock's up arrow no longer brings Windows' old taskbar out.** It opens a panel of our own with the apps that sit by the clock. *Show Windows' taskbar* is in it if you need an icon's own menu.\n- **Right-click menus are our own now,** in the notch, the dock, the tray and on widgets.\n- **No more *Close window* in the dock's menu.**\n- **Moving wallpapers no longer stay still** after Settings or another full-screen window has closed."
+      },
+      {
         "tag": "v4.1",
         "version": "4.1",
         "title": "One download, a new setup, widgets and a dock",
