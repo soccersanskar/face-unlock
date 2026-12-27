@@ -112,7 +112,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     /// Something was connected, or left. Not for what was there already.
     var news: ((Gadget, Bool) -> Void)?
     private var timer: Timer?, last: (busy: UInt64, all: UInt64)?, count = 0, reading = false, still = false
-    private var bluetooth: CBCentralManager?, waiting: (() -> Void)?, known = false
+    private var bluetooth: CBCentralManager?, waiting: (() -> Void)?, known = false, after: [() -> Void] = []
     private let queue = DispatchQueue(label: "monitor", qos: .utility)
 
     func follow(_ on: Bool) {
@@ -145,7 +145,8 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     func refresh() { if !still { devices() } }
 
     private func devices(then: (() -> Void)? = nil) {
-        if reading { return }
+        // One that asks while a report is being made gets the next one, which is made after what it did.
+        if reading { if let then { after.append(then) }; return }
         reading = true
         queue.async { [weak self] in
             let p = Process(), out = Pipe()
@@ -156,6 +157,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.reading = false
+                defer { if !self.after.isEmpty { let l = self.after; self.after = []; self.devices { l.forEach { $0() } } } }
                 guard var list, !self.still else { then?(); return }
                 var away = away
                 if self.power != power { withAnimation(.small) { self.power = power } }

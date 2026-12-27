@@ -599,6 +599,10 @@ final class Moving: ObservableObject {
         for (id, w) in left { w.leave(); windows[id] = nil }
         windows.values.forEach { $0.held = r != nil }
     }
+    /// After one of our windows is gone, macOS doesn't always say that the desktop is seen again. So it's looked at anew.
+    func wake() {
+        for wait in [0.1, 0.8, 2.0] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.put(); self?.windows.values.forEach { $0.again() } } }
+    }
     private func moves(_ still: URL) -> MovingWindow.What? {
         if let film { return film.url.map { MovingWindow.What(film: $0, still: still) } }
         if let p = scene?.picture, p.video != nil { return VideoWalls.file(p).map { MovingWindow.What(film: $0, still: still) } }
@@ -784,11 +788,13 @@ final class MovingWindow: NSPanel {
         }
     }
     @objc private func changed(_ n: Notification) { look() }
-    private func look() {
+    /// Puts it in motion or at rest once more, also when nothing seems to have changed.
+    func again() { guard !gone else { return }; front(); running.toggle(); look(force: true) }
+    private func look(force: Bool = false) {
         let free = probe.occlusionState.contains(.visible)
         if free { seen = true }
         let now = !gone && !held && occlusionState.contains(.visible) && (free || !seen)
-        guard now != running else { return }
+        guard force || now != running else { return }
         running = now
         if now { view.stage?.run(); player?.play() } else { view.stage?.hold(); player?.pause() }
     }

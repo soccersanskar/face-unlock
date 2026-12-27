@@ -61,6 +61,7 @@ final class SettingsWindow {
         DispatchQueue.main.async { w?.contentView = nil }
         Memory.rest { [weak state] in state?.isOpen == true }
         closed()
+        Moving.shared.wake()
     }
 }
 

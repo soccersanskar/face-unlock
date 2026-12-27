@@ -71,6 +71,8 @@ final class Setup: ObservableObject {
         let to = s == .main && !Self.toured ? .tour : s
         // Going to where one has been is the same as going back there.
         if s == .main { trail = [] } else if !rewinding, to != step { if let i = trail.lastIndex(of: to) { trail.removeSubrange(i...) } else { trail.append(step) } }
+        // Only these two screens look through the camera.
+        if to != .face, to != .test { camera.stop() }
         withAnimation(.open) { step = to }; paint(); resize(Self.size(step)); if s == .main, Edition.notch, !inside { if !Prefs.toured { walk() } else if Prefs.setUp { close() } }
     }
     /// Every screen of the setup is as wide as the others, 496 with the ears, and as high as what it shows.
@@ -207,6 +209,13 @@ final class Setup: ObservableObject {
 
     /// Shows the camera in the mirror, and how the face sits in it.
     private func begin(_ me: Int, _ frame: @escaping (Observation) -> Void) {
+        // It doesn't stay on behind a window that nobody looks at.
+        DispatchQueue.main.asyncAfter(deadline: .now() + (step == .test ? 30 : 90)) { [weak self] in
+            guard let self, self.turnNumber == me, !self.captured, self.step == .face || self.step == .test else { return }
+            self.turnNumber += 1; self.camera.stop(); self.scene.photo = nil; self.checking = false
+            (self.title, self.hint, self.wrong) = ("The camera is off", "", false)
+            self.scene.show(.small, sun: 0, bright: true); self.problem = "It switches off by itself after a while."
+        }
         camera.start(picture: { [weak self] p in
             guard let self, self.turnNumber == me, self.scene.mode != .done else { return }
             self.scene.photo = p
