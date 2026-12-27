@@ -92,7 +92,8 @@ enum Ical {
     }
 
     static func date(_ l: Line) -> (at: Date, zone: TimeZone, whole: Bool)? {
-        let v = l.value.uppercased(), n = v.filter(\.isNumber)
+        // Only plain digits: others count as numbers too, and can't be read as one below.
+        let v = l.value.uppercased(), n = v.filter { $0.isASCII && $0.isNumber }
         guard n.count == 8 || n.count == 14, let y = Int(n.prefix(4)), let mo = Int(n.dropFirst(4).prefix(2)), let d = Int(n.dropFirst(6).prefix(2)) else { return nil }
         let zone = v.hasSuffix("Z") ? TimeZone(identifier: "UTC")! : l.with["TZID"].flatMap(place) ?? .current
         var c = Calendar(identifier: .gregorian); c.timeZone = zone
@@ -209,6 +210,9 @@ final class Agenda: ObservableObject {
     /// Every 20 seconds, after it was looked at anew.
     var ticked: (() -> Void)?
     private lazy var events = EKEventStore()
+    /// What macOS' own calendar said the last time. It takes its time to answer, so it's asked beside the main thread.
+    private var here: [Meeting] = []
+    private let queue = DispatchQueue(label: "agenda", qos: .utility)
     private var online: [Meeting] = [], timer: Timer?, readAt = Date.distantPast, still = false
     static var file: URL { Store.folder.appendingPathComponent("calendar.dat") }
 
@@ -227,11 +231,19 @@ final class Agenda: ObservableObject {
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: events, queue: .main) { [weak self] _ in self?.gather() }
         timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.tick() }
         timer?.tolerance = 5
+        // What was read before the Mac slept may be hours old.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.readAt = .distantPast; self?.tick() }
     }
+    private var allowed: Bool { Prefs.macCalendar && EKEventStore.authorizationStatus(for: .event) == .fullAccess }
+    /// Switched on here, and macOS doesn't give them out.
+    var refused: Bool { !still && Prefs.macCalendar && EKEventStore.authorizationStatus(for: .event) != .fullAccess }
     func look() {
         hasAddress = FileManager.default.fileExists(atPath: Self.file.path)
         if link == .off, google != nil, FileManager.default.fileExists(atPath: Self.googleFile.path) { link = .on }
-        mac = Prefs.macCalendar && EKEventStore.authorizationStatus(for: .event) == .fullAccess
+        let was = mac
+        mac = allowed
+        // A store that was made before the permission was given sees nothing until it starts over.
+        if mac, !was { events.reset() }
         gather(); refresh()
     }
 
@@ -286,6 +298,8 @@ final class Agenda: ObservableObject {
     /// Before the key that opens them is deleted.
     func forget() { if link != .off { signOut() }; if hasAddress { removeAddress() } }
     func signOut() {
+        // A sign-in that's still open in the browser must not connect it again.
+        google?.stop()
         if let k = Self.kept(Self.googleFile) { google?.leave(k) }
         try? FileManager.default.removeItem(at: Self.googleFile)
         link = .off; signed = []; linkTrouble = nil; look()
@@ -306,9 +320,9 @@ final class Agenda: ObservableObject {
     func removeAddress() { try? FileManager.default.removeItem(at: Self.file); online = []; trouble = nil; look() }
 
     private func tick() {
-        gather()
+        // The permission may have been given or taken away in System Settings since.
+        if !still, mac != allowed { look() } else { gather { [weak self] in self?.ticked?() } }
         if Date().timeIntervalSince(readAt) > 300 { refresh() }
-        ticked?()
     }
 
     func refresh() {
@@ -327,21 +341,39 @@ final class Agenda: ObservableObject {
         }.resume()
     }
 
-    private func gather() {
+    /// What's there already is shown at once, and this Mac's own calendar follows as soon as it has answered.
+    private func gather(then: (() -> Void)? = nil) {
         if still { return }
+        merge()
+        guard mac else { here = []; then?(); return }
+        let store = events
+        queue.async { [weak self] in
+            let found = Self.ofMac(store, Date())
+            DispatchQueue.main.async {
+                guard let self, !self.still else { return }
+                if self.mac { self.here = found; self.merge() }
+                then?()
+            }
+        }
+    }
+    private static func ofMac(_ events: EKEventStore, _ now: Date) -> [Meeting] {
+        var found: [Meeting] = []
+        let p = events.predicateForEvents(withStart: now, end: now.addingTimeInterval(7 * 86400), calendars: nil)
+        for e in events.events(matching: p) where !e.isAllDay && e.status != .canceled && e.endDate > now {
+            found.append(Meeting(title: (e.title ?? "").isEmpty ? "Busy" : e.title, start: e.startDate, end: e.endDate, link: Meeting.room([e.url?.absoluteString, e.location, e.notes]),
+                                 alarms: (e.alarms ?? []).filter { $0.type != .email }.map { a in a.absoluteDate.map { e.startDate.timeIntervalSince($0) } ?? -a.relativeOffset }.filter { $0 > 0 },
+                                 tint: (e.calendar?.color.usingColorSpace(.sRGB)).map { c in Int((c.redComponent * 255).rounded()) << 16 | Int((c.greenComponent * 255).rounded()) << 8 | Int((c.blueComponent * 255).rounded()) }))
+        }
+        return found
+    }
+    private func merge() {
         let now = Date()
         var all = hasAddress ? online.filter { $0.end > now } : []
         if link == .on { for m in signed where m.end > now && !all.contains(where: { $0.id == m.id }) { all.append(m) } }
-        if link == .on, linkTrouble != trouble, !hasAddress { trouble = linkTrouble }
-        if mac {
-            let p = events.predicateForEvents(withStart: now, end: now.addingTimeInterval(7 * 86400), calendars: nil)
-            for e in events.events(matching: p) where !e.isAllDay && e.status != .canceled && e.endDate > now {
-                let m = Meeting(title: (e.title ?? "").isEmpty ? "Busy" : e.title, start: e.startDate, end: e.endDate, link: Meeting.room([e.url?.absoluteString, e.location, e.notes]),
-                                alarms: (e.alarms ?? []).filter { $0.type != .email }.map { a in a.absoluteDate.map { e.startDate.timeIntervalSince($0) } ?? -a.relativeOffset }.filter { $0 > 0 },
-                                tint: (e.calendar?.color.usingColorSpace(.sRGB)).map { c in Int((c.redComponent * 255).rounded()) << 16 | Int((c.greenComponent * 255).rounded()) << 8 | Int((c.blueComponent * 255).rounded()) })
-                if !all.contains(where: { $0.id == m.id }) { all.append(m) }
-            }
-        }
+        // Without an address only Google can be in trouble, and not any more once it's signed out.
+        let wrong = link == .on ? linkTrouble : nil
+        if !hasAddress, wrong != trouble { trouble = wrong }
+        if mac { for m in here where m.end > now && !all.contains(where: { $0.id == m.id }) { all.append(m) } }
         all = Array(all.sorted { $0.start < $1.start }.prefix(20))
         if all != list { list = all }
     }

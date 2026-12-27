@@ -68,7 +68,11 @@ struct ClipsPage: View {
     private func keep() {
         guard let c = state.copies.list.first else { return state.did("Copy some text first", bad: true) }
         switch c.kind {
-        case .text(let t), .link(let t): withAnimation(.open) { snippets.add(t) }
+        case .text(let t), .link(let t):
+            let had = snippets.list.count
+            withAnimation(.open) { snippets.add(t) }
+            // Otherwise the button would seem to do nothing.
+            if snippets.list.count == had { state.did(snippets.list.contains { $0.text == t } ? "Already a snippet" : "No room for more", bad: true) }
         default: state.did("Only text can be a snippet", bad: true)
         }
     }

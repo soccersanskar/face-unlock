@@ -127,7 +127,8 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
 
     private func look() {
         count += 1
-        if count % 4 == 1 { devices() }
+        // The report about Bluetooth is a whole program of macOS, so only every half a minute. What's plugged in or connected is heard of anyway.
+        if count % 15 == 1 { devices() }
         let warm = Gizmos.shared.isOn("temperature")
         queue.async { [weak self] in
             let t = Health.ticks(), d = Health.drive(), g = Health.graphics(), m = Health.memoryUsed(), c = warm ? Thermometer.read() : nil
@@ -136,7 +137,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
                 var h = Health(cpu: self.health.cpu, gpu: g, memory: m, disk: d?.used, free: d?.free ?? 0, degrees: c)
                 if let t, let l = self.last, t.all > l.all, t.busy >= l.busy { h.cpu = Health.share(busy: t.busy - l.busy, all: t.all - l.all) }
                 self.last = t
-                withAnimation(.small) { self.health = h }
+                if h != self.health { withAnimation(.small) { self.health = h } }
             }
         }
     }

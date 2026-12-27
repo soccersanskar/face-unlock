@@ -19,6 +19,9 @@ final class Watch: ObservableObject {
     private var timer: Timer?, caps = false, heard: (Float, Bool)?, speaker = AudioObjectID(0), ports: IONotificationPortRef?, devices: DispatchWorkItem?
     private var subscriber: Any?, coming: [ObjectIdentifier: Progress] = [:], alerts: Notices?
     private var volumeListener: AudioObjectPropertyListenerBlock?
+    /// Sound and camera can take their time to answer, so they're asked beside the main thread.
+    private let queue = DispatchQueue(label: "watch", qos: .utility)
+    private var asking = false
 
     func start() {
         caps = Self.capsLock
@@ -51,10 +54,20 @@ final class Watch: ObservableObject {
         let c = Self.capsLock
         if c != caps { caps = c; onCaps?(c) }
         turn += 1
-        if turn % 4 == 0 {
-            let m = Self.listening, k = Self.watching
-            if m != mic { withAnimation(.small) { mic = m } }
-            if k != camera { withAnimation(.small) { camera = k } }
+        // One question at a time, so a slow answer doesn't pile up more of them.
+        if turn % 4 == 0, !asking {
+            asking = true
+            queue.async { [weak self] in
+                let m = Self.listening, k = Self.watching
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.asking = false
+                    // The pictures of the build machine say themselves what's in use.
+                    guard self.timer?.isValid == true else { return }
+                    if m != self.mic { withAnimation(.small) { self.mic = m } }
+                    if k != self.camera { withAnimation(.small) { self.camera = k } }
+                }
+            }
         }
         if !coming.isEmpty { count() }
     }
@@ -177,19 +190,21 @@ final class Watch: ObservableObject {
 /// Something another app wanted to say.
 struct Notice: Equatable {
     var app: String, title: String, text: String
+    /// What came after the title, each line by itself. A mail's subject is the first, and the rest is left out.
+    var more: [String] = []
+    static func == (a: Notice, b: Notice) -> Bool { a.app == b.app && a.title == b.title && a.text == b.text }
 
     /// macOS describes a banner as "Mail, Anna, Lunch?, See you at noon", and has the words of it one by one as well.
     static func read(_ description: String, _ words: [String]) -> Notice? {
         let w = words.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         guard let title = w.first else {
             let parts = description.components(separatedBy: ", ").filter { !$0.isEmpty }
-            return parts.count < 2 ? nil : Notice(app: parts[0], title: parts[1], text: parts.dropFirst(2).joined(separator: ", "))
+            return parts.count < 2 ? nil : Notice(app: parts[0], title: parts[1], text: parts.dropFirst(2).joined(separator: ", "), more: Array(parts.dropFirst(2)))
         }
         var app = ""
         if let r = description.range(of: ", " + title) { app = String(description[..<r.lowerBound]) } else if let first = description.components(separatedBy: ", ").first, first != title { app = first }
-        return Notice(app: app, title: title, text: w.dropFirst().joined(separator: " "))
+        return Notice(app: app, title: title, text: w.dropFirst().joined(separator: " "), more: Array(w.dropFirst()))
     }
-    var fromClaude: Bool { app.lowercased().hasPrefix("claude") }
 }
 
 /// Reads the banners that macOS shows, at the moment they appear.
@@ -220,7 +235,7 @@ final class Notices {
         guard let p = NSRunningApplication.runningApplications(withBundleIdentifier: Self.id).first?.processIdentifier else { return }
         var o: AXObserver?
         let me = Unmanaged.passUnretained(self).toOpaque()
-        guard AXObserverCreate(p, { _, _, _, me in if let me { Unmanaged<Notices>.fromOpaque(me).takeUnretainedValue().look() } }, &o) == .success, let o else { return }
+        guard AXObserverCreate(p, { _, _, _, me in if let me { Unmanaged<Notices>.fromOpaque(me).takeUnretainedValue().stirred() } }, &o) == .success, let o else { return }
         let c = AXUIElementCreateApplication(p)
         AXUIElementSetMessagingTimeout(c, 0.4)
         for n in [kAXWindowCreatedNotification, kAXCreatedNotification, "AXLayoutChanged"] { AXObserverAddNotification(o, c, n as CFString, me) }
@@ -253,6 +268,20 @@ final class Notices {
         }
         collect(one, 0)
         return Notice.read(get(one, kAXDescriptionAttribute) as? String ?? "", words)
+    }
+
+    private var looked = Date.distantPast, waiting = false
+    /// While a banner slides, macOS tells of a change many times in a row, and each look asks it many questions on the main thread.
+    /// The first one is looked at right away, and the rest of a burst together a moment later.
+    private func stirred() {
+        if waiting { return }
+        let wait = 0.03 + looked.timeIntervalSinceNow
+        if wait <= 0 { look(); looked = Date(); return }
+        waiting = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            guard let self else { return }
+            self.waiting = false; self.look(); self.looked = Date()
+        }
     }
 
     /// - Parameter news: Without it, what's there already just counts as seen.
@@ -395,7 +424,11 @@ final class Beat {
         }
         put(0, sum.0, 1.5); put(1, sum.1, 1.6); put(2, sum.2, 1.9); put(3, sum.3, 2.3)
     }
-    private func fail() { Log.add("Couldn't listen for the bars"); end() }
+    private func fail() {
+        Log.add("Couldn't listen for the bars"); end()
+        // Or the bars would stand flat from now on, and it would never be tried again.
+        DispatchQueue.main.async { self.on = false }
+    }
     private func end() {
         if #available(macOS 14.4, *) {
             if let proc { AudioDeviceStop(box, proc); AudioDeviceDestroyIOProcID(box, proc) }

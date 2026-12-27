@@ -82,7 +82,7 @@ final class Chooser: ObservableObject {
                 if let sum = f.sum, try Updates.sum(image) != sum.lowercased() { throw Updates.Wrong.download }
                 try Updates.install(image, over: Bundle.main.bundleURL, newerThan: nil, as: v.rawValue)
                 try? FileManager.default.removeItem(at: folder)
-                DispatchQueue.main.async { Prefs.picked = true; App.restart(with: "--again") }
+                DispatchQueue.main.async { Prefs.picked = true; App.restart(with: "--again", failed: { _ in self?.part = nil; self?.trouble = "Quit and open FaceNotch again." }) }
             } catch {
                 Log.add("Getting \(v.name): \(error)")
                 DispatchQueue.main.async { self?.stop("It couldn't be installed") }

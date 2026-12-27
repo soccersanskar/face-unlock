@@ -37,13 +37,13 @@ struct Style: Codable, Equatable {
     var split = true, sensors = true, gadgetSign = true, progress = true
     var copies = true, shelf = true, timer = true, songPop = true, powerPop = true
     var claude = true, calendar = true, note = true, search = true, controls = true
-    var volumePop = true, gadgetPop = true, alerts = true, onlyClaude = false, onlyHere = true, alertText = true, appColour = true, meetingPop = true, downloadPop = true, rainPop = true, capsPop = true
+    var volumePop = true, gadgetPop = true, alerts = true, onlyHere = true, alertText = true, appColour = true, meetingPop = true, downloadPop = true, rainPop = true, capsPop = true
     var sunrisePop = true, sunsetPop = true, dawnPop = false, duskPop = false
     var focus = false, dropTools = true
     /// 0 is the home page, 1 the last page, and after that Copies, Shelf, Timer, Calendar, Note, Search, Weather and Music.
     var opensOn = 0
     // The light around the notch
-    var glow = true, glowBusy = 5, glowDone = 4, glowAsk = 3, glowFail = 1
+    var glow = true
     // The weather
     var musicPage = true, weather = true, homeWeather = true, closedWeather = false
     // The look
@@ -113,9 +113,9 @@ extension Style {
         }
         try get(.songTitle, &songTitle); try get(.songLine, &songLine); try get(.keepTime, &keepTime); try get(.strip, &strip); try get(.realBars, &realBars)
         try get(.split, &split); try get(.sensors, &sensors); try get(.gadgetSign, &gadgetSign); try get(.progress, &progress); try get(.calendar, &calendar); try get(.note, &note); try get(.search, &search); try get(.controls, &controls)
-        try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.onlyClaude, &onlyClaude); if c.contains(.noticed) { try get(.alerts, &alerts); try get(.onlyHere, &onlyHere) }; try get(.alertText, &alertText); try get(.appColour, &appColour); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
+        try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); if c.contains(.noticed) { try get(.alerts, &alerts); try get(.onlyHere, &onlyHere) }; try get(.alertText, &alertText); try get(.appColour, &appColour); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
         try get(.sunrisePop, &sunrisePop); try get(.sunsetPop, &sunsetPop); try get(.dawnPop, &dawnPop); try get(.duskPop, &duskPop)
-        try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
+        try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow)
         try get(.surface, &surface); try get(.gradient, &gradient); try get(.gradientOne, &gradientOne); try get(.gradientTwo, &gradientTwo); try get(.shade, &shade); try get(.glassTint, &glassTint); try get(.row, &row); if !c.contains(.musicPage), !row.contains("music") { row.insert("music", at: min(1, row.count)) }; if !c.contains(.weatherFirst) { row = Style.weatherIn(row) }; try get(.knobs, &knobs); if c.contains(.songFirst) { try get(.player, &player) }; try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
         // "Your wallpaper" was one of the gradients before.
         if surface == .gradient, gradient == Surface.oldPaper { (surface, gradient) = (.paper, 0) }

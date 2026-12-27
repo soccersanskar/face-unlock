@@ -446,6 +446,8 @@ final class StageView: NSView {
         }
     }
     override func layout() { super.layout(); fit() }
+    // A preview is filled before it has a size, and SwiftUI doesn't always ask for a layout when it gets one: it would stay at nothing.
+    override func setFrameSize(_ s: NSSize) { super.setFrameSize(s); fit() }
 }
 
 // MARK: The person's own videos
@@ -676,6 +678,8 @@ final class Moving: ObservableObject {
     func off() { round += 1; withAnimation(.small) { busy = nil }; change { $0.choice.on = false } }
     func letGo() { if !stills.isEmpty { stills = [:] } }
     func remove(_ f: Film) { if film == f { off() }; change { $0.films.removeAll { $0.id == f.id }; if $0.choice.film == f.id { $0.choice.film = nil } }; stills[f.id] = nil; f.remove() }
+    /// Still, on every screen, as at first. Their videos stay.
+    func reset() { off(); VideoWalls.shared.cancel(); change { k in let films = k.films; k = Kept(); k.films = films } }
     /// When the person has everything deleted.
     func forget() { off(); VideoWalls.shared.forget(); kept.films.forEach { $0.remove() }; change { $0 = Kept() }; stills = [:] }
     var saves: Bool { get { kept.saves } set { change { $0.saves = newValue } } }

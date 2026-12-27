@@ -114,8 +114,30 @@ struct DesktopMap: View {
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }.frame(height: Self.most)
             if let w = keeper.list.first(where: { $0.id == keeper.chosen }) { WidgetChoices(w: w).id(w.id).transition(.opacity) }
-            else { Text(keeper.list.isEmpty ? "Your desktop is empty. Click a widget below to add it." : "Drag them where you like. Click one for its size and surface.").font(.system(size: 12.5)).foregroundStyle(Color.dim).frame(height: 24).transition(.opacity) }
+            else { Text(!keeper.list.isEmpty ? "Drag them where you like. Click one for its size and surface." : desk.desk.on ? "The desktop clock is on. Remove it here, or change it below." : "Your desktop is empty. Click a widget below to add it.").font(.system(size: 12.5)).foregroundStyle(Color.dim).frame(height: 24).transition(.opacity) }
+            onIt
         }.animation(.open, value: keeper.chosen)
+    }
+    /// Everything that's on the desktop, each with its own Remove.
+    @ViewBuilder private var onIt: some View {
+        if !keeper.list.isEmpty || desk.desk.on {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Text("On your desktop").font(.system(size: 13.5, weight: .semibold)); Spacer(minLength: 0)
+                    UndoWord(.widgets); Chip("Remove all") { removeEverything() }
+                }.frame(height: 40)
+                if desk.desk.on { item("Desktop clock") { Undo.shared.keep(.widgets, desk.takeOff()) } }
+                ForEach(keeper.list) { w in item(w.kind.name) { if keeper.chosen == w.id { keeper.chosen = nil }; keeper.remove(w.id) } }
+            }.padding(.horizontal, 18).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Surface.rgb(0x1E1E23)))
+        } else { UndoWord(.widgets, alone: true) }
+    }
+    private func item(_ name: String, _ go: @escaping () -> Void) -> some View {
+        HStack(spacing: 10) { Text(name).font(.system(size: 13)); Spacer(minLength: 0); Chip("Remove", "xmark", go: go) }.frame(height: 38)
+    }
+    private func removeEverything() {
+        keeper.chosen = nil
+        let clock = desk.takeOff()
+        if keeper.list.isEmpty { Undo.shared.keep(.widgets, clock) } else { keeper.removeAll(clock) }
     }
     private func board(_ b: Board, _ i: Int, _ count: Int) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)

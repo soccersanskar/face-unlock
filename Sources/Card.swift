@@ -46,16 +46,39 @@ enum IconTint {
     }
 }
 
-/// What has to be read: two lines under the notch, lit in the color of the app it came from.
+extension Letters {
+    /// How many lines words take in this much room, broken between words. A little less room is counted, to be on the safe side.
+    static func rows(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ room: CGFloat, most: Int) -> Int {
+        let fits = room * 0.95
+        if wide(s, size, weight) <= fits { return 1 }
+        let space = wide("a a", size, weight) - wide("aa", size, weight)
+        var rows = 1, at: CGFloat = 0
+        for word in s.split(whereSeparator: \.isWhitespace) {
+            var w = wide(String(word), size, weight)
+            if at > 0, at + space + w > fits { rows += 1; at = 0 }
+            // One word that's longer than a line, like the name of a file, is broken anywhere.
+            while w > fits, rows < most { w -= fits; rows += 1 }
+            at += (at > 0 ? space : 0) + w
+            if rows >= most { return most }
+        }
+        return rows
+    }
+}
+
+/// What has to be read: lines under the notch, lit in the color of the app it came from.
 struct CardView: View {
     static let width: CGFloat = 420
-    /// With more to say there's a second line.
-    static func height(_ p: Pop) -> CGFloat { more(p) ? 88 : 72 }
-    private static func more(_ p: Pop) -> Bool { Letters.wide(p.right, 13, .regular) > room }
+    /// Long words go on below, and the card gets taller: two lines for the title, three for what it says.
+    static func height(_ p: Pop) -> CGFloat { 72 + CGFloat(titles(p) - 1) * 19 + CGFloat(says(p) - 1) * 16 }
+    private static func titles(_ p: Pop) -> Int { Letters.rows(p.left, 15, .semibold, space(p) - (name(p).isEmpty ? 0 : Letters.wide(name(p), 11, .semibold) + 10), most: 2) }
+    private static func says(_ p: Pop) -> Int { Letters.rows(p.right, 13, .regular, space(p), most: 3) }
     /// How wide the title is, together with the app's name.
     static func line(_ p: Pop) -> CGFloat { Glide.width(p.left, 15, .semibold) + (name(p).isEmpty ? 0 : Letters.wide(name(p), 11, .semibold) + 10) }
     /// How much room the lines have.
     static let room = width - 2 * 22 - 44 - 14
+    /// A mail has its button at the right.
+    static let button: CGFloat = 62
+    static func space(_ p: Pop) -> CGFloat { p.mail ? room - button - 14 : room }
     /// The app's name beside the title, unless it is the title.
     static func name(_ p: Pop) -> String { p.from == p.left ? "" : p.from }
 
@@ -75,6 +98,8 @@ struct CardView: View {
                 RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(tint, lineWidth: 2).frame(width: 40, height: 40).scaleEffect(1 + 0.6 * r).opacity(still ? 0 : 0.7 * (1 - r))
                 Group {
                     if let p = pop.picture { Image(nsImage: p).resizable().interpolation(.high).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous)) }
+                    // The envelope on the service's own color. White, where the colors of apps are off, would hide it.
+                    else if pop.mail, tint != .white { Glyph(name: pop.symbol, size: 20).foregroundStyle(.white).frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(tint)) }
                     else if ["checkmark", "xmark"].contains(pop.symbol) { SignMark(bad: pop.symbol == "xmark", size: 36) }
                     else { Glyph(name: pop.symbol, size: 20).modifier(Act(symbol: pop.symbol)).foregroundStyle(tint).frame(width: 44, height: 44)
                         .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LinearGradient(colors: [tint.opacity(tint == .white ? 0.24 : 0.46), tint.opacity(tint == .white ? 0.16 : 0.3)], startPoint: .top, endPoint: .bottom))) }
@@ -82,12 +107,14 @@ struct CardView: View {
                 .scaleEffect(still ? 1 : 0.45 + 0.55 * i).rotationEffect(.degrees(still ? 0 : -14 * (1 - i))).opacity(min(1, max(0, i * 2)))
             }.frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 10) {
-                    Glide(text: pop.left, size: 15)
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(pop.left).font(.system(size: 15, weight: .semibold)).lineLimit(Self.titles(pop)).fixedSize(horizontal: false, vertical: true)
                     if !Self.name(pop).isEmpty { Text(Self.name(pop)).font(Letters.face(11, .semibold)).foregroundStyle(tint).lineLimit(1).fixedSize() }
                 }.modifier(Rise(part: a, still: still))
-                if !pop.right.isEmpty { Text(pop.right).font(.system(size: 13)).lineLimit(Self.more(pop) ? 2 : 1).fixedSize(horizontal: false, vertical: true).foregroundStyle(.white.opacity(0.78)).modifier(Rise(part: b, still: still)) }
-            }
+                if !pop.right.isEmpty { Text(pop.right).font(.system(size: 13)).lineLimit(Self.says(pop)).fixedSize(horizontal: false, vertical: true).foregroundStyle(.white.opacity(0.78)).modifier(Rise(part: b, still: still)) }
+            }.frame(maxWidth: pop.mail ? .infinity : nil, alignment: .leading)
+            // A click anywhere on the card opens it, so this only says so.
+            if pop.mail { Text("Open").font(.system(size: 13, weight: .semibold)).foregroundStyle(.black).frame(width: Self.button, height: 30).background(Capsule().fill(.white)).modifier(Rise(part: b, still: still)) }
         }
         .padding(.horizontal, 22).frame(width: Self.width, height: Self.height(pop), alignment: .leading)
         .background(alignment: .leading) {

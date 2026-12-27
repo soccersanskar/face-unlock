@@ -58,12 +58,14 @@ struct FeedbackView: View {
             Text((Feedback.form.isEmpty ? "" : "Send needs no account, and only we can read it. ") + "GitHub needs an account, and everyone can read it there. Only \u{201C}\(Feedback.version)\u{201D} is added.")
                 .font(.system(size: 12)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
         }.frame(maxWidth: .infinity, alignment: .leading)
+            // "Sent" is about the last one, not about what's being written now.
+            .onChange(of: text) { _, t in if !t.isEmpty { sent = false } }
     }
     private func send() {
         busy = true
         Task { @MainActor in
             let ok = await Feedback.send(kind, text)
-            withAnimation(.small) { busy = false; if ok { text = "" } }
+            withAnimation(.small) { busy = false; sent = ok; if ok { text = "" } }
             say(ok ? "Thank you, it's on its way" : "Couldn't send it. Check your internet", !ok)
         }
     }
@@ -103,7 +105,8 @@ enum Uninstall {
                 Log.add("Uninstall: \(error.localizedDescription)")
                 return failed("macOS didn't let it go. Quit it and drag FaceNotch from Applications to the Trash.")
             }
-            Moving.shared.stop(); if Wallpaper.shared.on { Wallpaper.shared.putBack() }
+            // Also when none is noted as chosen: this desktop may still show one of ours.
+            Moving.shared.stop(); Wallpaper.shared.putBack()
             // Stops the helpers and puts Apple's Dock and the notifications back.
             NSApp.delegate?.applicationWillTerminate?(Notification(name: NSApplication.willTerminateNotification))
             try? SMAppService.mainApp.unregister()

@@ -19,7 +19,7 @@ struct Lesson: Equatable {
             Lesson(title: "Your music", words: "A new page: cover, lyrics, buttons and the songs from before.", symbol: "music.note", page: .music, aim: "song", since: "4.1"),
             Lesson(title: "Controls", words: "Under Tools are more buttons. Edit chooses which ones, and This Mac shows how it's doing.", symbol: "slider.horizontal.3", page: .controls, aim: "knobs", since: "3.0"),
             Lesson(title: "New controls", words: "Pull the thick sliders for brightness and volume. Hold the volume for each app.", symbol: "slider.vertical.3", page: .controls, aim: "sliders", since: "4.0"),
-            Lesson(title: "Calmer while nothing goes on", words: "Only the time now. The date and the battery can come back, in the settings.", symbol: "clock", part: .closed, row: "Weather when nothing goes on", since: "3.3"),
+            Lesson(title: "Calmer while nothing goes on", words: "Only the time now. The date and the battery can come back, in the settings.", symbol: "clock", part: .notch, row: "Weather when nothing goes on", since: "3.3"),
             Lesson(title: "Rain and the sun at a glance", words: "When rain comes, or when the sun rises or sets next.", symbol: "sunset", page: .home, aim: "sky", since: "3.3"),
             Lesson(title: "Your Discord call, right here", words: "In a call it's beside the notch, and here with mute and deafen.", symbol: "headphones", page: .home, aim: "call", since: "3.2"),
             Lesson(title: "Discord, easier to find", words: "It has a row under Controls, and opens from there too.", symbol: "headphones", page: .controls, aim: "discord", since: "3.4"),
@@ -32,38 +32,39 @@ struct Lesson: Equatable {
             Lesson(title: "Widgets for your desktop", words: "New ones for your day, your Mac and money. Click one, or drag it out.", symbol: "square.grid.2x2", part: .widgets, row: "Add a widget", since: "4.1"),
             Lesson(title: "A clock on your desktop", words: "Four styles, with the weather and your music above or below it.", symbol: "clock", part: .widgets, row: "Clock on the desktop", since: "4.0"),
             Lesson(title: "New wallpapers", words: "Pick a kind and click a picture. The notch can take its colors.", symbol: "photo", part: .wallpaper, since: "3.4"),
-            Lesson(title: "Animated wallpapers", words: "The first section of the wallpapers. Point to preview, click to use.", symbol: "sparkles", part: .wallpaper, row: "Animated", since: "4.1"),
+            Lesson(title: "Animated wallpapers", words: "Videos, in the first sections. Point to preview, click to use.", symbol: "sparkles", part: .wallpaper, row: "Animated", since: "4.1"),
             Lesson(title: "Leaf through them all", words: "Under All, every wallpaper is in one row. Click one to use it.", symbol: "rectangle.stack", part: .wallpaper, row: "Browse", since: "4.1"),
-            Lesson(title: "Match the wallpaper", words: "Colors, letters and corners can follow your picture.", symbol: "eyedropper", part: .look, row: "Match the wallpaper", since: "4.1"),
-            Lesson(title: "Looks", words: "One click changes the notch, the clock and the wallpaper. Save your own.", symbol: "wand.and.stars", part: .look, row: "Looks", since: "4.0"),
+            Lesson(title: "Match the wallpaper", words: "Colors, letters and corners can follow your picture.", symbol: "eyedropper", part: .wallpaper, row: "Match the wallpaper", since: "4.1"),
+            Lesson(title: "Your own looks", words: "Save this look, and put it back on with one click.", symbol: "wand.and.stars", part: .look, row: "Save this look", since: "4.0"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer, aim: "box"),
             Lesson(title: "Google Calendar", words: Google.own == nil ? "Choose Connect, and your next meeting shows here." : "Sign in with Google, and your next meeting shows here.", symbol: "calendar", page: .calendar, aim: "connect", since: Google.own == nil ? "2.0" : "2.3"),
             Lesson(title: "Reminded in time", words: "30 minutes before an event, and when your calendar says so.", symbol: "bell", page: .calendar, since: "3.3"),
             Lesson(title: "Only in the notch", words: Typist.allowed ? "Notifications show here, not at the side. You can change that." : "Notifications can show here, not at the side. Switch it on.", symbol: "bell.badge", part: .pops, row: "Only in the notch", since: "4.0"),
             Lesson(title: "Notifications that light up", words: "Bigger, livelier, and in the color of the app they're from.", symbol: "sparkles", since: "4.0"),
-            Lesson(title: "Before the sun sets", words: "A heads-up 30 minutes before. Dawn and dusk can be added.", symbol: "sunset", part: .pops, row: "Sunset, 30 minutes before", since: "3.3"),
+            Lesson(title: "Mail in the notch", words: "Who it's from and the subject. Adding an account is optional.", symbol: "envelope", part: .pops, row: "Add account", since: "4.1.2"),
+            Lesson(title: "Before the sun sets", words: "A heads-up 30 minutes before sunrise and sunset.", symbol: "sunset", part: .pops, row: "Sunrise and sunset", since: "3.3"),
             Lesson(title: "Weather", words: "The next hours and days for your town.", symbol: "cloud.sun", page: .weather),
             Lesson(title: "Claude Code and Codex", words: "See what they're doing, and answer their requests here.", symbol: "sparkle", page: .claude),
             Lesson(title: "An orange dot", words: "In the closed notch, while an app uses your microphone or camera.", symbol: "circle.fill", since: "2.0"),
-            Lesson(title: "Make it yours", words: "Colors, fonts, what the closed notch shows and which tabs there are.", symbol: "paintpalette", part: .look),
+            Lesson(title: "Make it yours", words: "Colors, shape, fonts and the clock. Save a look you like.", symbol: "paintpalette", part: .look),
             Lesson(title: "Seven surfaces", words: "Black, graphite, frosted, liquid glass, gradients, your music or your wallpaper.", symbol: "circle.lefthalf.filled", part: .look, row: "Surface", since: "4.0"),
             Lesson(title: "A window for the settings", words: "Everything in one place, with a search at the top.", symbol: "gearshape", part: .general, since: "4.0"),
             Lesson(title: "A dock of our own", words: "Eight designs. Switch it on and Apple's Dock hides until you switch it off.", symbol: "dock.rectangle", part: .dock, since: "4.0"),
             Lesson(title: "More for the dock", words: "Ready-made styles, a side bar, a large clock and your Mac's numbers.", symbol: "dock.arrow.down.rectangle", part: .dock, since: "4.1"),
-            Lesson(title: "Small tools", words: "Calculator, voice notes, speed test, slideshow and to-do, under More.", symbol: "square.grid.3x3", part: .pages, row: "Tools under More, with search", since: "4.1"),
-            Lesson(title: "Volume at the side", words: "Volume and brightness can show at the screen edge. Switch it on.", symbol: "speaker.wave.2", part: .pages, row: "Volume and brightness at the screen edge", since: "4.1"),
+            Lesson(title: "Small tools", words: "Calculator, voice notes, speed test, slideshow and to-do, under More.", symbol: "square.grid.3x3", part: .notch, row: "Tools under More, with search", since: "4.1"),
+            Lesson(title: "Volume at the side", words: "Volume and brightness can show at the screen edge. Switch it on.", symbol: "speaker.wave.2", part: .notch, row: "Volume and brightness at the screen edge", since: "4.1"),
             Lesson(title: "Left, middle or right", words: "Put it where you like. At a side, it makes way when you use the menu bar.", symbol: "arrow.left.and.right", part: .general, row: "Place", since: "2.2"),
-            Lesson(title: "A slim strip", words: "The closed notch can shrink while a window fills the screen.", symbol: "minus", part: .closed, row: "Slim strip over maximized windows", since: "2.2"),
+            Lesson(title: "A slim strip", words: "The closed notch can shrink while a window fills the screen.", symbol: "minus", part: .notch, row: "Slim strip over maximized windows", since: "2.2"),
             Lesson(title: "More than one screen", words: "Choose the main one, the second, all of them, or the one with the pointer.", symbol: "display.2", part: .general, row: "Screen", since: "2.0"),
             Lesson(title: "From screen to screen", words: "With Follow pointer, the notch slides over to where you are.", symbol: "arrow.right", part: .general, row: "Screen", since: "2.2"),
             Lesson(title: "Everything moves now", words: "What changes fades, rolls or slides into place, on every page.", symbol: "arrow.triangle.2.circlepath", since: "2.2"),
             Lesson(title: "Faster", words: "It opens right away, and needs far less power while music plays.", symbol: "bolt", since: "2.2"),
             Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", part: .general, row: "Look for new versions", since: "2.4"),
         ]
-        l.append(Lesson(title: "Tell us what you think", words: "Write an idea or a bug right there. You don't need an account.", symbol: "bubble.left", part: .ideas, row: Part.ideas.name, since: "4.0"))
+        l.append(Lesson(title: "Tell us what you think", words: "Write an idea or a bug right there. You don't need an account.", symbol: "bubble.left", part: .about, row: "Suggestions and bugs", since: "4.0"))
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens. Faces, password and a test are on this page.", symbol: "lock.fill", part: .face, row: "Lock now and try it")) }
         if Edition.face { l.append(Lesson(title: "A new face scan", words: "Adding a face fills a ring as you turn your head.", symbol: "lock.fill", part: .face, row: "Faces", since: "4.1")) }
-        l.append(Lesson(title: "See this again", words: "Walkthrough and What's new are in the settings, under General.", symbol: "arrow.counterclockwise", part: .general, row: "Walkthrough", since: "2.1"))
+        l.append(Lesson(title: "See this again", words: "Walkthrough and What's new are in the settings, under About.", symbol: "arrow.counterclockwise", part: .about, row: "Walkthrough", since: "2.1"))
         return l.filter { $0.page == .home || tabs.contains($0.page.tab) }
     }
     /// The edition without a notch shows these in its window.

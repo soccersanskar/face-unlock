@@ -9,7 +9,7 @@ enum Memory {
         DispatchQueue.main.asyncAfter(deadline: .now() + s) { if mine == turn, !busy(), !SettingsWindow.shared.isOpen { MainActor.assumeIsolated { drop() } } }
     }
     @MainActor private static func drop() {
-        Wallpaper.shared.letGo(); Moving.shared.letGo(); Looks.shared.letGo(); LookPictures.letGo()
+        Wallpaper.shared.letGo(); Moving.shared.letGo()
         URLCache.shared.removeAllCachedResponses()
         sweep()
     }
