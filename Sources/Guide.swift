@@ -29,8 +29,8 @@ struct Lesson: Equatable {
         l += [
             Lesson(title: "The tray", words: "What you copied, your files and a note, together in one tab.", symbol: "tray", page: .copies, aim: "parts", since: "3.0"),
             Lesson(title: "Send to your phone", words: "Drop files on the notch, choose Phone and scan the code.", symbol: "iphone", page: .shelf, aim: "files", since: "3.0"),
-            Lesson(title: "Widgets for your desktop", words: "New ones for your day, your Mac and money. Click one, or drag it out.", symbol: "square.grid.2x2", part: .widgets, row: "Add a widget", since: "4.1"),
-            Lesson(title: "A clock on your desktop", words: "Four styles, with the weather and your music above or below it.", symbol: "clock", part: .widgets, row: "Clock on the desktop", since: "4.0"),
+            Lesson(title: "Widgets for your desktop", words: "Click one, or drag it out. On the desktop, click a widget and press Delete to remove it.", symbol: "square.grid.2x2", part: .widgets, row: "Add a widget", since: "4.1"),
+            Lesson(title: "A clock on your desktop", words: "Four styles, with your weather and music. Click it and press Delete to remove it.", symbol: "clock", part: .widgets, row: "Clock on the desktop", since: "4.0"),
             Lesson(title: "New wallpapers", words: "Pick a kind and click a picture. The notch can take its colors.", symbol: "photo", part: .wallpaper, since: "3.4"),
             Lesson(title: "Animated wallpapers", words: "Videos, in the first sections. Point to preview, click to use.", symbol: "sparkles", part: .wallpaper, row: "Animated", since: "4.1"),
             Lesson(title: "Leaf through them all", words: "Under All, every wallpaper is in one row. Click one to use it.", symbol: "rectangle.stack", part: .wallpaper, row: "Browse", since: "4.1"),

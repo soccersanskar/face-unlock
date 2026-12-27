@@ -232,35 +232,19 @@ final class DeskKeeper: ObservableObject {
     @Published var song: String?
     func lines(_ side: Int) -> [String] { [desk.weather == side ? weather : nil, desk.song == side ? song : nil].compactMap { $0 } }
     private var panels: [CGDirectDisplayID: DeskPanel] = [:], timer: Timer?, watching: [NSObjectProtocol] = [], links: [AnyCancellable] = []
-    private var cross: DeskCross?, pointer: [Any] = []
 
-    /// The clock lets every click through to the desktop, so it can't be clicked itself. While the pointer is over it, a small window with its Remove button is there.
-    private func point() {
-        let m = NSEvent.mouseLocation
-        guard desk.on, !moving, let p = panels.values.first(where: { $0.frame.contains(m) }) else { cross?.orderOut(nil); cross = nil; return }
-        let at = DeskCross.place(p.frame)
-        if cross?.frame == at { return }
-        cross?.orderOut(nil); cross = DeskCross(at) { [weak self] in self?.remove() }
-        cross?.orderFrontRegardless()
-    }
-    private func follow(_ on: Bool) {
-        if on, pointer.isEmpty {
-            if let h = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in self?.point() }) { pointer.append(h) }
-            if let h = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] e in self?.point(); return e }) { pointer.append(h) }
-        } else if !on {
-            pointer.forEach { NSEvent.removeMonitor($0) }; pointer = []; cross?.orderOut(nil); cross = nil
-        }
-    }
+    /// Whether the clock on the desktop can be clicked and removed there. The lock of the widgets goes for it too.
+    var removable: Bool { desk.on && !moving && !WidgetKeeper.shared.locked }
+    private func cover() { panels.values.forEach { $0.cover() } }
     /// Takes the clock off the desktop, and gives what brings it back.
     func takeOff() -> () -> Void {
         guard desk.on else { return {} }
         change { $0.on = false }
         return { [weak self] in self?.change { $0.on = true } }
     }
-    /// With "Undo" where it was.
-    func remove() {
-        guard desk.on else { return }
-        let f = panels.values.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?.frame
+    /// From the desktop, with "Undo" where it was. Not while locked.
+    func erase(at f: CGRect?) {
+        guard removable else { return }
         let step = Undo.shared.keep(.widgets, takeOff())
         if let f { UndoPanel(step, at: f, level: NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)).stay() }
     }
@@ -285,6 +269,7 @@ final class DeskKeeper: ObservableObject {
             self.put()
         })
         watching.append(w.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in self?.tick() })
+        WidgetKeeper.shared.$locked.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.cover() }.store(in: &links)
         put()
     }
     private func tick() {
@@ -298,7 +283,6 @@ final class DeskKeeper: ObservableObject {
         DispatchQueue.main.async { [weak self] in self?.panels.values.forEach { $0.fit() } }
     }
     private func put() {
-        follow(desk.on)
         guard desk.on else { timer?.invalidate(); timer = nil; moving = false; panels.values.forEach { $0.leave() }; panels = [:]; return }
         let all = NSScreen.screens; var left = panels
         for i in desk.shown(all.count) {
@@ -314,8 +298,7 @@ final class DeskKeeper: ObservableObject {
     func move(_ on: Bool) {
         guard desk.on, on != moving else { return }
         withAnimation(.open) { moving = on }
-        cross?.orderOut(nil); cross = nil
-        panels.values.forEach { $0.lift(on) }; refit()
+        panels.values.forEach { $0.lift(on) }; cover(); refit()
     }
 }
 
@@ -326,6 +309,8 @@ final class DeskPanel: NSPanel {
     private let keeper: DeskKeeper
     private final class Host: NSHostingView<DeskFace> { override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true } }
     private let host: Host
+    /// Takes the clicks on the clock while it may be removed, because this window lets them through.
+    private var catcher: DeskCatch?
     init(_ s: NSScreen, _ k: DeskKeeper) {
         (on, keeper) = (s, k)
         host = Host(rootView: DeskFace(keeper: k))
@@ -345,12 +330,24 @@ final class DeskPanel: NSPanel {
         if up { orderFrontRegardless() }
     }
     func come() { alphaValue = 0; orderFrontRegardless(); NSAnimationContext.runAnimationGroup { $0.duration = 0.5; animator().alphaValue = 1 } }
-    func leave() { NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; animator().alphaValue = 0 }) { self.orderOut(nil) } }
+    func leave() { uncover(); NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; animator().alphaValue = 0 }) { self.orderOut(nil) } }
+    private func uncover() { catcher?.drop(); catcher?.orderOut(nil); catcher = nil }
+    func cover() {
+        guard keeper.removable, frame.width > 1 else { return uncover() }
+        let f = DeskCatch.place(frame)
+        if let c = catcher { if c.frame != f { c.setFrame(f, display: true) } }
+        else {
+            let c = DeskCatch(f)
+            c.erase = { [weak self] in let at = self?.frame; DispatchQueue.main.async { self?.keeper.erase(at: at) } }
+            catcher = c; c.orderFrontRegardless()
+        }
+    }
 
     func fit() {
         let z = host.fittingSize, f = on.frame, d = keeper.desk
         guard z.width > 1 else { return }
         setFrame(Self.place(z, f, x: d.x, y: d.y, top: top), display: true)
+        cover()
     }
     /// What the menu bar and the notch take at the top, also while the bar hides.
     private var top: CGFloat { Self.top(on.frame, on.visibleFrame, notch: on.safeAreaInsets.top) }
@@ -417,19 +414,77 @@ struct ResetDesktopButton: View {
     }
 }
 
-/// The button that takes the clock off the desktop. Above Finder's icons, so the click arrives, and under all other windows.
-final class DeskCross: NSPanel {
-    static func place(_ f: CGRect) -> CGRect { CGRect(x: f.midX - 75, y: f.maxY - 34, width: 150, height: 34) }
-    init(_ f: CGRect, _ go: @escaping () -> Void) {
+/// A window on the desktop that a click selects. Delete then removes what it shows, and Esc or a click elsewhere lets it go.
+/// It has the keyboard only while selected, and its app never comes in front.
+class PickPanel: NSPanel {
+    /// Nothing that's locked can be selected.
+    var pickable: () -> Bool = { true }
+    var erase: () -> Void = {}
+    var marked: (Bool) -> Void = { _ in }
+    private(set) var selected = false
+    private var outside: Any?
+    static func erases(_ key: UInt16) -> Bool { key == 51 || key == 117 }
+    override var canBecomeKey: Bool { pickable() }
+    override var canBecomeMain: Bool { false }
+    func pick() {
+        guard pickable() else { return }
+        makeKey()
+        guard !selected else { return }
+        selected = true; marked(true)
+        outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.drop() }
+    }
+    func drop() {
+        guard selected else { return }
+        selected = false; marked(false)
+        if let outside { NSEvent.removeMonitor(outside) }
+        outside = nil
+        // macOS only gives the keyboard back when the window that has it leaves the screen.
+        if isKeyWindow, isVisible { orderOut(nil); orderFrontRegardless() }
+    }
+    override func resignKey() { super.resignKey(); drop() }
+    override func sendEvent(_ e: NSEvent) {
+        if e.type == .leftMouseDown { pick() }
+        if e.type == .keyDown, selected {
+            if e.keyCode == 53 { return drop() }
+            if Self.erases(e.keyCode) { if !e.isARepeat { drop(); erase() }; return }
+        }
+        super.sendEvent(e)
+    }
+}
+
+/// Lies over the clock, above Finder's icons, so a click arrives, and under the widgets and all other windows.
+final class DeskCatch: PickPanel {
+    private final class Spot: ObservableObject { @Published var selected = false }
+    private struct Face: View {
+        @ObservedObject var spot: Spot
+        var remove: () -> Void
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+            // All but clear, so that there's something to click.
+            shape.fill(.black.opacity(0.001)).overlay { if spot.selected { shape.strokeBorder(.white.opacity(0.6), lineWidth: 1.5) } }
+                .contentShape(shape)
+                .contextMenu {
+                    Button("Change it in the settings") { SettingsWindow.shared.open(.widgets) }
+                    Button("Lock widgets") { WidgetKeeper.shared.lock(true) }
+                    Button("Remove clock") { remove() }
+                    ResetDesktopMenu()
+                }
+                .accessibilityElement().accessibilityLabel("Desktop clock").accessibilityAction(named: "Remove") { remove() }
+        }
+    }
+    /// A little around what the clock says.
+    static func place(_ f: CGRect) -> CGRect { f.insetBy(dx: 22, dy: 18) }
+    init(_ f: CGRect) {
         super.init(contentRect: f, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false; backgroundColor = .clear; hasShadow = false; isReleasedWhenClosed = false; hidesOnDeactivate = false; animationBehavior = .none
+        // Set by hand, or clicks on the clear parts would go through.
+        ignoresMouseEvents = false
         level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
         collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]; appearance = NSAppearance(named: .darkAqua)
-        contentView = HostView(rootView: Button(action: go) {
-            Label("Remove clock", systemImage: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).padding(.horizontal, 14).frame(height: 28).background(Capsule().fill(.black.opacity(0.72))).contentShape(Capsule())
-        }.buttonStyle(.plain).contextMenu { ResetDesktopMenu() }.frame(maxWidth: .infinity, maxHeight: .infinity))
+        let spot = Spot()
+        marked = { on in withAnimation(.small) { spot.selected = on } }
+        contentView = HostView(rootView: Face(spot: spot) { [weak self] in self?.erase() })
     }
-    override var canBecomeKey: Bool { false }
     override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
 }
 

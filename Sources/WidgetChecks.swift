@@ -60,6 +60,12 @@ enum WidgetChecks {
         check(k.surface == .liquid && k.locked, "with its surface and the lock")
         let again = WidgetKeeper(d)
         check(again.list == k.list && again.surface == .liquid && again.locked, "it's all there after a restart")
+        if let w = k.list.first {
+            k.erase(w.id); check(k.list.count == 1, "a locked widget can't be removed from the desktop")
+            k.lock(false); k.erase(w.id); check(k.list.isEmpty, "an unlocked one can")
+            Undo.shared.back(.widgets); check(k.list == [w], "and Undo brings it back"); Undo.shared.drop(.widgets)
+        }
+        check(PickPanel.erases(51) && PickPanel.erases(117) && !PickPanel.erases(53) && !PickPanel.erases(36), "Delete and Backspace remove, no other key")
         if let w = k.list.first { k.change(w.id) { $0.size = .flat; $0.surface = .black }; check(k.list.first?.size == .flat && k.ground(k.list[0]) == .black, "one can have its own surface") }
         k.lay(on: .graphite); check(k.list.first.map { k.ground($0) } == .graphite, "until all of them get the same")
         let look = k.data; k.removeAll(); check(k.list.isEmpty && WidgetKeeper(d).list.isEmpty, "all removed")
@@ -99,7 +105,8 @@ enum WidgetChecks {
         let f = CGRect(x: a.minX, y: a.maxY - z.height, width: z.width, height: z.height), p = WidgetPanel(DeskWidget(.clock, .wide), k, feed, f)
         p.orderFrontRegardless(); RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         check(p.frame == f && p.contentView?.frame.size == z, "a widget's window is as large as the widget: \(Int(p.frame.width)) by \(Int(p.frame.height))")
-        check(p.level.rawValue < NSWindow.Level.normal.rawValue && p.level.rawValue > Int(CGWindowLevelForKey(.desktopIconWindow)) && !p.ignoresMouseEvents && !p.canBecomeKey, "under every window, and it takes clicks")
+        check(p.level.rawValue < NSWindow.Level.normal.rawValue && p.level.rawValue > Int(CGWindowLevelForKey(.desktopIconWindow)) && !p.ignoresMouseEvents && p.canBecomeKey && !p.selected, "under every window, and it takes clicks")
+        k.lock(true); p.pick(); check(!p.canBecomeKey && !p.selected, "a locked one can't be selected")
         p.orderOut(nil)
     }
 

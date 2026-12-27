@@ -639,7 +639,13 @@ final class WidgetKeeper: ObservableObject {
             self.save(); self.put(); also()
         }
     }
-    func lock(_ on: Bool) { guard on != locked else { return }; stopTrip(); withAnimation(.small) { locked = on }; save() }
+    func lock(_ on: Bool) { guard on != locked else { return }; stopTrip(); withAnimation(.small) { locked = on }; if on { panels.values.forEach { $0.drop() } }; save() }
+    /// Removes one from the desktop itself, which the lock forbids. The settings use `remove`.
+    func erase(_ id: UUID) {
+        guard !locked else { return }
+        if chosen == id { chosen = nil }
+        remove(id)
+    }
     /// For all of them, also those that had their own.
     func lay(on s: Surface?) {
         mark()
@@ -708,6 +714,7 @@ final class WidgetKeeper: ObservableObject {
     private func put() {
         guard running, let feed else { panels.values.forEach { $0.leave() }; panels = [:]; watch(); return }
         let all = screens
+        if locked { panels.values.forEach { $0.drop() } }
         // For a moment, while screens change, there may be none at all.
         if all.isEmpty { return }
         let places = seats; var left = panels
@@ -842,11 +849,14 @@ final class WidgetKeeper: ObservableObject {
 final class WidgetSpot: ObservableObject {
     @Published var widget: DeskWidget
     @Published var seen = false
+    @Published var selected = false
+    /// Whether it was selected already when the last click began.
+    var again = false
     init(_ w: DeskWidget) { widget = w }
 }
 
 /// The window of one widget, exactly as large as it, so every click beside it goes to what's behind.
-final class WidgetPanel: NSPanel {
+final class WidgetPanel: PickPanel {
     let spot: WidgetSpot
     private var goal: CGRect
     // Liquid glass is only clear in a window that macOS draws as the active one, which this one never is. Otherwise it's a flat
@@ -863,19 +873,24 @@ final class WidgetPanel: NSPanel {
         // The size comes from here and not from what's in it, so the window can never end up empty.
         contentView = HostView(rootView: WidgetFace(spot: spot, keeper: k, feed: feed) { [weak k] in k?.pull(id) })
         setFrame(f, display: false); lift(false)
+        pickable = { [weak k] in k?.locked == false }
+        erase = { [weak k] in DispatchQueue.main.async { k?.erase(id) } }
+        marked = { [weak s = spot] on in withAnimation(.small) { s?.selected = on } }
     }
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
+    override func sendEvent(_ e: NSEvent) {
+        if e.type == .leftMouseDown { spot.again = selected }
+        super.sendEvent(e)
+    }
     override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
 
-    /// Under all windows. The clock lies deeper, but Finder's icons fill the whole screen there and would take every click. While a new one comes out of the notch it's above that.
-    func lift(_ up: Bool) { level = up ? NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 5) : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1) }
+    /// Under all windows, and over what takes the clicks on the clock. The clock itself lies deeper, but Finder's icons fill the whole screen there and would take every click. While a new one comes out of the notch it's above that.
+    func lift(_ up: Bool) { level = up ? NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 5) : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 2) }
     func show(_ w: DeskWidget) { if w != spot.widget { withAnimation(.open) { spot.widget = w }; settle() } }
     func held(_ on: Bool) { orderFrontRegardless(); NSAnimationContext.runAnimationGroup { $0.duration = 0.15; animator().alphaValue = on ? 0.88 : 1 } }
     func look() { let v = occlusionState.contains(.visible); if v != spot.seen { spot.seen = v }; if v { Backdrop.shared.look(); settle() } }
 
     func come(_ takes: Double = 0.4) { alphaValue = 0; orderFrontRegardless(); NSAnimationContext.runAnimationGroup { $0.duration = takes; animator().alphaValue = 1 }; settle() }
-    func leave() { ignoresMouseEvents = true; NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; animator().alphaValue = 0 }) { self.orderOut(nil) } }
+    func leave() { drop(); ignoresMouseEvents = true; NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; animator().alphaValue = 0 }) { self.orderOut(nil) } }
     /// Right away, while its corner is pulled.
     func snap(_ f: CGRect) { goal = f; setFrame(f, display: true); settle() }
     func glide(_ f: CGRect) {

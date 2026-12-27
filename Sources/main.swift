@@ -169,26 +169,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
 
     /// The notch with its dot, in the menu bar's own color.
     static func mark(_ side: CGFloat = 18) -> NSImage {
-        let i = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
-            let u = side / 18
-            NSColor.black.setFill()
-            let p = NSBezierPath()
-            func at(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: (x + 0.5) * u, y: (y + 3.5) * u) }
-            p.move(to: at(0, 0))
-            p.curve(to: at(2.2, 2.2), controlPoint1: at(1.2, 0), controlPoint2: at(2.2, 1))
-            p.line(to: at(2.2, 6))
-            p.curve(to: at(7, 10.8), controlPoint1: at(2.2, 9), controlPoint2: at(4, 10.8))
-            p.line(to: at(10, 10.8))
-            p.curve(to: at(14.8, 6), controlPoint1: at(13, 10.8), controlPoint2: at(14.8, 9))
-            p.line(to: at(14.8, 2.2))
-            p.curve(to: at(17, 0), controlPoint1: at(14.8, 1), controlPoint2: at(15.8, 0))
-            p.close()
-            p.fill()
-            // The dot is a hole in it.
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
-            NSBezierPath(ovalIn: NSRect(x: 7.4 * u, y: 6.6 * u, width: 3.2 * u, height: 3.2 * u)).fill()
-            return true
-        }
+        let art = Bundle.main.url(forResource: "tray", withExtension: "png").flatMap { NSImage(contentsOf: $0) }
+        let i = art ?? NSImage(size: NSSize(width: side, height: side))
+        i.size = NSSize(width: side, height: side)
         i.isTemplate = true; i.accessibilityDescription = "FaceNotch"
         return i
     }
@@ -458,7 +441,6 @@ Prefs.start()
 if let n = DockChecks.asked() { exit(n) }
 if CommandLine.arguments.contains("--test") { exit(SelfTest.run()) }
 let app = NSApplication.shared
-if CommandLine.arguments.contains("--icon") { MainActor.assumeIsolated { Icon.write() } }
 if CommandLine.arguments.contains("--cover") { MainActor.assumeIsolated { Icon.cover() } }
 if CommandLine.arguments.contains("--speed") { Speed.start() }
 if CommandLine.arguments.contains("--shots") { Shots.start() } else {

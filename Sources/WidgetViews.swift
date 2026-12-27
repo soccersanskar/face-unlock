@@ -44,19 +44,15 @@ struct WidgetFace: View {
     var body: some View {
         WidgetPlate(widget: spot.widget, surface: keeper.ground(spot.widget), feed: feed, live: spot.seen, pick: { keeper.pick(spot.widget.id) })
             .environment(\.style, modes.style).environment(\.colorScheme, .dark).id(modes.style.font)
-            .onTapGesture { if leads, let p = spot.widget.kind.page { keeper.open?(p, spot.widget.kind == .reminders ? 2 : spot.widget.kind == .timer ? 0 : nil) } }
+            // A page that takes the keyboard would take it from the selection, so it opens with a second click.
+            .onTapGesture { if leads, let p = spot.widget.kind.page, keeper.locked || spot.again || ![.note, .timer].contains(p) { keeper.open?(p, spot.widget.kind == .reminders ? 2 : spot.widget.kind == .timer ? 0 : nil) } }
             .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global).onChanged { _ in pull() }, including: keeper.locked ? .subviews : .all)
             .overlay(alignment: .bottomTrailing) { if (over || sizing) && !keeper.locked { grip } }
-            .overlay(alignment: .topLeading) { if over && !sizing { cross } }
+            .overlay { if spot.selected { RoundedRectangle(cornerRadius: WidgetPlate.corner, style: .continuous).strokeBorder(.white.opacity(0.75), lineWidth: 1.5).allowsHitTesting(false) } }
             .onHover { over = $0 }
             .contextMenu { menu }
             .accessibilityElement(children: .contain).accessibilityLabel(spot.widget.kind.name)
-    }
-    /// Takes it off the desktop. "Undo" shows where it was.
-    private var cross: some View {
-        Button { keeper.remove(spot.widget.id) } label: {
-            Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).background(Circle().fill(.black.opacity(0.65))).padding(7).contentShape(Rectangle())
-        }.buttonStyle(.plain).help("Remove").accessibilityLabel("Remove " + spot.widget.kind.name)
+            .accessibilityAction(named: "Remove") { keeper.erase(spot.widget.id) }
     }
     /// Pulling this corner gives it any size.
     private var grip: some View {
@@ -84,8 +80,11 @@ struct WidgetFace: View {
         Divider()
         Button(keeper.locked ? "Unlock widgets" : "Lock widgets") { keeper.lock(!keeper.locked) }
         Button("Change it in the settings") { keeper.chosen = w.id; SettingsWindow.shared.open(.widgets) }
-        Button("Remove widget") { keeper.remove(w.id) }
-        ResetDesktopMenu()
+        // Locked ones can't be removed from here, one by one or all at once.
+        if !keeper.locked {
+            Button("Remove widget") { keeper.erase(w.id) }
+            ResetDesktopMenu()
+        }
     }
 }
 
@@ -729,7 +728,7 @@ struct WidgetOptions: View {
     private var listed: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) { Text("Lock widgets").font(.system(size: 13, weight: .semibold)); Text("They stay where they are").font(.system(size: 11)).foregroundStyle(Color.dim) }
+                VStack(alignment: .leading, spacing: 1) { Text("Lock widgets").font(.system(size: 13, weight: .semibold)); Text("The widgets and the clock stay, and can't be removed from the desktop").font(.system(size: 11)).foregroundStyle(Color.dim) }
                 Spacer(minLength: 0)
                 Toggle("Lock widgets", isOn: Binding(get: { keeper.locked }, set: { keeper.lock($0) })).toggleStyle(GreenSwitch()).labelsHidden()
             }.frame(height: 48)
