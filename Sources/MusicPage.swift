@@ -236,7 +236,7 @@ struct MusicPage: View {
                 Button {
                     if asks { next.on = true; next.follow(music.track) }
                     withAnimation(.open) { state.songsOpen.toggle() }
-                } label: { capsule("music.note.list", l.title == "Next" ? "Next: " + (first?.title ?? "") : asks ? "Show what's next" : "Played before").frame(maxWidth: 230, alignment: .leading).fixedSize(horizontal: false, vertical: true) }
+                } label: { capsule("music.note.list", l.title == "Next" ? "Next: " + (first?.title ?? "") : asks ? "Show what's next" : "Played before").frame(maxWidth: l.title == "Next" || asks ? 230 : nil, alignment: .leading).fixedSize(horizontal: l.title != "Next" && !asks, vertical: true) }
                     .buttonStyle(Press()).help(asks ? "macOS asks once if FaceNotch may ask the Music app" : state.songsOpen ? "Hide the list" : "Show the list")
                 if l.title != "Next", !asks {
                     Button { withAnimation(.open) { state.songsOpen = false; played.clear() } } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Color.dim).frame(width: 28, height: 28).background(Circle().fill(Color.tile)).contentShape(Circle()) }
