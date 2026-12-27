@@ -112,7 +112,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     /// Something was connected, or left. Not for what was there already.
     var news: ((Gadget, Bool) -> Void)?
     private var timer: Timer?, last: (busy: UInt64, all: UInt64)?, count = 0, reading = false, still = false
-    private var bluetooth: CBCentralManager?, waiting: (() -> Void)?, known = false
+    private var bluetooth: CBCentralManager?, waiting: (() -> Void)?, known = false, after: [() -> Void] = []
     private let queue = DispatchQueue(label: "monitor", qos: .utility)
 
     func follow(_ on: Bool) {
@@ -127,7 +127,8 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
 
     private func look() {
         count += 1
-        if count % 4 == 1 { devices() }
+        // The report about Bluetooth is a whole program of macOS, so only every half a minute. What's plugged in or connected is heard of anyway.
+        if count % 15 == 1 { devices() }
         let warm = Gizmos.shared.isOn("temperature")
         queue.async { [weak self] in
             let t = Health.ticks(), d = Health.drive(), g = Health.graphics(), m = Health.memoryUsed(), c = warm ? Thermometer.read() : nil
@@ -136,7 +137,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
                 var h = Health(cpu: self.health.cpu, gpu: g, memory: m, disk: d?.used, free: d?.free ?? 0, degrees: c)
                 if let t, let l = self.last, t.all > l.all, t.busy >= l.busy { h.cpu = Health.share(busy: t.busy - l.busy, all: t.all - l.all) }
                 self.last = t
-                withAnimation(.small) { self.health = h }
+                if h != self.health { withAnimation(.small) { self.health = h } }
             }
         }
     }
@@ -145,7 +146,8 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
     func refresh() { if !still { devices() } }
 
     private func devices(then: (() -> Void)? = nil) {
-        if reading { return }
+        // One that asks while a report is being made gets the next one, which is made after what it did.
+        if reading { if let then { after.append(then) }; return }
         reading = true
         queue.async { [weak self] in
             let p = Process(), out = Pipe()
@@ -156,6 +158,7 @@ final class Monitor: NSObject, ObservableObject, CBCentralManagerDelegate {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.reading = false
+                defer { if !self.after.isEmpty { let l = self.after; self.after = []; self.devices { l.forEach { $0() } } } }
                 guard var list, !self.still else { then?(); return }
                 var away = away
                 if self.power != power { withAnimation(.small) { self.power = power } }

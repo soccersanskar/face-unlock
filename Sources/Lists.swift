@@ -61,6 +61,8 @@ final class Undo: ObservableObject {
         guard let s = steps.first(where: { $0.id == id }) else { return }
         withAnimation(.open) { steps.removeAll { $0.id == id }; s.back() }
     }
+    /// Nothing there can be taken back any more.
+    func drop(_ p: Place) { steps.removeAll { $0.place == p } }
     private func forget(_ id: UUID) { if steps.contains(where: { $0.id == id }) { withAnimation(.small) { steps.removeAll { $0.id == id } } } }
 }
 

@@ -83,6 +83,8 @@ final class Wallpaper: ObservableObject {
         let again: (Notification) -> Void = { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.follow() } }
         watching = [NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main, using: again),
                     NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: again)]
+        // Put back while this desktop wasn't in front, and the app was quit before it came there: it gets the old one now.
+        DispatchQueue.main.async { [weak self] in if self?.on == false { self?.follow() } }
     }
     private var wanted: Set<String> = [], asked: Set<String> = []
     /// The small one, or nil while it's being read. Only those that somebody sees are read, all of them together would need 40 MB.
@@ -216,7 +218,9 @@ final class Wallpaper: ObservableObject {
     }
     private func restore(_ s: NSScreen) -> Bool {
         guard Self.ours(NSWorkspace.shared.desktopImageURL(for: s)) else { return true }
-        let plain = "/System/Library/CoreServices/DefaultDesktop.heic", b = kept.before[Self.id(s)] ?? plain
+        // A screen can come back under another number. If all of them had the same picture, it's that one.
+        let plain = "/System/Library/CoreServices/DefaultDesktop.heic", all = Set(kept.before.values)
+        let b = kept.before[Self.id(s)] ?? (all.count == 1 ? all.first : nil) ?? plain
         if b != plain, FileManager.default.fileExists(atPath: b), Self.set(URL(fileURLWithPath: b), s) { return true }
         _ = Self.set(URL(fileURLWithPath: plain), s); return false
     }

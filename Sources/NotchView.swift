@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -843,6 +844,17 @@ struct CopiesPage: View {
     var state: NotchState
     @ObservedObject var copies: Copies
     @State private var over: UUID?
+    private static let small = NSCache<NSUUID, NSImage>()
+    /// A copied screenshot is large. Read whole with every redraw, the page would stutter, so a small one is made once.
+    private static func picture(_ c: Copy, _ d: Data) -> NSImage? {
+        if let i = small.object(forKey: c.id as NSUUID) { return i }
+        let how: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 480]
+        guard let s = CGImageSourceCreateWithData(d as CFData, nil), let t = CGImageSourceCreateThumbnailAtIndex(s, 0, how as CFDictionary) else { return NSImage(data: d) }
+        let i = NSImage(cgImage: t, size: .zero)
+        small.countLimit = Copies.most
+        small.setObject(i, forKey: c.id as NSUUID)
+        return i
+    }
     var body: some View {
         if copies.list.isEmpty {
             Empty(symbol: "doc.on.clipboard", title: Prefs.copies ? "Nothing copied yet" : "Remembering copies is off", detail: Prefs.copies ? "What you copy shows up here. Click it to copy it again." : "You can switch it on in the settings.").overlay(alignment: .bottom) { UndoWord(.copies, alone: true).padding(.bottom, 10) }.transition(.blurReplace)
@@ -871,7 +883,7 @@ struct CopiesPage: View {
         let done = copies.justCopied == c.id
         return Button { state.use(c) } label: {
             VStack(alignment: .leading, spacing: 6) {
-                if case .image(let d) = c.kind, let i = NSImage(data: d) {
+                if case .image(let d) = c.kind, let i = Self.picture(c, d) {
                     Image(nsImage: i).resizable().aspectRatio(contentMode: .fill).frame(width: 112, height: 84).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 } else if case .files(let f) = c.kind, f.count > 1 {
                     FileStack(files: f, spread: over == c.id, size: 40).frame(maxWidth: .infinity, maxHeight: .infinity)

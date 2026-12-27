@@ -379,12 +379,15 @@ enum Desktop {
         DeskKeeper.shared.move(false)
         DeskKeeper.shared.change { $0 = Desk() }
         WidgetKeeper.shared.hold([], nil, false)
+        // An Undo that's still offered would put the clock or a widget right back.
+        WidgetKeeper.shared.done(); Undo.shared.drop(.widgets)
     }
     /// The picture from before ours, and nothing that moves. Their own videos stay in the list.
     static func unpaper() {
         WallMatch.shared.set(false)
         Moving.shared.reset()
-        if Wallpaper.shared.on { Wallpaper.shared.putBack() }
+        // Also without one chosen: a screen can still show a picture of ours.
+        Wallpaper.shared.putBack()
         var s = Modes.shared.style; s.takePaper(false); Modes.shared.style = s
     }
     static func reset() {

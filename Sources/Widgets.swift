@@ -849,6 +849,10 @@ final class WidgetSpot: ObservableObject {
 final class WidgetPanel: NSPanel {
     let spot: WidgetSpot
     private var goal: CGRect
+    // Liquid glass is only clear in a window that macOS draws as the active one, which this one never is. Otherwise it's a flat
+    // gray. These are AppKit's own questions about that, without a public way. A macOS that doesn't ask them isn't changed.
+    @objc(_hasActiveAppearance) func looksActive() -> Bool { true }
+    @objc(_hasActiveAppearanceIgnoringKeyFocus) func looksActiveWithoutKeys() -> Bool { true }
     init(_ w: DeskWidget, _ k: WidgetKeeper, _ feed: WidgetFeed, _ f: CGRect) {
         spot = WidgetSpot(w); goal = f
         super.init(contentRect: f, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)

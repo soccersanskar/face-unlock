@@ -127,7 +127,7 @@ extension SettingsView {
             Setting("Save this look", "Notch, clock, wallpaper, widgets and dock", words: "looks theme preset keep") { pill("Save") { looks.keep() } }
             if !looks.own.isEmpty { Setting("Saved looks", words: "looks theme preset use remove rename " + looks.own.map(\.name).joined(separator: " ")) { SavedLooks(looks: looks, say: { model.say($0, bad: true) }) } }
             if looks.before != nil { Setting("The look before", "Click again to come back to this one", words: "undo back") { pill("Put it back") { looks.back { if let w = $0 { model.say(w, bad: true) } } } } }
-            Setting("The look as it was at first", "Colors, fonts, size and shape", words: "reset default") { pill("Start over") { withAnimation(.open) { modes.style = modes.style.plainLook } } }
+            Setting("The look as it was at first", "Colors, fonts, size and shape", words: "reset default") { pill("Start over") { WallMatch.shared.set(false); withAnimation(.open) { modes.style = modes.style.plainLook } } }
         }]
     }
     private var mine: Color { var n = modes.style; n.accent = Style.colours.count; return n.tint }
@@ -177,7 +177,8 @@ extension SettingsView {
             }
         }]
     }
-    private static let places: [(Int, String)] = [(0, "Nothing"), (1, "Clock"), (2, "Date"), (3, "Battery"), (4, "Weather"), (8, "Date and time")] + (Edition.ai ? [(5, "Claude limit")] : []) + [(7, "Next meeting")]
+    /// Made anew each time, because the AI parts can be switched on and off while the app runs.
+    private static var places: [(Int, String)] { [(0, "Nothing"), (1, "Clock"), (2, "Date"), (3, "Battery"), (4, "Weather"), (8, "Date and time")] + (Edition.ai ? [(5, "Claude limit")] : []) + [(7, "Next meeting")] }
     private func place(_ t: String, _ k: WritableKeyPath<Style, Int>) -> Setting {
         let v = style(k)
         return steps(t, Self.places.map(\.1), Binding(get: { Self.places.firstIndex { $0.0 == v.wrappedValue } ?? 0 }, set: { i in withAnimation(.open) { modes.style.put(Self.places[i].0, k) } }), words: "clock date battery weather meeting")
@@ -193,6 +194,7 @@ extension SettingsView {
         }, SettingGroup("") {
             steps("Opens on", ["Home", "Last page"] + Page.landings.map(\.name), style(\.opensOn), words: "first page start")
             toggle("Music page", style(\.musicPage), words: "song shuffle repeat")
+            toggle("Controls page", style(\.controls), words: "buttons switches brightness volume")
             toggle("Search for apps and files", style(\.search))
             toggle("Calendar", style(\.calendar))
             toggle("Weather page", style(\.weather))
@@ -430,7 +432,10 @@ extension SettingsView {
                 toggle("Ask Claude in the search box", kept({ Prefs.quickAsk }, { Prefs.quickAsk = $0 }))
                 Setting("Claude API key", ask.hasKey ? "Saved, encrypted" : model.errand == .key ? "Copy it, that's all" : "Paid from your API account") {
                     if ask.hasKey { pill("Remove") { ask.removeKey(); model.say("API key removed") } } else {
-                        pill("Paste") { if let k = pasted() { state.errand = .key; state.take(k) } }
+                        pill("Paste") { if let k = pasted() {
+                            // Something that isn't a key leaves nothing behind that seems to be waiting for one.
+                            let was = state.errand; state.errand = .key; state.take(k); if state.errand != nil { state.errand = was }
+                        } }
                         pill("Get key", strong: true) { state.fetch(.key) }
                     }
                 }

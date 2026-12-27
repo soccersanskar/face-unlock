@@ -1,3 +1,4 @@
+import Combine
 import ServiceManagement
 import SwiftUI
 import AVFoundation
@@ -43,6 +44,7 @@ final class Setup: ObservableObject {
     let scene = Landscape()
     private let camera = Camera()
     private var turnNumber = 0, single = false
+    private var ears: Set<AnyCancellable> = []
     /// Trying it from the settings, not during the setup.
     private(set) var trying = false
 
@@ -50,7 +52,21 @@ final class Setup: ObservableObject {
     private let inside: Bool
     /// Where to come back to when macOS wants the app started again for a permission.
     var here: Permits.Place { inside ? .settings : .setup }
-    init(inside: Bool = false) { self.inside = inside; step = inside ? .main : Variant.asks ? .choose : !Prefs.setUp ? .welcome : Self.toured ? .main : .tour; paint() }
+    init(inside: Bool = false) { self.inside = inside; step = inside ? .main : Variant.asks ? .choose : !Prefs.setUp ? .welcome : Self.toured ? .main : .tour; paint(); hear() }
+    /// A Mac that is locked or asleep doesn't look through the camera for the setup.
+    private func hear() {
+        let w = NSWorkspace.shared.notificationCenter
+        let gone = [w.publisher(for: NSWorkspace.willSleepNotification), w.publisher(for: NSWorkspace.screensDidSleepNotification), w.publisher(for: NSWorkspace.sessionDidResignActiveNotification),
+                    DistributedNotificationCenter.default().publisher(for: Notification.Name("com.apple.screenIsLocked"))]
+        for p in gone { p.sink { [weak self] _ in DispatchQueue.main.async { self?.rest() } }.store(in: &ears) }
+    }
+    /// The camera goes off while a face is being learned or tried, and "Try again" brings it back.
+    private func rest() {
+        guard step == .face || step == .test, !captured, problem == nil else { return }
+        turnNumber += 1; camera.stop(); scene.photo = nil; scene.checking = false; checking = false
+        (title, hint, wrong) = ("The camera is off", "", false)
+        scene.show(.small, sun: 0, bright: true); problem = "It switches off by itself after a while."
+    }
     /// With a notch, that shows everything itself.
     private static var toured: Bool { Prefs.toured || Edition.notch }
     var walk: () -> Void = {}
@@ -211,10 +227,7 @@ final class Setup: ObservableObject {
     private func begin(_ me: Int, _ frame: @escaping (Observation) -> Void) {
         // It doesn't stay on behind a window that nobody looks at.
         DispatchQueue.main.asyncAfter(deadline: .now() + (step == .test ? 30 : 90)) { [weak self] in
-            guard let self, self.turnNumber == me, !self.captured, self.step == .face || self.step == .test else { return }
-            self.turnNumber += 1; self.camera.stop(); self.scene.photo = nil; self.checking = false
-            (self.title, self.hint, self.wrong) = ("The camera is off", "", false)
-            self.scene.show(.small, sun: 0, bright: true); self.problem = "It switches off by itself after a while."
+            if let self, self.turnNumber == me { self.rest() }
         }
         camera.start(picture: { [weak self] p in
             guard let self, self.turnNumber == me, self.scene.mode != .done else { return }
@@ -359,11 +372,16 @@ final class Setup: ObservableObject {
         if let i = l.firstIndex(where: { $0.id == f.id }) { l[i].name = n; try? Vault.shared.setFaces(l); faces = l; say("Name saved", false) }
     }
     func deleteAll() {
-        if Edition.notch { Sender.shared.stop(); Moving.shared.forget(); Wallpaper.shared.putBack() }
+        // A face that is being learned must not be saved after everything was deleted.
+        turnNumber += 1; camera.stop()
+        if Edition.notch { WallMatch.shared.set(false); Sender.shared.stop(); Moving.shared.forget(); Wallpaper.shared.putBack() }
         // The calendar is kept with the same key, so it has to go too.
         Agenda.shared.forget(); DiscordCall.shared.forget()
         if !Edition.face { Vault.shared.deleteAll(); AskState.shared.removeKey(); say("API key deleted", false); objectWillChange.send(); return }
-        Vault.shared.deleteAll(); Visitors.shared.deleteAll(); AskState.shared.removeKey(); faces = []; Prefs.setUp = false; Prefs.fails = 0; scene.photo = nil; go(inside ? .main : .welcome); changed()
+        Vault.shared.deleteAll(); Visitors.shared.deleteAll(); AskState.shared.removeKey(); faces = []; Prefs.fails = 0
+        // With a notch it stays set up, or the settings would only open the first setup from now on.
+        if !Edition.notch { Prefs.setUp = false }
+        scene.photo = nil; go(inside ? .main : .welcome); changed()
     }
 }
 

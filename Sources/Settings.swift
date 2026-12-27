@@ -170,7 +170,7 @@ extension Setting {
         "Weather when nothing goes on": "A small temperature", "Bluetooth device while connected": "Its sign stays", "Mic and camera in use": "A dot while they're on",
         "Line for timers and downloads": "Shows how far they are", "Own bubble for a second thing": "Two things at once", "Slim strip over maximized windows": "Takes less room",
         "Title of what is playing": "The name of the song", "Line that follows the song": "Shows how far it is", "Time while music plays": "Keeps the clock there", "Sound bars follow the real sound": "Needs sound recording permission",
-        "The row of tabs": "Drag to set the order", "Opens on": "The page you see first", "Music page": "Cover, lyrics and buttons", "Search for apps and files": "Type to find things", "Calendar": "A page with your events",
+        "The row of tabs": "Drag to set the order", "Opens on": "The page you see first", "Music page": "Cover, lyrics and buttons", "Controls page": "Switches, sliders and buttons", "Search for apps and files": "Type to find things", "Calendar": "A page with your events",
         "Weather page": "Now, the hours and the week", "Timer, stopwatch and reminders": "Under More", "Claude page": "Ask and follow your agents", "Tray: files": "Drop files to keep them", "Tray: what I copied": "Your clipboard history", "Tray: note": "A place to jot something",
         "Tools under More, with search": "All tools in one grid", "Calculator": "Sums in the notch", "Voice notes": "Record a thought", "Speed test": "How fast your internet is", "Photo slideshow": "Pictures from a folder",
         "To-do": "A short task list", "Notes, clipboard and snippets on one page": "Everything you keep, together", "Set the timer with a ruler": "Drag to choose the minutes", "Processor temperature on This Mac": "How warm it is",
@@ -227,6 +227,7 @@ struct SettingsView: View {
     @ObservedObject var keeper = DeskKeeper.shared
     @ObservedObject var looks = Looks.shared
     @ObservedObject var history = History.shared
+    @ObservedObject var films = Moving.shared
     @Environment(\.accessibilityReduceMotion) private var calm
     @StateObject var behind = Behind()
     @FocusState private var searching: Bool
@@ -340,7 +341,10 @@ struct SettingsView: View {
         switch model.part {
         case .look, .wallpaper, .closed, .pops:
             let over = model.part == .wallpaper ? model.hovered : nil
-            SmallNotch(style: modes.style, kind: model.kind, image: over.flatMap { paper.picture($0.kept) } ?? behind.image, height: high, play: Self.paperMoves(model.papers) && !calm ? over : nil)
+            // With nothing pointed at, the one that moves on the desktop moves here too.
+            let chosen = model.part == .wallpaper && films.on && films.film == nil ? films.scene?.picture : nil
+            let play = over == nil ? chosen : Self.paperMoves(model.papers) ? over : nil
+            SmallNotch(style: modes.style, kind: model.kind, image: over.flatMap { paper.picture($0.kept) } ?? behind.image, height: high, play: calm ? nil : play)
                 .overlay(alignment: .bottomTrailing) { Segments(list: ["Closed", "Open", "Notification"], value: $model.kind).background(.ultraThinMaterial, in: Capsule()).padding(10) }
                 .padding(.horizontal, 34).padding(.bottom, 6).transition(.opacity)
             if model.part == .wallpaper {
@@ -613,6 +617,7 @@ extension SettingsView {
             (s.progress, s.split, s.strip, s.songTitle, s.songLine, s.keepTime, s.realBars) = (n.progress, n.split, n.strip, n.songTitle, n.songLine, n.keepTime, n.realBars)
         case .pages:
             (s.row, s.opensOn, s.musicPage, s.search, s.calendar, s.weather, s.timer, s.claude) = (n.row, n.opensOn, n.musicPage, n.search, n.calendar, n.weather, n.timer, n.claude)
+            s.controls = n.controls
             (s.shelf, s.copies, s.note, s.homeWeather, s.dropTools, s.focus) = (n.shelf, n.copies, n.note, n.homeWeather, n.dropTools, n.focus)
         case .controls: s.knobs = n.knobs
         case .pops:
