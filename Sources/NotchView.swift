@@ -195,8 +195,8 @@ struct NotchView: View {
                 FaceMark(look: state.look)
                 if let w = state.faceWords { Text(w).font(Letters.face(12.5, .medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1).fixedSize().id(w).transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.1))) }
             }
-            // The rings' middle is 70 from the top, or lower under a camera that reaches further down.
-            .padding(.top, real ? max(36, state.place.height) : 36).frame(width: state.size.width, height: state.size.height, alignment: .top).transition(appear)
+            // The lock's middle is 70 from the top, or lower under a camera, so that the open shackle stays clear of it.
+            .padding(.top, real ? max(24, state.place.height) : 24).frame(width: state.size.width, height: state.size.height, alignment: .top).transition(appear)
         } else if state.locked { EmptyView() }
         else if state.isOpen { OpenView(page: state.page, state: state, music: music, battery: battery, timer: timer, recorder: recorder)
                 .frame(width: state.openWidth, height: state.size.height / state.scale).scaleEffect(state.scale, anchor: .top).transition(appear) }
@@ -281,11 +281,11 @@ struct ClosedView: View {
     }
     private func time(_ now: Date) -> some View {
         let t = Words.time(now, state.style, seconds: state.style.seconds == 2)
-        return Text(t).font(Letters.face(12.5, state.style.clockWeight, state.style.clockLetters)).letters(state.style.clockLetters).monospacedDigit().foregroundStyle(state.style.clockTint).rolls(t, by: now.timeIntervalSinceReferenceDate)
+        return Text(t).font(Letters.face(12.5, state.style.clockWeight, state.style.font)).letters(state.style.font).monospacedDigit().foregroundStyle(state.style.clockTint).rolls(t, by: now.timeIntervalSinceReferenceDate)
     }
     /// As bright and as strong as the time, so the two belong together.
     private func date(_ now: Date) -> some View {
-        Text(Words.date(now, state.style.dateAs)).font(Letters.face(12.5, state.style.clockWeight, state.style.dateLetters)).letters(state.style.dateLetters).foregroundStyle(state.style.clockTint)
+        Text(Words.date(now, state.style.dateAs)).font(Letters.face(12.5, state.style.clockWeight, state.style.font)).letters(state.style.font).foregroundStyle(state.style.clockTint)
     }
     @ViewBuilder private func slot(_ s: Int, _ now: Date) -> some View {
         if state.shows(s) {

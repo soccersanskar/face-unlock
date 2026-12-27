@@ -32,8 +32,8 @@ struct Lesson: Equatable {
             Lesson(title: "Widgets for your desktop", words: "New ones for your day, your Mac and money. Click one, or drag it out.", symbol: "square.grid.2x2", part: .widgets, row: "Add a widget", since: "4.1"),
             Lesson(title: "A clock on your desktop", words: "Four styles, with the weather and your music above or below it.", symbol: "clock", part: .widgets, row: "Clock on the desktop", since: "4.0"),
             Lesson(title: "New wallpapers", words: "Pick a kind and click a picture. The notch can take its colors.", symbol: "photo", part: .wallpaper, since: "3.4"),
-            Lesson(title: "Animated wallpapers", words: "They have their own section. Point to preview, click to use.", symbol: "sparkles", part: .wallpaper, row: "Animated", since: "4.1"),
-            Lesson(title: "Leaf through them all", words: "Under Still, every wallpaper is in one row. Click one to use it.", symbol: "rectangle.stack", part: .wallpaper, row: "Browse", since: "4.1"),
+            Lesson(title: "Animated wallpapers", words: "The first section of the wallpapers. Point to preview, click to use.", symbol: "sparkles", part: .wallpaper, row: "Animated", since: "4.1"),
+            Lesson(title: "Leaf through them all", words: "Under All, every wallpaper is in one row. Click one to use it.", symbol: "rectangle.stack", part: .wallpaper, row: "Browse", since: "4.1"),
             Lesson(title: "Match the wallpaper", words: "Colors, letters and corners can follow your picture.", symbol: "eyedropper", part: .look, row: "Match the wallpaper", since: "4.1"),
             Lesson(title: "Looks", words: "One click changes the notch, the clock and the wallpaper. Save your own.", symbol: "wand.and.stars", part: .look, row: "Looks", since: "4.0"),
             Lesson(title: "Timer and reminders", words: "Write \u{201C}call home at 5\u{201D} and it reminds you.", symbol: "timer", page: .timer, aim: "box"),
@@ -46,7 +46,7 @@ struct Lesson: Equatable {
             Lesson(title: "Claude Code and Codex", words: "See what they're doing, and answer their requests here.", symbol: "sparkle", page: .claude),
             Lesson(title: "An orange dot", words: "In the closed notch, while an app uses your microphone or camera.", symbol: "circle.fill", since: "2.0"),
             Lesson(title: "Make it yours", words: "Colors, fonts, what the closed notch shows and which tabs there are.", symbol: "paintpalette", part: .look),
-            Lesson(title: "Six surfaces", words: "Black, graphite, frosted, liquid glass, gradients, or the colors of your music.", symbol: "circle.lefthalf.filled", part: .look, row: "Surface", since: "4.0"),
+            Lesson(title: "Seven surfaces", words: "Black, graphite, frosted, liquid glass, gradients, your music or your wallpaper.", symbol: "circle.lefthalf.filled", part: .look, row: "Surface", since: "4.0"),
             Lesson(title: "A window for the settings", words: "Everything in one place, with a search at the top.", symbol: "gearshape", part: .general, since: "4.0"),
             Lesson(title: "A dock of our own", words: "Eight designs. Switch it on and Apple's Dock hides until you switch it off.", symbol: "dock.rectangle", part: .dock, since: "4.0"),
             Lesson(title: "More for the dock", words: "Ready-made styles, a side bar, a large clock and your Mac's numbers.", symbol: "dock.arrow.down.rectangle", part: .dock, since: "4.1"),
@@ -62,7 +62,7 @@ struct Lesson: Equatable {
         ]
         l.append(Lesson(title: "Tell us what you think", words: "Write an idea or a bug right there. You don't need an account.", symbol: "bubble.left", part: .ideas, row: Part.ideas.name, since: "4.0"))
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens. Faces, password and a test are on this page.", symbol: "lock.fill", part: .face, row: "Lock now and try it")) }
-        if Edition.face { l.append(Lesson(title: "A new face scan", words: "Adding a face fills a ring as you turn your head.", symbol: "faceid", part: .face, row: "Faces", since: "4.1")) }
+        if Edition.face { l.append(Lesson(title: "A new face scan", words: "Adding a face fills a ring as you turn your head.", symbol: "lock.fill", part: .face, row: "Faces", since: "4.1")) }
         l.append(Lesson(title: "See this again", words: "Walkthrough and What's new are in the settings, under General.", symbol: "arrow.counterclockwise", part: .general, row: "Walkthrough", since: "2.1"))
         return l.filter { $0.page == .home || tabs.contains($0.page.tab) }
     }
@@ -74,7 +74,7 @@ struct Lesson: Equatable {
         Lesson(title: "Stricter photo check", words: "It's harder to fool with a picture, but slower in poor light. You can switch it on any time.", symbol: "checkmark.shield"),
         Lesson(title: "After a restart", words: "macOS always asks for your password the first time. From then on, your face is enough.", symbol: "power"),
         Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", since: "2.4"),
-        Lesson(title: "A new face scan", words: "Adding a face fills a ring as you turn your head.", symbol: "faceid", since: "4.1"),
+        Lesson(title: "A new face scan", words: "Adding a face fills a ring as you turn your head.", symbol: "lock.fill", since: "4.1"),
         Lesson(title: "See this again", words: "Walkthrough and What's new are at the bottom of this window.", symbol: "arrow.counterclockwise", since: "2.1"),
     ]
     /// Only what came after a version.

@@ -72,7 +72,7 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var lit: String?
     /// The small notch on the page Look: closed, open or with a notification.
     @Published var kind = 1
-    /// On the page Wallpaper: animated, still, or one's own.
+    /// On the page Wallpaper: which section, by its number in SettingsView.paperTabs.
     @Published var papers = 0
     /// The picture that the pointer is on, which the preview shows.
     @Published var hovered: Scenery?
@@ -151,10 +151,10 @@ extension Setting {
         "⌃⌥ M mutes the microphone": "Mutes it for every app", "⌃⌥ T copies text off the screen": "Reads words from a picture", "⌃⌥ R records the screen": "Press again to stop",
         "⌃⌥ C picks a color": "Copies the color under the pointer", "⌃⌥ A asks Claude": "Opens the question box",
         "Surface": "What the notch is made of", "Gradient": "The colors in the notch", "First color": "One end of your gradient", "Second color": "The other end",
-        "Shape": "For a screen without a notch", "Tint of the glass": "Darker is easier to read", "Background": "The color behind everything", "See-through": "How much shines through",
+        "Shape": "For a screen without a notch", "Tint of the glass": "Darker is easier to read", "Color of the glass": "Tints the liquid glass", "Background": "The color behind everything", "See-through": "How much shines through",
         "Corners": "How round the notch is", "Color": "For what's switched on", "Your own color": "Any hue you like", "Size": "How large the open notch is", "Animations": "How lively it moves",
         "Looks": "Wallpaper, notch, dock, clock and font in one click",
-        "Font": "The letters in the notch", "Font of the clock": "Only for the time", "Font of the date": "Only for the date", "Clock": "How heavy the digits are", "Hours": "12 or 24 hour time",
+        "Font": "The letters in the notch", "Hours": "12 or 24 hour time",
         "Seconds": "Where seconds are shown", "Closed notch in your color": "Instead of white", "Date when closed": "How the date is written",
         "It shows": "What's beside the camera", "When nothing goes on": "While it's quiet", "Left": "Left of the camera", "Middle": "Beside the camera", "Right": "Right of the camera",
         "Weather when nothing goes on": "A small temperature", "Bluetooth device while connected": "Its sign stays", "Mic and camera in use": "A dot while they're on",
@@ -174,8 +174,8 @@ extension Setting {
         "Dock": "Design, place, colors and what's in it", "On your desktop": "Drag widgets to move them", "Add a widget": "Click one, or drag it out", "Clock on the desktop": "A large clock on the wallpaper",
         "Its style": "What kind of clock", "Its color": "The color of the clock", "Its size": "How large the clock is", "Its font": "The letters of the clock", "Its place": "Nine spots, or drag it",
         "What it shows": "The lines of the clock", "Weather with the clock": "Above or below it", "Music with the clock": "The song that plays", "Which screen shows the clock": "For more than one display", "For all widgets": "Lock them, or give all one surface",
-        "Your old wallpaper": "The one from before ours", "Match the wallpaper": "Accent color, letters and corners follow the picture", "Browse": "All pictures in one row", "Animated": "Point to preview, click to use", "Moving wallpapers": "Your own videos",
-        "Anime": "Click one to use it", "Calm": "Click one to use it", "Nature": "Click one to use it", "Space": "Click one to use it", "Cars": "Click one to use it",
+        "Your old wallpaper": "The one from before ours", "Match the wallpaper": "Accent color, letters and corners follow the picture", "Browse": "All pictures in one row", "Animated": "Point to preview, click to use", "Gaming": "Point to preview, click to use", "Live": "Point to preview, click to use", "Moving wallpapers": "Your own videos",
+        "Anime": "Click one to use it", "Gradients": "Click one to use it", "Calm": "Click one to use it", "Nature": "Click one to use it", "Space": "Click one to use it", "Cars": "Click one to use it",
         "Unlock with my face": "Look at the camera when locked", "Faces": "Who can open this Mac", "Test without locking": "Shows whether it knows you",
         "Claude and Codex": "Both assistants", "Ask Claude in the search box": "Type a question there", "It answers with": "Which model", "Claude Code": "Shows its work in the notch", "Answer its requests here": "Allow or deny from the notch",
         "Claude Code's limits": "How much is used", "Codex": "Only reads its log", "Sound when one is done": "A short chime", "Glow around its bubble": "Light while it works",
@@ -244,7 +244,7 @@ struct SettingsView: View {
             }.scrollIndicators(.never)
             VStack(spacing: 0) {
                 quiet(Part.ideas.name, Part.ideas.symbol, on: model.part == .ideas) { model.go(.ideas) }
-                quiet("Uninstall FaceNotch", "trash", on: false) { withAnimation(.open) { model.leaving = true } }
+                Button { withAnimation(.open) { model.leaving = true } } label: { Label("Uninstall FaceNotch", systemImage: "trash") }.buttonStyle(Plainly()).padding(.top, 6)
             }
         }
         .padding(.horizontal, 12).padding(.top, 40).padding(.bottom, 8).frame(maxHeight: .infinity, alignment: .top)
@@ -330,11 +330,11 @@ struct SettingsView: View {
         switch model.part {
         case .look, .wallpaper, .fonts, .closed, .pops:
             let over = model.part == .wallpaper ? model.hovered : nil
-            SmallNotch(style: modes.style, kind: model.kind, image: over.flatMap { paper.picture($0.kept) } ?? behind.image, height: high, play: model.papers == 0 && !calm ? over : nil)
+            SmallNotch(style: modes.style, kind: model.kind, image: over.flatMap { paper.picture($0.kept) } ?? behind.image, height: high, play: Self.paperMoves(model.papers) && !calm ? over : nil)
                 .overlay(alignment: .bottomTrailing) { Segments(list: ["Closed", "Open", "Notification"], value: $model.kind).background(.ultraThinMaterial, in: Capsule()).padding(10) }
                 .padding(.horizontal, 34).padding(.bottom, 6).transition(.opacity)
             if model.part == .wallpaper {
-                HStack { Segments(list: ["Animated", "Still", "Yours"], value: $model.papers); Spacer() }.padding(.horizontal, 34).padding(.top, 8).transition(.opacity)
+                ScrollView(.horizontal) { Segments(list: Self.paperTabs, value: $model.papers) }.scrollIndicators(.never).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 34).padding(.top, 8).transition(.opacity)
             }
         case .dock, .widgets:
             DeskStage(image: behind.image, height: high).padding(.horizontal, 34).padding(.bottom, 6).transition(.opacity)
@@ -596,7 +596,7 @@ extension SettingsView {
         case .general: s.spot = n.spot
         case .ai: (s.glow, s.glowBusy, s.glowDone, s.glowAsk, s.glowFail) = (n.glow, n.glowBusy, n.glowDone, n.glowAsk, n.glowFail)
         case .look: WallMatch.shared.set(false); s = modes.style.plainLook
-        case .fonts: (s.font, s.clockFont, s.dateFont, s.bold, s.hours, s.seconds, s.clockColour, s.dateAs) = (n.font, n.clockFont, n.dateFont, n.bold, n.hours, n.seconds, n.clockColour, n.dateAs)
+        case .fonts: (s.font, s.hours, s.seconds, s.clockColour, s.dateAs) = (n.font, n.hours, n.seconds, n.clockColour, n.dateAs)
         case .closed:
             (s.closed, s.idle, s.left, s.middle, s.right, s.closedWeather, s.gadgetSign, s.sensors) = (n.closed, n.idle, n.left, n.middle, n.right, n.closedWeather, n.gadgetSign, n.sensors)
             (s.progress, s.split, s.strip, s.songTitle, s.songLine, s.keepTime, s.realBars) = (n.progress, n.split, n.strip, n.songTitle, n.songLine, n.keepTime, n.realBars)
@@ -673,6 +673,7 @@ struct Tones: View {
             Chip("Any color", on: value.map { !list.contains($0) } ?? false) { Colours.shared.open(value ?? list.first ?? 0) { set($0) } }
         }
     }
+    static let glass = [0x0A84FF, 0x5E5CE6, 0xBF5AF2, 0xFF375F, 0xFF9F0A, 0x30D158]
     static let dark = [0x000000, 0x1A1A1C, 0x10162A, 0x0C2018, 0x201230]
     static let light = [0xFFFFFF, 0xFFD60A, 0x3CD66E, 0x4696FF, 0xAA78FF, 0xFF6EAF]
 }
@@ -695,6 +696,7 @@ struct Mini: View {
                     let liquid = style.surface == .liquid
                     Vista(image: image).scaleEffect(liquid ? 1.3 : 1, anchor: .top).blur(radius: liquid ? height * 0.008 : height * 0.11, opaque: true)
                         .overlay { liquid ? Color.black.opacity(0.1) : Color(red: 0.5, green: 0.51, blue: 0.56).opacity(0.42) }
+                        .overlay { if liquid, style.glassTint >= 0 { Surface.rgb(style.glassTint).opacity(0.28) } }
                         .mask(alignment: .top) { shape.frame(width: height * 1.05 * part, height: height * 0.53 * part) }
                 }
             }
@@ -722,9 +724,9 @@ struct Gradients: View {
     var style: Style, choose: (Int) -> Void
     var body: some View {
         HStack(spacing: 14) {
-            ForEach([Surface.paper] + Array(0...Surface.gradients.count), id: \.self) { i in
-                let now = style.gradient == Surface.paper ? Surface.paper : min(style.gradient, Surface.gradients.count), on = now == i
-                let name = i == Surface.paper ? "Wallpaper" : i < Surface.gradients.count ? Surface.gradients[i].name : "Your own"
+            ForEach(Array(0...Surface.gradients.count), id: \.self) { i in
+                let on = min(style.gradient, Surface.gradients.count) == i
+                let name = i < Surface.gradients.count ? Surface.gradients[i].name : "Your own"
                 Button { choose(i) } label: {
                     VStack(spacing: 9) { Ground(surface: .gradient, corner: 0).environment(\.style, with(i)).frame(maxWidth: .infinity).frame(height: 46).modifier(Chosen(on: on, corner: 14)); caption(name, on) }
                 }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])

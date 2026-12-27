@@ -128,12 +128,19 @@ struct SignView: View {
 /// What face unlock is doing, for the notch on the lock screen.
 struct FaceMark: View {
     var look: Unlocker.Look
-    var size = 64.0
+    /// The disc the sign is made for: at 76 the lock is 50 wide.
+    var size = 76.0
+    @SwiftUI.State private var shake = 0.0
+    @Environment(\.accessibilityReduceMotion) private var reduced
     static func state(_ l: Unlocker.Look) -> FaceSign.State {
         switch l { case .off: return .asleep; case .resting: return .resting; case .looking: return .looking; case .checking: return .checking; case .yes: return .yes; case .no, .paused: return .no }
     }
     var body: some View {
-        UnlockRing(state: Self.state(look), size: size)
+        SignView(state: Self.state(look), size: size, round: false)
+            .modifier(Shake(amount: shake, wide: 6))
+            .onChange(of: look, initial: true) { _, now in
+                if case .no = now, !reduced || Glide.always { shake = 0; withAnimation(.linear(duration: 0.45)) { shake = 1 } }
+            }
     }
 }
 

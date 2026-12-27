@@ -51,7 +51,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
     /// One line about it, for the page where they're chosen.
     var about: String {
         switch self {
-        case .clock: return "Five faces to choose from"
+        case .clock: return "Four faces to choose from"
         case .weather: return "Now and the next hours"
         case .calendar: return "The month, or what's next"
         case .batteries: return "This Mac and your devices"
@@ -121,8 +121,16 @@ enum WidgetShelf: Int, CaseIterable {
 
 /// What a clock widget looks like.
 enum ClockFace: Int, CaseIterable {
-    case date, large, analog, words, cities
-    var name: String { ["Time and date", "Large", "Analog", "Words", "Two cities"][rawValue] }
+    /// The numbers are what's saved. 3 was "Words", which gets the usual one now.
+    case date = 0, large = 1, analog = 2, cities = 4
+    var name: String {
+        switch self {
+        case .date: return "Time and date"
+        case .large: return "Large"
+        case .analog: return "Analog"
+        case .cities: return "Two cities"
+        }
+    }
     static let towns = ["America/New_York", "Europe/London"]
 }
 

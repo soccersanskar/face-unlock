@@ -2,11 +2,11 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// What the notch, the widgets, the dock and the side of the settings are made of. Windows has the same six, with the same numbers.
+/// What the notch, the widgets, the dock and the side of the settings are made of. Windows has the same numbers.
 enum Surface: Int, Codable, CaseIterable, Identifiable {
-    case black, graphite, frosted, liquid, gradient, music
+    case black, graphite, frosted, liquid, gradient, music, paper
     var id: Int { rawValue }
-    var name: String { ["Black", "Graphite", "Frosted glass", "Liquid glass", "Gradient", "Colors of your music"][rawValue] }
+    var name: String { ["Black", "Graphite", "Frosted glass", "Liquid glass", "Gradient", "Colors of your music", "Your wallpaper"][rawValue] }
     var isGlass: Bool { self == .frosted || self == .liquid }
     /// What's drawn. Whoever wants no transparency gets graphite.
     var drawn: Surface { isGlass && (Alive.flat || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency) ? .graphite : self }
@@ -16,25 +16,22 @@ enum Surface: Int, Codable, CaseIterable, Identifiable {
         ("Dusk", [rgb(0x5B3DF5), rgb(0xFF5FA2), rgb(0x27C7FF)]), ("Dawn", [rgb(0xFF7A45), rgb(0xFF4F8B), rgb(0xFFC46B)]), ("Ocean", [rgb(0x1257D6), rgb(0x12B5C9), rgb(0x3FE0D0)]),
         ("Forest", [rgb(0x12824C), rgb(0x8CC63F), rgb(0x1FB6A0)]), ("Mono", [rgb(0x5A6070), rgb(0x8A90A0), rgb(0x3C404C)]),
         ("Oatmeal", [rgb(0xA89A8C), rgb(0xE6D8C8), rgb(0xA89A8C)])]
-    /// How strong the three lights are, and the ground they lie on. The light colors of Oatmeal are dimmed until the quietest words on them
-    /// have a contrast of 4.5 to 1.
-    static func recipe(_ gradient: Int) -> (lights: [Double], ground: (Color, Color)) {
-        gradients.indices.contains(gradient) && gradients[gradient].name == "Oatmeal" ? ([0.42, 0.31, 0.12], (rgb(0x161513), rgb(0x3A3732))) : ([0.8, 0.73, 0.67], (rgb(0x050509), rgb(0x0C0B16)))
-    }
-    /// The gradient that takes its lights from the wallpaper.
+    /// How strong the three lights are, and the ground they lie on.
+    static let recipe: (lights: [Double], ground: (Color, Color)) = ([0.8, 0.73, 0.67], (rgb(0x050509), rgb(0x0C0B16)))
+    /// Up to 4.x "Your wallpaper" was a gradient with this number.
     static let paper = 100
     static func rgb(_ n: Int) -> Color { Color(red: Double(n >> 16 & 255) / 255, green: Double(n >> 8 & 255) / 255, blue: Double(n & 255) / 255) }
 }
 extension Style {
     /// The last one is made of two colors of one's own.
-    var lights: [Color] { gradient == Surface.paper ? Backdrop.shared.trio : Surface.gradients.indices.contains(gradient) ? Surface.gradients[gradient].colours : [Surface.rgb(gradientOne), Surface.rgb(gradientTwo), Surface.rgb(gradientOne)] }
-    var fromPaper: Bool { surface == .gradient && gradient == Surface.paper }
+    var lights: [Color] { Surface.gradients.indices.contains(gradient) ? Surface.gradients[gradient].colours : [Surface.rgb(gradientOne), Surface.rgb(gradientTwo), Surface.rgb(gradientOne)] }
+    var fromPaper: Bool { surface == .paper }
     /// Off, it looks as it did before.
     mutating func takePaper(_ on: Bool, _ store: UserDefaults = .standard) {
         guard on != fromPaper else { return }
-        if on { store.set([surface.rawValue, gradient], forKey: "beforePaper"); (surface, gradient) = (.gradient, Surface.paper) } else {
+        if on { store.set([surface.rawValue, gradient], forKey: "beforePaper"); surface = .paper } else {
             let was = store.array(forKey: "beforePaper") as? [Int] ?? []
-            (surface, gradient) = was.count == 2 && was[1] != Surface.paper ? (Surface(rawValue: was[0]) ?? .black, was[1]) : (.black, 0)
+            (surface, gradient) = was.count == 2 && was[0] != Surface.paper.rawValue && was[1] != Surface.paper ? (Surface(rawValue: was[0]) ?? .black, was[1]) : (.black, 0)
         }
     }
 }
@@ -148,15 +145,33 @@ struct Ground: View {
             case .black: style.back.opacity(1 - Double(style.through) / 100)
             case .graphite: fall(Surface.rgb(0x17181B), Surface.rgb(0x232529))
             case .frosted: glass(false).overlay { fall(Color(red: 0.19, green: 0.2, blue: 0.235).opacity(depth(0.66)), Color(red: 0.23, green: 0.24, blue: 0.28).opacity(depth(0.6))) }
-            case .liquid: glass(true).overlay { let c = Color(red: 0.04, green: 0.04, blue: 0.063); fall(c.opacity(depth(Self.real ? 0.3 : 0.5)), c.opacity(depth(Self.real ? 0.12 : 0.28))) }
-            case .gradient: let r = Surface.recipe(style.gradient); lit(style.lights, r.lights, r.ground)
-            case .music: let c = song ?? backdrop.pair; let r = Surface.recipe(0); lit([c.0, c.1], r.lights, r.ground)
+            case .liquid: glass(true).overlay { let c = Color(red: 0.04, green: 0.04, blue: 0.063); ZStack {
+                fall(c.opacity(depth(Self.real ? 0.3 : 0.5)), c.opacity(depth(Self.real ? 0.12 : 0.28)))
+                if style.glassTint >= 0 { Surface.rgb(style.glassTint).opacity(0.28) }
+            } }
+            case .gradient:
+                if Surface.gradients.indices.contains(style.gradient), Surface.gradients[style.gradient].name == "Oatmeal" { oatmeal } else { lit(style.lights, Surface.recipe.lights, Surface.recipe.ground) }
+            // Softer lights, so that white words can be read on a bright picture too.
+            case .paper: lit(backdrop.trio, [0.62, 0.55, 0.5], Surface.recipe.ground)
+            case .music: let c = song ?? backdrop.pair; lit([c.0, c.1], Surface.recipe.lights, Surface.recipe.ground)
             }
-        }.onAppear { if surface.isGlass || surface == .music || style.fromPaper { backdrop.look() } }
+        }.onAppear { if surface.isGlass || surface == .music || surface == .paper { backdrop.look() } }
     }
     private func depth(_ least: Double) -> Double { min(0.94, backdrop.tint(least) + Double(style.shade) / 100 * 0.3) }
     /// Reaches above the edge of the screen when it hangs there, so that only the lower corners are round.
     private func glass(_ liquid: Bool) -> some View { Pane(liquid: liquid, corner: corner).padding(.top, hangs ? -corner - 4 : 0).padding(.horizontal, ear) }
+    /// One warm fall of light from dark brown to oat, with cream coming up in a corner. Words stay on the darker part.
+    private var oatmeal: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            ZStack {
+                LinearGradient(stops: [.init(color: Surface.rgb(0x3A3732), location: 0), .init(color: Surface.rgb(0x48433D), location: 0.45), .init(color: Surface.rgb(0x6B6259), location: 1)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                EllipticalGradient(colors: [Surface.rgb(0xE6D8C8).opacity(0.26), Surface.rgb(0xA89A8C).opacity(0.14), Surface.rgb(0xA89A8C).opacity(0)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5).frame(width: w * 1.5, height: h * 1.6).position(x: w * 0.92, y: h * 1.08)
+                EllipticalGradient(colors: [Surface.rgb(0xA89A8C).opacity(0.22), Surface.rgb(0xA89A8C).opacity(0)], center: .center, startRadiusFraction: 0, endRadiusFraction: 0.5).frame(width: w * 1.1, height: h * 1.3).position(x: w * 0.05, y: h * 1.05)
+                Self.noise.resizable(resizingMode: .tile).opacity(0.5)
+            }.frame(width: w, height: h).clipped()
+        }
+    }
     private func lit(_ c: [Color], _ how: [Double], _ ground: (Color, Color)) -> some View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height

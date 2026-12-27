@@ -54,7 +54,7 @@ struct Style: Codable, Equatable {
     var motion = 1
     /// A notch or an island, only where there is no real notch. And in the middle, at the left or at the right.
     var shape = 0, spot = 0
-    var font = 0, clockFont = 0, dateFont = 0, bold = 1, hours = 0, dateAs = 0
+    var font = 0, hours = 0, dateAs = 0
     /// Never, on the home page, or always.
     var seconds = 0
     var clockColour = false
@@ -62,6 +62,8 @@ struct Style: Codable, Equatable {
     var row = ["home", "music", "controls", "tray", "calendar", "weather"], knobs = Knob.first, player = true
     /// What the notch is made of, see Surface. Its gradient, two colors of one's own, and how much darker than needed a glass is, in percent.
     var surface = Surface.black, gradient = 0, gradientOne = 0x5B3DF5, gradientTwo = 0xFF5FA2, shade = 0
+    /// The color of the liquid glass, as 0xRRGGBB. -1 is none.
+    var glassTint = -1
 
     /// Two of the three places say the same. The date and the time together are both of them.
     static func same(_ a: Int, _ b: Int) -> Bool { a != 0 && (a == b || a == 8 && (b == 1 || b == 2) || b == 8 && (a == 1 || a == 2)) }
@@ -85,8 +87,8 @@ struct Style: Codable, Equatable {
         var s = self
         let n = Style()
         (s.accent, s.own, s.exact, s.ground, s.through, s.corners, s.size, s.motion, s.shape) = (n.accent, n.own, n.exact, n.ground, n.through, n.corners, n.size, n.motion, n.shape)
-        (s.surface, s.gradient, s.gradientOne, s.gradientTwo, s.shade) = (n.surface, n.gradient, n.gradientOne, n.gradientTwo, n.shade)
-        (s.font, s.clockFont, s.dateFont, s.bold, s.hours, s.dateAs, s.seconds, s.clockColour) = (n.font, n.clockFont, n.dateFont, n.bold, n.hours, n.dateAs, n.seconds, n.clockColour)
+        (s.surface, s.gradient, s.gradientOne, s.gradientTwo, s.shade, s.glassTint) = (n.surface, n.gradient, n.gradientOne, n.gradientTwo, n.shade, n.glassTint)
+        (s.font, s.hours, s.dateAs, s.seconds, s.clockColour) = (n.font, n.hours, n.dateAs, n.seconds, n.clockColour)
         return s
     }
 }
@@ -100,7 +102,7 @@ extension Style {
         try get(.copies, &copies); try get(.shelf, &shelf); try get(.timer, &timer); try get(.songPop, &songPop); try get(.powerPop, &powerPop); try get(.claude, &claude)
         try get(.musicPage, &musicPage); try get(.weather, &weather); try get(.homeWeather, &homeWeather); try get(.closedWeather, &closedWeather)
         try get(.accent, &accent); try get(.own, &own); try get(.ground, &ground); try get(.through, &through); try get(.corners, &corners); try get(.size, &size)
-        try get(.font, &font); try get(.clockFont, &clockFont); try get(.dateFont, &dateFont); try get(.bold, &bold); try get(.hours, &hours); try get(.dateAs, &dateAs)
+        try get(.font, &font); try get(.hours, &hours); try get(.dateAs, &dateAs)
         // It was only on or off before.
         if let n = try? c.decodeIfPresent(Int.self, forKey: .seconds) { seconds = n } else if (try? c.decodeIfPresent(Bool.self, forKey: .seconds)) == true { seconds = 1 }
         try get(.clockColour, &clockColour)
@@ -114,7 +116,9 @@ extension Style {
         try get(.volumePop, &volumePop); try get(.gadgetPop, &gadgetPop); try get(.onlyClaude, &onlyClaude); if c.contains(.noticed) { try get(.alerts, &alerts); try get(.onlyHere, &onlyHere) }; try get(.alertText, &alertText); try get(.appColour, &appColour); try get(.meetingPop, &meetingPop); try get(.downloadPop, &downloadPop); try get(.rainPop, &rainPop); try get(.capsPop, &capsPop)
         try get(.sunrisePop, &sunrisePop); try get(.sunsetPop, &sunsetPop); try get(.dawnPop, &dawnPop); try get(.duskPop, &duskPop)
         try get(.focus, &focus); try get(.dropTools, &dropTools); try get(.opensOn, &opensOn); try get(.glow, &glow); try get(.glowBusy, &glowBusy); try get(.glowDone, &glowDone); try get(.glowAsk, &glowAsk); try get(.glowFail, &glowFail)
-        try get(.surface, &surface); try get(.gradient, &gradient); try get(.gradientOne, &gradientOne); try get(.gradientTwo, &gradientTwo); try get(.shade, &shade); try get(.row, &row); if !c.contains(.musicPage), !row.contains("music") { row.insert("music", at: min(1, row.count)) }; if !c.contains(.weatherFirst) { row = Style.weatherIn(row) }; try get(.knobs, &knobs); if c.contains(.songFirst) { try get(.player, &player) }; try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
+        try get(.surface, &surface); try get(.gradient, &gradient); try get(.gradientOne, &gradientOne); try get(.gradientTwo, &gradientTwo); try get(.shade, &shade); try get(.glassTint, &glassTint); try get(.row, &row); if !c.contains(.musicPage), !row.contains("music") { row.insert("music", at: min(1, row.count)) }; if !c.contains(.weatherFirst) { row = Style.weatherIn(row) }; try get(.knobs, &knobs); if c.contains(.songFirst) { try get(.player, &player) }; try get(.exact, &exact); try get(.motion, &motion); try get(.shape, &shape); try get(.spot, &spot)
+        // "Your wallpaper" was one of the gradients before.
+        if surface == .gradient, gradient == Surface.paper { (surface, gradient) = (.paper, 0) }
         if !c.contains(.tidy) {
             row = Style.tidied(row); musicPage = true
             // Whoever never arranged the buttons gets the new order, with the first five beside the switches.

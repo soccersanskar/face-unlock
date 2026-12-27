@@ -81,7 +81,7 @@ final class Setup: ObservableObject {
         switch s {
         case .choose: high = 440
         case .welcome, .done, .name: high = s == .name ? 250 : 300
-        case .allow: high = 262
+        case .allow: high = 312
         case .camera: high = max(290, 202 + 50 * CGFloat(Camera.all().count))
         case .password: high = 282
         case .face, .test: high = 420
@@ -379,6 +379,17 @@ struct Quiet: ButtonStyle {
     }
 }
 
+/// White with black words, so that it stands out.
+struct Plainly: ButtonStyle {
+    var wide = true
+    @State private var over = false
+    init(wide: Bool = true) { self.wide = wide }
+    func makeBody(configuration c: Configuration) -> some View {
+        c.label.font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.black).padding(.horizontal, 14).frame(maxWidth: wide ? .infinity : nil).frame(height: 30)
+            .background(Capsule().fill(.white.opacity(c.isPressed ? 0.75 : over ? 0.92 : 1))).contentShape(Capsule()).onHover { over = $0 }
+    }
+}
+
 /// The main button of the settings.
 struct Broad: ButtonStyle {
     @State private var over = false
@@ -512,8 +523,8 @@ struct MainWindow: View {
         switch s.step {
         case .welcome where !Edition.face: return ("Meet your notch", "Music, files and more, at the top of your screen.")
         case .welcome: return ("Your face opens this Mac", "It takes a minute. Everything stays on this Mac.")
-        case .allow where s.needs == .camera: return ("Allow the camera", "So FaceNotch can see you. Pictures never leave this Mac.")
-        case .allow: return ("Allow Accessibility", "FaceNotch types your password at the lock screen with it.")
+        case .allow where s.needs == .camera: return ("Allow the camera", "So your face can unlock this Mac.")
+        case .allow: return ("Allow Accessibility", "So FaceNotch can type your password at the lock screen.")
         case .camera: return ("Choose your camera", "Use the one you usually sit in front of.")
         case .name: return ("Name this face", "You can add more faces later.")
         case .password: return ("Your password, just once", s.checking ? "Checking with macOS" : "FaceNotch types it at the lock screen for you. It is stored encrypted on this Mac.")
@@ -564,9 +575,14 @@ struct MainWindow: View {
         switch s.step {
         case .welcome: Badge(size: 72).frame(maxWidth: .infinity)
         case .allow:
-            Image(systemName: s.needs.symbol).font(.system(size: 32, weight: .medium)).frame(width: 72, height: 72)
-                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(LinearGradient(colors: [Surface.rgb(0x5AA8FF), Surface.rgb(0x2A6DF5)], startPoint: .topLeading, endPoint: .bottomTrailing)))
-                .frame(maxWidth: .infinity).padding(.top, 16).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 11) {
+                ForEach(s.needs.facts(notch: Edition.notch), id: \.words) { f in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: f.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Surface.rgb(0x6DB3FF)).frame(width: 20).accessibilityHidden(true)
+                        Text(f.words).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
         case .camera:
             VStack(spacing: 6) {
                 ForEach(Camera.all(), id: \.uniqueID) { c in SetupChoice(title: c.localizedName, on: c.uniqueID == camera) { camera = c.uniqueID; Prefs.camera = c.uniqueID } }
@@ -764,7 +780,7 @@ struct MainPage: View, Rows {
                     Button(copied ? "Copied" : "Copy log") { let b = NSPasteboard.general; b.clearContents(); b.setString(Log.text, forType: .string); copied = true }.buttonStyle(Quiet())
                     Button("Credits") { if let u = Bundle.main.url(forResource: "Credits", withExtension: "txt") { NSWorkspace.shared.open(u) } }.buttonStyle(Quiet())
                     if Edition.face || AskState.kept { Button(Edition.face ? "Delete my data" : "Delete my API key") { sure = true }.buttonStyle(Quiet()) }
-                    if !Edition.notch { Button("Uninstall") { removing = true }.buttonStyle(Quiet()) }
+                    if !Edition.notch { Button("Uninstall") { removing = true }.buttonStyle(Plainly(wide: false)) }
                     Button("Quit") { NSApp.terminate(nil) }.buttonStyle(Quiet())
                 }.padding(.vertical, 16).animation(.small, value: copied)
             }.frame(maxWidth: .infinity)

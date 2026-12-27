@@ -9,7 +9,7 @@ enum PermitsChecks {
         check(Permit.allCases.allSatisfy { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil } && NSImage(systemSymbolName: "globe", accessibilityDescription: nil) != nil, "every permission has its icon")
         let texts: [Permit: String] = [.camera: "NSCameraUsageDescription", .screen: "NSScreenCaptureUsageDescription", .sound: "NSAudioCaptureUsageDescription", .calendar: "NSCalendarsFullAccessUsageDescription", .bluetooth: "NSBluetoothAlwaysUsageDescription"]
         check(Permit.here.allSatisfy { p in texts[p].map { Bundle.main.object(forInfoDictionaryKey: $0) is String } ?? true }, "macOS can say what each one is for")
-        check(Permit.camera.line(face: false, notch: true) == "For the mirror" && !Permit.accessibility.line(face: false, notch: true).contains("unlock") && !Permit.accessibility.line(face: true, notch: false).contains("notch"), "nothing is said about what this edition doesn't have")
+        check(Permit.camera.line(face: false, notch: true) == "The mirror only. Never records video." && !Permit.accessibility.line(face: false, notch: true).contains("unlock") && !Permit.accessibility.line(face: true, notch: false).contains("notch"), "nothing is said about what this edition doesn't have")
 
         let some: [Permit] = [.camera, .screen, .bluetooth]
         check(Permit.unpack(Permit.pack(some)) == some && Permit.pack([]) == 0 && Permit.pack(Permit.allCases) < 128, "a second copy can say what's allowed with its exit code")

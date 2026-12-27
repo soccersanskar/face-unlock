@@ -439,8 +439,8 @@ final class NotchState: ObservableObject {
         guard shows(slot) else { return 0 }
         func words(_ s: String) -> CGFloat { Letters.wide(s, 12.5, .semibold) }
         switch slot {
-        case 1: return Letters.wide(Words.time(now, style, seconds: style.seconds == 2), 12.5, style.bold == 2 ? .heavy : .semibold, style.clockLetters)
-        case 2: return Letters.wide(Words.date(now, style.dateAs), 12.5, style.bold == 2 ? .heavy : .semibold, style.dateLetters)
+        case 1: return Letters.wide(Words.time(now, style, seconds: style.seconds == 2), 12.5, .semibold, style.font)
+        case 2: return Letters.wide(Words.date(now, style.dateAs), 12.5, .semibold, style.font)
         case 3: return 28
         case 8: return wide(2, now) + 9 + wide(1, now)
         case 4: return 23 + words(Weather.shared.degrees(Weather.shared.now?.degrees ?? 0))

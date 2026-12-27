@@ -8,7 +8,7 @@ enum SettingsChecks {
         .general: ["Open it by", "Place", "Screen", "Open when I sign in", "Icon in the menu bar", "Look for new versions", "Walkthrough", "Hide in full screen", "Tap on the trackpad when it opens",
                    "⌃⌥ N opens, H hides, K searches, G shows tools", "⌃⌥ V opens what I copied", "⌃⌥ 1 to 9 open a page", "⌃⌥ M mutes the microphone", "⌃⌥ T copies text off the screen", "⌃⌥ R records the screen", "⌃⌥ C picks a color"],
         .look: ["Size", "Color", "Your own color", "Background", "See-through", "Corners", "Animations", "The look as it was at first"],
-        .fonts: ["Font", "Font of the clock", "Font of the date", "Clock", "Hours", "Seconds", "Closed notch in your color", "Date when closed"],
+        .fonts: ["Font", "Hours", "Seconds", "Closed notch in your color", "Date when closed"],
         .closed: ["It shows", "When nothing goes on", "Left", "Middle", "Right", "Bluetooth device while connected", "Weather when nothing goes on", "Mic and camera in use", "Line for timers and downloads", "Time while music plays", "Title of what is playing",
                   "Sound bars follow the real sound", "Own bubble for a second thing", "Slim strip over maximized windows", "Line that follows the song"],
         .pages: ["Opens on", "Lyrics while a song plays", "Search for apps and files", "Weather on the home page", "Weather page", "Music page", "Weather for", "Temperature", "Calendars of this Mac", "Calendar", "Tray: what I copied", "Remember what I copy",
@@ -66,7 +66,7 @@ enum SettingsChecks {
         let v = view(), l = Lesson.all(Page.allCases)
         let lost = l.filter { l in guard let p = l.part else { return false }; if p != .ideas, !Part.shown.contains(p) { return true }; return l.row.map { !titles(v, p).contains($0) } ?? false }.map(\.title)
         check(lost.isEmpty, "the walkthrough finds every row it points at\(lost.isEmpty ? "" : ", but \(lost)")")
-        check(titles(v, .wallpaper).filter(Scenery.stillSections.contains) == Scenery.stillSections && titles(v, .wallpaper).contains("Animated"), "moving wallpapers have their own section, the still ones those of the list")
+        check(Array(titles(v, .wallpaper).prefix(Scenery.sections.count)) == Array(SettingsView.paperTabs.dropLast(2)) && Set(SettingsView.paperTabs.dropLast(2)) == Set(Scenery.sections), "one row of sections, with every one of the list")
 
         func picture(_ f: (Int, Int) -> (UInt8, UInt8, UInt8)) -> [UInt8] { var b: [UInt8] = []; for y in 0..<12 { for x in 0..<20 { let c = f(x, y); b += [c.0, c.1, c.2, 255] } }; return b }
         let two = Backdrop.three(picture { x, _ in x < 10 ? (20, 60, 220) : (240, 120, 30) }, 20, 12), gray = Backdrop.three(picture { x, _ in let g = UInt8(x * 12); return (g, g, g) }, 20, 12)
@@ -126,6 +126,16 @@ enum SettingsChecks {
     private static func looks(_ check: (Bool, String) -> Void) {
         check(Looks.ready.count == 5 && Set(Looks.ready.map(\.id)).count == 5 && Set(Looks.ready.map(\.surface)).count == 5, "five different looks")
         check(Looks.ready.allSatisfy { o in Scenery.all.contains { $0.kept == o.wall } }, "with wallpapers that are there")
+        // With the weather and a song above it, which makes it as tall as it gets.
+        let macs: [(Int, Int, Int)] = [(1280, 800, 24), (1440, 900, 24), (1470, 956, 37), (1512, 982, 37), (1728, 1117, 37), (1920, 1080, 24), (2560, 1440, 24)]
+        let clear = Looks.ready.allSatisfy { o in
+            let z = NSHostingView(rootView: DeskClock(desk: o.desk, now: Date(), hours: 1, above: ["72\u{B0} Clear", "Paper Boats"]).padding(30)).fittingSize
+            return macs.allSatisfy { w, h, top in
+                let f = CGRect(x: 0, y: 0, width: w, height: h), r = DeskPanel.place(z, f, x: o.desk.x, y: o.desk.y, top: CGFloat(top))
+                return r.minX >= 0 && r.maxX <= f.maxX && r.minY >= 0 && r.maxY <= f.maxY - CGFloat(top)
+            }
+        }
+        check(clear, "no ready look puts its clock under the menu bar or the notch")
         var s = Style(); s.accent = 3; s.font = 2; s.row = ["home"]
         let n = Looks.ready[1].on(s)
         check(Style.weatherIn(["home", "music", "controls", "timer", "calendar"]) == ["home", "music", "controls", "weather", "calendar"] && Style.weatherIn(["home", "weather", "timer"]) == ["home", "weather"], "the weather takes the timer's place in the row")

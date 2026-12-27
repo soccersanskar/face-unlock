@@ -71,6 +71,19 @@ enum DockChecks {
     }
 
     private static func lists(_ check: (Bool, String) -> Void) {
+        var own = DockBook(); own.apps = ["/b.app", "/a.app"]
+        DockKeeper.mirror(&own, ["/a.app", "/b.app"], [])
+        check(own.apps == ["/a.app", "/b.app"], "Apple's order, until ours is arranged by hand")
+        own.arranged = true; DockKeeper.mirror(&own, ["/b.app", "/a.app"], [])
+        check(own.apps == ["/a.app", "/b.app"], "and then it stays as it was arranged")
+        for side in 0...2 {
+            let box = side == 0 ? CGRect(x: 0, y: 0, width: 324, height: 85) : CGRect(x: 0, y: 0, width: 85, height: 324)
+            for at in [CGFloat(39), 285] {
+                let p = DockShape(side: side, corner: 26, flare: 0, at: at, high: 11, half: 90, room: 11).path(in: box)
+                let top = side == 0 ? CGPoint(x: at, y: 1) : CGPoint(x: side == 1 ? 84 : 1, y: at)
+                check(p.contains(top) && box.insetBy(dx: -0.5, dy: -0.5).contains(p.boundingRect), "the edge rises over an icon at either end, side \(side)")
+            }
+        }
         func tile(_ s: String) -> [String: Any] { ["tile-data": ["file-data": ["_CFURLString": s, "_CFURLStringType": 15]]] }
         check(AppleTiles.paths([tile("file:///System/Applications/System%20Settings.app/"), tile("/Applications/Old.app"), tile(""), ["tile-type": "spacer-tile"]]) == ["/System/Applications/System Settings.app", "/Applications/Old.app"], "reads what's in Apple's Dock")
         check(AppleTiles.paths(nil).isEmpty && AppleTiles.paths("no").isEmpty, "and nothing where there's nothing")

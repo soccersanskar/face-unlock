@@ -34,7 +34,7 @@ struct Scenery: Decodable, Equatable {
     }()
     static var all: [Scenery] { list.pictures }
     static var sections: [String] { list.sections }
-    /// The sections that are videos, and those of still pictures. The videos and "Live" are under the tab Animated.
+    /// The sections that are videos, and those of still pictures. The videos and "Live" are the ones that move.
     static var videoSections: [String] { sections.filter { s in of(s).contains { $0.video != nil } } }
     static var stillSections: [String] { sections.filter { $0 != "Live" && !videoSections.contains($0) } }
     /// Each can be put up still. Those of "Live" are with the kind that their id begins with.

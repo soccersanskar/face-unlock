@@ -127,9 +127,9 @@ struct HomePage: View {
         return TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: look.seconds > 0 ? 1 : 60)) { t in
             let now = Words.time(t.date, look, seconds: look.seconds > 0)
             VStack(alignment: .leading, spacing: 0) {
-                Text(now).font(Letters.face(40, look.clockWeight, look.clockLetters)).letters(look.clockLetters).monospacedDigit().tracking(-1.2).foregroundStyle(look.clockTint).rolls(now, by: t.date.timeIntervalSinceReferenceDate).minimumScaleFactor(0.5).frame(height: 44)
+                Text(now).font(Letters.face(40, look.clockWeight, look.font)).letters(look.font).monospacedDigit().tracking(-1.2).foregroundStyle(look.clockTint).rolls(now, by: t.date.timeIntervalSinceReferenceDate).minimumScaleFactor(0.5).frame(height: 44)
                 Spacer(minLength: 0)
-                Text(Words.weekday(t.date) + ", " + Words.day(t.date)).font(Letters.face(13, .regular, look.dateLetters)).letters(look.dateLetters).foregroundStyle(.white.opacity(0.7)).minimumScaleFactor(0.7).padding(.bottom, 4)
+                Text(Words.weekday(t.date) + ", " + Words.day(t.date)).font(Letters.face(13, .regular, look.font)).letters(look.font).foregroundStyle(.white.opacity(0.7)).minimumScaleFactor(0.7).padding(.bottom, 4)
             }.lineLimit(1).padding(.vertical, 14).padding(.horizontal, 16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).modifier(Plate())
         }
     }
@@ -269,7 +269,7 @@ struct ControlsPage: View {
         VStack(spacing: Self.gap) {
             HealthRow(monitor: monitor).aim("health")
             if Edition.face {
-                Button { state.openSettings() } label: { Tile { TwoLines(symbol: "faceid", title: "Face unlock", detail: state.faceReady ? "On" : "Set up") }.frame(height: 52) }.buttonStyle(Press(tile: true))
+                Button { state.openSettings() } label: { Tile { TwoLines(symbol: "lock.fill", title: "Face unlock", detail: state.faceReady ? "On" : "Set up") }.frame(height: 52) }.buttonStyle(Press(tile: true))
             }
         }
     }

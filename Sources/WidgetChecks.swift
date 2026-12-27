@@ -77,7 +77,8 @@ enum WidgetChecks {
 
     private static func more(_ check: (Bool, String) -> Void) {
         check(WidgetKind.allCases.allSatisfy { $0.sizes.contains(.small) && ($0.sizes.contains(.flat) || $0.sizes.contains(.wide)) }, "every widget has a small and a full size")
-        check(WordClock.say(10, 15) == ["Quarter", "past", "ten"] && WordClock.say(23, 58) == ["It's", "twelve", "o'clock"] && WordClock.say(12, 40) == ["Twenty", "to", "one"] && WordClock.say(0, 31) == ["Half", "past", "twelve"], "the time in words")
+        var old = DeskWidget(.clock); old.face = 3
+        check(old.sound.face == nil && old.clockFace == .date, "a clock in words gets the usual face")
         check(WidgetGallery.found("rat cur", .all).contains(.money) && WidgetGallery.found("", .mac).allSatisfy { $0.shelf == .mac } && WidgetGallery.found("zzz", .all).isEmpty, "the library is searched and sorted")
         let t = Rates.read(Data(#"{"amount":1.0,"base":"EUR","date":"2026-12-24","rates":{"USD":1.25,"GBP":0.8}}"#.utf8))
         check(t?.rate("EUR", "USD") == 1.25 && t?.rate("USD", "GBP") == 0.64 && t?.rate("USD", "XXX") == nil && Rates.read(Data("no".utf8)) == nil, "currency rates are read and counted over")

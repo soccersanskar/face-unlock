@@ -16,7 +16,7 @@ final class Looks: ObservableObject {
         /// Those that come with the app have the color, so nobody's red stays on a black notch. The rest is only in saved ones.
         var accent: Int?, own: Double?, exact: Int?, corners: Int?
         /// The letters, and the design of the dock. Nil leaves them.
-        var font: Int?, clockFont: Int?, dateFont: Int?, design: Int?
+        var font: Int?, design: Int?, glassTint: Int?
         var desk = Desk()
         /// One of our pictures by its name, "own:" and a file, or nothing at all for the picture that was there before ours. Nil leaves it.
         var wall: String?
@@ -34,8 +34,8 @@ final class Looks: ObservableObject {
             if let v = exact { s.exact = v }
             if let v = corners { s.corners = v }
             if let v = font { s.font = v }
-            if let v = clockFont { s.clockFont = v }
-            if let v = dateFont { s.dateFont = v }
+            s.glassTint = glassTint ?? -1
+            if s.surface == .gradient, s.gradient == Surface.paper { (s.surface, s.gradient) = (.paper, 0) }
             return s
         }
         /// Which screens it's on, and whether the weather is under it, isn't a matter of looks.
@@ -103,7 +103,7 @@ final class Looks: ObservableObject {
         let s = Modes.shared.style
         var o = One(name: name, surface: s.surface, gradient: s.gradient, gradientOne: s.gradientOne, gradientTwo: s.gradientTwo, shade: s.shade, ground: s.ground, through: s.through)
         (o.accent, o.own, o.exact, o.corners) = (s.accent, s.own, s.exact, s.corners)
-        (o.font, o.clockFont, o.dateFont) = (s.font, s.clockFont, s.dateFont)
+        (o.font, o.glassTint) = (s.font, s.glassTint)
         o.desk = DeskKeeper.shared.desk; o.wall = Self.wall(copy: true)
         o.widgets = Self.widgets.map { $0.get() ?? Data() }; o.dock = Self.dock.map { $0.get() ?? Data() }
         if Moving.shared.on { o.moving = Moving.shared.data }

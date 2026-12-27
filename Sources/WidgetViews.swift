@@ -92,7 +92,7 @@ struct WidgetPlate: View {
     /// The notch's style with what this widget has of its own.
     private var mine: Style {
         var s = style
-        if let n = widget.font { (s.font, s.clockFont, s.dateFont) = (n, 0, 0) }
+        if let n = widget.font { s.font = n }
         if let c = widget.accent { (s.accent, s.exact, s.clockColour) = (Style.colours.count, c, true) }
         return s
     }
@@ -101,7 +101,7 @@ struct WidgetPlate: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
         let ink = widget.ink.map(Surface.rgb) ?? .white
-        return fitted.foregroundStyle(ink).environment(\.pale, ink.opacity(strong ? 0.85 : surface.drawn.isGlass || surface == .gradient || surface == .music ? 0.77 : 0.62))
+        return fitted.foregroundStyle(ink).environment(\.pale, ink.opacity(strong ? 0.85 : surface.drawn.isGlass || surface == .gradient || surface == .music || surface == .paper ? 0.77 : 0.62))
             .frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(shape).contentShape(shape)
             .modifier(WidgetGround(surface: surface, music: feed.music, bare: widget.kind.bare, colour: widget.back)).modifier(FontFace())
             .environment(\.style, mine).environment(\.hues, Hues(own: widget.accent.map(Surface.rgb), font: widget.font))
@@ -175,7 +175,7 @@ private struct WidgetGround: ViewModifier {
 private struct BigNumber: ViewModifier {
     var size: CGFloat = 46
     @Environment(\.style) private var style
-    func body(content: Content) -> some View { content.font(Letters.face(size, style.clockWeight, style.clockLetters)).letters(style.clockLetters).monospacedDigit().tracking(-0.03 * size) }
+    func body(content: Content) -> some View { content.font(Letters.face(size, style.clockWeight, style.font)).letters(style.font).monospacedDigit().tracking(-0.03 * size) }
 }
 /// The first line of a widget.
 private struct Caption: View {
@@ -208,7 +208,6 @@ private struct ClockWidget: View {
         case .date: dated
         case .large: large
         case .analog: analog
-        case .words: words
         case .cities: cities
         }
     }
@@ -249,14 +248,6 @@ private struct ClockWidget: View {
             }.frame(maxHeight: .infinity)
         }
     }
-    private var words: some View {
-        let l = WordClock.say(minute.now)
-        return VStack(alignment: .leading, spacing: 0) {
-            ForEach(l.indices, id: \.self) { i in
-                Text(l[i]).lettered(size == .small ? 23 : 30, i == l.count - 1 ? .bold : .medium).foregroundStyle(i == l.count - 1 ? style.clockTint : .white).lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
-            }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).accessibilityElement(children: .combine)
-    }
     @ViewBuilder private var cities: some View {
         let l = Array(zones.compactMap { TimeZone(identifier: $0) }.prefix(2))
         let rows = ForEach(l.indices, id: \.self) { i in
@@ -287,19 +278,6 @@ private struct Dial: View {
             }.frame(width: g.size.width, height: g.size.height)
         }.accessibilityElement(children: .ignore)
     }
-}
-
-/// The time as one would say it, to five minutes. The last line is the hour.
-enum WordClock {
-    private static let hours = ["twelve", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven"]
-    static func say(_ hour: Int, _ minute: Int) -> [String] {
-        let five = (minute + 2) / 5, past = five % 12, h = hour + (five > 6 ? 1 : 0)
-        let name = hours[((h % 12) + 12) % 12]
-        if past == 0 { return ["It's", name, "o'clock"] }
-        let part = ["", "five", "ten", "quarter", "twenty", "twenty-five", "half"][five > 6 ? 12 - five : five]
-        return [part.prefix(1).uppercased() + part.dropFirst(), five > 6 ? "to" : "past", name]
-    }
-    static func say(_ d: Date, _ c: Calendar = .current) -> [String] { say(c.component(.hour, from: d), c.component(.minute, from: d)) }
 }
 
 // MARK: Weather
@@ -784,6 +762,7 @@ struct WidgetOptions: View {
         case .frosted: LinearGradient(colors: [Surface.rgb(0x8C93A8), Surface.rgb(0x5A6078)], startPoint: .top, endPoint: .bottom)
         case .liquid: LinearGradient(colors: [.white.opacity(0.6), Surface.rgb(0x6D8FC8).opacity(0.5), .white.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .gradient: LinearGradient(colors: style.lights, startPoint: .leading, endPoint: .trailing)
+        case .paper: ZStack { LinearGradient(colors: Backdrop.shared.trio, startPoint: .leading, endPoint: .trailing); Image(systemName: "photo").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white) }
         case .music: ZStack { LinearGradient(colors: [Surface.rgb(0xE0653A), Surface.rgb(0xA53A78)], startPoint: .leading, endPoint: .trailing); Image(systemName: "music.note").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white) }
         }
     }

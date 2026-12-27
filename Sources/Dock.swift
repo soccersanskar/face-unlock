@@ -33,6 +33,8 @@ struct DockBook: Codable, Equatable {
     var spacing = 100, tint: Int?
     /// How many of the kept apps come before Finder, and whether the Trash is at the beginning.
     var finderAt = 0, trashFirst = false
+    /// Set once something was moved, added or taken out in ours. Until then it follows the order of Apple's Dock.
+    var arranged = false
 }
 extension DockBook {
     init(from d: Decoder) throws {
@@ -42,7 +44,7 @@ extension DockBook {
         try get(.on, &on); try get(.design, &design); try get(.side, &side); try get(.hides, &hides); try get(.screen, &screen); try get(.size, &size)
         try get(.names, &names); try get(.previews, &previews); try get(.badges, &badges); try get(.song, &song); try get(.signs, &signs); try get(.time, &time); try get(.firm, &firm)
         try get(.bell, &bell); try get(.grows, &grows); try get(.clears, &clears)
-        try get(.spacing, &spacing); try get(.finderAt, &finderAt); try get(.trashFirst, &trashFirst); tint = try c.decodeIfPresent(Int.self, forKey: .tint)
+        try get(.spacing, &spacing); try get(.arranged, &arranged); try get(.finderAt, &finderAt); try get(.trashFirst, &trashFirst); tint = try c.decodeIfPresent(Int.self, forKey: .tint)
         spacing = max(50, min(220, spacing)); finderAt = max(0, finderAt)
         try get(.rings, &rings); try get(.net, &net); try get(.disk, &disk); try get(.bigClock, &bigClock)
         surface = (try? c.decodeIfPresent(Surface.self, forKey: .surface)) ?? nil; color = try c.decodeIfPresent(Int.self, forKey: .color)
@@ -238,7 +240,11 @@ struct DockMark: Equatable { var id: String, after: Bool }
 
 /// What's in Apple's Dock, only to begin with the same.
 enum AppleTiles {
-    static func read(_ key: String) -> [String] { paths(CFPreferencesCopyAppValue(key as CFString, "com.apple.dock" as CFString)) }
+    static func read(_ key: String) -> [String] {
+        let dock = "com.apple.dock" as CFString
+        CFPreferencesAppSynchronize(dock)
+        return paths(CFPreferencesCopyAppValue(key as CFString, dock))
+    }
     static func paths(_ list: Any?) -> [String] {
         (list as? [[String: Any]] ?? []).compactMap { t in
             guard let d = t["tile-data"] as? [String: Any], let f = d["file-data"] as? [String: Any], let s = f["_CFURLString"] as? String, !s.isEmpty else { return nil }
@@ -333,7 +339,7 @@ final class DockKeeper: ObservableObject {
         get { var b = book; b.apps = nil; b.folders = nil; return try? JSONEncoder().encode(b) }
         set {
             guard let d = newValue, let n = try? JSONDecoder().decode(DockBook.self, from: d) else { return }
-            change { b in let was = b; b = n; (b.apps, b.folders, b.firm, b.finderAt) = (was.apps, was.folders, was.firm, was.finderAt) }
+            change { b in let was = b; b = n; (b.apps, b.folders, b.firm, b.finderAt, b.arranged) = (was.apps, was.folders, was.firm, was.finderAt, was.arranged) }
         }
     }
     func change(_ f: (inout DockBook) -> Void) {
@@ -369,19 +375,28 @@ final class DockKeeper: ObservableObject {
     /// Before the app ends. When this returns, Apple's Dock is what it was.
     func stop() { if started, book.on { end(quiet: true) } }
     /// Begins again with what's in Apple's Dock.
-    func again() { change { $0.apps = nil; $0.folders = nil; Self.fill(&$0) } }
+    func again() { change { $0.apps = nil; $0.folders = nil; $0.arranged = false } }
+    /// Takes Apple's order again if nothing was arranged here. It only reads what's there.
+    private func follow() {
+        guard book.on else { return }
+        var b = book; Self.fill(&b)
+        if b != book { change { Self.fill(&$0) } }
+    }
 
     private static func fill(_ b: inout DockBook) {
         let files = FileManager.default
-        if b.apps == nil {
-            let l = AppleTiles.read("persistent-apps").filter { $0.hasSuffix(".app") }
-            b.apps = l.isEmpty ? AppleTiles.plain.filter { files.fileExists(atPath: $0) } : l
-        }
-        if b.folders == nil {
-            // Whether there's a folder at a place can be asked without looking into it.
-            let l = AppleTiles.read("persistent-others").filter { p in var d: ObjCBool = false; return files.fileExists(atPath: p, isDirectory: &d) && d.boolValue && !p.hasSuffix(".app") }
-            b.folders = l.isEmpty ? files.urls(for: .downloadsDirectory, in: .userDomainMask).map(\.path) : l
-        }
+        let apps = AppleTiles.read("persistent-apps").filter { $0.hasSuffix(".app") }
+        // Whether there's a folder at a place can be asked without looking into it.
+        let folders = AppleTiles.read("persistent-others").filter { p in var d: ObjCBool = false; return files.fileExists(atPath: p, isDirectory: &d) && d.boolValue && !p.hasSuffix(".app") }
+        mirror(&b, apps, folders)
+        if b.apps == nil { b.apps = AppleTiles.plain.filter { files.fileExists(atPath: $0) } }
+        if b.folders == nil { b.folders = files.urls(for: .downloadsDirectory, in: .userDomainMask).map(\.path) }
+    }
+
+    /// What Apple's Dock has, in its order, unless ours was arranged by hand. An empty list there says nothing.
+    static func mirror(_ b: inout DockBook, _ apps: [String], _ folders: [String]) {
+        if !apps.isEmpty, b.apps == nil || !b.arranged { b.apps = apps; if !b.arranged { b.finderAt = 0 } }
+        if !folders.isEmpty, b.folders == nil || !b.arranged { b.folders = folders }
     }
 
     // MARK: On and off
@@ -482,7 +497,7 @@ final class DockKeeper: ObservableObject {
     private func look() {
         guard !soon else { return }
         soon = true
-        DispatchQueue.main.async { [weak self] in guard let self else { return }; self.soon = false; self.rebuild(); self.lay() }
+        DispatchQueue.main.async { [weak self] in guard let self else { return }; self.soon = false; self.follow(); self.rebuild(); self.lay() }
     }
     private func rebuild() {
         guard book.on else { return }
@@ -583,6 +598,7 @@ final class DockKeeper: ObservableObject {
     func keep(_ i: DockItem, _ yes: Bool) {
         guard i.kind != .trash, i.id != DockItem.finder else { return }
         change { b in
+            b.arranged = true
             if i.kind == .folder { b.folders = (b.folders ?? []).filter { $0 != i.path } + (yes ? [i.path] : []); return }
             b.apps = (b.apps ?? []).filter { Self.who($0)?.id != i.id && $0 != i.path } + (yes && !i.path.isEmpty ? [i.path] : [])
         }
@@ -608,7 +624,7 @@ final class DockKeeper: ObservableObject {
     }
     /// Folders that were dropped on it.
     func addFolders(_ l: [URL]) {
-        withAnimation(.open) { change { b in for u in l where !(b.folders ?? []).contains(u.path) { b.folders = (b.folders ?? []) + [u.path] } } }
+        withAnimation(.open) { change { b in b.arranged = true; for u in l where !(b.folders ?? []).contains(u.path) { b.folders = (b.folders ?? []) + [u.path] } } }
     }
     private static var places: [String: String] = [:]
     private func put(_ ids: [String]) {
@@ -616,7 +632,7 @@ final class DockKeeper: ObservableObject {
         let l = ids.filter { $0 != DockItem.finder }.compactMap { id in Self.places[id] ?? item(id)?.path }
         let finder = ids.firstIndex(of: DockItem.finder) ?? book.finderAt
         // What lies on a disk that isn't connected now comes back with it.
-        withAnimation(.open) { change { $0.apps = l + away; $0.finderAt = finder } }
+        withAnimation(.open) { change { $0.apps = l + away; $0.finderAt = finder; $0.arranged = true } }
     }
     func trash(_ files: [URL]) {
         NSWorkspace.shared.recycle(files) { [weak self] _, e in

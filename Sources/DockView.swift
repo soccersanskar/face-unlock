@@ -92,7 +92,9 @@ final class DockScreen {
         while ears.count < l.count { ears.append(ear()) }
         for (n, e) in ears.enumerated() {
             guard n < l.count else { e.orderOut(nil); continue }
-            var f = band(0, !hand.out ? 2 : m.edge + (m.tall + (near && m.grow > 0 ? 14 : 0)) * k, l[n].upperBound - l[n].lowerBound)
+            // While icons are large, the ones at the ends reach past where the ground rests.
+            let wider = hand.out && near && n == hand.row.main ? 1.2 * m.icon * m.grow * k : 0
+            var f = band(0, !hand.out ? 2 : m.edge + (m.tall + (near && m.grow > 0 ? 14 : 0)) * k, l[n].upperBound - l[n].lowerBound + wider)
             let off = (l[n].lowerBound + l[n].upperBound) / 2 - half
             if upright { f.origin.y -= off } else { f.origin.x += off }
             if e.frame != f { e.setFrame(f, display: false) }
@@ -388,20 +390,16 @@ struct DockShape: Shape {
         var p = Path()
         if f > 0 { p.move(to: pt(0, 0)); p.addQuadCurve(to: pt(f, f), control: pt(f, 0)) }
         else { p.move(to: pt(c, 0)); p.addCurve(to: pt(0, c), control1: pt(bend, 0), control2: pt(0, bend)) }
-        p.addLine(to: pt(f, tall - c))
-        p.addCurve(to: pt(f + c, tall), control1: pt(f, tall - bend), control2: pt(f + bend, tall))
         let from = f + c, to = long - f - c
-        if high > 0.05, to > from {
-            // Beside the corners it stays flat, or they'd get an edge.
-            let a = max(from, at + f - half), b = min(to, at + f + half)
-            var x = a
-            while x < b {
-                let near = min(1, max(0, min(x - from, to - x) / 24)), soft = near * near * (3 - 2 * near)
-                p.addLine(to: pt(x, tall + high * Self.rise((x - at - f) / half) * soft)); x += 2
-            }
-        }
-        p.addLine(to: pt(to, tall))
-        p.addCurve(to: pt(long - f, tall - c), control1: pt(long - f - bend, tall), control2: pt(long - f, tall - bend))
+        // The corners rise with the edge, so there's room for a large icon at both ends too.
+        func up(_ x: CGFloat) -> CGFloat { tall + (high > 0.05 ? high * Self.rise((x - at - f) / half) : 0) }
+        let first = up(from), last = up(to), lean = up(from + 0.5) - up(from - 0.5), tail = up(to + 0.5) - up(to - 0.5)
+        p.addLine(to: pt(f, first - c))
+        p.addCurve(to: pt(from, first), control1: pt(f, first - bend), control2: pt(f + bend, first - lean * (c - bend)))
+        var x = from + 2
+        while x < to { p.addLine(to: pt(x, up(x))); x += 2 }
+        p.addLine(to: pt(to, last))
+        p.addCurve(to: pt(long - f, last - c), control1: pt(long - f - bend, last + tail * (c - bend)), control2: pt(long - f, last - bend))
         if f > 0 { p.addLine(to: pt(long - f, f)); p.addQuadCurve(to: pt(long, 0), control: pt(long - f, 0)) }
         else { p.addLine(to: pt(long, c)); p.addCurve(to: pt(long - c, 0), control1: pt(long, bend), control2: pt(long - bend, 0)) }
         p.closeSubpath()

@@ -98,16 +98,17 @@ extension SettingsView {
             Setting("Looks", words: "theme preset save complete " + Looks.ready.map(\.name).joined(separator: " ")) { LookPictures(looks: looks, style: s, behind: behind.image, high: 74, say: { model.say($0, bad: true) }) }
         }, SettingGroup("Make it yours") {
             toggle("Match the wallpaper", Binding(get: { WallMatch.shared.on }, set: { v in withAnimation(.open) { WallMatch.shared.set(v); model.touch() } }), words: "accent color colour font")
-            Setting("Surface", words: "black graphite frosted liquid glass gradient music background material") {
-                Segments(list: ["Black", "Graphite", "Frosted", "Glass", "Gradient", "Music"], value: Binding(get: { modes.style.surface.rawValue }, set: { change(\.surface, Surface(rawValue: $0) ?? .black) }))
+            Setting("Surface", words: "black graphite frosted liquid glass gradient music wallpaper background material") {
+                Segments(list: ["Black", "Graphite", "Frosted", "Glass", "Gradient", "Music", "Wallpaper"], pad: 9, value: Binding(get: { modes.style.surface.rawValue }, set: { change(\.surface, Surface(rawValue: $0) ?? .black) }))
             }
             if !real { choice("Shape", ["Notch", "Island"], style(\.shape)) }
             slider("Corners", 0...100, \.corners, words: "round radius")
         }, SettingGroup("Gradient", bare: true) {
-            if s.surface == .gradient { Setting("Gradient", words: "wallpaper match " + Surface.gradients.map(\.name).joined(separator: " ")) { Gradients(style: s) { v in change(\.gradient, v) } } }
+            if s.surface == .gradient { Setting("Gradient", words: "" + Surface.gradients.map(\.name).joined(separator: " ")) { Gradients(style: s) { v in change(\.gradient, v) } } }
         }, SettingGroup("") {
-            if s.surface == .gradient, s.gradient >= Surface.gradients.count, s.gradient != Surface.paper { well("First color", \.gradientOne); well("Second color", \.gradientTwo) }
+            if s.surface == .gradient, s.gradient >= Surface.gradients.count { well("First color", \.gradientOne); well("Second color", \.gradientTwo) }
             if s.surface.isGlass { slider("Tint of the glass", 0...100, \.shade, words: "dark transparent") }
+            if s.surface == .liquid { Setting("Color of the glass", words: "liquid tint colour") { Tones(none: "None", list: Tones.glass, value: s.glassTint < 0 ? nil : s.glassTint) { v in change(\.glassTint, v ?? -1) } } }
             if s.surface == .black {
                 swatches("Background", Style.backs, style(\.ground))
                 slider("See-through", 0...60, \.through, words: "transparent opacity")
@@ -153,10 +154,7 @@ extension SettingsView {
     private var fonts: [SettingGroup] {
         [SettingGroup("Fonts") {
             steps("Font", Letters.names, style(\.font), written: 0)
-            steps("Font of the clock", ["Same"] + Letters.names, style(\.clockFont), written: 1)
-            steps("Font of the date", ["Same"] + Letters.names, style(\.dateFont), written: 1)
         }, SettingGroup("Clock and date") {
-            choice("Clock", ["Thin", "Normal", "Bold"], style(\.bold), words: "weight")
             choice("Hours", ["Like macOS", "12", "24"], style(\.hours), words: "time")
             choice("Seconds", ["Off", "Home page", "Always"], style(\.seconds))
             toggle("Closed notch in your color", style(\.clockColour), words: "battery weather text tint")
@@ -363,46 +361,36 @@ extension SettingsView {
 
     // MARK: Wallpaper
 
+    /// One row of sections: the videos, the moving pictures, the still ones by kind, all of them in one row, and one's own.
+    static var paperTabs: [String] { Scenery.videoSections + ["Live"] + Scenery.stillSections + ["All", "Yours"] }
+    /// Whether what's in a section moves, so the preview above plays it.
+    static func paperMoves(_ tab: Int) -> Bool { tab <= Scenery.videoSections.count }
+
     private var wallpaper: [SettingGroup] {
-        let moving = Moving.shared
-        var l = [SettingGroup("", bare: true, tab: 0) {
-            Setting("Animated", words: "wallpaper moving live gaming " + MovingScene.all.map(\.name).joined(separator: " ")) { animated }
-        }, SettingGroup("Browse", bare: true, tab: 1) {
-            Setting("Browse", words: "wallpaper carousel all pictures") { WallCarousel(state: state) }
-        }]
-        // The still ones, in the sections of the list and in its order.
-        for k in Scenery.stillSections {
-            let pictures = Scenery.stills(k)
-            l.append(SettingGroup(k, bare: true, tab: 1) { Setting(k, words: "wallpaper still picture " + pictures.map(\.name).joined(separator: " ")) { gallery(pictures, live: false) } })
+        let moving = Moving.shared, tabs = Self.paperTabs
+        var l: [SettingGroup] = []
+        for (i, k) in tabs.dropLast(2).enumerated() {
+            let live = Self.paperMoves(i)
+            // "Live" has every still picture that can move as well.
+            var pictures = live ? Scenery.of(k) : Scenery.stills(k)
+            if k == "Live" { pictures += Scenery.stillSections.flatMap { Scenery.of($0) }.filter { p in MovingScene.all.contains { $0.id == p.id } } }
+            l.append(SettingGroup("", bare: true, tab: i) { Setting(k, words: "wallpaper " + (live ? "animated moving live " : "still picture ") + pictures.map(\.name).joined(separator: " ")) { gallery(pictures, live: live) } })
         }
-        l.append(SettingGroup("", tab: 2) {
+        l.append(SettingGroup("", bare: true, tab: tabs.count - 2) {
+            Setting("Browse", words: "wallpaper carousel all pictures") { WallCarousel(state: state) }
+        })
+        l.append(SettingGroup("", tab: tabs.count - 1) {
             Setting("Your own picture", "Any picture on this Mac", words: "photo wallpaper") { pill("Choose") { paper.pick { model.say($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } }
             if paper.on { Setting("Your old wallpaper", words: "back undo") { pill("Put it back") { model.say(paper.putBack() ? "Your old wallpaper is back" : "macOS' own wallpaper is back") } } }
         })
-        l.append(SettingGroup("Your own video", bare: true, tab: 2) {
+        l.append(SettingGroup("Your own video", bare: true, tab: tabs.count - 1) {
             if let v = SettingsWindow.extra[.wallpaper] { Setting("Moving wallpapers", words: (SettingsWindow.words[.wallpaper] ?? []).joined(separator: " ")) { v() } }
         })
         l.append(SettingGroup("") {
             toggle("Rest on battery and in full screen", "Behind a full screen it always rests", kept({ moving.saves }, { moving.saves = $0 }), words: "power pause moving animated")
-            toggle("Notch in the colors of the wallpaper", "A gradient that changes with the picture", Binding(get: { modes.style.fromPaper }, set: { v in withAnimation(.open) { modes.style.takePaper(v) } }), words: "gradient match")
+            toggle("Notch in the colors of the wallpaper", "The surface Your wallpaper, which changes with the picture", Binding(get: { modes.style.fromPaper }, set: { v in withAnimation(.open) { modes.style.takePaper(v) } }), words: "gradient match")
         })
         return l
-    }
-    /// Every picture that moves, under the kind it belongs to.
-    private var animated: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(Scenery.videoSections, id: \.self) { k in
-                Text(k == "Animated" ? "Video" : k).font(.system(size: 14, weight: .semibold)).padding(.top, 6).accessibilityAddTraits(.isHeader)
-                gallery(Scenery.of(k), live: true)
-            }
-            ForEach(Scenery.stillSections, id: \.self) { k in
-                let moving = Scenery.stills(k).filter { p in MovingScene.all.contains { $0.id == p.id } }
-                if !moving.isEmpty {
-                    Text(k).font(.system(size: 14, weight: .semibold)).padding(.top, 6).accessibilityAddTraits(.isHeader)
-                    gallery(moving, live: true)
-                }
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private func gallery(_ pictures: [Scenery], live: Bool) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
@@ -531,13 +519,14 @@ extension SettingsView {
 /// A few choices side by side. What's chosen has a light behind it, which slides to the next one.
 struct Segments: View {
     var list: [String]
+    var pad: CGFloat = 14
     @Binding var value: Int
     var body: some View {
         HStack(spacing: 0) {
             ForEach(list.indices, id: \.self) { i in
                 let on = value == i
                 Button { withAnimation(.small) { value = i } } label: {
-                    Text(list[i]).font(.system(size: 12.5, weight: .semibold)).fixedSize().foregroundStyle(on ? .white : .white.opacity(0.69)).padding(.horizontal, 14).frame(height: 26)
+                    Text(list[i]).font(.system(size: 12.5, weight: .semibold)).fixedSize().foregroundStyle(on ? .white : .white.opacity(0.69)).padding(.horizontal, pad).frame(height: 26)
                         .contentShape(Capsule()).animation(Move.pill, value: on)
                 }.buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : []).spot(i)
             }

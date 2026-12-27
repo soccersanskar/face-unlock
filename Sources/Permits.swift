@@ -31,12 +31,33 @@ enum Permit: String, CaseIterable, Identifiable {
     /// What it's for, for somebody who uses face unlock, the notch, or both.
     func line(face: Bool, notch: Bool) -> String {
         switch self {
-        case .camera: return !face ? "For the mirror" : notch ? "For face unlock and the mirror" : "To unlock with your face"
-        case .accessibility: return !face ? "To show notifications in the notch and to paste" : notch ? "To unlock, and for notifications in the notch" : "To type your password at the lock screen"
-        case .screen: return "To record the screen and copy text from it"
-        case .sound: return "For each app's volume and the music bars"
-        case .calendar: return "To show your next event"
-        case .bluetooth: return "To connect your headphones"
+        case .camera: return !face ? "The mirror only. Never records video." : notch ? "Face unlock and mirror. Never records video." : "Face unlock only. Never records video."
+        case .accessibility: return !face ? "Paste, notifications, dock. Never logs typing." : notch ? "Unlock, paste, notifications. Never logs typing." : "Types your password. Never logs your typing."
+        case .screen: return "Recording, copying text, window previews."
+        case .sound: return "App volume and music bars. Never kept."
+        case .calendar: return "Shows your next event. Stays on this Mac."
+        case .bluetooth: return "Connects headphones, when you click."
+        }
+    }
+    /// What the screen that asks for it says, for the two that face unlock needs: an icon and a line for each thing to know.
+    /// Only what the code really does is here.
+    func facts(notch: Bool, newPage: Bool = Typist.newPage) -> [(symbol: String, words: String)] {
+        let off = "Switch it off: System Settings > Privacy & Security"
+        let later = "Not now: face unlock stays off until you allow it."
+        switch self {
+        case .camera: return [
+            ("eye", notch ? "Used at the lock screen, in setup and for the mirror." : "Used only at the lock screen and in setup."),
+            ("video.slash", "Never records video or sends pictures anywhere."),
+            ("lock", "Stays on this Mac. Strangers' photos only if you turn that on."),
+            ("clock", later),
+            ("gearshape", off + " > Camera.")]
+        case .accessibility: return [
+            ("keyboard", notch ? "Also for pasting, notifications, the dock and call buttons." : "Used for nothing but typing that password."),
+            ("eye.slash", "Never records what you type."),
+            ("lock", "Your password is stored encrypted, only on this Mac."),
+            ("clock", later),
+            ("gearshape", off + (newPage ? "." : " > Accessibility."))]
+        case .screen, .sound, .calendar, .bluetooth: return []
         }
     }
     var symbol: String {
@@ -447,7 +468,7 @@ struct PermitsView: View {
     }
 
     private var words: some View {
-        Text(why ?? (Edition.notch || inSettings ? "Each one is only for the thing beside it. Some open System Settings, where you switch FaceNotch on." : "Each one is only for the thing beside it. Accessibility opens System Settings, where you switch FaceNotch on."))
+        Text(why ?? (Edition.notch || inSettings ? "Each is only for the thing beside it. Skip one and only that stays off. Switch any off in System Settings > Privacy & Security." : "Both are for face unlock, which stays off without them. Switch them off in System Settings > Privacy & Security."))
             .font(.system(size: inSettings ? 13 : 14)).lineSpacing(3).foregroundStyle(.white.opacity(0.69)).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: inSettings)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

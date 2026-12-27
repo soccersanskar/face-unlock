@@ -609,7 +609,7 @@ enum SelfTest {
 
     private static func looks() {
         let s = try? JSONDecoder().decode(Style.self, from: Data(#"{"closed":1,"claude":false}"#.utf8))
-        check(s?.closed == 1 && s?.claude == false && s?.size == 100 && s?.weather == true && s?.bold == 1, "a look from version 1.2 opens")
+        check(s?.closed == 1 && s?.claude == false && s?.size == 100 && s?.weather == true, "a look from version 1.2 opens")
         var t = Style(); t.accent = 8; t.own = 0.3; t.font = 2; t.closed = 2; t.hours = 2
         check((try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(t))) == t, "a new look comes back")
         check(t.plainLook.closed == 2 && t.plainLook.accent == 0 && t.plainLook.font == 0, "starting over leaves the rest")
@@ -1114,8 +1114,8 @@ enum Shots {
         shot("69-look-serif") { s.style.font = 2; s.style.accent = 3; s.style.clockColour = true; s.style.ground = 2; s.style.seconds = 1 }
         shot("70-look-controls") { s.page = .controls }
         shot("71-look-mono-large") { s.style = plain; s.style.font = 3; s.style.size = 125; s.style.accent = 5; s.style.corners = 40; s.style.through = 40 }
-        shot("72-look-small") { s.style = plain; s.style.font = 1; s.style.size = 80; s.style.accent = 7; s.style.bold = 2; s.page = .home }
-        shot("73-look-wide") { s.style = plain; s.style.font = 5; s.style.bold = 0 }
+        shot("72-look-small") { s.style = plain; s.style.font = 1; s.style.size = 80; s.style.accent = 7; s.page = .home }
+        shot("73-look-wide") { s.style = plain; s.style.font = 5 }
         shot("74-closed-weather") { s.style = plain; s.style.closedWeather = true; s.isOpen = false }
         shot("75-closed-wide") { s.style.font = 5; s.style.dateAs = 1; s.style.clockColour = true; s.style.accent = 4 }
         shot("76-closed-no-notch") { s.place = Place(width: 60, height: 24, real: false) }
@@ -1387,7 +1387,7 @@ enum Shots {
     private static func wallpapers(_ s: NotchState, _ shot: (String, () -> Void) -> Void) {
         let w = SettingsWindow.shared
         w.state = s
-        for (i, name) in ["animated", "still", "yours"].enumerated() { shot("new-wallpaper-\(name)") { w.open(.wallpaper); w.model.papers = i } }
+        for (i, name) in SettingsView.paperTabs.enumerated() { shot("new-wallpaper-\(name.lowercased())") { w.open(.wallpaper); w.model.papers = i } }
         w.model.papers = 0; w.close()
     }
     /// The lock in every state, on its way from one to the next: on a notch at the left, in a disc at the right.

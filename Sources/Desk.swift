@@ -316,12 +316,15 @@ final class DeskPanel: NSPanel {
     func fit() {
         let z = host.fittingSize, f = on.frame, d = keeper.desk
         guard z.width > 1 else { return }
-        setFrame(Self.place(z, f, x: d.x, y: d.y), display: true)
+        setFrame(Self.place(z, f, x: d.x, y: d.y, top: top), display: true)
     }
-    /// Around its middle, but never over an edge.
-    static func place(_ z: CGSize, _ f: CGRect, x: Double, y: Double) -> CGRect {
+    /// What the menu bar and the notch take at the top, also while the bar hides.
+    private var top: CGFloat { Self.top(on.frame, on.visibleFrame, notch: on.safeAreaInsets.top) }
+    static func top(_ f: CGRect, _ v: CGRect, notch: CGFloat) -> CGFloat { max(notch, f.maxY - v.maxY, 24) }
+    /// Around its middle, but never over an edge, and `top` stays free.
+    static func place(_ z: CGSize, _ f: CGRect, x: Double, y: Double, top: CGFloat = 0) -> CGRect {
         func keep(_ v: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat { high < low ? (low + high) / 2 : max(low, min(high, v)) }
-        return CGRect(x: keep(f.minX + f.width * x - z.width / 2, f.minX, f.maxX - z.width), y: keep(f.maxY - f.height * y - z.height / 2, f.minY, f.maxY - z.height), width: z.width, height: z.height).integral
+        return CGRect(x: keep(f.minX + f.width * x - z.width / 2, f.minX, f.maxX - z.width), y: keep(f.maxY - f.height * y - z.height / 2, f.minY, f.maxY - top - z.height), width: z.width, height: z.height).integral
     }
     private var from: (NSPoint, NSPoint)?
     /// Follows the pointer itself, because the window moves along under it.
@@ -329,7 +332,7 @@ final class DeskPanel: NSPanel {
         let m = NSEvent.mouseLocation
         if from == nil { from = (m, frame.origin) }
         guard let (start, was) = from else { return }
-        let f = on.frame, p = NSPoint(x: max(f.minX, min(f.maxX - frame.width, was.x + m.x - start.x)), y: max(f.minY, min(f.maxY - frame.height, was.y + m.y - start.y)))
+        let f = on.frame, p = NSPoint(x: max(f.minX, min(f.maxX - frame.width, was.x + m.x - start.x)), y: max(f.minY, min(f.maxY - top - frame.height, was.y + m.y - start.y)))
         setFrameOrigin(p)
         if done { from = nil; let x = (frame.midX - f.minX) / f.width, y = (f.maxY - frame.midY) / f.height; keeper.change { $0.x = x; $0.y = y } }
     }

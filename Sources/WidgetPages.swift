@@ -194,7 +194,7 @@ private struct WidgetChoices: View {
             line; row("Colors and font") { Chip("Use these for all widgets") { keeper.paint(like: w) } }
             if w.kind == .clock {
                 line; row("Face") {
-                    Steps(list: ClockFace.allCases.map(\.name), value: Binding(get: { w.clockFace.rawValue }, set: { n in keeper.change(w.id) { $0.face = n == 0 ? nil : n } }))
+                    Steps(list: ClockFace.allCases.map(\.name), value: Binding(get: { ClockFace.allCases.firstIndex(of: w.clockFace) ?? 0 }, set: { n in keeper.change(w.id) { $0.face = n == 0 ? nil : ClockFace.allCases[n].rawValue } }))
                 }
             }
             if w.kind == .money {

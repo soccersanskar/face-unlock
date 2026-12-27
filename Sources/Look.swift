@@ -86,10 +86,8 @@ extension Style {
     /// As large as it was made, but never larger than its screen.
     /// How large the open notch should be. NotchState.scale is how large it can be on its screen.
     var wished: CGFloat { CGFloat(max(75, min(150, size))) / 100 }
-    var clockLetters: Int { clockFont == 0 ? font : clockFont - 1 }
-    var dateLetters: Int { dateFont == 0 ? font : dateFont - 1 }
     /// For the small clock and the large one.
-    var clockWeight: Font.Weight { bold == 0 ? .light : bold == 2 ? .heavy : .semibold }
+    var clockWeight: Font.Weight { .semibold }
     var clockTint: Color { clockColour ? tint : .white }
 }
 
