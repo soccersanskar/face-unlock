@@ -82,6 +82,12 @@
         ],
         [
           "Discord call beside the notch, one click away"
+        ],
+        [
+          "Voice commands, in English, when you ask"
+        ],
+        [
+          "Email cards: who wrote and the subject"
         ]
       ]
     },
@@ -127,7 +133,7 @@
           "The clock on one screen or on all of them"
         ],
         [
-          "54 wallpapers in six kinds"
+          "66 wallpapers in seven kinds"
         ],
         [
           "Your own picture as wallpaper"
@@ -318,6 +324,10 @@
         [
           "Do I have to connect Discord?",
           "No. Mute and deafen work without it. Connecting needs a free Discord application of your own, and the notch shows the steps. This part is new and we haven't tried it with the real Discord app yet, so <a href=\"https://github.com/soccersanskar/face-unlock/issues\">tell us</a> if it doesn't work."
+        ],
+        [
+          "Is it listening to me all the time?",
+          "No. The microphone opens for a voice command only when you press the mic in the notch or Ctrl+Alt+Shift+V (on a Mac, Control+Option+Shift+V), and closes after one command. Your computer turns it into text itself. It understands English only, and we haven't tried it with real speech on a real PC or Mac yet. \"Call\" someone opens their Discord chat, and you press call."
         ]
       ]
     },
@@ -350,6 +360,18 @@
   ],
   "versions": {
     "windows": [
+      {
+        "tag": "v4.2",
+        "version": "4.2",
+        "title": "Voice commands",
+        "notes": "- Voice commands: press the mic in the notch or Ctrl+Alt+Shift+V, then say it\n- Music, volume, timers, calendar, weather, Wi-Fi, copied things and more\n- Heard on your computer, only when you ask. English only\n\n**Not tried yet:** with real speech on a real PC."
+      },
+      {
+        "tag": "v4.1.2",
+        "version": "4.1.2",
+        "title": "Email cards and tidier Settings",
+        "notes": "FaceNotch 4.1.2 **Beta** for Windows: tidier Settings, email cards, and many fixes. If you have an older version, it offers this one by itself.\n\n**Settings, tidied**\n- Ten clear tabs: General, Look, Notch, Notifications, Dock, Widgets, Wallpaper, Face unlock, AI and About.\n- Fonts and the clock's style are in Look, with *Save this look*. The desktop clock is with the widgets.\n- One *Sunrise and sunset* switch. Maker, the Looks page and a few rarely used switches are gone.\n\n**New**\n- **Email cards:** who wrote and the subject. Optional inbox (Gmail, iCloud or Yahoo) with an app password.\n- **Take things off the desktop** with the × on each widget and the clock, or all at once with *Reset desktop*.\n- **Reminders are real cards** with a sound.\n- A smaller, single *Animated* wallpaper section.\n\n**Fixed**\n- Many fixes to the dock and taskbar, setup, update and uninstall, face unlock's camera, widgets and wallpapers.\n\n**Not tried yet:** on a real PC, and email against a real Gmail, iCloud or Yahoo account."
+      },
       {
         "tag": "v4.1.1",
         "version": "4.1.1",
@@ -550,6 +572,24 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v4.2",
+        "version": "4.2",
+        "title": "Voice commands",
+        "notes": "- Voice commands: press the mic in the notch or the shortcut, then say it\n- Music, volume, timers, calendar, weather, Wi-Fi, copied things and more\n- Heard on your computer, only when you ask. English only\n\nThis is a **beta**. It works, but expect small things to change.\n\n**New**\n- Voice commands: press the mic in the open notch or Control+Option+Shift+V, then say what you want. \"Call <name>\" opens the Discord chat; you press call.\n\n**Not tried yet:** on a real Mac or with real speech."
+      },
+      {
+        "tag": "mac-v4.1.2",
+        "version": "4.1.2",
+        "title": "Email cards and tidier Settings",
+        "notes": "- Email arrives in the notch\n- Tidier settings in ten tabs\n- Fixes for glass, wallpaper colors and lag\n\nThis is a **beta**. It works, but expect small things to change.\n\n**New**\n- Email cards in the notch, from your mail notifications. You can also add a Gmail, iCloud or Yahoo inbox with an app password (optional).\n\n**Changed**\n- Settings are regrouped into ten tabs, and doubled or unneeded options are gone.\n- Fewer animated wallpapers, and they're all under Animated.\n- Widgets and the desktop clock are easy to remove, and Reset desktop puts everything back.\n\n**Fixed**\n- Liquid glass, matching the wallpaper with the notch closed, and lag.\n- Long text no longer runs under the camera.\n- Reminders for calendar, sunrise and sunset, and many smaller bugs.\n\n**Not tried yet:** on a real Mac, and email against a real Gmail, iCloud or Yahoo account."
+      },
+      {
+        "tag": "mac-v4.1.1",
+        "version": "4.1.1",
+        "title": "Camera and Dock fixes",
+        "notes": "- The camera switches off by itself\n- Animated wallpapers keep moving after Settings\n- A new dock menu, without Quit\n- Bluetooth connect and disconnect report correctly\n\nThis is a **beta**. It works, but expect small things to change.\n\n**Fixed**\n- Face unlock no longer leaves the camera on: at the lock screen it stops after 30 seconds, and it stops in setup and the test after a while.\n- Animated wallpapers should no longer freeze after you close Settings.\n- Connecting or disconnecting a Bluetooth device now reports the right result.\n\n**Changed**\n- The dock's right-click menu has a new look, and no longer offers Quit."
+      },
       {
         "tag": "mac-v4.1",
         "version": "4.1",
