@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Everything about the looks at once: the surface and its colors, the clock on the desktop, the wallpaper, the widgets and the dock.
-/// They can be saved, and the one before is always one click away.
+/// Five come with the app, others can be saved, and the one before is always one click away.
 final class Looks: ObservableObject {
     static let shared = Looks()
 
@@ -13,6 +13,7 @@ final class Looks: ObservableObject {
     struct One: Codable, Equatable, Identifiable {
         var id = UUID().uuidString, name: String
         var surface = Surface.black, gradient = 0, gradientOne: Int?, gradientTwo: Int?, shade = 0, ground = 0, through = 0
+        /// Those that come with the app have the color, so nobody's red stays on a black notch. The rest is only in saved ones.
         var accent: Int?, own: Double?, exact: Int?, corners: Int?
         /// The letters, and the design of the dock. Nil leaves them.
         var font: Int?, design: Int?, glassTint: Int?
@@ -40,6 +41,18 @@ final class Looks: ObservableObject {
         /// Which screens it's on, and whether the weather is under it, isn't a matter of looks.
         func on(_ was: Desk) -> Desk { var d = desk; d.screen = was.screen; d.weather = was.weather; d.song = was.song; return d }
     }
+
+    /// The ones that come with the app. The widgets and the dock have the surface of the style, so they change along.
+    static let ready: [One] = [
+        One(id: "midnight", name: "Midnight", surface: .black, accent: 0, font: 0, design: 0, desk: clock(0, 100, 0.5, 0.34), wall: ours("space-milky-way", "Space")),
+        One(id: "sakura", name: "Sakura", surface: .liquid, accent: 7, font: 2, design: 1, desk: clock(1, 90, 0.5, 0.2), wall: ours("calm-sakura", "Calm")),
+        One(id: "lanterns", name: "Lanterns", surface: .frosted, accent: 2, font: 1, design: 3, desk: clock(2, 90, 0.2, 0.5), wall: ours("anime-lantern-lake", "Live")),
+        One(id: "aurora", name: "Aurora", surface: .gradient, gradient: Surface.gradients.count, gradientOne: 0x1FA36B, gradientTwo: 0x6B4BD8, accent: 4, font: 5, design: 1, desk: clock(0, 90, 0.5, 0.2), wall: ours("space-northern-lights", "Space")),
+        One(id: "nightdrive", name: "Night drive", surface: .graphite, accent: 5, font: 4, design: 2, desk: clock(3, 90, 0.8, 0.5), wall: ours("cars-rainy-night", "Cars")),
+    ]
+    /// Ours by its name, or the first of its section when that one isn't listed any more.
+    private static func ours(_ id: String, _ section: String) -> String { (Scenery.all.first { $0.id == id } ?? Scenery.of(section).first)?.kept ?? "w-" + id }
+    private static func clock(_ kind: Int, _ size: Int, _ x: Double, _ y: Double) -> Desk { var d = Desk(); (d.on, d.kind, d.size, d.x, d.y) = (true, kind, size, x, y); return d }
 
     /// The saved ones, and how it looked before the last one was put on.
     @Published private(set) var own: [One] = []
@@ -143,5 +156,16 @@ final class Looks: ObservableObject {
         guard store === UserDefaults.standard else { return }
         let used = Set(((own + (before.map { [$0] } ?? [])).compactMap(\.wall) + Array(held)).filter { $0.hasPrefix(Self.mark) }.map { Self.path($0).lastPathComponent })
         for u in (try? FileManager.default.contentsOfDirectory(at: Wallpaper.folder, includingPropertiesForKeys: nil)) ?? [] where u.lastPathComponent.hasPrefix("Look-") && !used.contains(u.lastPathComponent) { try? FileManager.default.removeItem(at: u) }
+    }
+    /// Small ones of the copies, each read once.
+    private var small: [String: CGImage] = [:]
+    func letGo() { small = [:] }
+    func picture(_ o: One) -> CGImage? {
+        guard let w = o.wall, !w.isEmpty else { return nil }
+        if let i = small[w] { return i }
+        guard w.hasPrefix(Self.mark) else { return Wallpaper.shared.picture(w) }
+        guard let i = Scenery.small(Self.path(w)) else { return nil }
+        small[w] = i
+        return i
     }
 }

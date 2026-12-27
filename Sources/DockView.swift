@@ -117,8 +117,6 @@ final class DockScreen {
         gone = true; going?.cancel(); coming?.cancel(); coming = nil; search(false); ears.forEach { $0.orderOut(nil) }
         if DockPlayer.shared.here(self) { DockPlayer.shared.close() }
         if DockMenu.shared.here(self) { DockMenu.shared.close() }
-        // The windows shown above it would stay when its screen is unplugged.
-        if DockPeek.shared.here(self) { DockPeek.shared.close(now: true) }
         withAnimation(.close) { hand.out = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + (now ? 0 : 0.4)) { [art] in art.orderOut(nil) }
     }
@@ -535,10 +533,6 @@ private struct DockSongCard: View {
 
 /// Over all windows and above Apple's Dock, but not over apps that fill the whole screen.
 final class DockPanel: NSPanel {
-    // Liquid glass is only clear in a window that macOS draws as the active one, which this one hardly ever is. Otherwise it's a flat
-    // gray. These are AppKit's own questions about that, without a public way. A macOS that doesn't ask them isn't changed.
-    @objc(_hasActiveAppearance) func looksActive() -> Bool { true }
-    @objc(_hasActiveAppearanceIgnoringKeyFocus) func looksActiveWithoutKeys() -> Bool { true }
     /// Only the menu takes the keyboard, for Escape.
     var types = false
     init() {

@@ -52,11 +52,9 @@ final class VideoWalls: ObservableObject {
             if n != name, n.count == name.count, n.hasPrefix(id + "-") { try? FileManager.default.removeItem(at: u) }
         }
     }
-    /// The one that's on its way doesn't come any more.
-    func cancel() { task?.cancel(); task = nil; following = nil; turn += 1; loading = nil }
     /// When the person has everything deleted.
     func forget() {
-        cancel()
+        task?.cancel(); task = nil; following = nil; turn += 1; loading = nil
         for u in (try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: u) }
     }
 }

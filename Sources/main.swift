@@ -107,15 +107,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         Permits.shared.showSettings = { SettingsWindow.shared.open(.general) }
     }
 
-    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        if moving != nil { askToMove() } else if Updates.shared.part == nil, Self.replaced { App.restart(with: "--updated") } else { open() }
-        return true
-    }
-    /// A newer version was put where this one lies while this one still runs, so opening it only reaches the old one.
-    private static var replaced: Bool {
-        let v = NSDictionary(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist"))?["CFBundleShortVersionString"] as? String
-        return v.map { Release.newer($0, than: Updates.mine) } ?? false
-    }
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { if moving != nil { askToMove() } else { open() }; return true }
     func applicationWillTerminate(_ n: Notification) { DockKeeper.shared.stop(); VoiceNotes.shared.stop(); notch.state.watch.leaveBanners(); notch.state.note.save(); notch.state.music.stop(); Log.finish() }
     /// A recording isn't lost by quitting.
     func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
@@ -233,7 +225,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         add("Restart", #selector(again)); add("Quit", #selector(quit))
     }
     @objc private func desktop() { SettingsWindow.shared.open(.widgets) }
-    @objc private func screen(_ i: NSMenuItem) { Prefs.screen = i.tag; changed(); SettingsWindow.shared.model.touch() }
+    @objc private func screen(_ i: NSMenuItem) { Prefs.screen = i.tag; changed() }
     @objc private func place(_ i: NSMenuItem) { Modes.shared.style.spot = i.tag; changed() }
     @objc private func again() { App.restart(with: "--quiet") }
     @objc private func walkthrough() {
@@ -242,7 +234,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     @objc private func signIn() {
         let s = SMAppService.mainApp
         do { if s.status == .enabled { try s.unregister() } else { try s.register() } } catch { SMAppService.openSystemSettingsLoginItems() }
-        SettingsWindow.shared.model.touch()
     }
     /// Without a notch, the window shows it: at most once a day, and never over a full-screen app or the lock screen.
     private func offerWindow() {
@@ -311,14 +302,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         let here = Bundle.main.bundleURL, files = FileManager.default, there = URL(fileURLWithPath: "/Applications/FaceNotch.app")
         do {
             Self.end(NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").filter { $0 != .current })
-            // The copy is made first, so the one that's there stays when copying fails half way.
-            let work = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: there.deletingLastPathComponent(), create: true)
-            defer { try? files.removeItem(at: work) }
-            let new = work.appendingPathComponent("FaceNotch.app")
-            try files.copyItem(at: here, to: new)
-            var old: NSURL?
-            if files.fileExists(atPath: there.path) { try files.trashItem(at: there, resultingItemURL: &old) }
-            do { try files.moveItem(at: new, to: there) } catch { if let old { try? files.moveItem(at: old as URL, to: there) }; throw error }
+            if files.fileExists(atPath: there.path) { try files.trashItem(at: there, resultingItemURL: nil) }
+            try files.copyItem(at: here, to: there)
             // The person has already allowed it to open. With the mark of a download it would be hidden away again.
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/xattr"); p.arguments = ["-cr", there.path]
@@ -434,13 +419,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     static func restart(_ app: URL = Bundle.main.bundleURL, with why: String = "--again", failed: ((Error) -> Void)? = nil) {
         let c = NSWorkspace.OpenConfiguration()
         c.createsNewApplicationInstance = true; c.arguments = [why]
-        NSWorkspace.shared.openApplication(at: app, configuration: c) { _, e in
-            DispatchQueue.main.async {
-                guard let e else { NSApp.terminate(nil); return }
-                // This one stays, rather than being gone without a word.
-                if let failed { failed(e) } else { Log.add("Didn't start again: \(e.localizedDescription)") }
-            }
-        }
+        NSWorkspace.shared.openApplication(at: app, configuration: c) { _, e in DispatchQueue.main.async { if let e, let failed { failed(e) } else { NSApp.terminate(nil) } } }
     }
 }
 

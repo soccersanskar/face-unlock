@@ -46,32 +46,12 @@ enum IconTint {
     }
 }
 
-extension Letters {
-    /// How many lines words take in this much room, broken between words. A little less room is counted, to be on the safe side.
-    static func rows(_ s: String, _ size: CGFloat, _ weight: NSFont.Weight, _ room: CGFloat, most: Int) -> Int {
-        let fits = room * 0.95
-        if wide(s, size, weight) <= fits { return 1 }
-        let space = wide("a a", size, weight) - wide("aa", size, weight)
-        var rows = 1, at: CGFloat = 0
-        for word in s.split(whereSeparator: \.isWhitespace) {
-            var w = wide(String(word), size, weight)
-            if at > 0, at + space + w > fits { rows += 1; at = 0 }
-            // One word that's longer than a line, like the name of a file, is broken anywhere.
-            while w > fits, rows < most { w -= fits; rows += 1 }
-            at += (at > 0 ? space : 0) + w
-            if rows >= most { return most }
-        }
-        return rows
-    }
-}
-
-/// What has to be read: lines under the notch, lit in the color of the app it came from.
+/// What has to be read: two lines under the notch, lit in the color of the app it came from.
 struct CardView: View {
     static let width: CGFloat = 420
-    /// Long words go on below, and the card gets taller: two lines for the title, three for what it says.
-    static func height(_ p: Pop) -> CGFloat { 72 + CGFloat(titles(p) - 1) * 19 + CGFloat(says(p) - 1) * 16 }
-    private static func titles(_ p: Pop) -> Int { Letters.rows(p.left, 15, .semibold, room - (name(p).isEmpty ? 0 : Letters.wide(name(p), 11, .semibold) + 10), most: 2) }
-    private static func says(_ p: Pop) -> Int { Letters.rows(p.right, 13, .regular, room, most: 3) }
+    /// With more to say there's a second line.
+    static func height(_ p: Pop) -> CGFloat { more(p) ? 88 : 72 }
+    private static func more(_ p: Pop) -> Bool { Letters.wide(p.right, 13, .regular) > room }
     /// How wide the title is, together with the app's name.
     static func line(_ p: Pop) -> CGFloat { Glide.width(p.left, 15, .semibold) + (name(p).isEmpty ? 0 : Letters.wide(name(p), 11, .semibold) + 10) }
     /// How much room the lines have.
@@ -102,11 +82,11 @@ struct CardView: View {
                 .scaleEffect(still ? 1 : 0.45 + 0.55 * i).rotationEffect(.degrees(still ? 0 : -14 * (1 - i))).opacity(min(1, max(0, i * 2)))
             }.frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(pop.left).font(.system(size: 15, weight: .semibold)).lineLimit(Self.titles(pop)).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 10) {
+                    Glide(text: pop.left, size: 15)
                     if !Self.name(pop).isEmpty { Text(Self.name(pop)).font(Letters.face(11, .semibold)).foregroundStyle(tint).lineLimit(1).fixedSize() }
                 }.modifier(Rise(part: a, still: still))
-                if !pop.right.isEmpty { Text(pop.right).font(.system(size: 13)).lineLimit(Self.says(pop)).fixedSize(horizontal: false, vertical: true).foregroundStyle(.white.opacity(0.78)).modifier(Rise(part: b, still: still)) }
+                if !pop.right.isEmpty { Text(pop.right).font(.system(size: 13)).lineLimit(Self.more(pop) ? 2 : 1).fixedSize(horizontal: false, vertical: true).foregroundStyle(.white.opacity(0.78)).modifier(Rise(part: b, still: still)) }
             }
         }
         .padding(.horizontal, 22).frame(width: Self.width, height: Self.height(pop), alignment: .leading)

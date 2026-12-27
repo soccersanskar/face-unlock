@@ -483,8 +483,7 @@ final class DockKeeper: ObservableObject {
         }
         DispatchQueue.global(qos: .utility).async {
             let l = NotchController.windows(), over = all.map { d in DockKeeper.under(l, d.2) }
-            // A late answer mustn't hide it after it was set to stay.
-            DispatchQueue.main.async { guard self.cover != nil else { return }; for (a, o) in zip(all, over) { a.0.covered = o } }
+            DispatchQueue.main.async { for (a, o) in zip(all, over) { a.0.covered = o } }
         }
     }
 

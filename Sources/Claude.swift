@@ -196,8 +196,7 @@ enum Claude {
         if all == old { return had }
         do {
             let rights = there ? (try? files.attributesOfItem(atPath: real.path))?[.posixPermissions] : nil
-            // Only of a file without the notch in it, so that a second change doesn't replace the copy of the original.
-            if there, !(text.contains("/FaceNotch") && text.contains(flag)) {
+            if there {
                 let copy = URL(fileURLWithPath: file.path + ".before-notch")
                 try? files.removeItem(at: copy)
                 try files.copyItem(at: real, to: copy)

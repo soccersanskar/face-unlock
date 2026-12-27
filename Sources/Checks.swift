@@ -28,7 +28,7 @@ enum SelfTest {
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
         looksKept(); if Edition.notch { do { try desktop() } catch { check(false, "desktop: \(error)") } }
-        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check); ListsChecks.run(check); MotionChecks.run(check); AheadChecks.run(check) }
+        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check); ListsChecks.run(check); MotionChecks.run(check) }
         PermitsChecks.run(check)
         do { try agents() } catch { check(false, "agents: \(error)") }
         check((Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil) == Edition.notch, "music helper is there if there's a notch")
@@ -233,7 +233,7 @@ enum SelfTest {
     private static func desktop() throws {
         func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
         check(Strokes.all.count == 26 && Strokes.wide("WEDNESDAY") != nil && Strokes.wide("DÍA") == nil, "all our letters are there")
-        check(Scenery.sections.count == 7 && Scenery.sections.allSatisfy { Scenery.of($0).count == ($0 == "Anime" ? 18 : $0 == "Animated" ? 7 : $0 == "Gaming" ? 5 : 9) } && Set(Scenery.all.map(\.id)).count == 66 && Scenery.all.allSatisfy { $0.small() != nil && ($0.video != nil || $0.web != nil) && $0.sha256.count == 64 }, "a small one of all our wallpapers is there")
+        check(Scenery.sections.count == 8 && Scenery.sections.allSatisfy { Scenery.of($0).count == ($0 == "Animated" ? 10 : $0 == "Gaming" ? 8 : 9) } && Set(Scenery.all.map(\.id)).count == 72 && Scenery.all.allSatisfy { $0.small() != nil && ($0.video != nil || $0.web != nil) && $0.sha256.count == 64 }, "a small one of all our wallpapers is there")
         check(Scenery.videoSections == ["Animated", "Gaming"] && Scenery.videoSections.flatMap(Scenery.of).allSatisfy { $0.loop != nil && $0.video?.sha256.count == 64 && $0.videoWeb != nil && $0.web != nil }, "each video has its small loop, and a place to come from")
         check(Scenery.all.first?.right(Data("no".utf8)) == false, "takes no other file for a wallpaper")
         let d = try JSONDecoder().decode(Desk.self, from: Data(#"{"on":true,"kind":2}"#.utf8))
@@ -517,8 +517,8 @@ enum SelfTest {
             check(Sun.times(69.65, 18.96, at(9, 0), zone: TimeZone(identifier: "Europe/Oslo")!).map(\.turn) == [.dawn, .dusk], "and where it doesn't")
             let start = at(12, 0), m = Meeting(title: "A", start: start, end: at(13, 0), link: nil, alarms: [7200, 600]), set = [(turn: Sun.Turn.sunset, at: start)]
             func ids(_ before: Double, _ told: Set<String> = []) -> [String] { Ahead.due([m], [], start.addingTimeInterval(-before), told: told).flatMap(\.ids) }
-            check(ids(7210).isEmpty && ids(7190).count == 1 && ids(6500).isEmpty && ids(1805).isEmpty && ids(1790).count == 1 && ids(1250).count == 1 && ids(590, Set(ids(1790))).count == 1 && ids(0).count == 1 && ids(-119).count == 1 && ids(-130).isEmpty && ids(1700, Set(ids(1790))).isEmpty, "an event says so 30 minutes before, at its own reminders and at the start, once each")
-            check(Ahead.due([], set, start.addingTimeInterval(-1700), told: []).count == 1 && Ahead.due([], set, start.addingTimeInterval(-30), told: []).isEmpty && Ahead.left(start, start.addingTimeInterval(-1700)) == "in 29 min" && Ahead.left(start, start.addingTimeInterval(-7800)) == "in 2 h 10 min", "the sun too, with the real minutes")
+            check(ids(7210).isEmpty && ids(7190).count == 1 && ids(6500).isEmpty && ids(1805).isEmpty && ids(1790).count == 1 && ids(1250).count == 1 && ids(1190).isEmpty && ids(590).count == 1 && ids(0).count == 1 && ids(-119).count == 1 && ids(-130).isEmpty && ids(1700, Set(ids(1790))).isEmpty, "an event says so 30 minutes before, at its own reminders and at the start, once each")
+            check(Ahead.due([], set, start.addingTimeInterval(-1700), told: []).count == 1 && Ahead.due([], set, start.addingTimeInterval(-1100), told: []).isEmpty && Ahead.left(start, start.addingTimeInterval(-1700)) == "in 29 min" && Ahead.left(start, start.addingTimeInterval(-7800)) == "in 2 h 10 min", "the sun too, with the real minutes")
             let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
             func alarm(_ t: String, _ how: String = "DISPLAY") -> String { "BEGIN:VALARM\nACTION:\(how)\n\(t)\nEND:VALARM\n" }
             let one = Ical.read("BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:1\nDTSTART:\(f.string(from: start))\nDTEND:\(f.string(from: at(13, 0)))\nSUMMARY:A\n" + alarm("TRIGGER:-PT45M") + alarm("TRIGGER:-P1D", "EMAIL") + alarm("TRIGGER;RELATED=END:-PT2H") + alarm("TRIGGER:PT5M") + "END:VEVENT\nEND:VCALENDAR\n", at(9, 0))

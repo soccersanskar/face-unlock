@@ -34,9 +34,11 @@ struct Scenery: Decodable, Equatable {
     }()
     static var all: [Scenery] { list.pictures }
     static var sections: [String] { list.sections }
-    /// The sections that are videos, and those of still pictures. Only the videos move.
+    /// The sections that are videos, and those of still pictures. The videos and "Live" are the ones that move.
     static var videoSections: [String] { sections.filter { s in of(s).contains { $0.video != nil } } }
-    static var stillSections: [String] { sections.filter { !videoSections.contains($0) } }
+    static var stillSections: [String] { sections.filter { $0 != "Live" && !videoSections.contains($0) } }
+    /// Each can be put up still. Those of "Live" are with the kind that their id begins with.
+    static func stills(_ s: String) -> [Scenery] { of(s) + of("Live").filter { $0.id.hasPrefix(s.lowercased() + "-") } }
     /// The first one of a section is its cover.
     static func of(_ s: String) -> [Scenery] { all.filter { $0.section == s } }
 
@@ -83,8 +85,6 @@ final class Wallpaper: ObservableObject {
         let again: (Notification) -> Void = { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.follow() } }
         watching = [NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main, using: again),
                     NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: again)]
-        // Put back while this desktop wasn't in front, and the app was quit before it came there: it gets the old one now.
-        DispatchQueue.main.async { [weak self] in if self?.on == false { self?.follow() } }
     }
     private var wanted: Set<String> = [], asked: Set<String> = []
     /// The small one, or nil while it's being read. Only those that somebody sees are read, all of them together would need 40 MB.
@@ -210,17 +210,13 @@ final class Wallpaper: ObservableObject {
     @discardableResult func putBack() -> Bool {
         withAnimation(.small) { name = nil; own = nil }
         kept.name = nil; kept.own = nil; turn += 1
-        // One that's still on its way doesn't come any more.
-        load?.cancel(); load = nil; following = nil; busy = nil
         var same = true
         for s in NSScreen.screens { same = restore(s) && same }
         return same
     }
     private func restore(_ s: NSScreen) -> Bool {
         guard Self.ours(NSWorkspace.shared.desktopImageURL(for: s)) else { return true }
-        // A screen can come back under another number. If all of them had the same picture, it's that one.
-        let plain = "/System/Library/CoreServices/DefaultDesktop.heic", all = Set(kept.before.values)
-        let b = kept.before[Self.id(s)] ?? (all.count == 1 ? all.first : nil) ?? plain
+        let plain = "/System/Library/CoreServices/DefaultDesktop.heic", b = kept.before[Self.id(s)] ?? plain
         if b != plain, FileManager.default.fileExists(atPath: b), Self.set(URL(fileURLWithPath: b), s) { return true }
         _ = Self.set(URL(fileURLWithPath: plain), s); return false
     }

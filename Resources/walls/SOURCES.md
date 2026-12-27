@@ -1,6 +1,6 @@
 # The wallpapers
 
-66 pictures in seven sections, twelve of them videos. The list is walls.json, the small pictures lie beside it, and a .move.webp says where a picture has water and which way things flow.
+73 pictures in eight sections, nineteen of them videos. The list is walls.json, the small pictures lie beside it, and a .move.webp says where a picture has water and which way things flow.
 
 ## Photos
 

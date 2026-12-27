@@ -105,8 +105,7 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
                 guard let self else { return }
                 self.busy = false
                 if ok { self.reached = Date() }
-                // Not while one is coming down, or the file would be checked against another release.
-                if ok, self.part == nil, new != self.found { withAnimation(.small) { self.found = new; self.trouble = nil } }
+                if ok, new != self.found { withAnimation(.small) { self.found = new; self.trouble = nil } }
                 then(ok)
                 if let new, new.version != self.told { self.told = new.version; self.offer() }
             }
@@ -138,7 +137,7 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
             do {
                 if let sum = f.sum, try Self.sum(image) != sum.lowercased() { throw Wrong.download }
                 try Self.install(image, over: Bundle.main.bundleURL, newerThan: Self.mine)
-                DispatchQueue.main.async { try? FileManager.default.removeItem(at: Self.folder); App.restart(with: "--updated", failed: { _ in self.stop("Quit and open FaceNotch again") }) }
+                DispatchQueue.main.async { try? FileManager.default.removeItem(at: Self.folder); App.restart(with: "--updated") }
             } catch {
                 Log.add("Update to \(f.version): \(error)")
                 DispatchQueue.main.async {
@@ -172,8 +171,7 @@ final class Updates: NSObject, ObservableObject, URLSessionDownloadDelegate {
         let files = FileManager.default, disk = files.temporaryDirectory.appendingPathComponent("FaceNotch " + UUID().uuidString)
         // On the same disk as the app, so the swap is only a change of names.
         let work = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true)
-        // Never while the old app lies in there and nothing is in its place.
-        defer { if files.fileExists(atPath: app.path) || !files.fileExists(atPath: work.appendingPathComponent("Old.app").path) { try? files.removeItem(at: work) } }
+        defer { try? files.removeItem(at: work) }
         let new = work.appendingPathComponent("New.app"), old = work.appendingPathComponent("Old.app")
         try run("/usr/bin/hdiutil", ["attach", image.path, "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", disk.path])
         do { defer { try? run("/usr/bin/hdiutil", ["detach", disk.path, "-force"]) }; try files.copyItem(at: disk.appendingPathComponent("FaceNotch.app"), to: new) }

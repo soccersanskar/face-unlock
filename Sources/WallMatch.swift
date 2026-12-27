@@ -1,27 +1,16 @@
 import AppKit
 import Combine
 
-/// "Match the wallpaper": the notch gets the wallpaper's colors, the accent color follows the picture, and for our own pictures the letters and the corners too.
+/// "Match the wallpaper": the accent color follows the picture, and for our own pictures the letters and the corners too.
 /// It only writes into the style, so everything that's drawn with the style follows. Switched off, it's as it was before.
 final class WallMatch: ObservableObject {
     static let shared = WallMatch()
-    private struct Was: Codable {
-        var accent: Int, exact: Int, font: Int, corners: Int
-        /// Whether the surface was changed for it. Nil is from a version that left the surface alone.
-        var took: Bool?
-    }
-    private static var kept: Was? { UserDefaults.standard.data(forKey: "wallMatch").flatMap { try? JSONDecoder().decode(Was.self, from: $0) } }
-    private static func keep(_ w: Was) { UserDefaults.standard.set(try? JSONEncoder().encode(w), forKey: "wallMatch") }
+    private struct Was: Codable { var accent: Int, exact: Int, font: Int, corners: Int }
     @Published private(set) var on = UserDefaults.standard.data(forKey: "wallMatch") != nil
     private var ears: Set<AnyCancellable> = []
 
     func start() {
         guard ears.isEmpty else { return }
-        if on, var was = Self.kept, was.took == nil {
-            var s = Modes.shared.style
-            was.took = !s.fromPaper; s.takePaper(true)
-            Self.keep(was); Modes.shared.style = s
-        }
         // The name comes at once, the colors of a picture of one's own a moment later.
         Wallpaper.shared.$name.map { _ in () }.merge(with: Backdrop.shared.$trio.map { _ in () })
             .receive(on: DispatchQueue.main).sink { [weak self] in self?.apply() }.store(in: &ears)
@@ -29,17 +18,15 @@ final class WallMatch: ObservableObject {
     func set(_ v: Bool) {
         guard v != on else { return }
         if v {
-            var s = Modes.shared.style
-            Self.keep(Was(accent: s.accent, exact: s.exact, font: s.font, corners: s.corners, took: !s.fromPaper))
-            s.takePaper(true); Modes.shared.style = s
+            let s = Modes.shared.style
+            UserDefaults.standard.set(try? JSONEncoder().encode(Was(accent: s.accent, exact: s.exact, font: s.font, corners: s.corners)), forKey: "wallMatch")
             on = true; Backdrop.shared.look(); apply()
         } else {
-            let was = Self.kept
+            let was = UserDefaults.standard.data(forKey: "wallMatch").flatMap { try? JSONDecoder().decode(Was.self, from: $0) }
             UserDefaults.standard.removeObject(forKey: "wallMatch"); on = false
             guard let was else { return }
             var s = Modes.shared.style
             (s.accent, s.exact, s.font, s.corners) = (was.accent, was.exact, was.font, was.corners)
-            if was.took == true { s.takePaper(false) }
             Modes.shared.style = s
         }
     }

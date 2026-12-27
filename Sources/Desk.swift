@@ -232,38 +232,6 @@ final class DeskKeeper: ObservableObject {
     @Published var song: String?
     func lines(_ side: Int) -> [String] { [desk.weather == side ? weather : nil, desk.song == side ? song : nil].compactMap { $0 } }
     private var panels: [CGDirectDisplayID: DeskPanel] = [:], timer: Timer?, watching: [NSObjectProtocol] = [], links: [AnyCancellable] = []
-    private var cross: DeskCross?, pointer: [Any] = []
-
-    /// The clock lets every click through to the desktop, so it can't be clicked itself. While the pointer is over it, a small window with its Remove button is there.
-    private func point() {
-        let m = NSEvent.mouseLocation
-        guard desk.on, !moving, let p = panels.values.first(where: { $0.frame.contains(m) }) else { cross?.orderOut(nil); cross = nil; return }
-        let at = DeskCross.place(p.frame)
-        if cross?.frame == at { return }
-        cross?.orderOut(nil); cross = DeskCross(at) { [weak self] in self?.remove() }
-        cross?.orderFrontRegardless()
-    }
-    private func follow(_ on: Bool) {
-        if on, pointer.isEmpty {
-            if let h = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] _ in self?.point() }) { pointer.append(h) }
-            if let h = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved, handler: { [weak self] e in self?.point(); return e }) { pointer.append(h) }
-        } else if !on {
-            pointer.forEach { NSEvent.removeMonitor($0) }; pointer = []; cross?.orderOut(nil); cross = nil
-        }
-    }
-    /// Takes the clock off the desktop, and gives what brings it back.
-    func takeOff() -> () -> Void {
-        guard desk.on else { return {} }
-        change { $0.on = false }
-        return { [weak self] in self?.change { $0.on = true } }
-    }
-    /// With "Undo" where it was.
-    func remove() {
-        guard desk.on else { return }
-        let f = panels.values.first(where: { $0.frame.contains(NSEvent.mouseLocation) })?.frame
-        let step = Undo.shared.keep(.widgets, takeOff())
-        if let f { UndoPanel(step, at: f, level: NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)).stay() }
-    }
 
     func change(_ f: (inout Desk) -> Void) {
         var d = desk; f(&d); guard d != desk else { return }
@@ -298,7 +266,6 @@ final class DeskKeeper: ObservableObject {
         DispatchQueue.main.async { [weak self] in self?.panels.values.forEach { $0.fit() } }
     }
     private func put() {
-        follow(desk.on)
         guard desk.on else { timer?.invalidate(); timer = nil; moving = false; panels.values.forEach { $0.leave() }; panels = [:]; return }
         let all = NSScreen.screens; var left = panels
         for i in desk.shown(all.count) {
@@ -314,7 +281,6 @@ final class DeskKeeper: ObservableObject {
     func move(_ on: Bool) {
         guard desk.on, on != moving else { return }
         withAnimation(.open) { moving = on }
-        cross?.orderOut(nil); cross = nil
         panels.values.forEach { $0.lift(on) }; refit()
     }
 }
@@ -370,67 +336,6 @@ final class DeskPanel: NSPanel {
         setFrameOrigin(p)
         if done { from = nil; let x = (frame.midX - f.minX) / f.width, y = (f.maxY - frame.midY) / f.height; keeper.change { $0.x = x; $0.y = y } }
     }
-}
-
-/// Everything FaceNotch put on the desktop, taken off again. No file of the person's own is deleted.
-enum Desktop {
-    /// The widgets and the clock, with all that was chosen for them.
-    static func clear() {
-        DeskKeeper.shared.move(false)
-        DeskKeeper.shared.change { $0 = Desk() }
-        WidgetKeeper.shared.hold([], nil, false)
-        // An Undo that's still offered would put the clock or a widget right back.
-        WidgetKeeper.shared.done(); Undo.shared.drop(.widgets)
-    }
-    /// The picture from before ours, and nothing that moves. Their own videos stay in the list.
-    static func unpaper() {
-        WallMatch.shared.set(false)
-        Moving.shared.reset()
-        // Also without one chosen: a screen can still show a picture of ours.
-        Wallpaper.shared.putBack()
-        var s = Modes.shared.style; s.takePaper(false); Modes.shared.style = s
-    }
-    static func reset() {
-        clear(); unpaper()
-        DesktopIcons.set(false)
-        DockKeeper.shared.change { $0.on = false }
-    }
-}
-
-/// For a right-click on the desktop. The choice in the small menu is the second click.
-struct ResetDesktopMenu: View {
-    var body: some View { Menu("Reset desktop") { Button("Yes, reset it all") { Desktop.reset() } } }
-}
-
-/// In the settings: the first click asks, the second does it.
-struct ResetDesktopButton: View {
-    var done: () -> Void
-    @State private var sure = false
-    var body: some View {
-        Chip(sure ? "Click again to reset" : "Reset desktop", "arrow.counterclockwise") {
-            if sure { sure = false; Desktop.reset(); done() } else { ask() }
-        }
-    }
-    private func ask() {
-        withAnimation(.small) { sure = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { withAnimation(.small) { sure = false } }
-    }
-}
-
-/// The button that takes the clock off the desktop. Above Finder's icons, so the click arrives, and under all other windows.
-final class DeskCross: NSPanel {
-    static func place(_ f: CGRect) -> CGRect { CGRect(x: f.midX - 75, y: f.maxY - 34, width: 150, height: 34) }
-    init(_ f: CGRect, _ go: @escaping () -> Void) {
-        super.init(contentRect: f, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        isOpaque = false; backgroundColor = .clear; hasShadow = false; isReleasedWhenClosed = false; hidesOnDeactivate = false; animationBehavior = .none
-        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]; appearance = NSAppearance(named: .darkAqua)
-        contentView = HostView(rootView: Button(action: go) {
-            Label("Remove clock", systemImage: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).padding(.horizontal, 14).frame(height: 28).background(Capsule().fill(.black.opacity(0.72))).contentShape(Capsule())
-        }.buttonStyle(.plain).contextMenu { ResetDesktopMenu() }.frame(maxWidth: .infinity, maxHeight: .infinity))
-    }
-    override var canBecomeKey: Bool { false }
-    override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
 }
 
 /// The clock in its window, with a frame and a button while it's being moved.
