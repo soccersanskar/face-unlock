@@ -103,8 +103,8 @@ extension SettingsView {
     private var look: [SettingGroup] { [theme, gradients, colors, shapeAndSize, textAndClock, savedLooks] }
     private var theme: SettingGroup {
         SettingGroup("Theme") {
-            Setting("Surface", words: "black graphite frosted liquid glass gradient music wallpaper background material") {
-                Segments(list: ["Graphite", "Frosted", "Glass", "Gradient", "Music", "Wallpaper"], pad: 9, value: Binding(get: { modes.style.surface.rawValue - 1 }, set: { change(\.surface, Surface(rawValue: $0 + 1) ?? .black) }))
+            Setting("Surface", words: "color black graphite frosted liquid glass gradient music wallpaper background material") {
+                Segments(list: ["Color", "Graphite", "Frosted", "Glass", "Gradient", "Music", "Wallpaper"], pad: 9, value: Binding(get: { modes.style.surface.rawValue }, set: { change(\.surface, Surface(rawValue: $0) ?? .black) }))
             }
         }
     }
@@ -120,9 +120,11 @@ extension SettingsView {
             if s.surface == .gradient, s.gradient >= Surface.gradients.count { well("First color", \.gradientOne); well("Second color", \.gradientTwo) }
             if s.surface.isGlass { slider("Tint of the glass", 0...100, \.shade, words: "dark transparent") }
             if s.surface == .liquid { Setting("Color of the glass", words: "liquid tint colour") { Tones(none: "None", list: Tones.glass, value: s.glassTint < 0 ? nil : s.glassTint) { v in change(\.glassTint, v ?? -1) } } }
-            // One plain color. None is marked while another surface is on.
-            swatches("Background", Style.backs, Binding(get: { modes.style.surface == .black ? modes.style.ground : -1 }, set: { v in var n = modes.style; n.ground = v; n.surface = .black; withAnimation(.open) { modes.style = n } }), words: "black plain")
-            if s.surface == .black { slider("See-through", 0...60, \.through, words: "transparent opacity") }
+            // One plain color, black to begin with.
+            if s.surface == .black {
+                swatches("Background", Style.backs, style(\.ground), words: "black plain")
+                slider("See-through", 0...60, \.through, words: "transparent opacity")
+            }
             swatches("Color", Style.colours + [mine], style(\.accent), words: "accent tint")
             if own { Setting("Your own color", words: "accent pipette") {
                 Rainbow(value: s.own) { v in var n = modes.style; n.own = v; n.exact = -1; modes.style = n }.frame(width: 190)
