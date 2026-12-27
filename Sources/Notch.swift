@@ -770,6 +770,7 @@ final class NotchController {
     private final class Twin { let state: NotchState, panel = NotchPanel(); init(_ s: NotchState) { state = NotchState(s) } }
     private var twins: [NSNumber: Twin] = [:]
     private var song = "", watchers: [AnyCancellable] = []
+    private let volumeKeys = VolumeKeys()
     private var monitors: [Any] = [], poll: Timer?, covers: Timer?, travels = false, trip = 0, inside = false, since = Date(), byKey = false, lifted = false, dragCount = 0, openedAt = Date.distantPast, offered = Date.distantPast
 
     private var shown = false
@@ -875,12 +876,16 @@ final class NotchController {
         let w = state.watch
         state.paste = { [weak self] in self?.paste() }
         EdgeBars.shared.follow()
-        w.onVolume = { [weak self] v, muted in
-            if let s = self?.state, s.style.volumePop, !s.isOpen, EdgeBars.shared.volume(v, muted) { s.controls.refresh(); return }
-            guard let s = self?.state, s.style.volumePop, !s.isOpen else { self?.state.controls.refresh(); return }
-            let n = muted ? 0 : Double(v)
-            s.show(Pop(symbol: n == 0 ? "speaker.slash.fill" : n < 0.34 ? "speaker.wave.1.fill" : n < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill", left: "Volume", kind: .level(n)), for: 1.6)
+        w.onVolume = { [weak self] v, muted in self?.volumeChanged(v, muted) }
+        volumeKeys.takes = { [weak self] _ in self?.showsVolume ?? false }
+        volumeKeys.turn = { [weak self] v, muted in
+            guard let s = self?.state else { return }
+            s.controls.apply(v, muted: muted)
+            s.watch.heardVolume()
+            // Also at 0 and at the top, where nothing changes.
+            self?.volumeChanged(v, muted)
         }
+        w.onLook = { [weak self] in self?.followVolumeKeys() }
         w.onCaps = { [weak self] on in if self?.state.style.capsPop == true { self?.state.show(Pop(symbol: on ? "capslock.fill" : "capslock", left: "Caps Lock", right: on ? "On" : "Off"), for: 1.6) } }
         w.onDevices = { [weak self] in self?.state.monitor.refresh() }
         state.monitor.news = { [weak self] g, came in
@@ -929,7 +934,7 @@ final class NotchController {
     }
     /// What depends on a setting.
     func readers() {
-        cover()
+        cover(); followVolumeKeys()
         state.watch.readNotices(state.style.alerts); state.watch.hideBanners(state.style.onlyHere)
         Beat.shared.follow(state.style.realBars && state.style.closed != 2 && state.music.track?.playing == true)
         Lyrics.shared.follow(state.music.track)
@@ -975,6 +980,23 @@ final class NotchController {
         rained = Date()
         state.show(Pop(symbol: "cloud.rain.fill", left: "Rain is on its way", right: "Around \(Words.time(at, state.style)) in \(Weather.shared.spot?.name.components(separatedBy: ",").first ?? "your town")", kind: .card, page: .weather), for: 7)
     }
+
+    private func volumeChanged(_ v: Float, _ muted: Bool) {
+        let s = state
+        if s.style.volumePop, !s.isOpen, EdgeBars.shared.volume(v, muted) { s.controls.refresh(); return }
+        guard s.style.volumePop, !s.isOpen else { s.controls.refresh(); return }
+        let n = muted ? 0 : Double(v)
+        s.show(Pop(symbol: n == 0 ? "speaker.slash.fill" : n < 0.34 ? "speaker.wave.1.fill" : n < 0.67 ? "speaker.wave.2.fill" : "speaker.wave.3.fill", left: "Volume", kind: .level(n)), for: 1.6)
+    }
+    /// Whether a change of the volume would be seen right now. Otherwise its keys stay with macOS.
+    private var showsVolume: Bool {
+        let s = state
+        guard s.style.volumePop, !s.isOpen, !s.locked, !Typist.isLocked, CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return false }
+        if EdgeBars.shared.showsVolume { return true }
+        // The same things that keep the pop-up back.
+        return !s.hidden && !(s.style.focus && s.timer.active) && s.pop?.kind != .card && !(Prefs.hideFull && NSApp.currentSystemPresentationOptions.contains(.fullScreen))
+    }
+    private func followVolumeKeys() { volumeKeys.follow(Edition.notch && state.style.volumePop && Typist.allowed) }
 
     /// Command-V for the app in front.
     private func paste() {

@@ -16,6 +16,8 @@ final class Watch: ObservableObject {
     @Published private(set) var loading: Double?
 
     var onVolume: ((Float, Bool) -> Void)?, onCaps: ((Bool) -> Void)?, onFile: ((URL) -> Void)?, onDevices: (() -> Void)?, onNotice: ((Notice) -> Bool)?
+    /// Every two seconds, for what has to notice that a permission came or went.
+    var onLook: (() -> Void)?
     private var timer: Timer?, caps = false, heard: (Float, Bool)?, speaker = AudioObjectID(0), ports: IONotificationPortRef?, devices: DispatchWorkItem?
     private var subscriber: Any?, coming: [ObjectIdentifier: Progress] = [:], alerts: Notices?
     private var volumeListener: AudioObjectPropertyListenerBlock?
@@ -54,6 +56,7 @@ final class Watch: ObservableObject {
         let c = Self.capsLock
         if c != caps { caps = c; onCaps?(c) }
         turn += 1
+        if turn % 5 == 0 { onLook?() }
         // One question at a time, so a slow answer doesn't pile up more of them.
         if turn % 4 == 0, !asking {
             asking = true
@@ -97,6 +100,9 @@ final class Watch: ObservableObject {
         volumeListener = l
         each { if AudioObjectHasProperty(d, &$0) { AudioObjectAddPropertyListenerBlock(d, &$0, .main, l) } }
     }
+
+    /// The volume was just changed from here and has been shown, so the change that macOS tells of next isn't news.
+    func heardVolume() { heard = Controls.level }
 
     private static var listening: Bool {
         func streams(_ d: AudioObjectID, _ scope: AudioObjectPropertyScope) -> Bool {
