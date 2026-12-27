@@ -352,10 +352,14 @@ extension SettingsView {
     }
     private var reminders: SettingGroup {
         SettingGroup("Reminders") {
-            toggle("Calendar, 30 minutes before", style(\.meetingPop), words: "events meetings")
+            toggle("Calendar, 30 minutes before", Self.calendarHint(connected: agenda.connected, page: modes.style.calendar), style(\.meetingPop), words: "events meetings")
             toggle("Rain on its way", style(\.rainPop), words: "weather")
             toggle("Sunrise and sunset", weather.spot == nil ? "Needs your town, under Notch" : "30 minutes before", sunPops, words: "sun dawn dusk")
         }
+    }
+    /// Where a calendar is connected, while there's none. Without its page only the Mac's own calendars are left.
+    static func calendarHint(connected: Bool, page: Bool) -> String? {
+        connected ? nil : page ? "Needs a calendar, on the notch\u{2019}s Calendar page" : "Needs Calendars of this Mac, under Notch"
     }
     /// One switch for the sun. Dawn and dusk, which older versions could add, go off with it.
     private var sunPops: Binding<Bool> {

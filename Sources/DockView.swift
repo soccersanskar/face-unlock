@@ -215,6 +215,7 @@ final class DockScreen {
         guard let s = keeper.state else { return }
         switch id {
         case DockRow.song: DockPeek.shared.close(now: true); DockPlayer.shared.toggle(self)
+        case DockRow.search: App.shared?.notch.toggle(.search)
         case DockRow.bell: if !DockBell.press() { s.did("The notifications didn't open", bad: true) }
         case DockRow.time, DockRow.clock: App.shared?.notch.toggle(s.has(.calendar) ? .calendar : .home)
         case DockRow.rings, DockRow.net, DockRow.disk: App.shared?.notch.toggle(s.has(.health) ? .health : .home)
@@ -643,6 +644,8 @@ enum DockParts {
         if b.net { l.append((DockRow.net, upright ? 30 * k : (Letters.wide("888 KB/s", 11.5, .regular) + 14) * k)) }
         if b.disk { l.append((DockRow.disk, upright ? 28 * k : (Letters.wide("888 GB", 13, .semibold) + 2) * k)) }
         if b.signs { l.append((DockRow.signs, (battery ? 84 : 54) * k)) }
+        // Only while the notch has a search to open.
+        if b.search, look.search { l.append((DockRow.search, 22 * k)) }
         // The large clock takes the place of the small one.
         if b.bigClock { l.append((DockRow.clock, upright ? 50 * k : (Letters.wide("88:88", 27, .semibold) + 4) * k)) }
         else if b.time { l.append((DockRow.time, upright ? 34 * k : (max(Letters.wide("88:88", 13, .semibold), Letters.wide("88/88", 11.5, .regular)) + 2) * k)) }
@@ -754,6 +757,7 @@ private struct DockShelf: View, Animatable {
                 .opacity(hand.down == c.id ? 0.6 : 1).position(point(mid, half)).transition(.opacity)
         }
         else if c.id == DockRow.clock { DockClock(look: look, k: k, upright: side != 0, dim: dim).opacity(hand.down == c.id ? 0.6 : 1).position(point(mid, half)).transition(.opacity) }
+        else if c.id == DockRow.search { sign("magnifyingglass").opacity(hand.down == c.id ? 0.6 : 1).accessibilityElement().accessibilityLabel("Search").accessibilityAddTraits(.isButton).accessibilityAction { App.shared?.notch.toggle(.search) }.position(point(mid, half)).transition(.opacity) }
         else if c.id == DockRow.bell { sign("bell.fill").opacity(hand.down == DockRow.bell ? 0.6 : 1).accessibilityElement().accessibilityLabel("Notifications").accessibilityAddTraits(.isButton).accessibilityAction { _ = DockBell.press() }.position(point(mid, half)).transition(.opacity) }
         else if c.id == DockRow.time { DockTime(look: look, k: k, upright: side != 0, dim: dim).frame(width: side == 0 ? c.long : nil, alignment: .trailing).position(point(mid, half)).transition(.opacity) }
         else if let i = keeper.item(c.id) { icon(i, c, s) }

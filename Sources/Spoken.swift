@@ -41,10 +41,14 @@ final class Spoken: ObservableObject {
     private static let store = UserDefaults.standard
     static var enabled: Bool { Edition.notch && (store.object(forKey: "voiceCommands") as? Bool ?? true) }
     static func enable(_ on: Bool) { store.set(on, forKey: "voiceCommands") }
-    /// Which keys start it: 0 is Control, Option, Shift and V, 1 the same with S, and 2 none.
+    /// Which keys start it: 0 is Control and the slash, 1 Control, Option, Shift and S, and 2 none. 0 was Control, Option, Shift and V
+    /// before, so whoever still had that, or never chose, has the new one.
     static var keys: Int { get { store.integer(forKey: "voiceKey") } set { store.set(newValue, forKey: "voiceKey") } }
-    static var keyCode: Int? { !enabled || keys == 2 ? nil : keys == 1 ? kVK_ANSI_S : kVK_ANSI_V }
-    static var keyName: String? { keyCode == nil ? nil : keys == 1 ? "\u{2303}\u{2325}\u{21E7} S" : "\u{2303}\u{2325}\u{21E7} V" }
+    static func shortcut(_ choice: Int) -> (code: Int, modifiers: Int, name: String)? {
+        choice == 2 ? nil : choice == 1 ? (kVK_ANSI_S, controlKey | optionKey | shiftKey, "\u{2303}\u{2325}\u{21E7} S") : (kVK_ANSI_Slash, controlKey, "\u{2303} /")
+    }
+    static var keyCode: Int? { enabled ? shortcut(keys)?.code : nil }
+    static var keyName: String? { enabled ? shortcut(keys)?.name : nil }
     /// Names of people on Discord, so they're heard and spelled right.
     static var people: [String] { get { store.stringArray(forKey: "voicePeople") ?? [] } set { store.set(newValue, forKey: "voicePeople") } }
 
