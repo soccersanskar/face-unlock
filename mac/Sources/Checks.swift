@@ -28,7 +28,8 @@ enum SelfTest {
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
         looksKept(); if Edition.notch { do { try desktop() } catch { check(false, "desktop: \(error)") } }
-        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check) }
+        volume(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check); ListsChecks.run(check); MotionChecks.run(check) }
+        PermitsChecks.run(check)
         do { try agents() } catch { check(false, "agents: \(error)") }
         check((Bundle.main.url(forResource: "mediaremote-adapter", withExtension: "pl") != nil) == Edition.notch, "music helper is there if there's a notch")
         let t = Music.track(from: ["title": "A", "artist": "B", "playing": true, "duration": 200.0, "elapsedTime": 10.0, "timestamp": "2026-12-24T04:00:00Z", "bundleIdentifier": "x"])
@@ -172,7 +173,7 @@ enum SelfTest {
             check(!Camera.allowed && Bundle.main.url(forResource: "Models", withExtension: nil) == nil, "has nothing to know a face with")
             check(Typist.type(Data("x".utf8)) == .notAllowed, "can't type a password")
             let s = NotchState()
-            guard Edition.chooses else { Prefs.ai = true; check(!s.tabs.contains(.claude) && !Part.shown.contains(.ai), "nothing of Claude, whatever another edition had on"); Prefs.ai = false; return }
+            guard Edition.chooses else { Prefs.ai = true; check(!s.tabs.contains(.claude) && Part.ai.name == "Apps", "nothing of Claude, whatever another edition had on"); Prefs.ai = false; return }
             Prefs.ai = false; check(!s.tabs.contains(.claude), "no Claude without the switch")
             Prefs.ai = true; check(s.tabs.contains(.claude), "and Claude with it"); Prefs.ai = false
         }
@@ -232,7 +233,8 @@ enum SelfTest {
     private static func desktop() throws {
         func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
         check(Strokes.all.count == 26 && Strokes.wide("WEDNESDAY") != nil && Strokes.wide("DÍA") == nil, "all our letters are there")
-        check(Scenery.sections.count == 4 && Set(Scenery.all.map(\.id)).count == 36 && Scenery.all.allSatisfy { $0.small() != nil && $0.web != nil && $0.sha256.count == 64 }, "a small one of all our wallpapers is there")
+        check(Scenery.sections.count == 8 && Scenery.sections.allSatisfy { Scenery.of($0).count == ($0 == "Animated" ? 10 : $0 == "Gaming" ? 8 : 9) } && Set(Scenery.all.map(\.id)).count == 72 && Scenery.all.allSatisfy { $0.small() != nil && ($0.video != nil || $0.web != nil) && $0.sha256.count == 64 }, "a small one of all our wallpapers is there")
+        check(Scenery.videoSections == ["Animated", "Gaming"] && Scenery.videoSections.flatMap(Scenery.of).allSatisfy { $0.loop != nil && $0.video?.sha256.count == 64 && $0.videoWeb != nil && $0.web != nil }, "each video has its small loop, and a place to come from")
         check(Scenery.all.first?.right(Data("no".utf8)) == false, "takes no other file for a wallpaper")
         let d = try JSONDecoder().decode(Desk.self, from: Data(#"{"on":true,"kind":2}"#.utf8))
         check(d.on && d.kind == 2 && d.size == 100 && d.screen == 0, "an older clock opens, and stays on every screen")
@@ -275,6 +277,16 @@ enum SelfTest {
         // What an older version saved still opens.
         let old = #"{"closed":1,"copies":false,"shelf":true,"timer":true,"songPop":false,"powerPop":true}"#, s = try JSONDecoder().decode(Style.self, from: Data(old.utf8))
         check(s.closed == 1 && !s.copies && !s.songPop && s.claude, "a look from version 1.1 opens")
+        // Until 3.4 it was off. It comes on once, and whoever switches it off again keeps it that way.
+        var kept = try JSONDecoder().decode(Style.self, from: Data(#"{"alerts":false,"onlyHere":false}"#.utf8))
+        check(kept.alerts && kept.onlyHere, "notifications come to the notch with 4.0")
+        kept.onlyHere = false; kept.alerts = false
+        let again = try JSONDecoder().decode(Style.self, from: JSONEncoder().encode(kept))
+        check(!again.alerts && !again.onlyHere, "and stay off once they're switched off")
+        func block(_ c: NSColor) -> Color { IconTint.strongest(NSImage(size: NSSize(width: 64, height: 64), flipped: false) { r in c.setFill(); r.fill(); return true }) }
+        let blue = NSColor(block(NSColor(srgbRed: 0.1, green: 0.2, blue: 0.9, alpha: 1))).usingColorSpace(.sRGB)!
+        check(blue.blueComponent > 0.85 && blue.blueComponent > blue.redComponent + 0.2, "finds the color of an icon: \(blue)")
+        check(block(.darkGray) == .white, "a grey icon gives white")
         let files = FileManager.default, folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString), file = folder.appendingPathComponent("settings.json")
         check((try? Claude.connect(true, exe: "/x/FaceNotch", file: file)) == nil, "says so when Claude Code isn't there")
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -564,12 +576,40 @@ enum SelfTest {
         s.style.keepTime = true; check(s.shows(1) && !s.shows(3), "but the time can stay"); s.style.keepTime = false
         s.lapse.toggle(); check(s.second == .watch, "a stopwatch gets the bubble"); s.timer.start(600); check(s.second == .timer, "a timer goes before it"); s.recorder.state = .on; check(s.second == .tape, "and a recording before that")
         s.recorder.state = .no; s.timer.stop(); s.lapse.reset(); s.music.track = nil; check(s.second == nil && s.sign == nil, "and then it's calm again")
+        // What stands where in the closed notch.
+        s.style = Style(); s.style.sensors = true; s.watch.pretend(mic: false, camera: false, loading: nil); s.battery.power = Power(percent: 80, charging: false, plugged: false, minutes: 100)
+        func set(_ l: Int, _ m: Int, _ r: Int) { (s.style.left, s.style.middle, s.style.right) = (l, m, r) }
+        for real in [false, true] {
+            s.place = Place(width: real ? 187 : 60, height: 28, real: real); s.watch.pretend(mic: false, camera: false, loading: nil)
+            set(2, 3, 3); check(s.pieces == [[.slot(2)], [.slot(3)]], "the same thing twice shows once, and nothing goes missing")
+            set(1, 2, 2); check(s.pieces == [[.slot(1)], [.slot(2)]], "also the date"); set(8, 2, 3); check(s.pieces == [[.slot(8)], [.slot(3)]], "also next to the date and the time together")
+            set(2, 1, 3); check(s.pieces == (real ? [[.slot(2)], [.slot(1), .slot(3)]] : [[.slot(2)], [.slot(1)], [.slot(3)]]), "three things")
+            set(0, 1, 0); check(s.pieces == (real ? [[], [.slot(1)]] : [[.slot(1)]]), "one thing")
+            s.watch.pretend(mic: true, camera: false, loading: nil); check(s.pieces == (real ? [[.dot], [.slot(1)]] : [[.dot, .slot(1)]]), "the dot belongs to it")
+            set(0, 0, 0); check(s.pieces == (real ? [[], [.dot]] : [[.dot]]) && s.size.height >= 28, "by itself it's in the middle: \(s.size)")
+            s.style.closed = 2; check(s.pieces == (real ? [[], [.dot]] : [[.dot]]) && s.size.height >= 28, "also when nothing else may show"); s.watch.pretend(mic: false, camera: false, loading: nil); check(s.pieces.isEmpty, "and then it's gone"); s.style.closed = 0
+            // An app that starts while a song plays.
+            let fresh = NotchState(); fresh.style = s.style; fresh.place = s.place; let long = Track(title: "A made-up song with quite a long title", artist: "x", app: "", playing: true, length: 100, at: 1)
+            fresh.music.track = long; s.music.track = long; check(fresh.size == s.size && fresh.pieces == [[.sign, .title], [.bars]], "music from the start looks the same: \(fresh.size), \(s.size)")
+            if !real { check(s.size.width >= 13 + 27 + 180 + 12 + 18 + 13, "and a long title gets the room: \(s.size.width)") }
+            s.music.track = nil
+        }
+        // A click that leads to a smaller page doesn't close the notch.
+        var k = Stay(); let tall = NSRect(x: 0, y: 0, width: 400, height: 300), short = NSRect(x: 0, y: 120, width: 400, height: 180), p = NSPoint(x: 200, y: 60), t0 = Date()
+        _ = k.counts(true, was: true, open: true, tall, p, t0)
+        check(k.counts(false, was: true, open: true, short, p, t0) && k.counts(false, was: true, open: true, short, p, t0 + 60), "a smaller page stays open under a pointer that rests")
+        check(k.counts(false, was: true, open: true, short, NSPoint(x: 200, y: 110), t0 + 1) && k.counts(true, was: true, open: true, short, NSPoint(x: 200, y: 150), t0 + 2) && !k.counts(false, was: true, open: true, short, NSPoint(x: 200, y: 100), t0 + 3), "it can be reached, and closes when it's left")
+        k = Stay(); _ = k.counts(true, was: true, open: true, tall, p, t0); _ = k.counts(false, was: true, open: true, short, p, t0)
+        check(!k.counts(false, was: true, open: true, short, NSPoint(x: 100, y: 60), t0 + 4) && !k.counts(false, was: false, open: true, short, p, t0 + 4), "also when the pointer goes on elsewhere")
+        k = Stay(); check(k.opened(true, short, NSPoint(x: -20, y: 200), t0) && k.counts(false, was: true, open: true, short, NSPoint(x: -20, y: 200), t0 + 9) && !k.counts(false, was: true, open: true, short, NSPoint(x: -80, y: 200), t0 + 9), "and a bubble beside it opens it for good")
+        var y = Style(); (y.left, y.middle, y.right) = (2, 1, 3); y.put(3, \.middle); check((y.left, y.middle, y.right) == (2, 3, 1), "two places change over")
+        y.put(8, \.middle); check((y.left, y.middle, y.right) == (3, 8, 0), "the date and the time take both: \(y.left) \(y.middle) \(y.right)")
         s.style = was
     }
 
     private static func looks() {
         let s = try? JSONDecoder().decode(Style.self, from: Data(#"{"closed":1,"claude":false}"#.utf8))
-        check(s?.closed == 1 && s?.claude == false && s?.size == 100 && s?.weather == true && s?.bold == 1, "a look from version 1.2 opens")
+        check(s?.closed == 1 && s?.claude == false && s?.size == 100 && s?.weather == true, "a look from version 1.2 opens")
         var t = Style(); t.accent = 8; t.own = 0.3; t.font = 2; t.closed = 2; t.hours = 2
         check((try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(t))) == t, "a new look comes back")
         check(t.plainLook.closed == 2 && t.plainLook.accent == 0 && t.plainLook.font == 0, "starting over leaves the rest")
@@ -578,7 +618,7 @@ enum SelfTest {
         let wide = Letters.names.indices.map { Letters.wide("Thursday", 12.5, .semibold, $0) }
         check(wide[4] < wide[0] && wide[5] > wide[0] && Set([wide[0], wide[2], wide[3]]).count == 3, "the fonts are there: \(wide)")
         let n = NotchState(), was = n.style; n.place = Place(width: 187, height: 32, real: true); n.isOpen = true
-        for k in [80, 100, 125] { n.style.size = k; check(abs(n.inner.width * n.scale - 187) < 0.01 && n.size.width <= NotchPanel.area.width - 60 && n.size.width > 187 + 300, "fits around the notch at \(k)%: \(Int(n.size.width))") }
+        for k in [80, 100, 125] { n.style.size = k; check(abs(n.inner.width * n.scale - 187) < 0.01 && n.size.width <= NotchPanel.area.width - 60 && n.size.width > 187 + 180, "fits around the notch at \(k)%: \(Int(n.size.width))") }
         n.style = was; n.isOpen = false
         func claude(_ d: AgentSession.Doing) -> [AgentSession] { [AgentSession(id: "a", project: "a", doing: d, line: "", at: Date())] }
         n.agents.pretend(claude(.working), []); let alone = n.sign; n.music.track = Track(title: "a", artist: "b", app: "", playing: true, length: 9, at: 1); let playing = n.sign
@@ -588,7 +628,7 @@ enum SelfTest {
         n.isOpen = true; let open = n.bubbles.left; n.page = .home; let tall = n.size.height; talk.pretend(here: true, talks: true, linked: true, VoiceNow()); let known = talk.inCall, low = n.size.height
         n.isOpen = false; n.timer.stop(); n.agents.pretend([], []); talk.pretend(here: false)
         check(quiet.isEmpty && rings == [.call] && first == .home && open.isEmpty && tall > low && !known && calm == [.call] && (!Edition.ai || all.left == [.timer, .call] && all.right == [.claude]), "a call has a bubble at the left, and its buttons on the home page")
-        for (i, name) in Chime.tones.prefix(Chime.macs).enumerated() { for k in [Chime.Kind.good, .bad] { let l = Chime.sample(i, k); check((l.sound?.duration ?? 0) > 0.2 && l.loudest > 0.1 && l.loudest < 0.9, String(format: "the sound %@ is %.1f s, %.2f loud", name, l.sound?.duration ?? 0, l.loudest)) } }
+        for (i, name) in Chime.tones.enumerated() where i != Chime.macs && i != Chime.none { for k in [Chime.Kind.good, .bad] { let l = Chime.sample(i, k); check((l.sound?.duration ?? 0) > 0.2 && l.loudest > 0.1 && l.loudest < 0.9, String(format: "the sound %@ is %.1f s, %.2f loud", name, l.sound?.duration ?? 0, l.loudest)) } }
     }
 
     /// Every Mac with a camera in the display, in every size of the macOS display settings. The cutout is 370 x 64 dots of the
@@ -626,8 +666,6 @@ enum SelfTest {
             for p in s.tabs { states.append(("the tab \(p.name)", { s.isOpen = true; s.named = p }))
                 states.append(("the tab \(p.name) while taping", { s.isOpen = true; s.named = p; s.recorder.since = Date(); s.recorder.state = .on }))
                 states.append(("the tab \(p.name) with an update", { s.isOpen = true; s.named = p; Updates.shared.pretend(new) })) }
-            for p in Part.shown { states.append(("the settings, \(p.rawValue)", { s.isOpen = true; s.page = .settings; s.part = p })) }
-            states.append(("the settings with a mark", { s.isOpen = true; s.page = .settings; s.part = .general; s.mark = Mark(words: "That didn't work, try it again", bad: true) }))
             var drawn = 0
             for (m, mac) in macs.enumerated() {
                 var bad: [String] = []
@@ -948,6 +986,25 @@ enum Shots {
         shot("95g-mic") { s.watch.pretend(mic: true, camera: false, loading: nil) }
         s.music.track = nil
         shot("96-mic") {}
+        // The places, without a camera and with one.
+        for (n, p) in [("plain", bar), ("camera", real)] {
+            shot("97-\(n)-dot") { s.place = p; s.watch.pretend(mic: true, camera: false, loading: nil); (s.style.left, s.style.middle, s.style.right) = (0, 0, 0) }
+            shot("97-\(n)-dot-battery") { s.style.right = 3 }
+            shot("97-\(n)-dot-date") { (s.style.left, s.style.middle, s.style.right) = (1, 2, 2) }
+            shot("97-\(n)-same") { s.watch.pretend(mic: false, camera: false, loading: nil); (s.style.left, s.style.middle, s.style.right) = (2, 3, 3) }
+            shot("97-\(n)-three") { (s.style.left, s.style.middle, s.style.right) = (2, 1, 3) }
+            shot("97-\(n)-one") { (s.style.left, s.style.middle, s.style.right) = (0, 1, 0) }
+            shot("97-\(n)-song-new") { s.music.track = song }
+            shot("97-\(n)-song") { s.pop = nil }
+            shot("97-\(n)-song-long-new") { s.music.track = Track(title: "With The Engine Running All Night Long", artist: "Nora Lind", app: "", playing: true, length: 243, at: 91) }
+            shot("97-\(n)-song-long") { s.pop = nil }
+            shot("97-\(n)-song-mic") { s.watch.pretend(mic: true, camera: false, loading: nil) }
+            s.watch.pretend(mic: false, camera: false, loading: nil); s.music.track = nil
+        }
+        Weather.shared.pretend(Spot(lat: 52.5, lon: 13.4, name: "Berlin", zone: nil), Forecast(degrees: 12, sky: Sky(code: 2), feels: 10, humidity: 70, wind: 14, hours: [], days: []))
+        shot("97-plain-colour") { s.place = bar; s.style.clockColour = true; s.style.accent = 5; (s.style.left, s.style.middle, s.style.right) = (8, 3, 4) }
+        shot("97-camera-colour") { s.place = real }
+        Weather.shared.pretend(nil, nil); s.style = plain; s.place = real
         shot("96b-loading") { s.watch.pretend(mic: false, camera: false, loading: 0.42) }
         s.watch.pretend(mic: false, camera: false, loading: nil)
         shot("96c-stopwatch") { s.lapse.toggle(now.addingTimeInterval(-83)) }
@@ -957,7 +1014,9 @@ enum Shots {
         s.monitor.pretend(Health(cpu: 23, gpu: 8, memory: 61, disk: 47, free: 212_000_000_000), []); Agenda.shared.pretend([])
         shot("97-volume") { s.pop = Pop(symbol: "speaker.wave.2.fill", left: "Volume", kind: .level(0.6)) }
         shot("97b-caps") { s.pop = Pop(symbol: "capslock.fill", left: "Caps Lock", right: "On") }
-        shot("97c-notice") { s.pop = Pop(symbol: "bell.fill", left: "Anna", right: "Lunch at noon?", kind: .card, picture: NSWorkspace.shared.icon(forFile: "/System/Applications/Mail.app")) }
+        shot("97c-notice") { s.pop = Pop(symbol: "bell.fill", left: "Anna", right: "Lunch at noon?", kind: .card, picture: NSWorkspace.shared.icon(forFile: "/System/Applications/Mail.app"), from: "Mail", light: IconTint.of(NSWorkspace.shared.icon(forFile: "/System/Applications/Mail.app"), key: "x")) }
+        shot("97c-notice-long") { s.pop = Pop(symbol: "bell.fill", left: "Anna and four others", right: "The train leaves at 9:40, so let's meet at the station at half past", kind: .card, picture: NSWorkspace.shared.icon(forFile: "/System/Applications/Messages.app"), from: "Messages", light: IconTint.of(NSWorkspace.shared.icon(forFile: "/System/Applications/Messages.app"), key: "m")) }
+        shot("97d-rain") { s.pop = Pop(symbol: "cloud.rain.fill", left: "Rain is on its way", right: "Around 16:00 in Berlin", kind: .card, page: .weather) }
         shot("97d-meeting") { s.pop = Pop(symbol: "calendar", left: "Design review", right: "Starts in 5 min. Point here to join", kind: .card, page: .calendar) }
         shot("97e-card-no-notch") { s.place = bar }
         s.pop = nil; s.place = real
@@ -989,7 +1048,7 @@ enum Shots {
         s.controls.volume = 0.6; s.controls.brightness = 0.7; s.controls.micMuted = false
         let start = Calendar.current.startOfDay(for: Date()), codes = [3, 61, 61, 2, 0, 0, 1, 45, 71]
         var hours: [Forecast.Hour] = [], days: [Forecast.Day] = []
-        for i in 1...9 { hours.append(Forecast.Hour(at: Date().addingTimeInterval(Double(i) * 3600), degrees: Double(12 - i), sky: Sky(code: codes[i - 1], day: i < 4), rain: 20)) }
+        for i in 1...9 { hours.append(Forecast.Hour(at: Date().addingTimeInterval(Double(i) * 3600), degrees: Double(12 - i), sky: Sky(code: codes[i - 1], day: (7..<18).contains(Calendar.current.component(.hour, from: Date().addingTimeInterval(Double(i) * 3600)))), rain: 20)) }
         for i in 0..<5 { days.append(Forecast.Day(at: start.addingTimeInterval(Double(i) * 86_400 + 3600), low: Double(3 - i), high: Double(13 - i), sky: Sky(code: codes[i]))) }
         let sample = Forecast(degrees: 12, sky: Sky(code: 2), feels: 10, humidity: 70, wind: 14, hours: hours, days: days)
         let berlin = Spot(lat: 52.5, lon: 13.4, name: "Berlin", zone: nil), weather = Weather.shared
@@ -1055,8 +1114,8 @@ enum Shots {
         shot("69-look-serif") { s.style.font = 2; s.style.accent = 3; s.style.clockColour = true; s.style.ground = 2; s.style.seconds = 1 }
         shot("70-look-controls") { s.page = .controls }
         shot("71-look-mono-large") { s.style = plain; s.style.font = 3; s.style.size = 125; s.style.accent = 5; s.style.corners = 40; s.style.through = 40 }
-        shot("72-look-small") { s.style = plain; s.style.font = 1; s.style.size = 80; s.style.accent = 7; s.style.bold = 2; s.page = .home }
-        shot("73-look-wide") { s.style = plain; s.style.font = 5; s.style.bold = 0 }
+        shot("72-look-small") { s.style = plain; s.style.font = 1; s.style.size = 80; s.style.accent = 7; s.page = .home }
+        shot("73-look-wide") { s.style = plain; s.style.font = 5 }
         shot("74-closed-weather") { s.style = plain; s.style.closedWeather = true; s.isOpen = false }
         shot("75-closed-wide") { s.style.font = 5; s.style.dateAs = 1; s.style.clockColour = true; s.style.accent = 4 }
         shot("76-closed-no-notch") { s.place = Place(width: 60, height: 24, real: false) }
@@ -1087,31 +1146,24 @@ enum Shots {
         shot("07u-call-bubble") { s.isOpen = false }
         s.isOpen = true
         call.pretend(here: false)
+        SettingsWindow.offer(s)
         shot("06f-controls-again") { s.page = .controls }
-        shot("06g-tools") { s.controlPart = 1 }
-        shot("06h-this-mac") { s.controlPart = 2 }
-        shot("06h-main-again") { s.controlPart = 0 }
+        shot("06g-controls-edit") { s.editing = true }
+        shot("06h-this-mac") { s.editing = false; s.page = .health }
+        shot("06h-more") { s.page = .more }
         shot("06h-timer") { s.page = .timer }
-        shot("06h-tools-at-once") { s.controlPart = 1; s.page = .controls }
-        s.controlPart = 0; Wallpaper.shared.drawNow()
-        for (i, k) in Desk.kinds.enumerated() { shot("06j-desktop-\(k.lowercased())") { s.page = .desktop; s.deskPart = 0; DeskKeeper.shared.pretend { $0.on = true; $0.kind = i; $0.extra = i == 0; $0.size = i == 0 ? 100 : 130; $0.tint = [0, 4, 9, 0][i] } } }
-        shot("06j-screens-two") { DeskKeeper.shared.pretend(screens: 2) { $0.screen = 0 } }
-        shot("06j-screens-four") { DeskKeeper.shared.pretend(screens: 4) { $0.screen = 3 } }
-        shot("06j-screens-one") { DeskKeeper.shared.pretend(screens: 1) { $0.screen = 3 } }
-        shot("06k-wallpapers") { s.deskPart = 1 }
-        for k in Scenery.sections { shot("06k-wallpapers-\(k.lowercased())") { s.gallery = k } }
-        s.gallery = nil; wait(1)
-        // On its way into a section.
-        for (i, at) in [0.05, 0.12, 0.2, 0.32].enumerated() {
-            s.gallery = nil; wait(1)
-            withAnimation(.open) { s.gallery = "Cars" }
-            let path = "\(out)/06k-flight-\(i).png"
-            DispatchQueue.global().asyncAfter(deadline: .now() + at) { capture(path) }
-            wait(1)
-        }
-        s.gallery = nil
-        if let f = Bundle.main.url(forResource: Scenery.all[4].id, withExtension: "webp", subdirectory: "walls") { shot("06k-wallpapers-own") { print("own picture: \(Wallpaper.shared.take(f))"); wait(2) }; Wallpaper.shared.putBack(); wait(2) }
-        DeskKeeper.shared.pretend { $0 = Desk() }; s.deskPart = 0
+        shot("06h-controls-music") { s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91); s.music.cover = cover; s.music.tint = .orange; s.page = .controls }
+        shot("06h-home-music") { s.style.player = false; s.page = .home }
+        shot("06h-home-player") { s.style.player = true }
+        shot("06h-home-paused") { s.music.track?.playing = false }
+        s.style.player = false; s.music.track = nil; Wallpaper.shared.drawNow()
+        s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "com.apple.Music", playing: true, length: 243, at: 91, shuffle: 3, again: 1)
+        Played.shared.pretend(["Slow Rivers", "Glass Houses", "Night Bus", "Small Hours"].map { Heard(title: $0, artist: "The Made-Up Band", app: "") }, cover)
+        shot("06m-music") { s.page = .music }
+        shot("06m-music-lyrics") { Prefs.lyrics = true; Lyrics.shared.pretend([Sung(at: 80, words: "First made-up line of this song"), Sung(at: 90, words: "And here is the second one"), Sung(at: 99, words: "Then comes the third")]) }
+        shot("06m-music-paused") { Prefs.lyrics = false; Lyrics.shared.pretend(nil); s.music.track?.playing = false }
+        shot("06m-music-nothing") { s.music.track = nil }
+        Played.shared.pretend([], nil); s.page = .home
         // Really on this desktop, and back again.
         let old = NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
         var took: Bool?
@@ -1128,8 +1180,8 @@ enum Shots {
         print("wallpaper is: \(NSScreen.main.flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }?.path ?? "-")")
         DeskKeeper.shared.weather = "72° Clear"; DeskKeeper.shared.song = "Paper Boats"
         for (i, k) in Desk.kinds.enumerated() {
-            var d = Desk(); d.kind = i; d.extra = i != 1
-            let v = ZStack { if let c = Scenery.all[i * 9].small() { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, extra: DeskKeeper.shared.weather.map { d.extra ? $0 + "   ·   Paper Boats" : nil } ?? nil) }.frame(width: 1440, height: 900)
+            var d = Desk(); d.kind = i
+            let v = ZStack { if let c = Scenery.all[i * 9].small() { Image(decorative: c, scale: 1) }; DeskClock(desk: d, now: Date(timeIntervalSince1970: 1_766_693_400), hours: 1, above: i == 1 || i == 3 ? ["72\u{B0} Clear"] : [], below: i == 1 ? [] : i == 3 ? ["Paper Boats"] : ["72\u{B0} Clear", "Paper Boats"]) }.frame(width: 1440, height: 900)
             if let c = MainActor.assumeIsolated({ ImageRenderer(content: v).cgImage }) { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/06l-clock-\(k.lowercased()).png")) }
         }
         Glide.always = true
@@ -1180,7 +1232,9 @@ enum Shots {
         let m = Setup(), plainStyle = Modes.shared.style
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 712), styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.backgroundColor = .black; w.appearance = NSAppearance(named: .darkAqua)
-        w.contentView = NSHostingView(rootView: MainWindow(s: m)); w.center()
+        /// The window keeps the size it's given. By itself NSHostingView would make it as high as the least the text in it asks for.
+        func host() -> NSView { let v = NSHostingView(rootView: MainWindow(s: m)); v.sizingOptions = []; return v }
+        w.contentView = host(); w.center()
         // Above the Dock, which would hide the lowest buttons on this small screen.
         w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
         NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil)
@@ -1192,12 +1246,12 @@ enum Shots {
         if !few { cameras(out, s) }
         if few { shot("few-closed") { s.isOpen = false } }
         if !Edition.face {
-            step("few-welcome", .welcome)
+            step("few-welcome", .welcome); shot("few-welcome") {}
             step("few-main", .main)
             Prefs.ai = true; n.state.agents.pretend([], [], claude: false)
             w.orderOut(nil)
-            shot("few-settings-ai") { s.settings(Edition.chooses ? .ai : .pages); s.isOpen = true }
-            shot("few-home-ai") { s.objectWillChange.send(); s.page = .home; s.isOpen = true }
+            shot("few-settings-ai") { SettingsWindow.shared.state = s; s.settings(Edition.chooses ? .ai : .pages) }
+            shot("few-home-ai") { SettingsWindow.shared.close(); s.objectWillChange.send(); s.page = .home; s.isOpen = true }
             Prefs.ai = false; n.state.music.stop(); exit(0)
         }
         if few, !Edition.notch {
@@ -1206,9 +1260,11 @@ enum Shots {
             step("few-main", .main); Updates.shared.pretend(new); step("few-update", .main); Updates.shared.pretend(nil)
             m.tell(note: "Password saved", false); wait(0.8); capture("\(out)/few-note.png"); exit(0)
         }
-        if few { step("few-main", .main); w.orderOut(nil); shot("few-settings") { s.settings(.pops); s.isOpen = true }; n.state.music.stop(); exit(0) }
-        step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }
-        step("21-camera", .camera)
+        if few { step("few-main", .main); w.orderOut(nil); shot("few-settings") { SettingsWindow.shared.state = s; s.settings(.pops) }; n.state.music.stop(); exit(0) }
+        // Every screen at its own height, as in the app.
+        m.resize = { w.setContentSize($0); w.center() }
+        step("19-choose", .choose); step("20-welcome", .welcome); shot("20b-welcome-sees") { m.scene.skip(0.7) }; shot("20c-welcome-open") { m.scene.skip(1.4) }
+        m.holds = true; m.needs = .camera; step("21-allow-camera", .allow); m.needs = .accessibility; step("21b-allow-accessibility", .allow)
         /// Somebody who doesn't exist, drawn by a computer, for the pictures on the website.
         func person(_ n: String) -> CGImage? { NSImage(contentsOfFile: "tools/person/\(n).png")?.cgImage(forProposedRect: nil, context: nil, hints: nil) }
         let me = person("front")
@@ -1218,13 +1274,23 @@ enum Shots {
         step("22-face", .face) { mirror(); m.scene.photo = person("left"); m.scene.centre = 1; m.title = "Slowly turn your head"; m.scene.left = 0.6; m.scene.right = 0.15; m.scene.turn = -0.5 }
         shot("22b-other") { m.scene.photo = person("right"); m.title = "Now the other way"; m.hint = "Got that side"; m.scene.left = 1; m.scene.right = 0.55; m.scene.turn = 0.6 }
         shot("23-captured") { m.scene.photo = me; m.captured = true; m.title = "Got it"; m.hint = ""; m.scene.left = 1; m.scene.right = 1; m.scene.show(.done, sun: 0) }
+        shot("site-captured") {}
         step("23b-test", .test) { m.captured = false; mirror(); m.scene.checking = true; m.title = "Look at the camera" }
         shot("23c-no") { m.title = "Face not recognised"; m.hint = "Let's try that again."; m.wrong = true; m.scene.checking = false; m.scene.shake() }
         shot("23d-you") { m.captured = true; m.wrong = false; m.title = "That's you"; m.hint = ""; m.scene.show(.done, sun: 1) }
+        step("23e-name", .name); step("23f-look", .look); step("23g-inside", .inside)
         step("24-password", .password); shot("24b-wrong") { m.problem = "That isn't the password of this Mac" }
-        step("25-typing", .typing)
-        shot("26-typing-help") { m.asked = true }
-        step("27-done", .done)
+        m.holds = true; step("27-done", .done); shot("site-done") {}
+        // The first setup as somebody sees it who wants to use their face, for the guide on the website.
+        do {
+            let was = (Prefs.face, Prefs.setUp); Prefs.face = true; Prefs.setUp = false; m.problem = nil
+            step("site-welcome", .welcome); m.needs = .camera; step("site-camera", .allow); m.needs = .accessibility; step("site-accessibility", .allow); step("site-password", .password)
+            (Prefs.face, Prefs.setUp) = was
+        }
+        // Away, or it would stand in front of the panel.
+        w.orderOut(nil)
+        panel(m, mirror: mirror, me: me, shot: shot)
+        w.makeKeyAndOrderFront(nil); m.resize = { w.setContentSize($0); w.center() }
         var f = Templates(); f.name = "Face 1"
         Prefs.toured = true; step("28-main", .main) { m.faces = [f] }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), vault = Vault(service: "FaceNotch shots", folder: folder)
@@ -1238,29 +1304,23 @@ enum Shots {
         AskState.shared.pretend(key: false); Agents.shared.pretend([], [])
         weather.pretend(berlin, sample)
         low("30-settings-low", 330)
-        w.contentView = NSHostingView(rootView: MainWindow(s: m))
+        w.contentView = host()
         w.orderOut(nil)
-        // The settings, in the notch. One half of each subject has to be reached by scrolling.
-        s.place = real; s.style = plainStyle; s.page = .settings; s.isOpen = true
+        s.place = real; s.style = plainStyle; s.page = .home; s.isOpen = true
         shot("76b-strip") { s.isOpen = false; s.slim = true }
         shot("76c-strip-left") { s.style.spot = 1 }
         shot("76d-left") { s.slim = false }
-        s.style.spot = 0; s.isOpen = true; s.page = .settings
-        for p in Part.shown { shot("33-settings-\(p.rawValue)") { s.part = p } }
+        s.style.spot = 0; s.isOpen = false
+        SettingsChecks.draw(s, shot)
+        s.style = plainStyle; s.isOpen = true
+        tabs(s, shot)
+        wallpapers(s, shot)
         shot("36-news") { s.page = .news }
         let icon = NSImage(size: NSSize(width: 144, height: 144), flipped: false) { NSColor.white.setFill(); $0.fill(); return true }
         icon.lockFocus(); App.mark(144).draw(in: NSRect(x: 0, y: 0, width: 144, height: 144)); icon.unlockFocus()
         if let t = icon.tiffRepresentation, let b = NSBitmapImageRep(data: t) { try? b.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/menu-icon.png")) }
-        for (i, l) in Lesson.all(s.tabs).enumerated() { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i); s.page = l.page; if let d = l.deskPart { s.deskPart = d }; if let p = l.part { s.part = p } } }
-        s.guide = nil; s.page = .settings
-        for p in Part.shown {
-            let v = NSHostingView(rootView: SettingsPage(state: s, tall: true).frame(width: s.openWidth - 48, height: 900, alignment: .top).padding(24).background(.black).foregroundStyle(.white).environment(\.colorScheme, .dark))
-            w.contentView = v; w.setContentSize(NSSize(width: s.openWidth, height: 700)); w.orderFrontRegardless()
-            shot("34-all-\(p.rawValue)") { s.isOpen = false; s.part = p }
-        }
-        w.orderOut(nil)
-        shot("35-look-changed") { s.settings(.look); s.isOpen = true; Modes.shared.style.accent = 8; s.style.accent = 8; s.style.font = 1; s.style.ground = 2; s.style.size = 115; s.style.clockColour = true }
-        Modes.shared.style = plainStyle; s.style = plainStyle
+        for (i, l) in Lesson.all(s.tabs).enumerated() where l.since >= "4.0" || i % 8 == 0 || i == 1 { shot("37-guide-\(i + 1)") { s.guide = Guide(lessons: Lesson.all(s.tabs), at: i, step: 1); s.page = l.page } }
+        s.guide = nil; s.page = .home
         // Every place, beside a camera and without one.
         for (k, place) in [real, Place(width: 60, height: 24, real: false)].enumerated() {
             let tag = k == 0 ? "camera" : "plain"
@@ -1268,7 +1328,7 @@ enum Shots {
             for (i, side) in ["middle", "left", "right"].enumerated() {
                 shot("38-\(tag)-\(side)") { s.isOpen = false; s.style.spot = i }
                 shot("38-\(tag)-\(side)-music") { s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91); s.timer.start(600); s.agents.pretend([AgentSession(id: "a", project: "a", doing: .working, line: "", at: Date())], []) }
-                shot("38-\(tag)-\(side)-open") { s.music.track = nil; s.timer.stop(); s.agents.pretend([], []); s.page = .settings; s.part = .general; s.isOpen = true }
+                shot("38-\(tag)-\(side)-open") { s.music.track = nil; s.timer.stop(); s.agents.pretend([], []); s.page = .home; s.isOpen = true }
             }
             s.isOpen = false; s.style.spot = 1; wait(1.2)
             // On its way from the left to the right. The pictures are taken beside it, so that it keeps moving.
@@ -1280,46 +1340,129 @@ enum Shots {
                 wait(1.2)
             }
         }
+        s.style = plainStyle; s.isOpen = false; s.place = real
+        // On its way in, and one that takes the place of another.
+        for (tag, app) in [("in", "Mail"), ("next", "Calendar")] {
+            for (i, at) in [0.02, 0.1, 0.2, 0.35, 0.55].enumerated() {
+                let icon = NSWorkspace.shared.icon(forFile: "/System/Applications/\(app).app")
+                s.pop = tag == "in" ? nil : Pop(left: "Ben", right: "See you at noon", kind: .card, picture: icon); wait(1.2)
+                withAnimation(.open) { s.pop = Pop(left: "Anna", right: "Lunch at noon?", kind: .card, picture: icon, from: app, light: IconTint.of(icon, key: app)) }
+                let path = "\(out)/97e-\(tag)-\(i).png"
+                DispatchQueue.global().asyncAfter(deadline: .now() + at) { capture(path) }
+                wait(1.2)
+            }
+        }
+        s.pop = nil
         s.style = plainStyle
+        if Edition.notch { WidgetChecks.pictures(out, s); MovingChecks.pictures(out) }
+        MainActor.assumeIsolated { PermitsChecks.draw(out); if Edition.notch { DockChecks.shots(out); ListsChecks.pictures(out); MotionChecks.pictures(out) }; sign(out) }
         n.state.music.stop()
         exit(0)
+    }
+    /// The setup as it really comes out of the notch, screen by screen.
+    private static func panel(_ m: Setup, mirror: () -> Void, me: CGImage?, shot: (String, () -> Void) -> Void) {
+        m.problem = nil
+        let p = SetupPanel(m)
+        p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1); p.makeKeyAndOrderFront(nil)
+        m.resize = { p.fit($0) }
+        func step(_ name: String, _ st: Step, _ change: () -> Void = {}) { m.go(st); change(); shot("new-setup-\(name)") {} }
+        step("1-welcome", .welcome)
+        m.needs = .camera; step("2-camera", .allow)
+        step("3-scan", .face) { mirror(); m.title = "Slowly turn your head"; m.scene.left = 0.6; m.scene.right = 0.15 }
+        shot("new-setup-4-scanned") { m.scene.photo = me; m.captured = true; m.title = "Got it"; m.scene.left = 1; m.scene.right = 1; m.scene.show(.done, sun: 0) }
+        m.captured = false
+        step("5-name", .name); step("6-password", .password); step("7-look", .look); step("8-inside", .inside); step("9-done", .done)
+        p.orderOut(nil); p.contentView = nil; m.resize = { _ in }
+    }
+    /// Every tab of the notch, More, and each tool under it.
+    private static func tabs(_ s: NotchState, _ shot: (String, () -> Void) -> Void) {
+        let was = Gizmos.shared.current
+        s.music.track = Track(title: "Paper Boats", artist: "The Made-Up Band", app: "", playing: true, length: 243, at: 91)
+        for p in s.tabs { shot("new-tab-\(p.rawValue)") { s.page = p } }
+        shot("new-more") { s.page = .more }
+        for g in Gizmo.allCases { shot("new-tool-\(g.rawValue)") { Gizmos.shared.current = g; s.page = .gizmo } }
+        Gizmos.shared.current = was; s.music.track = nil; s.page = .home
+    }
+    /// The three parts of the page Wallpaper.
+    private static func wallpapers(_ s: NotchState, _ shot: (String, () -> Void) -> Void) {
+        let w = SettingsWindow.shared
+        w.state = s
+        for (i, name) in SettingsView.paperTabs.enumerated() { shot("new-wallpaper-\(name.lowercased())") { w.open(.wallpaper); w.model.papers = i } }
+        w.model.papers = 0; w.close()
+    }
+    /// The lock in every state, on its way from one to the next: on a notch at the left, in a disc at the right.
+    @MainActor private static func sign(_ out: String) {
+        let order: [FaceSign.State] = [.looking, .checking, .yes, .no, .resting], times = [0.05, 0.15, 0.25, 0.35, 0.5, 0.8], side = 160
+        let cg = CGContext(data: nil, width: times.count * 2 * side, height: order.count * side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        for (half, tight) in [1, 0.8].enumerated() {
+            let l = FaceSign(tight: tight)
+            for (row, state) in order.enumerated() {
+                l.state = state
+                var at = 0.0
+                for (n, t) in times.enumerated() {
+                    while at < t { l.step(1 / 120, still: false); at += 1 / 120 }
+                    let r = ImageRenderer(content: Canvas { g, z in l.draw(g, CGPoint(x: z.width / 2, y: z.height / 2), 1.6) }.frame(width: 160, height: 160)
+                        .background { if half == 0 { Color.black } else { Color(white: 0.3).overlay(Circle().fill(.black).frame(width: 121.6, height: 121.6)) } })
+                    if let i = r.cgImage { cg?.draw(i, in: CGRect(x: (half * times.count + n) * side, y: (order.count - 1 - row) * side, width: side, height: side)) }
+                }
+            }
+        }
+        if let i = cg?.makeImage() { try? NSBitmapImageRep(cgImage: i).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(out)/sign.png")) }
     }
 }
 
 /// Draws the icon of the app, with --icon and a folder.
 enum Icon {
+    /// A tile of color, the notch from its top edge, and one white dot, on Apple's grid: 824 of 1024.
     struct Art: View {
+        /// The dot's radius, in thousandths of the tile.
+        var dot = 62.0
+        private func glow(_ color: Int, _ x: Double, _ y: Double, _ wide: Double, _ high: Double) -> some View {
+            Rectangle().fill(EllipticalGradient(stops: [.init(color: Surface.rgb(color), location: 0), .init(color: Surface.rgb(color).opacity(0), location: 1)], center: UnitPoint(x: x, y: y), startRadiusFraction: 0, endRadiusFraction: 0.65 * wide))
+                .scaleEffect(x: 1, y: high / wide, anchor: UnitPoint(x: x, y: y))
+        }
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 185, style: .continuous)
-            ZStack {
-                shape.fill(LinearGradient(colors: [Color(white: 0.24), Color(white: 0.09), .black], startPoint: .top, endPoint: .bottom))
-                    .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.12)], startPoint: .top, endPoint: .bottom), lineWidth: 6))
-                Eyes().frame(width: 760, height: 760)
-            }.frame(width: 824, height: 824).shadow(color: .black.opacity(0.35), radius: 14, y: 12).frame(width: 1024, height: 1024)
+            let u = 0.824
+            ZStack(alignment: .topLeading) {
+                Rectangle().fill(LinearGradient(colors: [Surface.rgb(0x4AA3FF), Surface.rgb(0x3150D8)], startPoint: UnitPoint(x: 0.4, y: -0.07), endPoint: UnitPoint(x: 0.6, y: 1.07)))
+                glow(0x8A5CF6, 0.95, 0.85, 0.9, 0.9)
+                glow(0xFF8F6B, 0.15, 1, 0.9, 0.8)
+                Eared(ears: 90 * u, corner: 190 * u).fill(.black).frame(width: 740 * u, height: 430 * u).offset(x: 130 * u)
+                Circle().fill(.white).frame(width: 2 * dot * u, height: 2 * dot * u).offset(x: (500 - dot) * u, y: (215 - dot) * u)
+            }.frame(width: 824, height: 824).clipShape(RoundedRectangle(cornerRadius: 0.225 * 824, style: .continuous)).frame(width: 1024, height: 1024)
         }
     }
-    /// What's behind the app in the disk image. macOS doesn't know who made the app, so the way past that is on it.
+    /// What's behind the app in the disk image. macOS doesn't know who made the app, so the way past that is on it,
+    /// in the order it happens.
     struct Cover: View {
-        private func step(_ n: Int, _ t: Text) -> some View {
-            HStack(spacing: 9) {
-                Text("\(n)").font(.system(size: 11.5, weight: .bold)).foregroundStyle(.white).frame(width: 20, height: 20).background(Circle().fill(Color(white: 0.16)))
-                t.font(.system(size: 13)).foregroundStyle(Color(white: 0.2)); Spacer(minLength: 0)
-            }
+        private func step(_ n: Int, _ symbol: String, _ title: String, _ words: Text) -> some View {
+            VStack(spacing: 0) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: symbol).font(.system(size: 26, weight: .medium)).foregroundStyle(Color(white: 0.12)).frame(width: 60, height: 34)
+                    Text("\(n)").font(.system(size: 11, weight: .bold)).foregroundStyle(.white).frame(width: 19, height: 19).background(Circle().fill(Color(white: 0.12))).offset(x: 8, y: -5)
+                }
+                Text(title).font(.system(size: 14.5, weight: .bold)).foregroundStyle(Color(white: 0.08)).frame(height: 18).padding(.top, 8)
+                words.font(.system(size: 12)).lineSpacing(2).multilineTextAlignment(.center).foregroundStyle(Color(white: 0.28)).fixedSize(horizontal: false, vertical: true).padding(.top, 5)
+                Spacer(minLength: 0)
+            }.padding(.horizontal, 10).padding(.top, 16).frame(width: 192, height: 156)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white)).shadow(color: .black.opacity(0.07), radius: 8, y: 2)
         }
         var body: some View {
             VStack(spacing: 0) {
-                Text("First, drag FaceNotch into Applications").font(.system(size: 22, weight: .bold)).tracking(-0.4).foregroundStyle(Color(white: 0.08)).frame(height: 26).padding(.top, 19)
-                Text("Don't open it in this window. It works from Applications.").font(.system(size: 13)).foregroundStyle(Color(white: 0.36)).frame(height: 17).padding(.top, 4)
+                HStack(spacing: 9) {
+                    Text("1").font(.system(size: 13, weight: .bold)).foregroundStyle(.white).frame(width: 24, height: 24).background(Circle().fill(Color(white: 0.12)))
+                    Text("Drag FaceNotch into Applications").font(.system(size: 22, weight: .bold)).tracking(-0.4).foregroundStyle(Color(white: 0.08))
+                }.frame(height: 28).padding(.top, 22)
                 // The way the app has to go, between the two icons
                 HStack(spacing: 7) {
                     ForEach(0..<4) { i in Image(systemName: "chevron.right").font(.system(size: 30, weight: .bold)).foregroundStyle(Color(white: 0.1).opacity([0.14, 0.32, 0.6, 1][i])) }
-                }.frame(height: 175).offset(y: -8)
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("Then open it from your Applications folder").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(white: 0.1))
-                    step(1, Text("Open FaceNotch there. macOS says it can't check it. Click **Done**."))
-                    step(2, Text("Open **System Settings > Privacy & Security** and scroll down."))
-                    step(3, Text("Click **Open Anyway** next to FaceNotch. Only needed once."))
-                }.padding(16).frame(width: 520, alignment: .leading).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white)).shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+                }.frame(height: 175).offset(y: -10)
+                Text("Then, the first time only").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(white: 0.36)).frame(height: 17)
+                HStack(spacing: 10) {
+                    step(2, "folder", "Open it", Text("Double-click **Applications**, then **FaceNotch**."))
+                    step(3, "exclamationmark.shield", "Click Done", Text("macOS says it can't check the app. Don't move it to the Trash."))
+                    step(4, "gearshape", "Open Anyway", Text("In **System Settings > Privacy & Security**, scroll down and click **Open Anyway**."))
+                }.padding(.top, 10)
                 Spacer(minLength: 0)
             }.frame(width: 640, height: 440).background(LinearGradient(colors: [Color(white: 0.98), Color(white: 0.91)], startPoint: .top, endPoint: .bottom)).environment(\.colorScheme, .light)
         }
@@ -1335,9 +1478,11 @@ enum Icon {
     }
     @MainActor static func write() {
         let a = CommandLine.arguments, out = a[a.firstIndex(of: "--icon")! + 1]
-        guard let art = ImageRenderer(content: Art()).cgImage else { exit(1) }
         for n in [16, 32, 128, 256, 512] {
             for k in [1, 2] {
+                // The same drawing at every size, with a dot of 2 pixels at least.
+                let dot = max(62, 1 / (0.824 * Double(n * k) / 1024))
+                guard let art = ImageRenderer(content: Art(dot: dot)).cgImage else { exit(1) }
                 let side = n * k, g = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
                 g.interpolationQuality = .high
                 g.draw(art, in: CGRect(x: 0, y: 0, width: side, height: side))

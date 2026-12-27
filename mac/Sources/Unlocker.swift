@@ -11,6 +11,8 @@ final class Unlocker {
 
     var onLook: ((Look) -> Void)?
     private(set) var look = Look.off { didSet { if look != oldValue { onLook?(look) } } }
+    /// When it last saw that it's you. The panel closes 0.8 s after that.
+    private var yesAt = Date.distantPast
     private let camera = Camera()
     private var locked = false, watching = false, typing = false, tries = 0, cancel = 0
     private var ticker: Timer?, lastIdle = 0.0, wokeAt = -1000.0
@@ -76,7 +78,7 @@ final class Unlocker {
         camera.stop(); watching = false
         if look != .yes { look = .off } else {
             let turn = cancel
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in if self?.cancel == turn { self?.look = .off } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0, 0.8 + yesAt.timeIntervalSinceNow)) { [weak self] in if self?.cancel == turn { self?.look = .off } }
         }
     }
 
@@ -180,7 +182,7 @@ final class Unlocker {
         watching = false; typing = true; tries += 1; cancel += 1
         let turn = cancel
         camera.stop()
-        look = .yes
+        look = .yes; yesAt = Date()
         DispatchQueue.global(qos: .userInteractive).async { [weak self] in
             let r = (try? Vault.shared.withPassword { Typist.type($0) }) ?? nil
             DispatchQueue.main.async {

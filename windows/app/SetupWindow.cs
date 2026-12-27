@@ -17,8 +17,11 @@ namespace FaceUnlock;
 /// <summary>What the window is there for: everything, or as a small one in the corner to offer a new version or to say that it's installed.</summary>
 public enum Opens { App, Update, Updated, News }
 
-/// <summary>One window for everything: one picture fills it and changes from screen to screen, with the words and buttons at the bottom.</summary>
-public sealed class SetupWindow : Window
+/// <summary>One thing that the notch's settings window asks for. The window then shows just that, and closes after it.</summary>
+public enum Step { None, Add, Faces, Test, Password, Visitors, Log, Delete, Camera }
+
+/// <summary>One window for everything: a black panel that drops from the top of the screen and changes size from screen to screen, with the words and buttons at the bottom.</summary>
+public sealed partial class SetupWindow : Window
 {
     readonly Backend _backend;
     readonly Stage _stage;
@@ -27,50 +30,52 @@ public sealed class SetupWindow : Window
     readonly SwapText _title, _detail;
     readonly StackPanel _words = new() { Spacing = 8, IsHitTestVisible = false };
     readonly StackPanel _actions = new() { Spacing = 10 };
-    readonly StackPanel _content = new() { Spacing = 22, Margin = new Thickness(36, 0, 36, 30), VerticalAlignment = VerticalAlignment.Bottom };
+    readonly StackPanel _content = new() { Spacing = 22, Margin = new Thickness(36, 112, 36, 0), VerticalAlignment = VerticalAlignment.Top };
     readonly List<string> _log = [];
     CancellationTokenSource _stop = new();
     WriteableBitmap? _picture;
     int _camera;
+    /// <summary>The name of the camera they picked, so that it is found again.</summary>
+    string? _cameraName;
     string _wantDetail = "";
     double _wantSince;
     int _busyFrames;
 
-    static readonly CameraChoice[] Cameras =
+    static readonly CameraChoice[] Ways =
         [new(0, "DSHOW"), new(1, "DSHOW"), new(2, "DSHOW"), new(3, "DSHOW"), new(0, "MSMF"), new(1, "MSMF"), new(2, "MSMF")];
 
     readonly Opens _opens;
+    readonly Step _step;
+    /// <summary>The way off a step's first screen.</summary>
+    string Out => _step == Step.None ? "Back" : "Done";
 
-    public SetupWindow(Backend backend, Opens opens = Opens.App)
+    public SetupWindow(Backend backend, Opens opens = Opens.App, Step step = Step.None, PixelPoint? middle = null)
     {
         _opens = opens;
+        _step = step;
         _backend = backend;
         _stage = new Stage(this);
         _parts = new Parts(_stage);
         _title = new SwapText(_stage, () => new TextBlock { FontSize = 30, LineHeight = 36, FontWeight = FontWeight.SemiBold, LetterSpacing = -0.6, TextWrapping = TextWrapping.Wrap });
         _detail = new SwapText(_stage, () => new TextBlock { FontSize = 15, LineHeight = 22, TextWrapping = TextWrapping.Wrap });
         Title = "FaceNotch";
-        Width = 460; Height = Small ? 372 : 712;
+        Width = 460; Height = 48;
         CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        if (Small) { ShowActivated = false; Topmost = true; Opened += (_, _) => ToCorner(); }
-        ExtendClientAreaToDecorationsHint = true;
-        Background = Ink.Night;
+        WindowDecorations = WindowDecorations.None;
+        TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
+        Background = Brushes.Transparent;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        if (Small) { ShowActivated = false; Topmost = true; }
+        Opened += (_, _) => { ToTop(middle); Frame(); };
         FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI, Inter, fonts:Inter#Inter");
         if (typeof(SetupWindow).Assembly.GetManifestResourceStream("app.ico") is { } icon) Icon = new WindowIcon(icon);
 
         _words.Children.AddRange([_title, _detail]);
         _content.Children.AddRange([_words, _actions]);
-        Content = new Panel { Children = { _scene, _content } };
+        _content.Opacity = 0;
+        Content = new Panel { Children = { _scene, _content, _parts.Close(Close) } };
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
         _content.LayoutUpdated += (_, _) => { _scene.Floor = _content.Bounds.Y; Glide(); };
-        // The eyes follow the pointer, and the landscape shifts a little with it.
-        PointerMoved += (_, e) =>
-        {
-            if (_scene.Mode is SceneMode.Camera or SceneMode.Done || _looksAway) return;
-            var at = e.GetPosition(this);
-            _scene.Look = new(Math.Clamp((at.X - Width / 2) / 220, -1, 1), Math.Clamp((at.Y - Height / 3) / 300, -1, 1));
-        };
-        PointerExited += (_, _) => { if (!_looksAway) _scene.Look = default; };
         Activated += (_, _) => _scene.Resting = false;
         Deactivated += (_, _) => _scene.Resting = true;
         Opened += (_, _) => Start();
@@ -88,10 +93,30 @@ public sealed class SetupWindow : Window
         if (_backend.Updates) _ = LookForUpdate();
         if (_opens == Opens.Update) return;
         if (!_backend.HasAccount) Screen("Can't tell who is signed in", "Sign in to Windows normally, then open FaceNotch again.");
+        // A step is only for somebody who is set up. Everyone else gets the setup.
+        else if (_step != Step.None && _backend.Face != null && _backend.Tested && _backend.HasPassword) Go(_step);
         else if (_backend.Face is { LiveUsual: null } && _backend.HasPassword) Relearn();
         else if (_backend.Face != null && _backend.Tested && _backend.HasPassword) Home();
         else if (_backend.Face != null && _backend.Tested) Password();
         else Welcome();
+    }
+
+    void Go(Step step)
+    {
+        switch (step)
+        {
+            case Step.Add: if (_backend.Faces.Count < Store.MaxFaces) _ = Enrol(_backend.Faces.Count); else Faces(); break;
+            case Step.Faces: Faces(); break;
+            case Step.Test: _ = Test(home: true); break;
+            case Step.Password: Password(); break;
+            case Step.Visitors: TriedToGetIn(); break;
+            case Step.Delete: ConfirmDelete(); break;
+            case Step.Camera: ChangeCamera(); break;
+            case Step.Log:
+                SeeHome();
+                Screen("Lock screen log", "It has times and events only, no names or passwords.", _parts.Primary("Copy", CopyLockLog), _parts.Quiet("Done", Close));
+                break;
+        }
     }
 
     bool _looksAway;
@@ -100,6 +125,7 @@ public sealed class SetupWindow : Window
     void See(SceneMode mode, double sun)
     {
         _scene.Reset();
+        _scene.Plain = false;
         (_scene.Mode, _scene.Sun) = (mode, sun);
         if (mode != SceneMode.Key) _scene.Picture = null;
     }
@@ -145,8 +171,8 @@ public sealed class SetupWindow : Window
             if (_places.TryGetValue(c, out double was) && Math.Abs(was - y) > 0.5) _stage.Glide(c, was - y);
             _places[c] = y;
         }
-        Look(_words, _content.Bounds.Y + _words.Bounds.Y);
-        foreach (var c in _actions.Children) Look(c, _content.Bounds.Y + _actions.Bounds.Y + c.Bounds.Y);
+        Look(_words, _words.Bounds.Y);
+        foreach (var c in _actions.Children) Look(c, _actions.Bounds.Y + c.Bounds.Y);
     }
 
     /// <summary>Brings in something that waited out of sight.</summary>
@@ -180,15 +206,15 @@ public sealed class SetupWindow : Window
     void Welcome()
     {
         See(SceneMode.Demo, 0);
-        Screen("Your face opens this PC", "It takes about a minute to set up. What your webcam learns stays on this PC.",
-            _parts.Primary("Start", () => _ = Enrol()));
+        Screen("Your face opens this PC", "It takes about a minute. It uses your camera and, once, your Windows password. What it learns stays on this PC, encrypted.",
+            _parts.Primary("Start", AskFirst));
     }
 
     void Relearn()
     {
         See(SceneMode.Demo, 0);
         Screen("Now it only takes a look", "Let it learn your face once more, so it knows you from every angle. Then you never have to turn your head or pick an icon.",
-            _parts.Primary("Learn my face", () => _ = Enrol()), _parts.Quiet("Later", Home));
+            _parts.Primary("Learn my face", () => ChooseThenEnrol(Relearn)), _parts.Quiet("Later", Home));
     }
 
     void Home() => Home(null);
@@ -196,6 +222,8 @@ public sealed class SetupWindow : Window
     /// <param name="tour">Walks through these stops on the home screen itself, one after the other.</param>
     void Home(Stop[]? tour)
     {
+        // A step is over where the app would go home.
+        if (_step != Step.None && tour == null && _backend.Face != null && _backend.Tested && _backend.HasPassword) { Close(); return; }
         SeeHome();
         int visitors = _backend.NewVisitors;
         var main = new Panel();
@@ -207,7 +235,7 @@ public sealed class SetupWindow : Window
             void Away() { offer.IsHitTestVisible = false; _stage.Leave(offer, () => offer.IsVisible = false); }
             Border line;
             if (_newer != null && !_later) line = _parts.Offer($"FaceNotch {_newer} is out", "Later", () => { _later = true; Away(); }, "Update", GetUpdate);
-            else if (HasNews) line = _parts.Offer($"Updated to {_backend.Version}", "Not now", () => { _seenNews = true; Away(); }, "See what's new", WhatsNew);
+            else if (HasNews) line = _parts.Offer($"Updated to {_backend.Version} Beta", "Not now", () => { _seenNews = true; Away(); }, "See what's new", WhatsNew);
             else return;
             offer.Children.Add(line);
             Reveal(offer);
@@ -222,7 +250,7 @@ public sealed class SetupWindow : Window
         // Asleep when it's off, awake when it's on.
         void Match(bool on)
         {
-            (_scene.Open, _scene.Smile, _scene.Sun) = on ? (1, 1, 1) : (0, 0.25, 0);
+            (_scene.Awake, _scene.Sun) = (on, on ? 1 : 0);
             var (comes, goes) = on ? (test, turnOn) : (turnOn, test);
             (comes.IsHitTestVisible, goes.IsHitTestVisible) = (true, false);
             if (!shown) { goes.IsVisible = false; shown = true; return; }
@@ -271,8 +299,9 @@ public sealed class SetupWindow : Window
         SeeHome();
         Control[] updates = _backend.Updates ? [_parts.Row("Look for updates", () => _ = LookForUpdate(asked: true))] : [];
         Screen("More", "Things you rarely need.",
-            Parts.Group([_parts.Switch("Skip the clock screen", "Shows the face animation right away", _backend.SkipClock, on => { Try(() => _backend.SkipClock = on); return _backend.SkipClock; }), _parts.Row("Change password", Password), .. updates]),
+            Parts.Group([_parts.Switch("Skip the clock screen", "Shows the face unlock sign right away", _backend.SkipClock, on => { Try(() => _backend.SkipClock = on); return _backend.SkipClock; }), _parts.Row("Camera", ChangeCamera), _parts.Row("Change password", Password), .. updates]),
             Parts.Group(_parts.Row("Walkthrough", () => Home(Tour.All)), _parts.Row("What's new", () => Home(Tour.Newest))),
+            Parts.Group(_parts.Row("Uninstall FaceNotch", ConfirmUninstall)),
             _parts.Quiet("Back", Home));
     }
 
@@ -341,7 +370,7 @@ public sealed class SetupWindow : Window
             return;
         }
         if (asked && from != _screen) return; // they went on to something else
-        if (_newer == null) { if (_opens == Opens.Update) Close(); if (asked) Tell($"You have the newest version, {_backend.Version}."); }
+        if (_newer == null) { if (_opens == Opens.Update) Close(); if (asked) Tell($"You have the newest version, {_backend.Version} Beta."); }
         else if (asked || _opens == Opens.Update) NewVersion();
         else _offer?.Invoke();
     }
@@ -349,7 +378,7 @@ public sealed class SetupWindow : Window
     void NewVersion()
     {
         SeeHome();
-        Screen($"FaceNotch {_newer} is out", $"You have {_backend.Version}. Updating keeps your face, your password and your settings.",
+        Screen($"FaceNotch {_newer} is out", $"You have {_backend.Version} Beta. Updating keeps your face, your password and your settings.",
             _parts.Primary("Update", GetUpdate), _parts.Quiet("Later", Later));
     }
 
@@ -384,7 +413,7 @@ public sealed class SetupWindow : Window
             if (mine != _screen) return;
             wrong = "The setup didn't finish.";
         }
-        Screen("Not updated yet", wrong + $" You still have {_backend.Version}, and it works as before.", _parts.Primary("Try again", GetUpdate), _parts.Quiet("Later", Later));
+        Screen("Not updated yet", wrong + $" You still have {_backend.Version} Beta, and it works as before.", _parts.Primary("Try again", GetUpdate), _parts.Quiet("Later", Later));
         _scene.Shake();
     }
 
@@ -392,7 +421,7 @@ public sealed class SetupWindow : Window
     {
         SeeHome();
         bool news = HasNews && _backend is { Face: not null, Tested: true, HasPassword: true };
-        Screen($"Updated to FaceNotch {_backend.Version}", "Your face, your password and your settings are as you left them.",
+        Screen($"Updated to FaceNotch {_backend.Version} Beta", "Your face, your password and your settings are as you left them.",
             news ? [_parts.Primary("See what's new", Grow), _parts.Quiet("Not now", Close)] : [_parts.Primary("Done", Close)]);
         int mine = _screen;
         await Task.Delay(TimeSpan.FromSeconds(news ? 20 : 10));
@@ -400,7 +429,7 @@ public sealed class SetupWindow : Window
         if (mine == _screen) Close();
     }
 
-    /// <summary>The whole window takes over from the small one in the corner. Windows opens and closes them with its own animation.</summary>
+    /// <summary>The whole window takes over from the small one. Windows opens and closes them with its own animation.</summary>
     void Grow()
     {
         Whole = new SetupWindow(_backend, Opens.News);
@@ -410,14 +439,42 @@ public sealed class SetupWindow : Window
     }
     public SetupWindow? Whole { get; private set; }
 
-    /// <summary>The small window sits at the bottom right, where Windows shows its own messages.</summary>
-    void ToCorner()
+    /// <summary>The panel hangs from the top of the screen, in the middle, where the notch is: on the screen it was asked from.</summary>
+    void ToTop(PixelPoint? from)
     {
-        if (Screens.ScreenFromWindow(this) is not { } screen) return;
+        if ((from is { } m ? Screens.ScreenFromPoint(m) ?? Screens.Primary : Screens.ScreenFromWindow(this)) is not { } screen) return;
         var room = screen.WorkingArea;
-        int edge = (int)(16 * screen.Scaling);
-        Position = new PixelPoint(room.Right - (int)(Width * screen.Scaling) - edge, room.Bottom - (int)(Height * screen.Scaling) - edge);
+        _most = room.Height / screen.Scaling;
+        Position = new PixelPoint(room.X + (room.Width - (int)(Width * screen.Scaling)) / 2, room.Y);
     }
+
+    // It grows out of the notch once, and afterwards only its height follows what each screen holds.
+    readonly Spring _grow = new(0, 0.5, 0.86), _high = new(48, 0.42, 0.95), _head = new(112, 0.42, 0.95);
+    double _most = 2000;
+    TimeSpan _framed = TimeSpan.MinValue;
+
+    void Frame() => RequestAnimationFrame(t =>
+    {
+        double dt = _framed == TimeSpan.MinValue ? 0 : Math.Min((t - _framed).TotalSeconds, 0.1);
+        _framed = t;
+        double words = _words.Bounds.Height + _actions.Bounds.Height + _content.Spacing + 30;
+        // A long list on a small screen takes its room from the picture above it.
+        double head = Math.Max(48, Math.Min(_scene.Head, _most - words - Scene.Under));
+        double target = Math.Min(_most, Math.Round(head + words + Scene.Under));
+        _grow.Target = 1;
+        // The first size is the one it grows into.
+        if (_grow.Value < 0.02) { _high.Snap(target); _head.Snap(head); }
+        (_high.Target, _head.Target) = (target, head);
+        if (Motion.Reduced) { _grow.Snap(1); _high.Snap(target); _head.Snap(head); }
+        else { _grow.Step(dt); _high.Step(dt); _head.Step(dt); }
+        double top = Math.Round(_head.Value);
+        if (Math.Abs(_content.Margin.Top - top) >= 1) _content.Margin = new Thickness(36, top, 36, 0);
+        double height = Math.Round(_high.Value);
+        if (Math.Abs(Height - height) >= 1) Height = height;
+        _content.Opacity = Math.Clamp((_grow.Value - 0.6) / 0.4, 0, 1);
+        if (Math.Abs(_scene.Grown - _grow.Value) > 0.0005) { _scene.Grown = _grow.Value; _scene.InvalidateVisual(); }
+        Frame();
+    });
 
     // ---- who tried to get in ----
 
@@ -452,7 +509,7 @@ public sealed class SetupWindow : Window
         }
         actions.Add(Parts.Group(_parts.Switch("Keep a picture", "When your PC turns a stranger down", _backend.KeepVisitors, on => { Try(() => _backend.KeepVisitors = on); return _backend.KeepVisitors; })));
         if (all.Count > Fit) actions.Add(_parts.Quiet(from + Fit < all.Count ? "Show older" : "Show newest", () => TriedToGetIn(from + Fit)));
-        actions.Add(all.Count == 0 ? _parts.Quiet("Back", Home) : Parts.Pair(_parts.Quiet("Delete all", () => Try(() => { _backend.DeleteVisitor(null); TriedToGetIn(); })), _parts.Quiet("Back", Home)));
+        actions.Add(all.Count == 0 ? _parts.Quiet(Out, Home) : Parts.Pair(_parts.Quiet("Delete all", () => Try(() => { _backend.DeleteVisitor(null); TriedToGetIn(); })), _parts.Quiet(Out, Home)));
         Screen("Who tried to get in", all.Count == 0 ? "Nobody so far." : "They stay on this PC and go after 30 days.", [.. actions]);
     }
 
@@ -474,7 +531,7 @@ public sealed class SetupWindow : Window
         var faces = _backend.Faces;
         var actions = new List<Control> { Parts.Group([.. faces.Select((_, i) => _parts.Row(NameOf(faces, i), () => OneFace(i)))]) };
         if (faces.Count < Store.MaxFaces) actions.Add(_parts.Primary("Add a face", () => _ = Enrol(faces.Count)));
-        actions.Add(_parts.Quiet("Back", Home));
+ actions.Add(_parts.Quiet(Out, Home));
         Screen("Faces", "Everyone here can open your account.", [.. actions]);
     }
 
@@ -516,9 +573,16 @@ public sealed class SetupWindow : Window
     void ConfirmDelete()
     {
         SeeHome();
-        _scene.Smile = -0.6;
         Screen("Delete everything?", "This turns face unlock off and removes your saved face and password from this PC.",
-            _parts.Danger("Delete my data", () => Try(() => { _backend.DeleteEverything(); Welcome(); })), _parts.Quiet("Keep it", Home));
+            _parts.Danger("Delete my data", () => Try(() => { _backend.DeleteEverything(); if (_step == Step.None) Welcome(); else Close(); })), _parts.Quiet("Keep it", Home));
+    }
+
+    void ConfirmUninstall()
+    {
+        SeeHome();
+        Screen("Uninstall FaceNotch?", "It closes and is removed from this PC, with its setup file, your saved face and your password.",
+            _parts.Danger("Uninstall", () => Try(() => { _stop.Cancel(); if (!_backend.Uninstall()) throw new InvalidOperationException("Remove it in Windows' Settings, under Apps."); Screen("Uninstalling", "This window closes by itself."); })),
+            _parts.Quiet("Keep it", More));
     }
 
     void Try(Action a)
@@ -533,7 +597,9 @@ public sealed class SetupWindow : Window
     {
         _stop.Cancel();
         var stop = _stop = new CancellationTokenSource();
+        bool plain = _scene.Plain;
         See(SceneMode.Waiting, 0);
+        _scene.Plain = plain;
         int first = _camera;
         try
         {
@@ -541,15 +607,21 @@ public sealed class SetupWindow : Window
             {
                 using var engine = new FaceEngine(_backend.ModelDir);
                 VideoCapture? cap = null;
-                for (int i = 0; i < Cameras.Length && cap == null && !stop.IsCancellationRequested; i++)
+                for (int i = 0; i < Ways.Length && cap == null && !stop.IsCancellationRequested; i++)
                 {
-                    _camera = (first + i) % Cameras.Length;
-                    cap = CameraLoop.Open(Cameras[_camera]);
+                    _camera = (first + i) % Ways.Length;
+                    cap = CameraLoop.Open(Ways[_camera]);
                 }
                 if (cap == null) throw new InvalidOperationException("no camera");
                 using (cap)
                 {
-                    lock (_log) _log.Add($"camera {Cameras[_camera]} {cap.FrameWidth}x{cap.FrameHeight}");
+                    // The picked one didn't start, so this is not it.
+                    if (_cameraName != null && !Is(_camera, _cameraName))
+                    {
+                        _cameraName = null;
+                        Dispatcher.UIThread.Post(() => { if (!stop.IsCancellationRequested) Tell("That camera didn't start, so this is another one.", problem: true); });
+                    }
+                    lock (_log) _log.Add($"camera {Ways[_camera]} {cap.FrameWidth}x{cap.FrameHeight}");
                     return CameraLoop.Run(cap, engine, onFrame, stop.Token) && !stop.IsCancellationRequested;
                 }
             });
@@ -560,7 +632,12 @@ public sealed class SetupWindow : Window
             _log.Add("problem: " + e.Message);
             See(SceneMode.Small, 0);
             _scene.Shake();
-            _scene.Smile = -0.5;
+            if (!_backend.CameraAllowed)
+            {
+                Screen("The camera is switched off", "Windows keeps it from desktop apps. Switch on Camera access and the one for desktop apps, then try again.",
+                    _parts.Primary("Try again", again), Parts.Pair(_parts.Quiet("Open Windows' settings", () => Try(_backend.OpenCameraSettings)), _parts.Quiet("Back", back)));
+                return false;
+            }
             Screen(e.Message == "no camera" ? "No camera found" : "The camera had a problem",
                 e.Message == "no camera"
                     ? "Close other apps that use it. Then check Settings > Privacy & security > Camera, and allow desktop apps."
@@ -594,7 +671,67 @@ public sealed class SetupWindow : Window
         }, DispatcherPriority.Render);
     }
 
-    Press OtherCamera(Func<Task> again) => _parts.Quiet("Use another camera", () => { _camera = (_camera + 1) % Cameras.Length; _ = again(); });
+    static bool Is(int way, string name) => Cameras.Names() is var names && Ways[way].Index < names.Count && names[Ways[way].Index] == name;
+
+    /// <summary>Every camera by name, with what it sees behind the list. Picking one shows it at once.</summary>
+    /// <param name="then">What "Continue" does.</param>
+    async Task PickCamera(Action then, Action back)
+    {
+        var names = Cameras.Names();
+        var faces = _backend.Faces;
+        // The one in use: what they picked just now, else what was saved, else the first one.
+        if (_cameraName == null && faces.Count == 0) _camera = 0;
+        if (_cameraName == null && faces.Count > 0)
+        {
+            var saved = Cameras.Find(faces[0].Camera, names);
+            (_camera, _cameraName) = (Math.Max(0, Array.FindIndex(Ways, c => (c.Index, c.Backend) == (saved.Index, saved.Backend))), saved.Name);
+        }
+        int at = _cameraName != null && names.ToList().IndexOf(_cameraName) is var named and >= 0 ? named : Ways[_camera].Index;
+        List<Control> rows = [.. names.Take(4).Select((name, i) => (Control)_parts.Choice(name, i == at, () => Pick(i)))];
+        See(SceneMode.Waiting, 0);
+        _scene.Plain = true;
+        List<Control> actions = [];
+        if (rows.Count > 0) actions.Add(Parts.Group([.. rows]));
+        actions.Add(_parts.Primary("Continue", () => { _stop.Cancel(); _scene.Plain = false; then(); }));
+        actions.Add(_parts.Quiet("Back", () => { _stop.Cancel(); _scene.Plain = false; back(); }));
+        Screen("Choose your camera", names.Count == 0 ? "Windows didn't name any camera. The first one that works is used." : "Use the one you usually sit in front of.", [.. actions]);
+        int mine = _screen;
+        await WithCamera((frame, o) =>
+        {
+            Show(frame, o.Face, () => { if (mine == _screen) _scene.Mode = SceneMode.Camera; });
+            return true;
+        }, () => _ = PickCamera(then, back), back);
+
+        void Pick(int i)
+        {
+            int way = Array.FindIndex(Ways, c => c.Index == i);
+            if (way < 0 || i == at) return;
+            (_camera, _cameraName) = (way, names[i]);
+            _ = PickCamera(then, back);
+        }
+    }
+
+    /// <summary>From the setup: asks only when there is something to choose.</summary>
+    void ChooseThenEnrol(Action back)
+    {
+        if (Cameras.Names().Count > 1) _ = PickCamera(() => _ = Enrol(), back);
+        else _ = Enrol();
+    }
+
+    /// <summary>From Settings: the lock screen uses the new one from the next lock on.</summary>
+    void ChangeCamera()
+    {
+        _cameraName = null;
+        _ = PickCamera(() => Try(() => { KeepCamera(); Home(); }), _step == Step.None ? More : Home);
+    }
+
+    void KeepCamera()
+    {
+        var faces = _backend.Faces;
+        if (_cameraName == null || faces.Count == 0) return;
+        foreach (var f in faces) f.Camera = Ways[_camera] with { Name = _cameraName };
+        _backend.Faces = faces;
+    }
 
     /// <param name="at">Which face to learn: null in the first setup, or a place in the list. The place after the last adds one.</param>
     async Task Enrol(int? at = null)
@@ -606,7 +743,7 @@ public sealed class SetupWindow : Window
         copy.IsVisible = false;
         _log.Clear();
         See(SceneMode.Waiting, 0);
-        var other = OtherCamera(() => Enrol(at));
+        var other = _parts.Quiet("Change camera", () => { _stop.Cancel(); _ = PickCamera(() => _ = Enrol(at), back); });
         Screen(adding ? "Add a face" : "Starting your camera", adding ? "It can be someone you trust,\nor you with glasses or a new look." : "",
             at == null ? other : Parts.Pair(other, _parts.Quiet("Back", () => { _stop.Cancel(); back(); })), copy);
         int mine = _screen;
@@ -615,7 +752,7 @@ public sealed class SetupWindow : Window
         bool ok = await WithCamera((frame, o) =>
         {
             if (o.Time < wait) { Show(frame, o.Face, () => { if (mine == _screen) _scene.Mode = SceneMode.Camera; }); return true; }
-            enrol.Feed(o, Cameras[_camera]);
+            enrol.Feed(o, _cameraName == null ? Ways[_camera] : Ways[_camera] with { Name = _cameraName });
             if (o.Time - noted > 1) { noted = o.Time; lock (_log) _log.Add($"{o.Time:0}s {Numbers(o)} left {enrol.Left:0.00} right {enrol.Right:0.00}"); }
             Show(frame, o.Face, () =>
             {
@@ -667,7 +804,8 @@ public sealed class SetupWindow : Window
         var faces = _backend.Faces;
         if (faces.Count == 0) { Welcome(); return; }
         if (!home) faces = [faces[0]];
-        _camera = Math.Max(0, Array.IndexOf(Cameras, faces[0].Camera));
+        var saved = Cameras.Find(faces[0].Camera);
+        (_camera, _cameraName) = (Math.Max(0, Array.FindIndex(Ways, c => (c.Index, c.Backend) == (saved.Index, saved.Backend))), faces[0].Camera.Name);
         var redo = _parts.Quiet(home ? "Learn a face again" : "Set up my face again", () => { if (home) { _stop.Cancel(); Faces(); } else _ = Enrol(); });
         redo.IsVisible = false;
         See(SceneMode.Waiting, 0);
@@ -723,8 +861,8 @@ public sealed class SetupWindow : Window
         string account = _backend.AccountName;
         var box = Parts.Box(_backend.IsMicrosoftAccount ? "Microsoft account password" : "Windows password");
         box.PasswordChar = '●';
-        // It looks down at the box, and closes its eyes while the password is typed.
-        box.TextChanged += (_, _) => _scene.Open = string.IsNullOrEmpty(box.Text) ? 1 : 0;
+        // The lock dims while the password is typed.
+        box.TextChanged += (_, _) => _scene.Awake = string.IsNullOrEmpty(box.Text);
         Press go = null!;
         async void Save()
         {
@@ -732,13 +870,11 @@ public sealed class SetupWindow : Window
             bool pin = typed.Length is >= 4 and <= 8 && typed.All(char.IsAsciiDigit);
             box.IsEnabled = go.IsEnabled = false;
             Tell("Checking with Windows");
-            _scene.Smile = 0.2;
             string? problem;
             try { problem = await Task.Run(() => _backend.SavePassword(typed)); }
             catch (Exception e) { problem = e.Message; }
             box.Text = "";
             box.IsEnabled = go.IsEnabled = true;
-            _scene.Smile = 1;
             if (problem == null) { Ready(); return; }
             if (pin) problem = $"That looks like your PIN. Windows only accepts the password for {account} here.";
             _scene.Shake();
@@ -750,8 +886,9 @@ public sealed class SetupWindow : Window
         box.KeyDown += (_, e) => { if (e.Key == Key.Enter && go.IsEnabled) Save(); };
         var actions = new List<Control> { box, go };
         if (_backend.IsMicrosoftAccount) actions.Add(_parts.Quiet("I don't know my password", () => Try(_backend.OpenPasswordReset)));
+        if (_step == Step.Password) actions.Add(_parts.Quiet("Cancel", Close));
         Screen("Your password, just once",
-            $"Type the password for {account}, not your PIN. After this, your face opens your desktop and your PIN still works too.", [.. actions]);
+            $"Type the password for {account}, not your PIN. Windows checks it, and it's kept encrypted on this PC so your face can sign you in. FaceNotch sends it nowhere. Your PIN still works.", [.. actions]);
         _looksAway = true;
         _scene.Look = new(0, 0.9);
     }
@@ -760,7 +897,7 @@ public sealed class SetupWindow : Window
     {
         if (_backend.IsOn) { Home(); return; }
         See(SceneMode.Lock, 0);
-        Screen("Add it to your lock screen", "Your face takes you straight to your desktop, and your PIN stays as a backup. It's a convenience: a good photo or video of you could still fool a webcam.",
+        Screen("Add it to your lock screen", "Your face takes you straight to your desktop, and your PIN stays as a backup. A stranger it turns away leaves a picture on this PC for 30 days; you can switch that off. A good photo or video of you could still fool a webcam.",
             _parts.Primary("Turn on face unlock", TurnOn), _parts.Quiet("Not now", Home));
     }
 
@@ -768,7 +905,7 @@ public sealed class SetupWindow : Window
     {
         _backend.IsOn = true;
         See(SceneMode.Small, 1);
-        (_scene.Bright, _scene.Smile) = (true, 1);
+        _scene.Bright = true;
         _scene.Hop();
         Control[] notch = _backend.HasNotch ? [Parts.Group(_parts.Row("Set up your notch", SetUpNotch))] : [];
         Screen("You're all set", "Lock your PC and look at the camera. Nothing to press, pick or click.",
@@ -785,14 +922,14 @@ public sealed class SetupWindow : Window
     async void CopyLockLog()
     {
         var log = _backend.LockLog;
-        if (Clipboard is { } c) await c.SetTextAsync("FaceNotch 3.4\n" + (log == "" ? "nothing yet" : log.Length > 12_000 ? log[^12_000..] : log));
+        if (Clipboard is { } c) await c.SetTextAsync("FaceNotch 4.0 Beta\n" + (log == "" ? "nothing yet" : log.Length > 12_000 ? log[^12_000..] : log));
         Tell("Copied. It has times and events only, no names or passwords.");
     }
 
     async void CopyLog()
     {
         string text;
-        lock (_log) text = "FaceNotch 3.4\n" + string.Join("\n", _log);
+        lock (_log) text = "FaceNotch 4.0 Beta\n" + string.Join("\n", _log);
         if (Clipboard is { } c) { await c.SetTextAsync(text); Tell("Copied. Only numbers, no pictures."); }
     }
 }

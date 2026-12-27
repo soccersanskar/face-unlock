@@ -104,9 +104,10 @@ sealed class SwapText : Panel
     }
 }
 
-/// <summary>An on/off switch: white when on, and the knob springs across.</summary>
+/// <summary>An on/off switch: green when on, and the knob springs across.</summary>
 sealed class Knob : Control
 {
+    static readonly IBrush On_ = new SolidColorBrush(Color.FromRgb(52, 199, 89));
     readonly Spring _at = new(0, 0.32, 0.78);
     double _last;
     bool _running;
@@ -134,11 +135,10 @@ sealed class Knob : Control
         double on = _at.Part, squash = Math.Min(Math.Abs(_at.Speed) * 0.5, 4);
         var track = new RoundedRect(new Rect(0.5, 0.5, 45, 27), 13.5);
         g.DrawRectangle(Ink.Track, null, track);
-        using (g.PushOpacity(on)) g.DrawRectangle(Ink.White, null, track);
+        using (g.PushOpacity(on)) g.DrawRectangle(On_, null, track);
         double w = 22 + squash, x = 3 + (40 - w) * Math.Clamp(_at.Value, -0.05, 1.05);
         var knob = new RoundedRect(new Rect(x, 3, w, 22), 11);
         g.DrawRectangle(Ink.White, null, knob);
-        using (g.PushOpacity(on)) g.DrawRectangle(Brushes.Black, null, knob);
     }
 }
 
@@ -229,6 +229,31 @@ sealed class Parts(Stage stage)
         Grid.SetColumn(small, 2);
         g.Children.AddRange([Label(text, 14.5, Ink.White, FontWeight.Medium), quiet, small]);
         return new Border { Height = 50, Background = Ink.Sheet, CornerRadius = new CornerRadius(13), Child = g };
+    }
+
+    /// <summary>The small cross at the top right of the panel.</summary>
+    public Press Close(Action click)
+    {
+        var cross = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M0,0 L9,9 M9,0 L0,9"), Stroke = Ink.Muted, StrokeThickness = 1.6, StrokeLineCap = PenLineCap.Round };
+        var b = new Press(stage, cross, click, Brushes.Transparent, Ink.Lift, 28)
+        {
+            Width = 28, CornerRadius = new CornerRadius(14), Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 14, 26, 0), Focusable = false
+        };
+        AutomationProperties.SetName(b, "Close");
+        return b;
+    }
+
+    public Press Choice(string text, bool chosen, Action click)
+    {
+        var tick = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse("M0,4.2 L3.8,8 L11,0"), Stroke = Ink.White, StrokeThickness = 2, StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center, Opacity = chosen ? 1 : 0
+        };
+        var row = Line(text, null, tick, click, 44);
+        AutomationProperties.SetName(row, chosen ? $"{text}, chosen" : text);
+        return row;
     }
 
     public Press Row(string text, Action click)

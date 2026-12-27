@@ -12,6 +12,7 @@ public static class Tour
     public static readonly Stop[] All =
     [
         new("1.0", Spot.Lock, "Try it any time", "This locks your PC. Look at the camera, and it opens again."),
+        new("4.1", Spot.Lock, "A lock that springs open", "It watches for you at the lock screen, and turns into a check mark when it's you."),
         new("1.0", Spot.OnOff, "On or off", "Your PIN and password keep working either way."),
         new("1.4", Spot.Faces, "Room for five faces", "Add yours with glasses, or someone else who may open this PC."),
         new("1.8", Spot.Visitors, "Who tried to get in", "When your PC turns a stranger down, their picture waits here. It never leaves this PC."),

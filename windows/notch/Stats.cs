@@ -33,6 +33,33 @@ sealed class Stats
         return (Gpu(All(_gpu)), Disk(All(_disk), Environment.SystemDirectory[..2]));
     }
 
+    nint _thermalQuery, _thermal, _fine;
+    bool _thermalTried;
+
+    /// <summary>
+    /// The warmest thermal zone in °C, from Windows' counters, which need no administrator. Many PCs have none: then it's null.
+    /// </summary>
+    public double? Temperature()
+    {
+        if (!_thermalTried)
+        {
+            _thermalTried = true;
+            if (PdhOpenQueryW(0, 0, out _thermalQuery) != 0) _thermalQuery = 0;
+            else
+            {
+                if (PdhAddEnglishCounterW(_thermalQuery, @"\Thermal Zone Information(*)\High Precision Temperature", 0, out _fine) != 0) _fine = 0;
+                if (PdhAddEnglishCounterW(_thermalQuery, @"\Thermal Zone Information(*)\Temperature", 0, out _thermal) != 0) _thermal = 0;
+            }
+        }
+        if (_thermalQuery == 0 || PdhCollectQueryData(_thermalQuery) != 0) return null;
+        // The fine one counts in tenths of a kelvin, the other one in kelvins.
+        return Warmest(All(_fine), 10) ?? Warmest(All(_thermal), 1);
+    }
+
+    /// <summary>What can't be true is left out, such as the 0 kelvin of a zone without a sensor.</summary>
+    internal static double? Warmest(List<(string Name, double Value)>? all, double perKelvin) =>
+        all?.Select(z => z.Value / perKelvin - 273.15).Where(c => c is > 1 and < 125).Select(c => (double?)c).Max();
+
     /// <summary>
     /// Every program has a number for every part of the card, such as 3D or video. Like the Task Manager, it adds up the
     /// programs, and the busiest part counts.

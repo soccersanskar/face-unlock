@@ -287,7 +287,7 @@ class Credential final : public ICredentialProviderCredential2
             _running = false;
             if (_nudge) { CloseHandle(_nudge); _nudge = nullptr; }
             matched = code == kMatchExitCode && !_off;
-            // After a match the face at the top of the screen still shows its tick. Closing the job would end it.
+            // After a match the sign at the top of the screen still shows its check mark. Closing the job would end it.
             // It goes with the next scan or with this screen, whichever comes first.
             if (!matched && _job) { CloseHandle(_job); _job = nullptr; }
             if (matched) _matchedAt = now;

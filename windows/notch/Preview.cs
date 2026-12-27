@@ -11,8 +11,8 @@ public sealed partial class NotchView
     double _peek;
 
     /// <summary>What is in view is about how it looks.</summary>
-    bool Peeking => Open && (Page == Page.Settings && Settings.Groups[Group] is "Look" or "Fonts" or "Closed" || Page == Page.Welcome && WelcomeStep is 1 or 2);
-    float Peek => Page == Page.Settings && Settings.Groups[Group] is "Look" or "Fonts" or "Closed" || Page == Page.Welcome && WelcomeStep is 1 or 2 ? PeekRoom : 0;
+    bool Peeking => Open && (Page == Page.Settings && Settings.Groups[Group] is "Look" or "Fonts" or "Closed" || Page == Page.Welcome && WelcomeStep == LookStep);
+    float Peek => Page == Page.Settings && Settings.Groups[Group] is "Look" or "Fonts" or "Closed" || Page == Page.Welcome && WelcomeStep == LookStep ? PeekRoom : 0;
 
     /// <summary>These only show while something plays, so pointing at one lets the small notch pretend.</summary>
     static readonly int[] OfMusic = [.. new[] { "Cleaner while something plays", "Time while music plays", "Title of what is playing", "Line that follows the song", "Sound bars follow the real sound" }.Select(Settings.Find)];
@@ -25,7 +25,8 @@ public sealed partial class NotchView
         if (!Peeking) return;
         var s = _sample ??= new NotchView { _w = new(200), _h = new(RestHeight), _r = new(13), _rest = 1 };
         (s.Settings, s.Clock, s.Power, s.Calm, s.Gadgets, s.Limits, s.Meetings) = (Settings, Clock, Power, Calm, Gadgets, _limits, Meetings);
-        s.Weather = Weather;
+        (s.Weather, s.WallColours, s.Beneath) = (Weather, WallColours, Preview);
+        s.Stands(0, 0);
         bool pretend = _hover.Any(h => h.Value > 0.5 && h.Key.What == Do.Setting && Page == Page.Settings && OfMusic.Contains(h.Key.Which / 10));
         _pretend = pretend && !RestMusic ? _pretend ?? new("Your song", "", null, true, TimeSpan.FromSeconds(70), TimeSpan.FromMinutes(3), Clock.ToUniversalTime(), false, false, false) : null;
         s.Track = RestMusic ? Track : _pretend;
@@ -43,13 +44,7 @@ public sealed partial class NotchView
         var tile = SKRect.Create(L, top, R - L, PeekRoom - 8);
         g.Save();
         using (var round = new SKRoundRect(tile, 13)) g.ClipRoundRect(round, SKClipOperation.Intersect, true);
-        using (var sky = Ink(White, a))
-        {
-            // Light enough to tell the notch from it, and with something in it to see through to.
-            sky.Shader = SKShader.CreateLinearGradient(new(tile.Left, tile.Top), new(tile.Right, tile.Bottom), [new(92, 108, 140), new(150, 160, 184), new(108, 100, 132)], SKShaderTileMode.Clamp);
-            g.DrawRect(tile, sky);
-        }
-        using (var hill = Ink(White, a * 0.22)) { g.DrawCircle(tile.Left + 118, tile.Top + 34, 30, hill); g.DrawCircle(tile.Right - 96, tile.Top + 4, 24, hill); }
+        Scenery(g, tile, a);
         bool layer = a < 0.995;
         if (layer) { using var fade = Ink(White, a); g.SaveLayer(fade); }
         if (Page == Page.Settings && Settings.Groups[Group] == "Fonts") Sample(g, tile);
@@ -72,7 +67,7 @@ public sealed partial class NotchView
     {
         g.Save();
         g.Translate(0, tile.Top);
-        using (var shape = Shape(R - L - 40, tile.Height - 6, (float)(14 * Round), 8)) using (var back = Ink(Backing, Solid)) g.DrawPath(shape, back);
+        using (var shape = Shape(R - L - 40, tile.Height - 6, (float)(14 * Round), 8)) { var at = _underAt; var under = Beneath; (Beneath, _underAt) = (Preview, new(R, 0)); Paint(g, shape, R - L - 40, (float)(14 * Round), 1); (Beneath, _underAt) = (under, at); }
         float left = L + 36, right = R - 36, size = 34 * ClockSize / 54;
         var weight = ClockWeight(size);
         var c = CultureInfo.CurrentCulture;
@@ -98,7 +93,7 @@ public sealed partial class NotchView
     static readonly SKColor[] Hues = [.. Enumerable.Range(0, 13).Select(i => Look.Rainbow(i * 30 % 360))];
 
     /// <summary>The colour of their own that a row is about.</summary>
-    SKColor OwnOf(Settings.Row row) => row.Group == "Desktop" ? Settings.DeskOwnColour : Settings.OwnColour;
+    SKColor OwnOf(Settings.Row row) => row.Apart ? new(0xFF000000 | (uint)(row.Get(Settings) & 0xFFFFFF)) : row.Group == "Desktop" ? Settings.DeskOwnColour : Settings.OwnColour;
 
     static int HueOf(int colour)
     {
@@ -116,7 +111,7 @@ public sealed partial class NotchView
         {
             var c = Look.Rainbow((float)value);
             row.Set(Settings, c.Red << 16 | c.Green << 8 | c.Blue);
-            if (row.Group == "Desktop") Settings.DeskColour = Look.Own; else Settings.Accent = Look.Own;
+            if (row.Apart) { } else if (row.Group == "Desktop") Settings.DeskColour = Look.Own; else Settings.Accent = Look.Own;
         }
         else
         {
@@ -143,13 +138,16 @@ public sealed partial class NotchView
         if (row.Rainbow)
         {
             using (var all = Ink(White, seen)) { all.Shader = SKShader.CreateLinearGradient(new(bar.Left, 0), new(bar.Right, 0), Hues, SKShaderTileMode.Clamp); g.DrawRoundRect(SKRect.Inflate(bar, 0, 1), 3.5f, 3.5f, all); }
-            int whose = row.Group == "Desktop" ? 1 : 0;
-            double hover = Hover(Do.Pipette, whose);
-            PushSmall(g, R - 15, cy, Do.Pipette, whose);
-            using (var back = Ink(White, seen * (0.12 + 0.1 * hover))) g.DrawCircle(R - 15, cy, 13, back);
-            Icon(g, "drop", R - 15, cy, 15, White, seen);
-            g.Restore();
-            Spot(SKRect.Create(R - 30, cy - 15, 30, 30), Do.Pipette, whose);
+            if (!row.Apart)
+            {
+                int whose = row.Group == "Desktop" ? 1 : 0;
+                double hover = Hover(Do.Pipette, whose);
+                PushSmall(g, R - 15, cy, Do.Pipette, whose);
+                using (var back = Ink(White, seen * (0.12 + 0.1 * hover))) g.DrawCircle(R - 15, cy, 13, back);
+                Icon(g, "drop", R - 15, cy, 15, White, seen);
+                g.Restore();
+                Spot(SKRect.Create(R - 30, cy - 15, 30, 30), Do.Pipette, whose);
+            }
         }
         else
         {

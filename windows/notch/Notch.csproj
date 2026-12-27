@@ -10,7 +10,7 @@
     <AssemblyName>FaceUnlockNotch</AssemblyName>
     <RootNamespace>FaceUnlock.Notch</RootNamespace>
     <AssemblyTitle>FaceNotch</AssemblyTitle>
-    <Version>3.4</Version>
+    <Version>4.1</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>../app/app.ico</ApplicationIcon>
@@ -33,6 +33,10 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Tidies up after every 1 MB instead of after as much as the processor has cache, which takes tens of MB less. -->
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="1048576" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Large, and only used once a question is asked, so it isn't worth compiling ahead of time. -->
     <PublishReadyToRunExclude Include="Anthropic.dll" />
   </ItemGroup>
@@ -49,6 +53,10 @@
     <Content Include="walls/*.webp;walls/walls.json" CopyToOutputDirectory="PreserveNewest" Link="Walls/%(Filename)%(Extension)" />
     <Content Include="fonts/OFL.txt" CopyToOutputDirectory="PreserveNewest" Link="Font licenses.txt" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The sign for face unlock is the same as on the sign-in screen. -->
+    <Compile Include="../app/Sign.cs;../app/SkiaInk.cs;../app/Motion.cs" LinkBase="sign" />
+  </ItemGroup>
   <!-- The edition without AI. -->
   <PropertyGroup Condition="'$(NoAi)' == 'true'">
     <DefineConstants>$(DefineConstants);NOAI</DefineConstants>
@@ -61,6 +69,6 @@
     <DefineConstants>$(DefineConstants);NOTCHONLY</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
-    <Compile Remove="Music.cs;Bluetooth.cs;Alerts.cs;Whereabouts.cs;Batteries.cs;Radios.cs;Mirror.cs;Reader.cs;Recorder.cs" />
+    <Compile Remove="Music.cs;Bluetooth.cs;Alerts.cs;Whereabouts.cs;Batteries.cs;Radios.cs;Mirror.cs;Reader.cs;Recorder.cs;Sight.cs" />
   </ItemGroup>
 </Project>

@@ -9,10 +9,12 @@ final class Lyrics: ObservableObject {
     static let shared = Lyrics()
     /// Nil while they are being looked for, empty if there are none.
     @Published private(set) var lines: [Sung]?
+    /// A widget on the desktop shows them, whatever the notch does.
+    var wanted = false
     private var song = "", kept: [String: [Sung]] = [:], work: Task<Void, Never>?
 
     func follow(_ t: Track?) {
-        guard Prefs.lyrics, let t else { work?.cancel(); song = ""; if lines != nil { lines = nil }; return }
+        guard Prefs.lyrics || wanted, let t else { work?.cancel(); song = ""; if lines != nil { lines = nil }; return }
         let key = "\(t.title)\n\(t.artist)\n\(Int(t.length.rounded()))"
         if key == song { return }
         song = key; work?.cancel()

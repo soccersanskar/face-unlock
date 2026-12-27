@@ -1,14 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// A small button, white when it's the one to press.
+/// A small button, colored when it's the one to press.
 struct Chip: View {
     var title: String, symbol: String?, on = false, go: () -> Void
+    @Environment(\.style) private var style
     init(_ title: String, _ symbol: String? = nil, on: Bool = false, go: @escaping () -> Void) { (self.title, self.symbol, self.on, self.go) = (title, symbol, on, go) }
     var body: some View {
         Button(action: go) {
-            HStack(spacing: 5) { if let symbol { Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold)) }; if !title.isEmpty { Text(title).font(Letters.face(11.5, .semibold)).lineLimit(1).fixedSize() } }
-                .foregroundStyle(on ? .black : .white).padding(.horizontal, 11).frame(height: 26).background(Capsule().fill(on ? Color.white : .white.opacity(0.13)))
+            HStack(spacing: 5) { if let symbol { Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold)).morphs(symbol) }; if !title.isEmpty { Text(title).font(Letters.face(11.5, .semibold)).lineLimit(1).fixedSize() } }
+                .foregroundStyle(.white).padding(.horizontal, 12).frame(height: 28).background { ZStack { Capsule().fill(.white.opacity(0.13)); Capsule().fill(style.fill).opacity(on ? 1 : 0) } }
                 .animation(.small, value: on).animation(.small, value: title)
         }.buttonStyle(Press())
     }
@@ -17,16 +18,15 @@ struct Chip: View {
 /// The parts of a page, side by side. What's open has a light behind it, which slides to the next one.
 struct Parts: View {
     var names: [String], at: Int, go: (Int) -> Void
-    @Namespace private var space
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             ForEach(names.indices, id: \.self) { i in
-                Button { withAnimation(.open) { go(i) } } label: {
-                    Text(names[i]).font(Letters.face(11.5, .semibold)).lineLimit(1).fixedSize().foregroundStyle(at == i ? .white : Color.dim).padding(.horizontal, 11).frame(height: 24)
-                        .background { if at == i { Capsule().fill(.white.opacity(0.15)).matchedGeometryEffect(id: "part", in: space) } }.contentShape(Capsule())
-                }.buttonStyle(Press())
+                Button { Move.turn(i - at); withAnimation(.open) { go(i) } } label: {
+                    Text(names[i]).font(Letters.face(11.5, .semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(at == i ? .white : Color.dim).padding(.horizontal, 8).frame(maxWidth: .infinity).frame(height: 28)
+                        .contentShape(Capsule()).animation(Move.pill, value: at == i)
+                }.buttonStyle(Press(grow: 1.01)).accessibilityAddTraits(at == i ? .isSelected : []).spot(i).aim("part \(i)")
             }
-        }
+        }.padding(2).frame(height: 32).pill(at, light: 0.18).background(Capsule().fill(.white.opacity(0.07)))
     }
 }
 
@@ -43,7 +43,7 @@ struct Box: View {
             if !text.isEmpty { Button { text = ""; here = true } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(Color.dim) }.buttonStyle(Press()).transition(.scale(scale: 0.6).combined(with: .opacity)) }
         }
         .animation(.small, value: text.isEmpty).animation(.easeOut(duration: 0.16), value: here)
-        .padding(.horizontal, 13).frame(height: 38).background(Capsule().fill(.white.opacity(here ? 0.15 : 0.1))).contentShape(Capsule()).onTapGesture { here = true }
+        .padding(.horizontal, 13).frame(height: 38).background(Capsule().fill(.white.opacity(here ? 0.15 : 0.1))).contentShape(Capsule()).onTapGesture { here = true }.aim("box")
         .onAppear { if take { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { here = true } } }
     }
 }
@@ -95,20 +95,20 @@ struct CalendarPage: View {
     static func meet(_ m: Meeting) { if let l = m.link { NSWorkspace.shared.open(l) } }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 22) {
-            grid.frame(width: 210)
+        HStack(alignment: .top, spacing: 10) {
+            grid.padding(.horizontal, 10).padding(.top, 9).frame(width: 232).frame(maxHeight: .infinity, alignment: .top).modifier(Plate())
             VStack(alignment: .leading, spacing: 7) {
                 if !agenda.connected {
                     Spacer(minLength: 0)
                     Text("Your meetings here").font(Letters.face(13, .semibold))
-                    Text("With a button to join, and a word before they start.").font(Letters.face(11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 7) {
-                        if agenda.google != nil, agenda.link == .off, state.errand != .calendar { Chip("Google Calendar: sign in", on: true, go: signIn) }
+                    NumberedSteps(steps: connectSteps)
+                    VStack(alignment: .leading, spacing: 7) {
+                        if agenda.google != nil, agenda.link == .off, state.errand != .calendar { Chip("Sign in with Google", on: true, go: signIn) }
                         if agenda.link != .waiting {
                             Chip(agenda.google == nil ? "This Mac\u{2019}s calendars" : "This Mac\u{2019}s", on: agenda.google == nil) { agenda.useMac(true) { wrong in state.did(wrong ?? "Calendars connected", bad: wrong != nil) } }
                             if agenda.google == nil, state.errand != .calendar { Chip("Connect Google") { state.fetch(.calendar) } }
                         }
-                    }.padding(.top, 4)
+                    }.aim("connect").padding(.top, 4)
                     if agenda.link == .waiting || state.errand == .calendar { google.padding(.top, 4) }
                     else if agenda.google != nil { address.padding(.top, 2) }
                     Spacer(minLength: 0)
@@ -119,17 +119,27 @@ struct CalendarPage: View {
                         ScrollView { VStack(spacing: 6) { ForEach(agenda.list) { row($0, t.date).transition(.blurReplace) } } }.scrollIndicators(.never)
                     }.transition(.blurReplace)
                 }
-                if agenda.connected { google }
+                // Once it works, there's nothing to press here. It's removed in the settings.
+                if agenda.connected, agenda.link == .again || agenda.trouble != nil { google }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .animation(.open, value: agenda.connected).animation(.open, value: agenda.list.map(\.id)).animation(.open, value: state.errand).animation(.open, value: agenda.hasAddress).animation(.open, value: agenda.link)
         }
     }
 
+    /// By signing in, when this copy of the app can, and otherwise with the calendar's secret address.
+    private var connectSteps: [String] {
+        agenda.google != nil && state.errand != .calendar
+            ? ["Press Sign in with Google.", "Allow it in your browser.", "Come back. Your meetings show here."]
+            : [state.errand == .calendar ? "Google Calendar\u{2019}s settings are open." : "Press Connect Google.", "Click your calendar at the left, scroll down.", "Copy \u{201C}Secret address in iCal format\u{201D}."]
+    }
     /// Google Calendar is connected and removed here, where its meetings are.
     private var google: some View {
-        HStack(spacing: 7) {
+        let two = agenda.link == .waiting || agenda.link == .again || state.errand == .calendar && agenda.link != .on && !agenda.hasAddress
+        let lay = two ? AnyLayout(VStackLayout(alignment: .leading, spacing: 5)) : AnyLayout(HStackLayout(spacing: 7))
+        return lay {
             Text(says).font(Letters.face(11)).foregroundStyle(Color.dim).lineLimit(1).contentTransition(.opacity)
-            Spacer(minLength: 4)
+            if !two { Spacer(minLength: 4) }
+            HStack(spacing: 7) {
             if agenda.link == .waiting {
                 Chip("Cancel") { agenda.cancelSignIn() }
                 Chip("Open again", go: signIn)
@@ -144,9 +154,10 @@ struct CalendarPage: View {
                 }
                 Chip("Open again") { state.fetch(.calendar) }
             }
-            else if agenda.google != nil { address; Chip("Sign in", go: signIn) }
+            else if agenda.google != nil { Chip("Sign in", go: signIn) }
             else { Chip("Connect") { state.fetch(.calendar) } }
-        }.frame(height: 26)
+            }
+        }.frame(height: two ? 48 : 28)
     }
     private var says: String {
         switch agenda.link {
@@ -168,35 +179,40 @@ struct CalendarPage: View {
     private func row(_ m: Meeting, _ now: Date) -> some View {
         let on = m.start <= now
         return HStack(spacing: 10) {
-            Capsule().fill(on ? style.tint : .white.opacity(0.3)).frame(width: 3, height: 26)
-            VStack(alignment: .leading, spacing: 1) {
+            Capsule().fill(Surface.rgb(m.tint ?? 0x4D94FF)).frame(width: 4, height: 32)
+            VStack(alignment: .leading, spacing: m.link == nil ? 1 : 0) {
                 Text(m.title).font(Letters.face(12.5, .semibold))
-                Text(on ? "Until " + Words.time(m.end, style) : m.when(now)).font(Letters.face(11)).foregroundStyle(Color.dim)
-            }.lineLimit(1)
-            Spacer(minLength: 4)
-            if m.link != nil { Chip("Join", on: m.start.timeIntervalSince(now) < 600) { Self.meet(m) } }
-        }.padding(.horizontal, 11).frame(height: 46).background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(Color.tile))
+                HStack(spacing: 6) {
+                    Text(on ? "Until " + Words.time(m.end, style) : m.when(now)).font(Letters.face(11)).foregroundStyle(Color.dim)
+                    Spacer(minLength: 0)
+                    if m.link != nil {
+                        let soon = m.start.timeIntervalSince(now) < 900
+                        Button { Self.meet(m) } label: { Text("Join").font(Letters.face(11, .semibold)).foregroundStyle(.white).padding(.horizontal, 11).frame(height: 21).background(Capsule().fill(soon ? AnyShapeStyle(Fill.blue) : AnyShapeStyle(.white.opacity(0.14)))) }.buttonStyle(Press())
+                    }
+                }
+            }.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+        }.padding(.leading, 12).padding(.trailing, 9).frame(height: 54).modifier(Plate(corner: 18))
     }
 
     private var grid: some View {
         let c = Calendar.current, today = Date(), shown = c.date(byAdding: .month, value: month, to: c.dateInterval(of: .month, for: today)!.start)!
         let first = (c.component(.weekday, from: shown) - c.firstWeekday + 7) % 7, count = c.range(of: .day, in: .month, for: shown)!.count, names = c.veryShortStandaloneWeekdaySymbols
-        return VStack(spacing: 5) {
+        return VStack(spacing: 4) {
             HStack(spacing: 2) {
-                Button { withAnimation(.small) { month = 0 } } label: { Text(Words.month(shown)).font(Letters.face(13, .semibold)) }.buttonStyle(Press()).help("Back to today")
+                Button { Move.turn(-month); withAnimation(Move.page) { month = 0 } } label: { Text(Words.month(shown)).font(Letters.face(13, .semibold)) }.buttonStyle(Press()).help("Back to today")
                 Spacer()
                 arrow("chevron.left", -1); arrow("chevron.right", 1)
             }.frame(height: 22)
             // Plain rows. A lazy grid takes a moment to appear the first time.
-            HStack(spacing: 2) { ForEach(0..<7, id: \.self) { Text(names[($0 + c.firstWeekday - 1) % 7]).font(Letters.face(10, .semibold)).foregroundStyle(Color.dim).frame(width: 28, height: 18) } }
+            HStack(spacing: 2) { ForEach(0..<7, id: \.self) { Text(names[($0 + c.firstWeekday - 1) % 7]).font(Letters.face(11, .semibold)).foregroundStyle(Color.dim).frame(width: 28.5, height: 18) } }
             VStack(spacing: 1) { ForEach(0..<6, id: \.self) { week in HStack(spacing: 2) { ForEach(0..<7, id: \.self) { day in
                     let d = week * 7 + day - first + 1, here = month == 0 && d == c.component(.day, from: today)
-                    Text(d > 0 && d <= count ? "\(d)" : "").font(Letters.face(11.5, here ? .bold : .medium)).monospacedDigit().foregroundStyle(here ? .black : .white.opacity(0.85)).frame(width: 24, height: 24).background(Circle().fill(here ? style.tint : .clear)).frame(width: 28)
-            } } } }.id(month).transition(.blurReplace)
+                    Text(d > 0 && d <= count ? "\(d)" : "").font(Letters.face(11.5, here ? .bold : .medium)).monospacedDigit().foregroundStyle(.white.opacity(here ? 1 : 0.85)).frame(width: 24, height: 24).background { if here { Circle().fill(style.fill) } }.frame(width: 28.5)
+            } } } }.id(month).transition(Paging())
         }
     }
     private func arrow(_ s: String, _ by: Int) -> some View {
-        Button { withAnimation(.small) { month += by } } label: { Image(systemName: s).font(.system(size: 10.5, weight: .bold)).foregroundStyle(Color.dim).frame(width: 24, height: 22) }.buttonStyle(Press())
+        Button { Move.turn(by); withAnimation(Move.page) { month += by } } label: { Image(systemName: s).font(.system(size: 10.5, weight: .bold)).foregroundStyle(Color.dim).frame(width: 24, height: 22) }.buttonStyle(Press())
     }
 }
 
@@ -212,7 +228,8 @@ struct NotePage: View {
             if note.text.isEmpty { Text("Write something down. It stays here.").font(Letters.face(14)).foregroundStyle(Color.dim).padding(.leading, 15).padding(.top, 12).allowsHitTesting(false).transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.16), value: here).animation(.easeOut(duration: 0.12), value: note.text.isEmpty)
-        .onAppear { note.load() }.onDisappear { note.save() }
+        .overlay(alignment: .bottom) { UndoWord(.note, alone: true).padding(.bottom, 12) }
+        .onAppear { note.load(); if Gizmos.shared.keys { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { here = true } } }.onDisappear { note.save() }
         .contentShape(Rectangle()).onTapGesture { here = true }
     }
 }
@@ -229,14 +246,13 @@ struct TimerPage: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 4) {
+            HStack(spacing: 10) {
                 Parts(names: Self.names, at: state.timerPart) { state.timerPart = $0 }
-                Spacer()
                 if state.timerPart == 0 {
                     Chip(style.focus ? "Focus on" : "Focus", on: style.focus) { flip(\.focus) }.help("No pop-ups while it runs")
                 }
-            }.frame(height: 26)
-            Group { if state.timerPart == 0 { countdown } else if state.timerPart == 1 { stopwatch } else { RemindersPart(state: state, reminders: reminders) } }.transition(.blurReplace)
+            }.frame(height: 32)
+            Group { if state.timerPart == 0 { countdown } else if state.timerPart == 1 { stopwatch } else { RemindersPart(state: state, reminders: reminders) } }.transition(Paging()).animation(Move.page, value: state.timerPart)
         }
     }
     private func flip(_ k: WritableKeyPath<Style, Bool>) { withAnimation(.small) { Modes.shared.style[keyPath: k].toggle() } }
@@ -250,7 +266,7 @@ struct TimerPage: View {
                         Circle().stroke(.white.opacity(0.14), lineWidth: 7)
                         Circle().trim(from: 0, to: timer.total > 0 ? left / timer.total : 0).stroke(style.accent == 0 ? Color.orange : style.tint, style: StrokeStyle(lineWidth: 7, lineCap: .round)).rotationEffect(.degrees(-90)).animation(.linear(duration: 0.25), value: left)
                         VStack(spacing: 0) {
-                            Text(Countdown.text(left)).font(Letters.face(24, .semibold)).monospacedDigit().contentTransition(.numericText(countsDown: true)).animation(.small, value: Countdown.text(left))
+                            Text(Countdown.text(left)).font(Letters.face(24, .semibold)).monospacedDigit().rolls(Countdown.text(left))
                         }
                     }.frame(width: 116, height: 116)
                     VStack(spacing: 8) {
@@ -259,14 +275,16 @@ struct TimerPage: View {
                     }.animation(.small, value: timer.held == nil)
                 }
             }.transition(.blurReplace)
+        } else if Gizmos.shared.isOn("ruler") {
+            RulerTimer(timer: timer).transition(.blurReplace)
         } else {
             VStack(spacing: 9) {
                 ForEach([[1, 3, 5, 10], [15, 25, 45, 60]], id: \.self) { row in
                     HStack(spacing: 9) {
                         ForEach(row, id: \.self) { m in
                             Button { withAnimation(.open) { timer.start(Double(m * 60)) } } label: {
-                                Tile { VStack(spacing: 0) { Text("\(m)").font(Letters.face(20, .semibold)); Text("min").font(Letters.face(10.5)).opacity(0.55) }.frame(maxWidth: .infinity) }.frame(height: 54)
-                            }.buttonStyle(Press())
+                                Tile { VStack(spacing: -1) { Text("\(m)").font(Letters.face(20, .semibold)); Text("min").font(Letters.face(11)).opacity(0.55) }.frame(maxWidth: .infinity) }.frame(height: 54)
+                            }.buttonStyle(Press(tile: true))
                         }
                     }
                 }
@@ -297,7 +315,7 @@ struct TimerPage: View {
         }
     }
     private func big(_ t: String, _ s: String, on: Bool = false, go: @escaping () -> Void) -> some View {
-        Button(action: go) { Tile(on: on) { HStack(spacing: 7) { Image(systemName: s).contentTransition(.symbolEffect(.replace)); Text(t).contentTransition(.interpolate) }.font(Letters.face(13, .semibold)).lineLimit(1).frame(maxWidth: .infinity) }.frame(height: 46) }.buttonStyle(Press())
+        Button(action: go) { Tile(on: on) { HStack(spacing: 7) { Image(systemName: s).morphs(s); Text(t).contentTransition(.interpolate) }.font(Letters.face(13, .semibold)).lineLimit(1).frame(maxWidth: .infinity) }.frame(height: 46) }.buttonStyle(Press(tile: true))
     }
 }
 
@@ -317,6 +335,7 @@ struct RemindersPart: View {
             HStack(spacing: 6) {
                 ForEach(Reminder.choices.indices, id: \.self) { i in Chip(Reminder.choices[i]) { if typed.trimmingCharacters(in: .whitespaces).isEmpty { state.did("Write what it's about first", bad: true) } else { add(Reminder.chosen(i, Date())) } } }
                 Spacer(minLength: 0)
+                UndoWord(.reminders).padding(.trailing, 2)
             }
             if !reminders.list.isEmpty {
                 TimelineView(.periodic(from: .now, by: 20)) { t in
@@ -324,15 +343,17 @@ struct RemindersPart: View {
                         VStack(spacing: 4) {
                             ForEach(reminders.list) { r in
                                 HStack(spacing: 10) {
-                                    Button { withAnimation(.open) { reminders.remove(r) } } label: { Image(systemName: "circle").font(.system(size: 15)).foregroundStyle(r.at <= t.date ? style.tint : Color.dim).frame(width: 24, height: 30) }.buttonStyle(Press()).help("Done")
+                                    Button { withAnimation(.gap) { reminders.remove(r) } } label: { Image(systemName: "circle").font(.system(size: 15)).foregroundStyle(r.at <= t.date ? style.tint : Color.dim).frame(width: 24, height: 30) }.buttonStyle(Press()).help("Done")
                                     Text(r.text).font(Letters.face(13, .medium)).lineLimit(1)
                                     Spacer(minLength: 8)
                                     Text(r.when(t.date)).font(Letters.face(11.5, .semibold)).foregroundStyle(r.at <= t.date ? .white : Color.dim)
-                                }.padding(.horizontal, 6).frame(height: 34).transition(.blurReplace)
+                                }.padding(.horizontal, 6).frame(height: 34).contentShape(Rectangle())
+                                    .modifier(Swipes(axis: .horizontal, length: state.openWidth - 40, corner: 12, symbol: "checkmark") { withAnimation(.gap) { reminders.remove(r) } })
+                                    .contextMenu { Button("Done") { withAnimation(.gap) { reminders.remove(r) } } }.transition(.row)
                             }
-                        }
+                        }.gaps(reminders.list.map(\.id))
                     }.scrollIndicators(.never)
-                }.frame(height: Self.height(reminders.list.count) - 8).animation(.open, value: reminders.list.map(\.id)).transition(.blurReplace)
+                }.frame(height: Self.height(reminders.list.count) - 8).gaps(reminders.list.map(\.id)).transition(.blurReplace)
             }
         }
     }
@@ -350,8 +371,7 @@ struct DropZones: View {
                     Image(systemName: c.symbol).font(.system(size: 27, weight: .regular)).frame(height: 32).offset(y: on ? -2 : 0)
                     Text(c.name).font(Letters.face(13, .semibold))
                 }
-                .foregroundStyle(on ? .black : .white).frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(on ? Color.white : .tile)).scaleEffect(on ? 1.02 : 1)
+                .foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(Plate(on: on)).scaleEffect(on ? 1.02 : 1)
             }
         }.animation(.small, value: over)
     }
@@ -384,7 +404,7 @@ struct Glimpse: Identifiable {
         if let p = s.battery.power { l.append(Glimpse(symbol: p.plugged ? "bolt.fill" : "battery.75percent", title: "\(p.percent)%", detail: p.minutes.map { "\($0 / 60) h \($0 % 60) min \(p.plugged ? "to full" : "left")" } ?? (p.plugged ? "Plugged in" : "On battery"), page: .controls)) }
         if let g = s.monitor.gadgets.first(where: \.worn) { l.append(Glimpse(symbol: g.symbol, title: g.name, detail: g.battery.map { "\($0)%" } ?? "Connected", page: .controls)) }
         if look.shelf, !s.shelf.files.isEmpty { l.append(Glimpse(symbol: "tray", title: s.shelf.files.count == 1 ? "1 file" : "\(s.shelf.files.count) files", detail: "In the tray", page: .shelf)) }
-        if Edition.face { l.append(Glimpse(symbol: "face.smiling", title: "Face unlock", detail: s.faceReady ? "On" : "Not ready", page: .home)) }
+        if Edition.face { l.append(Glimpse(symbol: "lock.fill", title: "Face unlock", detail: s.faceReady ? "On" : "Set up", page: .home)) }
         if look.timer, !s.timer.active { l.append(Glimpse(symbol: "timer", title: "Timer", detail: "Start one", page: .timer, part: 0)) }
         if look.copies { l.append(Glimpse(symbol: "doc.on.clipboard", title: "Copied", detail: s.copies.list.isEmpty ? "Nothing yet" : s.copies.list.count == 1 ? "1 thing" : "\(s.copies.list.count) things", page: .copies)) }
         if look.calendar, !l.contains(where: { $0.page == .calendar }) { l.append(Glimpse(symbol: "calendar", title: "Week \(Calendar(identifier: .iso8601).component(.weekOfYear, from: now))", detail: Words.month(now), page: .calendar)) }

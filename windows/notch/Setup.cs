@@ -2,33 +2,67 @@ using SkiaSharp;
 
 namespace FaceUnlock.Notch;
 
-/// <summary>The first time: it introduces itself, and then everything can be chosen in six short steps.</summary>
+/// <summary>The first time: it introduces itself, a look and what's inside are picked on two pages, and then it asks for each permission that needs, one on a screen.</summary>
 public sealed partial class NotchView
 {
-    public const int LastStep = 6;
+    /// <summary>The two pages. The screens for the permissions come after them.</summary>
+    public const int LookStep = 1, InsideStep = 2;
+    /// <summary>What Do.Welcome stands for when the whole setup isn't wanted.</summary>
+    public const int NotNow = 99;
     /// <summary>The version of the introduction. When it goes up, everyone sees it once more.</summary>
     public const int SetupVersion = 3;
     public int WelcomeStep { get => _welcomeStep; set { _welcomeStep = value; SetupTrouble = ""; } }
     int _welcomeStep;
     double _welcomeAt, _step;
+    /// <summary>The permissions that have a screen of their own, as they were when the second page was left. So none leaves once it's given.</summary>
+    public IReadOnlyList<string> SetupAsks { get; set; } = [];
+    public int LastStep => InsideStep + SetupAsks.Count;
     /// <summary>Something that didn't work, said in place of the explanation.</summary>
     public string SetupTrouble { get; set; } = "";
 
-    static readonly (string Icon, string Name)[] Parts = [("home", "Music"), ("find", "Search"), ("calendar", "Meetings"), ("bell", "Alerts"), Edition.OffersAi ? ("spark", "AI") : ("timer", "Timer"), ("quick", "Controls")];
+    /// <summary>What was chosen needs one of these, and it isn't given yet.</summary>
+    public IReadOnlyList<string> ChosenAsks() => [.. Permits.Where(p => p.State != Grant.Given && p.Key switch
+    {
+        // Only the edition with face unlock has this row, and face unlock is why someone has that one.
+        Permissions.Camera => true,
+        Permissions.Notifications => Settings.Alerts,
+        Permissions.Location => Settings.HomeWeather && Settings.Town.Trim() == "",
+        Permissions.Calendar => Settings.Calendar && Settings.Agenda == "",
+        _ => false
+    }).Select(p => p.Key)];
+
+    const float AskRow = 16;
+    /// <summary>Signing in with Google, step by step.</summary>
+    public static readonly string[] CalendarSteps = ["1.  Press Sign in. Your browser opens Google.", "2.  Pick your account. If it warns: Advanced, Go to FaceNotch.", "3.  Tick the calendar box, then Continue.", "It only reads your events. The sign-in stays on this PC. Optional."];
+    static List<string> AskLines(Permission p) => p.Key == Permissions.Calendar ? [.. CalendarSteps] : p.Detail == "" ? [] : Text.Wrap(p.Detail, 12, R - L - 8, 6);
+    /// <summary>How much lower a permission's screen ends for its explanation. The same for all of them, so the panel doesn't jump.</summary>
+    float AskDown => SetupAsks.Count == 0 ? 0 : Permits.Where(p => SetupAsks.Contains(p.Key)).Select(p => AskLines(p).Count * AskRow + 6).DefaultIfEmpty(0).Max();
+
+    static readonly (string Icon, string Name)[] Parts = [("music", "Music"), ("find", "Search"), ("calendar", "Meetings"), ("bell", "Alerts"), Edition.OffersAi ? ("spark", "AI") : ("timer", "Timer"), ("quick", "Controls")];
 
     // The row in the settings, and a short name for it.
     static readonly (string Row, string Name)[] Inside =
     [
         ("Music", "Music"), ("Lyrics while a song plays", "Lyrics"), ("Search for apps and files", "Search"), ("Copy bar", "Copy bar"), ("File shelf", "File shelf"), ("Timer, stopwatch and reminders", "Timer"), ("Focus: no pop-ups while it runs", "Focus mode"), ("Calendar", "Calendar"),
-        ("Note", "Note"), ("Quick controls", "Quick controls"), ("Weather on the home page", "Weather"),
+        ("Note", "Note"), ("Quick controls", "Quick controls"), ("Weather on the home page", "Weather"), ("Notifications of other apps", "Notifications"),
         .. Edition.OffersAi ? [("Claude Code", "Claude Code"), ("Codex", "Codex")] : Array.Empty<(string, string)>()
     ];
-    static readonly (string Row, string Name)[] Told =
-    [
-        ("Volume", "Volume"), ("Name of a new song", "New song"), ("Bluetooth devices", "Bluetooth"), ("Mic and camera in use", "Mic and camera"), ("Notifications of other apps", "Notifications"),
-        ("Calendar, 30 minutes before", "Meetings"), ("Finished downloads", "Downloads"), ("Rain on its way", "Rain"), ("Caps Lock and Num Lock", "Caps Lock"),
-        .. Edition.Face ? [("Face unlock animation", "Face unlock")] : Array.Empty<(string, string)>()
-    ];
+
+    /// <summary>Where the things on the second page go, in as many lines as they need.</summary>
+    static IEnumerable<(string Row, string Name, SKRect At)> Chips()
+    {
+        float x = L, y = 84;
+        foreach (var (row, name) in Inside)
+        {
+            float w = Text.Width(name, 13, Semi) + 26;
+            if (x + w > R + 2) { x = L; y += 38; }
+            yield return (row, name, SKRect.Create(x, y, w, 30));
+            x += w + 7;
+        }
+    }
+
+    /// <summary>How much lower the second page ends, when they take more than three lines.</summary>
+    static float InsideMore => Math.Max(0, Chips().Last().At.Bottom - 190);
 
     void Greet(SKCanvas g, double a)
     {
@@ -39,73 +73,39 @@ public sealed partial class NotchView
             double away = _step - i, seen = Ramp(1 - Math.Abs(away), 0.45, 1);
             if (seen < 0.01) continue;
             int step = i, first = _hot.Count;
-            Soft(g, seen, away > 0 ? -30 : 30, 0, area, () => Step(step, a * seen));
+            // A short blur and slide. With reduced motion one only fades into the other.
+            if (Calm) Step(step, a * seen); else Soft(g, seen, away > 0 ? -30 : 30, 0, area, () => Step(step, a * seen));
             if (i != WelcomeStep) _hot.RemoveRange(first, _hot.Count - first);
         }
 
         void Step(int step, double b)
         {
             if (step == 0) { Hello(b); return; }
-            var (title, more) = step switch
-            {
-                1 => ("Make it yours", "This is how it will look. There is more in its settings."),
-                2 => ("When it's closed", "What you see at a glance, from left to right."),
-                3 => ("What's inside", "Tap what you'd like to have."),
-                4 => ("What it tells you", Settings.Alerts ? "Windows can keep its own pop-ups to itself then." : "Small pop-ups that leave by themselves."),
-                5 => ("Weather and meetings", "Optional, and online. Find me can use your internet address."),
-                _ when !Edition.OffersAi => ("Always there, up to date", "It looks for new versions, and asks before it installs one."),
-                _ => ("Ask Claude, stay up to date", "Asking is optional. It's paid per question, apart from a Claude plan.")
-            };
+            if (step > InsideStep) { Ask(step, b); return; }
+            var (title, more) = step == LookStep ? ("Pick a look", "This is how it will look. There is more in Settings.") : ("Pick what you want inside", "Tap what you'd like to have.");
             Text.Draw(g, title, L + 3, 45, 20, White, b, Semi);
             Turn(g, "setup " + step, SetupTrouble != "" ? SetupTrouble : more, b, new SKRect(L, 50, R + 20, 76), (words, x) => Text.Draw(g, words, L + 4, 66, 12.5f, words == SetupTrouble ? Red : White, x * (words == SetupTrouble ? 1 : 0.55), room: R - L));
-            // The first two show right away what changes.
-            float down = step <= 2 ? PeekRoom : 0;
-            if (step <= 2) DrawPeek(g, 76, b);
-            if (step == 1) Rows("Font", "Color", "Shape");
-            else if (step == 2) Rows("Left", "Middle", "Right");
-            else if (step == 3) Chips(Inside);
-            else if (step == 4)
+            // The first shows right away what changes. The second is as long as its things need.
+            float down = step == LookStep ? PeekRoom : InsideMore;
+            if (step == LookStep)
             {
-                Chips(Told);
-                if (Settings.Alerts) Little(Settings.OnlyHere ? "Also from Windows" : "Only in the notch", 66 - 21, Do.Setting, Settings.Find("Only in the notch") * 10);
+                DrawPeek(g, 76, b);
+                string[] labels = ["Font", "Color", "Shape"];
+                for (int i = 0; i < labels.Length; i++) Option(g, Settings.Find(labels[i]), 98 + down + i * RowH, b);
             }
-            else if (step == 5)
-            {
-                Rows("Weather for", "Google Calendar");
-                Text.Draw(g, SignsIn ? "It only reads your calendar, and you can take that back any time." : "Google Calendar opens. Pick your calendar, then Integrate calendar.", L + 4, 170, 12, White, b * 0.55);
-                Text.Draw(g, "Copy the \"Secret address in iCal format\", and it connects.", L + 4, 187, 12, White, b * 0.55);
-            }
-            else if (!Edition.OffersAi) Rows("Look for new versions", "Start with Windows", "Icon by the clock");
             else
             {
-                Rows("Claude API key", "Look for new versions");
-                Text.Draw(g, "Get key opens the Claude Console. Create a key there and copy it.", L + 4, 170, 12, White, b * 0.55);
-                Text.Draw(g, "The notch saves it by itself, encrypted, only on this PC.", L + 4, 187, 12, White, b * 0.55);
+                // So it's known by the last of these whether anything is to be asked.
+                Permissions.Want();
+                foreach (var (row, name, at) in Chips()) { int i = Settings.Find(row); Chip(at, i, Settings.Rows[i].Get(Settings), name); }
             }
             Pill(g, SKRect.Create(L, 206 + down, 92, 34), "Back", b, Do.Welcome, step - 1);
-            Pill(g, SKRect.Create(R - 128, 206 + down, 128, 34), step == LastStep ? "Start using it" : "Next", b, Do.Welcome, step + 1, strong: true);
-            for (int i = 1; i <= LastStep; i++) using (var dot = Ink(White, b * Lerp(0.25, 1, Math.Clamp(1 - Math.Abs(_step - i), 0, 1)))) g.DrawCircle(-18 + (i - 3.5f) * 13, 223 + down, 3, dot);
+            Pill(g, SKRect.Create(R - 128, 206 + down, 128, 34), step == InsideStep && ChosenAsks().Count == 0 ? "Start using it" : "Next", b, Do.Welcome, step + 1, strong: true);
+            Dots(0, InsideStep, 223 + down, b);
 
-            void Rows(params string[] labels) { for (int i = 0; i < labels.Length; i++) Option(g, Settings.Find(labels[i]), 98 + down + i * RowH, b); }
-            void Little(string text, float baseline, Do what, int which)
-            {
-                Quietly(g, text, R - 2, baseline, b, what, which, 0.7);
-            }
-            void Chips((string Row, string Name)[] all)
-            {
-                float x = L, y = 84;
-                foreach (var (row, name) in all)
-                {
-                    int i = Settings.Find(row), now = Settings.Rows[i].Get(Settings);
-                    float w = Text.Width(name, 13, Semi) + 26;
-                    if (x + w > R + 2) { x = L; y += 38; }
-                    Chip(SKRect.Create(x, y, w, 30), i, now, name);
-                    x += w + 7;
-                }
-            }
             void Chip(SKRect at, int i, int now, string name)
             {
-                double on = _switch[i] = Fade(_switch.GetValueOrDefault(i, now), now, _dt, 16);
+                double on = Spring("switch " + i, now, Pilled).X;
                 var hot = new Hot(Do.Setting, i * 10 + 1 - now);
                 Push(g, at, hot.What, hot.Which);
                 Tile(g, at, 15, b, 0.1 + 0.08 * Hover(hot.What, hot.Which));
@@ -115,6 +115,47 @@ public sealed partial class NotchView
                 g.Restore();
                 Spot(at, hot.What, hot.Which);
             }
+        }
+
+        // One permission: what it is, one line, one button, and Back beside it.
+        void Ask(int step, double b)
+        {
+            Permissions.Want();
+            string key = SetupAsks[step - InsideStep - 1];
+            int i = 0;
+            while (i < Permits.Count && Permits[i].Key != key) i++;
+            if (i == Permits.Count) return;
+            var p = Permits[i];
+            float down = AskDown;
+            var box = SKRect.Create(-24, 58, 48, 48);
+            using (var tile = new SKPaint { IsAntialias = true, Shader = Slant(box, new(0xFF000000 | p.From), new(0xFF000000 | p.To), b) }) g.DrawRoundRect(box, 14, 14, tile);
+            // The camera is for face unlock, which has the lock as its picture.
+            Icon(g, p.Key == Permissions.Camera ? "lock" : p.Icon, box.MidX, box.MidY, 25, White, b);
+            Text.Draw(g, p.Name, -Text.Width(p.Name, 20, Semi) / 2, 135, 20, White, b, Semi);
+            bool given = p.State == Grant.Given, off = p.State == Grant.Refused, asks = p.State == Grant.Asking;
+            var line = SetupTrouble != "" ? SetupTrouble : off ? p.Said != "" ? p.Said : Permissions.SwitchedOff : asks ? p.Said != "" ? p.Said : "Windows is asking" : given ? p.Done : p.For;
+            Turn(g, "setup " + step, line, b, new SKRect(L, 142, R, 168), (words, x) =>
+                Text.Draw(g, words, -Math.Min(Text.Width(words, 12.5f, SKFontStyleWeight.Normal), R - L) / 2, 158, 12.5f, words == SetupTrouble ? Red : White, x * (words == SetupTrouble ? 1 : 0.6), room: R - L));
+            // What stays, what can be left out and what will pop up, or for the calendar how to connect it.
+            var more = AskLines(p);
+            for (int n = 0; n < more.Count; n++) Text.Draw(g, more[n], L + 4, 182 + n * AskRow, 12, White, b * (p.Key == Permissions.Calendar ? 0.85 : 0.55), room: R - L);
+            Pill(g, SKRect.Create(-134, 180 + down, 128, 36), "Back", b, Do.Welcome, step - 1);
+            var main = SKRect.Create(6, 180 + down, 128, 36);
+            if (given) Pill(g, main, step == LastStep ? "Start using it" : "Next", b, Do.Welcome, step + 1, strong: true);
+            else
+            {
+                Pill(g, main, asks ? p.Optional ? "Cancel" : "Waiting" : off ? p.Again : p.Button, b, Do.Permit, i, strong: !asks);
+                // Nobody is held here by a no.
+                Quietly(g, "Not now", R - 2, 45, b, Do.Welcome, step + 1);
+            }
+            if (SetupAsks.Count > 1) Dots(InsideStep, SetupAsks.Count, 236 + down, b);
+        }
+
+        // One for each of the pages, or for each of the screens. The one that's there is bright.
+        void Dots(int before, int many, float y, double b)
+        {
+            double now = _step - before;
+            for (int i = 1; i <= many; i++) using (var dot = Ink(White, b * Lerp(0.25, 1, Math.Clamp(1 - Math.Abs(now - i), 0, 1)))) g.DrawCircle((i - (many + 1) / 2f) * 13, y, 3, dot);
         }
 
         void Hello(double b)
@@ -140,7 +181,7 @@ public sealed partial class NotchView
             Rise(1.35, 8, () =>
             {
                 Pill(g, SKRect.Create(-134, 181, 128, 36), "Set it up", b, Do.Welcome, 1, strong: true);
-                Pill(g, SKRect.Create(6, 181, 128, 36), "Not now", b, Do.Welcome, LastStep + 1);
+                Pill(g, SKRect.Create(6, 181, 128, 36), "Not now", b, Do.Welcome, NotNow);
             });
         }
 

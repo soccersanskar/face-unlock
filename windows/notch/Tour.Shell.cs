@@ -22,9 +22,9 @@ sealed partial class Shell
 
     void TellNews()
     {
-        if (!_news || Now < 3.5 || settings.SetUp < NotchView.SetupVersion || _view.Alert != null) return;
+        if (!_news || PermitsFirst || Now < 3.5 || settings.SetUp < NotchView.SetupVersion || _view.Alert != null) return;
         if (_view.Route(settings.Before).Count > 0 ? Show(NotchView.UpdatedAlert(Updates.Mine), 20) : !_view.Open && !_view.Hidden && !_locked) _news = false;
-        if (!_news && _view.Alert == null) Did("Updated to FaceNotch " + NotchView.Said(Updates.Mine));
+        if (!_news && _view.Alert == null) Did("Updated to FaceNotch " + NotchView.Said(Updates.Mine) + " Beta");
     }
 
     void Tour(bool news)
@@ -38,8 +38,24 @@ sealed partial class Shell
         Open(hold: 1);
     }
 
+    /// <summary>Opens the settings window at what a stop tells about. The walkthrough goes on there.</summary>
+    void ShowStop(int step)
+    {
+        if (step < 0 || step >= _view.Tour.Count) return;
+        var route = _view.Tour.ToList();
+        var stop = route[step];
+        // Without the window, the notch has the setting itself.
+        if (!ShowSettings()) { _view.Go(Page.Settings); if (stop.Row != "") _view.ShowRow(stop.Row); return; }
+        _view.EndTour();
+        Close();
+        _winRoute = route;
+        _win!.WindowStop(stop, step, route.Count);
+        _dirty = _winDirty = true;
+    }
+
     void TourStep(int to)
     {
+        if (to >= NotchView.TourShow) { ShowStop(to - NotchView.TourShow); return; }
         if (to >= 100) { Tour(to == 101); return; }
         StopTyping();
         if (_view.TourTo(to)) return;

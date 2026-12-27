@@ -8,9 +8,9 @@ public sealed partial class NotchView
     // ---- the bubble ----
 
     public Lapse Watch { get; private set; } = new();
-    enum Ticks { None, Tape, Timer, Watch, Light, Call }
+    enum Ticks { None, Tape, Voice, Timer, Watch, Light, Call }
     /// <summary>What runs, the most important first. A recording must never be forgotten.</summary>
-    Ticks Running(int nth) => new[] { Tape == Taping.On ? Ticks.Tape : Ticks.None, Timer.Active ? Ticks.Timer : Ticks.None, Watch.Active ? Ticks.Watch : Ticks.None }.Where(t => t != Ticks.None).ElementAtOrDefault(nth);
+    Ticks Running(int nth) => new[] { Tape == Taping.On ? Ticks.Tape : Ticks.None, Voicing ? Ticks.Voice : Ticks.None, Timer.Active ? Ticks.Timer : Ticks.None, Watch.Active ? Ticks.Watch : Ticks.None }.Where(t => t != Ticks.None).ElementAtOrDefault(nth);
 
     /// <summary>What runs at the right of the closed notch. While music plays that goes into the bubble instead.</summary>
     Ticks Aside => Apart && RestMusic ? Ticks.None : Running(0);
@@ -19,7 +19,7 @@ public sealed partial class NotchView
     /// <summary>What is in the bubble at the right. The light of Claude always has its place there, whatever else goes on.</summary>
     Ticks Bubbled => !Apart ? Ticks.None : Light != null ? Ticks.Light : Second;
     /// <summary>A call has the bubble at the left. Without one, a second time is there while Claude has the right. Only a recording is more important than a call.</summary>
-    Ticks BubbledLeft => Apart && Light != null && Second is var second && (second == Ticks.Tape || !InCall) ? second : InCall ? Ticks.Call : Ticks.None;
+    Ticks BubbledLeft => Apart && Light != null && Second is var second && (second is Ticks.Tape or Ticks.Voice || !InCall) ? second : InCall ? Ticks.Call : Ticks.None;
     bool Apart => Settings.Split;
     bool BubblesOut => !Open && !Hidden && !Slim && !InFace && !InNote;
 
@@ -39,6 +39,7 @@ public sealed partial class NotchView
     /// <summary>Whether the pointer is on a bubble rather than on the notch.</summary>
     public bool OverBubble => Under != Ticks.None;
     public bool TapeBubble => Under == Ticks.Tape;
+    public bool VoiceBubble => Under == Ticks.Voice;
     public bool LightBubble => Under == Ticks.Light;
     public bool CallBubble => Under == Ticks.Call;
     /// <summary>Whether the call has its bubble now.</summary>
@@ -62,35 +63,44 @@ public sealed partial class NotchView
             if (_time - d.Since < 0.25) _fading = true;
             if (Calm) { d.Out = new(to); return; }
             // Out with a little bounce, like a drop that lets go. Back without one.
-            d.Out.Step(to, dt, to > 0 ? 210 : 340, to > 0 ? 21 : 36, 0.002);
+            if (Drips && to > 0) d.Out.Step(to, dt, 13 * 13, 2 * 0.62 * 13, 0.002);
+            else d.Out.Step(to, dt, to > 0 ? 210 : 340, to > 0 ? 21 : 36, 0.002);
             _fading |= !d.Out.Still(to);
         }
     }
 
     void DrawBubbles(SKCanvas g) { DrawBubble(g, _drop2); DrawBubble(g, _drop1); }
 
-    /// <summary>It comes out from behind the notch, so it's drawn before it.</summary>
+    /// <summary>How large a bubble is, how round, and how far its middle is from that of the notch.</summary>
+    (float W, float H, float Round, float X) PlaceOf(Drop d)
+    {
+        double way = d.Out.X;
+        float h = (float)Math.Min(_h.X, RestHeight), w = (float)BubbleW, x = d.Side * (float)((_w.X + Stretch) / 2 + (BubbleGap + 2 * BubbleFlare + BubbleW / 2) * way - BubbleW / 2 * (1 - way));
+        return (w, h, Lerp(RestRound * 1.1, h / 2, _island), x);
+    }
+
+    /// <summary>It comes out from behind the notch, so it's drawn before it. When it's one piece of glass with the notch, that is drawn already.</summary>
     void DrawBubble(SKCanvas g, Drop d)
     {
         double way = d.Out.X;
         if (way < 0.002) return;
         double shown = Math.Clamp(way, 0, 1);
-        float h = (float)Math.Min(_h.X, RestHeight), w = (float)BubbleW, x = d.Side * (float)((_w.X + Stretch) / 2 + (BubbleGap + 2 * BubbleFlare + BubbleW / 2) * way - BubbleW / 2 * (1 - way));
+        var (w, h, round, x) = PlaceOf(d);
         g.Save();
         g.Translate(x, 0);
-        using var shape = Body(w, h, Lerp(RestRound * 1.1, h / 2, _island));
+        using var shape = Body(w, h, round);
         if (d.Inside == Ticks.Light) DrawGlow(g, shape, Ramp(shown, 0.2, 1));
-        using (var back = Ink(Backing, Ramp(shown, 0, 0.2) * Solid)) g.DrawPath(shape, back);
+        if (!Joined) Paint(g, shape, w, round, Ramp(shown, 0, 0.2), x);
         g.ClipPath(shape, SKClipOperation.Intersect, true);
-        Sheen(g, shape, h, Lerp(0.35, 0.6, _island));
+        g.Translate(0, (float)Sunk);
         double a = Ramp(shown, 0.45, 1) * (Calm ? 1 : Ramp(_time - d.Since, 0, 0.22));
         var utc = Clock.ToUniversalTime();
         const float cy = 16, r = 11;
         if (d.Inside == Ticks.Light) DrawLight(g, 0, a, 1);
         else if (d.Inside == Ticks.Call) DrawCall(g, cy, r, a);
-        else if (d.Inside == Ticks.Tape)
+        else if (d.Inside is Ticks.Tape or Ticks.Voice)
         {
-            Dial(TapeSeconds % 60 / 60, Red, false);
+            Dial((d.Inside == Ticks.Voice ? VoiceSeconds : TapeSeconds) % 60 / 60, Red, false);
             TapeDot(g, 0, cy, 4.5f, a);
         }
         else if (d.Inside == Ticks.Timer)
@@ -121,7 +131,7 @@ public sealed partial class NotchView
         void Number(string text, SKColor c, bool rests)
         {
             float size = text.Length > 2 ? 8.5f : 10.5f;
-            Turn(g, "drop" + d.Side, text, a, new SKRect(-r, cy - r, r, cy + r), (words, k) => Text.Draw(g, words, -Text.Width(words, size, Semi) / 2, cy + size * 0.36f, size, c, k * Lerp(1, 0.6, Seen("dial rests" + d.Side, rests)), Semi));
+            Roll(g, "drop" + d.Side + d.Inside, text, -Text.Width(text, size, Semi) / 2, cy + size * 0.36f, size, c, a * Lerp(1, 0.6, Seen("dial rests" + d.Side, rests)), Semi);
         }
     }
 
@@ -133,31 +143,22 @@ public sealed partial class NotchView
     /// <summary>Which of the usual times is chosen, for when none is written down.</summary>
     public int RemindIn { get; set; } = 2;
     static readonly string[] Modes = ["Timer", "Stopwatch", "Reminders"];
-    readonly double[] _modes = [1, 0, 0];
-    double _modeAt;
+    readonly Parted _modes = new(3);
     const float TimerTop = 88;
     const int MostReminders = 3;
     IReadOnlyList<Reminder> Coming => Settings.Reminders;
-    double TimerHeight => TimerMode == 2 ? Coming.Count == 0 ? 200 : 190 + 38 * Math.Min(Coming.Count, MostReminders) : 226;
+    double TimerHeight => TimerMode == 2 ? Coming.Count == 0 ? 200 : 190 + 38 * Math.Min(Coming.Count, MostReminders) + (Undoes(Page.Timer) ? 26 : 0) : TimerMode == 0 && !Timer.Active ? 226 + RulerRoom : 226;
 
     void StepModes(double dt)
     {
-        bool unseen = _open < 0.02 || _page[(int)Page.Timer] < 0.02;
-        for (int i = 0; i < _modes.Length; i++) _modes[i] = unseen ? i == TimerMode ? 1 : 0 : Fade(_modes[i], i == TimerMode ? 1 : 0, dt, 14);
-        _modeAt = unseen ? TimerMode : Fade(_modeAt, TimerMode, dt, 16);
+        StepParted(_modes, TimerMode, _open < 0.02 || _page[(int)Page.Timer] < 0.02, dt);
+        StepRuler(dt);
     }
 
     void TimerPage(SKCanvas g, double a)
     {
-        Switcher(g, Modes, _modeAt, i => _modes[i], Do.Mode, a);
-        var area = new SKRect(-OpenW / 2, 80, OpenW / 2, 340);
-        for (int i = 0; i < Modes.Length; i++)
-        {
-            int mode = i, from = _hot.Count;
-            double seen = mode == TimerMode ? Ramp(_modes[i], 0.2, 1) : Ramp(_modes[i], 0.45, 1);
-            Soft(g, seen, Math.Sign(mode - TimerMode) * 22, 0, area, () => { if (mode == 0) Timing(g, a * seen); else if (mode == 1) Stopping(g, a * seen); else Reminding(g, a * seen); });
-            if (mode != TimerMode) _hot.RemoveRange(from, _hot.Count - from);
-        }
+        Switcher(g, Modes, _modes.Pill, Do.Mode, a);
+        InParts(g, _modes, TimerMode, a, (g, mode, x) => { if (mode == 0) Timing(g, x); else if (mode == 1) Stopping(g, x); else Reminding(g, x); });
     }
 
     static string Exact(TimeSpan t) => Minutes(Math.Floor(t.TotalSeconds)) + "." + t.Milliseconds / 100;
@@ -170,9 +171,8 @@ public sealed partial class NotchView
         using (var arc = Line(Accent, a * (Watch.Running ? 1 : 0.5), 6))
             if (time > TimeSpan.Zero) g.DrawArc(SKRect.Create(cx - r, cy - r, 2 * r, 2 * r), -90, (float)Math.Max(time.TotalSeconds % 60 / 60 * 360, 0.5), false, arc);
         var whole = Minutes(Math.Floor(time.TotalSeconds));
-        // As wide as any time of this length, so that it doesn't shake.
         float size = whole.Length > 5 ? 17 : 22;
-        Text.Draw(g, whole, cx - (float)Snug(whole, size) / 2, cy + size * 0.36f, size, White, a, Semi);
+        Roll(g, "watch", whole, cx - Text.Width(whole, size, Semi) / 2, cy + size * 0.36f, size, White, a, Semi);
 
         Text.Draw(g, Watch.Rounds.Count == 0 ? "Time" : "Round " + (Watch.Rounds.Count + 1), -66, 104, 12.5f, White, a * 0.55, Semi);
         Text.Draw(g, Exact(time - (Watch.Rounds.Count == 0 ? TimeSpan.Zero : Watch.Rounds[^1])), -66, 131, 24, White, a, Semi);
@@ -222,29 +222,43 @@ public sealed partial class NotchView
         const float space = 7, wide = (R - L - 4 * space) / 5;
         for (int i = 0; i < Reminder.Choices.Length; i++, x += wide + space)
             Pill(g, SKRect.Create(x, TimerTop + 46, wide, 28), Reminder.Choices[i], a * Lerp(1, 0.45, Seen("written", written != null)), Do.RemindIn, i, chosen: written == null && RemindIn == i);
-        if (Coming.Count == 0) { Text.Draw(g, "Write what and when, then press Enter.", L + 2, 184, 12, White, a * 0.5); return; }
-        for (int i = 0; i < Math.Min(Coming.Count, MostReminders); i++)
+        double none = Seen("no reminders", Coming.Count == 0);
+        Text.Draw(g, "Write what and when, then press Enter.", L + 2, 184, 12, White, a * 0.5 * none);
+        foreach (var p in _todoRail.Drawn)
         {
-            var r = Coming[i];
-            // The ones below one that is ticked off move up.
-            string me = r.Text + r.At.Ticks;
-            var at = SKRect.Create(L, (float)Ease("todo at " + me, 172 + i * 38), R - L, 32);
-            double seen = a * Come("todos", me);
-            bool due = r.At <= Clock.ToUniversalTime();
-            Tile(g, at, 11, seen, 0.1);
-            // Ticking it off takes it out of the list.
-            float cx = L + 18;
-            double hover = Hover(Do.TickOff, i);
-            PushSmall(g, cx, at.MidY, Do.TickOff, i);
-            using (var ring = Line(due ? Red : White, seen * (due ? 1 : 0.5 + 0.5 * hover), 1.6)) g.DrawCircle(cx, at.MidY, 7.5f, ring);
-            Icon(g, "tick", cx, at.MidY, 11, White, seen * hover);
-            g.Restore();
-            Spot(SKRect.Create(L, at.Top, 36, at.Height), Do.TickOff, i);
-            var text = i == MostReminders - 1 && Coming.Count > MostReminders ? $"{r.When(now)}, {Coming.Count - MostReminders} more" : r.When(now);
-            float w = Text.Width(text, 12, Semi);
-            Text.Draw(g, text, R - 14 - w, at.MidY + 4.3f, 12, due ? Red : White, seen * (due ? 1 : 0.6), Semi);
-            Text.Draw(g, r.Text, L + 36, at.MidY + 4.6f, 13, White, seen, Semi, R - 26 - w - (L + 36));
+            var at = SKRect.Create(L, 172 + (float)p.Y.X, R - L, 32);
+            InPlace(g, p, at, 11, a, seen =>
+            {
+                BehindIt(g, at, p, false, "tick", DoneGreen, 11, seen);
+                g.Save();
+                g.Translate((float)p.Pull.X, 0);
+                TodoRow(g, (Reminder)p.Thing, p.Place, at, seen);
+                g.Restore();
+            });
+            if (Page == Page.Timer && TimerMode == 2) Swipes(at, p, false, new(Do.TickOff, p.Place), at.Width);
         }
+        // Below the rows, or beside the hint once there are none.
+        float under = Coming.Count == 0 && _todoRail.All.Count == 0 ? 167 : 178 + (float)_todoRail.Drawn.Select(p => p.Y.X + 32).DefaultIfEmpty(-11).Max();
+        UndoButton(g, Page.Timer, SKRect.Create(R - UndoW, under, UndoW, 26), a);
+    }
+
+    void TodoRow(SKCanvas g, Reminder r, int i, SKRect at, double seen)
+    {
+        double due = Seen("due " + r.Text + r.At.Ticks, r.At <= Clock.ToUniversalTime());
+        var ink = Mix(White, Red, due);
+        Tile(g, at, 11, seen, 0.1);
+        // Ticking it off takes it out of the list.
+        float cx = L + 18;
+        double hover = Hover(Do.TickOff, i);
+        PushSmall(g, cx, at.MidY, Do.TickOff, i);
+        using (var ring = Line(ink, seen * Lerp(0.5 + 0.5 * hover, 1, due), 1.6)) g.DrawCircle(cx, at.MidY, 7.5f, ring);
+        Icon(g, "tick", cx, at.MidY, 11, White, seen * hover);
+        g.Restore();
+        Spot(SKRect.Create(L, at.Top, 36, at.Height), Do.TickOff, i);
+        var text = r.When(Clock) + (i == MostReminders - 1 && Coming.Count > MostReminders ? $", {Coming.Count - MostReminders} more" : "");
+        float w = Text.Width(text, 12, Semi);
+        Turn(g, "when " + r.Text + r.At.Ticks, text, seen, at, (words, k) => Text.Draw(g, words, R - 14 - Text.Width(words, 12, Semi), at.MidY + 4.3f, 12, ink, k * Lerp(0.6, 1, due), Semi));
+        Text.Draw(g, r.Text, L + 36, at.MidY + 4.6f, 13, White, seen, Semi, R - 26 - w - (L + 36));
     }
 
     // ---- the mirror ----

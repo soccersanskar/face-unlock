@@ -3,7 +3,7 @@ import re, sys
 
 whole = open(sys.argv[1], encoding="utf-8").read()
 noai = sys.argv[2:] == ["noai"]  # made out of the README without AI then
-version = re.match(r"# FaceNotch for Windows(?:, full, no AI features,)? (\S+)", whole).group(1)
+version = re.match(r"# FaceNotch for Windows(?:, full, no AI features,)? (\S+(?: Beta)?)", whole).group(1)
 
 
 def part(title):
@@ -38,6 +38,7 @@ def change(old, new):
 
 change(" Face unlock doesn't need it, and it doesn't need face unlock.", " This edition has no face unlock: it does nothing at the lock screen and never asks for your password." + (" It has no AI features at all." if noai else "\n\nThe parts for Claude and Codex are in it, but off. Switch on what you want under *Settings > AI*.") + "\n")
 change("from the FaceNotch window, or from the menu", "from the menu")
+change(", or under *More* in the face unlock app", "")
 if not noai:
     change("type a question in the same box", "once you switch it on under *Settings > AI*, type a question in the search box")
 change(", Caps Lock and Num Lock, and a short animation when your face unlocked the PC.", ", and Caps Lock and Num Lock.")

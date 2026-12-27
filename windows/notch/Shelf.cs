@@ -61,9 +61,13 @@ sealed unsafe class DropTarget(Func<bool> accepts, Action<string[]?> over, Actio
 }
 
 /// <summary>Ends a drag when the button is let go, or on Esc.</summary>
-sealed class Dragging : IDropSource
+sealed class Dragging(Action? each) : IDropSource
 {
-    public int QueryContinueDrag(bool escape, int keys) => escape ? 0x40101 : (keys & 1) == 0 ? 0x40100 : 0;
+    public int QueryContinueDrag(bool escape, int keys)
+    {
+        each?.Invoke();
+        return escape ? 0x40101 : (keys & 1) == 0 ? 0x40100 : 0;
+    }
     public int GiveFeedback(int effect) => 0x40102;
 }
 
@@ -72,12 +76,12 @@ static class ShelfIcons
     static object? Item(string path, Guid iid) => SHCreateItemFromParsingName(path, 0, iid, out var item) == 0 ? item : null;
 
     /// <summary>Lets go of a file wherever the pointer drops it. Returns once it has been dropped.</summary>
-    public static int DragOut(nint hwnd, string path)
+    public static int DragOut(nint hwnd, string path, Action? each = null)
     {
         if (Item(path, typeof(IShellItem).GUID) is not IShellItem item) return -1;
         // BHID_DataObject
         if (item.BindToHandler(0, new("b8c0bd9f-ed24-455c-83e6-d5390c4fe8c4"), typeof(IDataObject).GUID, out var data) is var failed and not 0) return failed;
-        var source = new Dragging();
+        var source = new Dragging(each);
         // Explorer's way shows the file under the pointer. The plain one is a spare.
         int result = SHDoDragDrop(hwnd, (IDataObject)data, source, 1 | 4, out _);
         return result >= 0 ? result : DoDragDrop((IDataObject)data, source, 1 | 4, out _);
@@ -97,12 +101,12 @@ static class ShelfIcons
     }
 
     /// <summary>The picture Explorer shows for a file: a preview for photos, an icon for the rest.</summary>
-    public static SKImage? Load(string path)
+    public static SKImage? Load(string path, int side = 96)
     {
         try
         {
             if (Item(path, typeof(IShellItemImageFactory).GUID) is not IShellItemImageFactory factory) return null;
-            if (factory.GetImage(new Sz { W = 96, H = 96 }, 0, out nint bitmap) != 0) return null;
+            if (factory.GetImage(new Sz { W = side, H = side }, 0, out nint bitmap) != 0) return null;
             nint dc = CreateCompatibleDC(0);
             try
             {

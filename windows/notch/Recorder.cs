@@ -715,10 +715,10 @@ sealed class Recorder(Action<string, string?> ended)
 
     // ---- Windows' interfaces that aren't in the .NET ones for version 2004, called by hand ----
 
-    static readonly Guid Texture2D = new("6F15AAF2-D208-4E89-9AB4-489535D34F9C");
+    internal static readonly Guid Texture2D = new("6F15AAF2-D208-4E89-9AB4-489535D34F9C");
 
-    [DllImport("d3d11.dll", ExactSpelling = true)] static extern int D3D11CreateDevice(nint adapter, int kind, nint software, uint flags, nint levels, uint count, uint sdk, out nint device, nint level, out nint context);
-    [DllImport("d3d11.dll", ExactSpelling = true)] static extern int CreateDirect3D11DeviceFromDXGIDevice(nint dxgi, out nint device);
+    [DllImport("d3d11.dll", ExactSpelling = true)] internal static extern int D3D11CreateDevice(nint adapter, int kind, nint software, uint flags, nint levels, uint count, uint sdk, out nint device, nint level, out nint context);
+    [DllImport("d3d11.dll", ExactSpelling = true)] internal static extern int CreateDirect3D11DeviceFromDXGIDevice(nint dxgi, out nint device);
     [DllImport("d3d11.dll", ExactSpelling = true)] static extern int CreateDirect3D11SurfaceFromDXGISurface(nint dxgi, out nint surface);
     [DllImport("combase.dll", ExactSpelling = true)] static extern int RoGetActivationFactory(nint name, in Guid iid, out nint factory);
     [DllImport("combase.dll", ExactSpelling = true, CharSet = CharSet.Unicode)] static extern int WindowsCreateString(string text, int length, out nint made);
@@ -728,12 +728,12 @@ sealed class Recorder(Action<string, string?> ended)
     [DllImport("kernel32.dll", ExactSpelling = true)] static extern bool QueryUnbiasedInterruptTime(out long time);
     [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)] static extern bool GetDiskFreeSpaceExW(string folder, out long free, nint total, nint all);
 
-    static unsafe nint* Slots(nint o) => *(nint**)o;
-    static void Check(int hr) { if (hr < 0) Marshal.ThrowExceptionForHR(hr, -1); }
-    static nint Query(nint o, Guid iid) { Check(Marshal.QueryInterface(o, in iid, out nint made)); return made; }
-    static nint Direct(nint o, out nint made) => made = Query(o, typeof(IDirect3DDevice).GUID);
+    internal static unsafe nint* Slots(nint o) => *(nint**)o;
+    internal static void Check(int hr) { if (hr < 0) Marshal.ThrowExceptionForHR(hr, -1); }
+    internal static nint Query(nint o, Guid iid) { Check(Marshal.QueryInterface(o, in iid, out nint made)); return made; }
+    internal static nint Direct(nint o, out nint made) => made = Query(o, typeof(IDirect3DDevice).GUID);
 
-    static nint Factory(string name, Guid iid)
+    internal static nint Factory(string name, Guid iid)
     {
         Check(WindowsCreateString(name, name.Length, out nint text));
         try { Check(RoGetActivationFactory(text, in iid, out nint made)); return made; }
@@ -753,10 +753,12 @@ sealed class Recorder(Action<string, string?> ended)
     }
 
     /// <summary>Windows 11 can leave out the yellow border. It wants to be asked first, and may say no.</summary>
-    static unsafe void NoBorder(GraphicsCaptureSession session)
+    /// <returns>Whether there will be none.</returns>
+    internal static unsafe bool NoBorder(GraphicsCaptureSession session)
     {
-        if (!ApiInformation.IsPropertyPresent("Windows.Graphics.Capture.GraphicsCaptureSession", "IsBorderRequired")) return;
+        if (!ApiInformation.IsPropertyPresent("Windows.Graphics.Capture.GraphicsCaptureSession", "IsBorderRequired")) return false;
         nint factory = Factory("Windows.Graphics.Capture.GraphicsCaptureAccess", new("743ED370-06EC-5040-A58A-901F0F757095")), asking = 0, info = 0; // IGraphicsCaptureAccessStatics
+        bool allowed;
         try
         {
             Check(((delegate* unmanaged[Stdcall]<nint, int, nint*, int>)Slots(factory)[6])(factory, 0, &asking)); // RequestAccessAsync(Borderless)
@@ -768,13 +770,14 @@ sealed class Recorder(Action<string, string?> ended)
                 if (status != 0) break;
                 Thread.Sleep(10);
             }
+            allowed = status == 1 && ((delegate* unmanaged[Stdcall]<nint, int*, int>)Slots(asking)[8])(asking, &status) >= 0 && status == 4; // GetResults, and Allowed
         }
         finally { if (info != 0) Marshal.Release(info); if (asking != 0) Marshal.Release(asking); Marshal.Release(factory); }
         nint own = MarshalInspectable<object>.FromManaged(session), third = 0;
         try
         {
             third = Query(own, new("F2CDD966-22AE-5EA1-9596-3A289344C3BE")); // IGraphicsCaptureSession3
-            ((delegate* unmanaged[Stdcall]<nint, byte, int>)Slots(third)[7])(third, 0); // IsBorderRequired = false
+            return ((delegate* unmanaged[Stdcall]<nint, byte, int>)Slots(third)[7])(third, 0) >= 0 && allowed; // IsBorderRequired = false
         }
         finally { if (third != 0) Marshal.Release(third); if (own != 0) Marshal.Release(own); }
     }

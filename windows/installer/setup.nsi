@@ -1,6 +1,13 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "nsDialogs.nsh"
+!include "FileFunc.nsh"
+!define VERSION "4.1"
+; Where a setup that was fetched is kept until it's installed. Only administrators can write there.
+!define FETCHED "$PROGRAMFILES64\FaceNotch Setup"
+; Remembers the setup file the person downloaded, so that uninstalling can take it too.
+!define SETUPKEY "Software\FaceNotchSetup"
 ; makensis -DNOAI builds the edition without AI, -DNOTCHONLY only the notch, without face unlock, both of them that one without AI, and
 ; -DFACEONLY only face unlock, without the notch. All go to the same place, so one takes over from the other.
 !ifdef NOTCHONLY
@@ -29,6 +36,7 @@ Unicode true
   !define FILE "FaceUnlockSetup.exe"
   !define TITLE "FaceNotch"
   !define MAIN "$INSTDIR\FaceUnlock.exe"
+  !define CHOOSER
 !endif
 Name "FaceNotch"
 OutFile "${OUT}\${FILE}"
@@ -37,6 +45,7 @@ RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 !define MUI_ICON "..\app\app.ico"
+!define MUI_UNICON "..\app\app.ico"
 !define UNINST "Software\Microsoft\Windows\CurrentVersion\Uninstall\FaceUnlock"
 ; Windows has already asked for permission, so there is nothing to click here: one short black window with a
 ; bar, and then the app opens and does the welcoming.
@@ -56,10 +65,10 @@ AutoCloseWindow true
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
-VIProductVersion "3.4.0.0"
+VIProductVersion "${VERSION}.0.0"
 VIAddVersionKey "ProductName" "${TITLE}"
 VIAddVersionKey "FileDescription" "${TITLE} setup"
-VIAddVersionKey "FileVersion" "3.4"
+VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" ""
 
 Function .onInit
@@ -81,6 +90,22 @@ Function .onInit
     go:
   ${EndIf}
 !endif
+!ifdef CHOOSER
+  Call Choose
+!endif
+FunctionEnd
+
+!ifdef CHOOSER
+  !include "chooser.nsh"
+!endif
+
+; The setup's own look: the black panel in place of the small window. It goes when this setup ends.
+Function Panel
+  ${IfNot} ${Silent}
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\FaceNotchSetupUI.exe" "${UI}"
+    Exec '"$PLUGINSDIR\FaceNotchSetupUI.exe" /progress'
+  ${EndIf}
 FunctionEnd
 
 Function Dark
@@ -108,6 +133,8 @@ Function Dark
   ShowWindow $3 0
   GetDlgItem $3 $HWNDPARENT 3
   ShowWindow $3 0
+  ; Setup's own panel stands in for this window. Hiding it doesn't last, so it goes off the screen.
+  System::Call 'user32::SetWindowPos(p $HWNDPARENT, p 0, i -32000, i -32000, i 0, i 0, i 0x15)'
 FunctionEnd
 
 Function .onInstSuccess
@@ -132,6 +159,7 @@ FunctionEnd
   !ifdef FACEONLY
   DeleteRegValue HKCU "Software\FaceUnlock" "Offered"
   DeleteRegValue HKCU "Software\FaceUnlock" "Looked"
+  DeleteRegValue HKCU "Software\FaceUnlock" "PermissionsSeen"
   !endif
 !macroend
 
@@ -154,8 +182,21 @@ FunctionEnd
 
 !define PHONE "FaceNotch, send to phone"
 
+; While the dock is on, a watcher brings Windows' taskbar back when the notch ends. This waits for that, or does it itself.
+!macro Taskbar
+  ${If} ${FileExists} "$INSTDIR\Notch\FaceNotchBar.exe"
+    ExecWait '"$INSTDIR\Notch\FaceNotchBar.exe" --restore' $0
+    nsExec::Exec 'taskkill /F /IM FaceNotchBar.exe'
+    Sleep 200
+  ${EndIf}
+!macroend
+
 Section
   SetRegView 64
+  Call Panel
+!ifdef CHOOSER
+  Call Fetch ; ends here when another version was picked
+!endif
   ; Close a running copy and clear the old version's program files. The data folder stays.
   nsExec::Exec 'taskkill /F /IM FaceUnlock.exe'
   ; It is asked first, so that it can finish a recording and put Windows' own sounds back.
@@ -164,6 +205,7 @@ Section
   Sleep 1500
   nsExec::Exec 'taskkill /F /IM FaceUnlockNotch.exe'
   Sleep 300
+  !insertmacro Taskbar
 !ifdef FACEONLY
   ${If} ${FileExists} "$INSTDIR\Notch\FaceUnlockNotch.exe"
     ExecWait '"$INSTDIR\Notch\FaceUnlockNotch.exe" --uninstall' $0 ; its task, and what it added to Claude Code
@@ -239,6 +281,8 @@ Section
   CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}"
 !else
   CreateShortcut "$SMPROGRAMS\FaceNotch - Open the notch.lnk" "$INSTDIR\Notch\FaceUnlockNotch.exe" "--show"
+  ; The app opens this one through Explorer, so that the page with the permissions belongs to the person and not to the administrator.
+  CreateShortcut "$INSTDIR\Notch\Permissions.lnk" "$INSTDIR\Notch\FaceUnlockNotch.exe" "--permissions"
   CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}"
 !endif
   ${If} ${Silent}
@@ -248,14 +292,25 @@ Section
       Exec '"$WINDIR\explorer.exe" "$INSTDIR\Notch\FaceUnlockNotch.exe"'
     !endif
   ${EndIf}
+  Call Remember
+  RMDir /r /REBOOTOK "${FETCHED}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   ; Makes Windows show the current icon instead of the one it remembers from an older version.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   WriteRegStr HKLM "${UNINST}" "DisplayName" "${TITLE}"
-  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "3.4"
+  WriteRegStr HKLM "${UNINST}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKLM "${UNINST}" "DisplayIcon" "${MAIN}"
   WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
+
+; The file the person ran, unless it is one that another setup fetched or an update's.
+Function Remember
+  ${If} ${Silent}
+  ${OrIf} $EXEDIR == "${FETCHED}"
+    Return
+  ${EndIf}
+  WriteRegStr HKLM "${SETUPKEY}" "File" "$EXEPATH"
+FunctionEnd
 
 Section "Uninstall"
   SetRegView 64
@@ -265,6 +320,7 @@ Section "Uninstall"
   nsExec::Exec 'taskkill /IM FaceUnlockNotch.exe'
   Sleep 1500
   nsExec::Exec 'taskkill /F /IM FaceUnlockNotch.exe'
+  !insertmacro Taskbar
   ExecWait '"$INSTDIR\Notch\FaceUnlockNotch.exe" --uninstall' $0
   !insertmacro NoNews
   !insertmacro NoFace
@@ -272,14 +328,23 @@ Section "Uninstall"
   DeleteRegKey HKLM "${UNINST}"
   Delete "$SMPROGRAMS\FaceNotch.lnk"
   Delete "$SMPROGRAMS\FaceNotch - Open the notch.lnk"
-  ; The notch's settings and pinned copies.
-  Delete "$APPDATA\FaceUnlock\notch.json"
-  Delete "$APPDATA\FaceUnlock\pinned.dat"
-  Delete "$APPDATA\FaceUnlock\first.bin"
-  Delete "$APPDATA\FaceUnlock\first.txt"
-  Delete "$APPDATA\FaceUnlock\starts.txt"
-  Delete "$APPDATA\FaceUnlock\note.txt"
-  RMDir /r "$APPDATA\FaceUnlock\Wallpaper" ; Windows keeps its own copy of the picture that is on
-  RMDir "$APPDATA\FaceUnlock"
+  ; The notch's settings, pinned copies and pictures. Windows keeps its own copy of the wallpaper that is on.
+  RMDir /r "$APPDATA\FaceUnlock"
+  DeleteRegKey HKCU "Software\FaceUnlock"
+  ; The setup file they downloaded, also a second or third download of it.
+  ReadRegStr $1 HKLM "${SETUPKEY}" "File"
+  ${If} $1 != ""
+    ${GetFileName} "$1" $2
+    StrCpy $3 $2 15 ; FaceUnlockSetup
+    StrCpy $4 $2 14 ; FaceNotchSetup
+    ${If} $3 == "FaceUnlockSetup"
+    ${OrIf} $4 == "FaceNotchSetup"
+      Delete "$1"
+    ${EndIf}
+  ${EndIf}
+  DeleteRegKey HKLM "${SETUPKEY}"
+  Delete "$PROFILE\Downloads\FaceUnlockSetup*.exe"
+  Delete "$PROFILE\Downloads\FaceNotchSetup*.exe"
+  RMDir /r /REBOOTOK "${FETCHED}"
   RMDir /r /REBOOTOK "$INSTDIR"
 SectionEnd

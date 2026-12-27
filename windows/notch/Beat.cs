@@ -15,7 +15,7 @@ sealed class Beat
     public const int Bands = 5;
 
     [ComImport, Guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface IAudio
+    internal interface IAudio
     {
         [PreserveSig] int Initialize(int share, uint flags, long buffer, long period, nint format, nint session);
         [PreserveSig] int GetBufferSize(out uint frames);
@@ -31,7 +31,7 @@ sealed class Beat
         [PreserveSig] int GetService(in Guid iid, [MarshalAs(UnmanagedType.Interface)] out object? service);
     }
     [ComImport, Guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    interface ICapture
+    internal interface ICapture
     {
         [PreserveSig] int GetBuffer(out nint data, out uint frames, out uint flags, nint position, nint time);
         [PreserveSig] int ReleaseBuffer(uint frames);

@@ -4,8 +4,17 @@ using SkiaSharp;
 namespace FaceUnlock.Notch;
 
 /// <summary>What the clock on the desktop shows, and how.</summary>
-/// <param name="Below">A line with the weather and what plays, or nothing.</param>
-public sealed record DeskLook(int Style, DateTime Clock, SKColor Colour, string Below, CultureInfo Culture);
+/// <param name="Below">The lines under it, such as the weather and what plays, one after the other. Nothing for none.</param>
+public sealed record DeskLook(int Style, DateTime Clock, SKColor Colour, string Below, CultureInfo Culture)
+{
+    /// <summary>The lines over it.</summary>
+    public string Above { get; init; } = "";
+    public ClockExtras More { get; init; } = new();
+    public SKColor Accent { get; init; } = SKColors.White;
+
+    /// <summary>Several lines as one text.</summary>
+    public static string Lines(params IEnumerable<string> all) => string.Join('\n', all.Where(l => l != "").Select(l => l.ReplaceLineEndings(" ")));
+}
 
 /// <summary>
 /// The clock on the desktop. It knows nothing about Windows. Everything is centred around the middle at the top, and
@@ -13,9 +22,11 @@ public sealed record DeskLook(int Style, DateTime Clock, SKColor Colour, string 
 /// </summary>
 public static class DeskClock
 {
-    public static readonly string[] Styles = ["Day", "Time", "Stacked", "Dial"];
+    public static readonly string[] Styles = ["Day", "Time", "Stacked", "Dial", "Two cities"];
     const SKFontStyleWeight Light = SKFontStyleWeight.Light, Regular = SKFontStyleWeight.Normal, Semi = SKFontStyleWeight.SemiBold;
-    const int Soft = 8; // its font, one of Text.Families
+    const int Soft = 8; // the font it comes with, one of Text.Families
+    /// <summary>One font for everything: whoever chose one has it here too. Left alone, the clock keeps its own.</summary>
+    static int Font(DeskLook l) => Text.Family > 0 ? Text.Family : Soft;
     /// <summary>Room around it, for its soft shadow.</summary>
     public const float Edge = 26;
 
@@ -74,23 +85,148 @@ public static class DeskClock
 
     static string Weekday(DeskLook l) => l.Clock.ToString("dddd", l.Culture).ToUpper(l.Culture);
     static bool Ours(string word) => word.All(Letters.ContainsKey);
-    static float DayWide(string word, float cap) => Ours(word) ? (word.Sum(c => Letters[c].Wide) + Between * (word.Length - 1)) * cap / 100 : Spaced(word, cap * 1.4f, Semi, cap * 0.5f);
-    static float Spaced(string text, float size, SKFontStyleWeight weight, float gap) => text.Sum(c => Text.Width(c.ToString(), size, weight, Soft)) + gap * (text.Length - 1);
+    static float DayWide(string word, float cap, int font) => Ours(word) && font == Soft ? (word.Sum(c => Letters[c].Wide) + Between * (word.Length - 1)) * cap / 100 : Spaced(word, cap * 1.4f, Semi, cap * 0.5f, font);
+    static float Spaced(string text, float size, SKFontStyleWeight weight, float gap, int font) => text.Sum(c => Text.Width(c.ToString(), size, weight, font)) + gap * (text.Length - 1);
 
     static string Day(DeskLook l) => (l.Culture.TwoLetterISOLanguageName == "en" ? l.Clock.ToString("dd  MMMM,  yyyy.", l.Culture) : l.Clock.ToString("D", l.Culture).Replace(l.Clock.ToString("dddd", l.Culture), "").Trim(' ', ',', '.')).ToUpper(l.Culture);
+
+    /// <summary>One thing of the face: how high it is, how wide, and how it draws itself from its own top.</summary>
+    sealed record Piece(float High, float Wide, Action<SKCanvas> Draw);
+
+    /// <summary>What the face is made of, top to bottom. What is switched off isn't there, and the rest moves up.</summary>
+    static List<Piece> Pieces(DeskLook l)
+    {
+        var x = l.More;
+        int font = Font(l);
+        var c = l.Colour;
+        var second = x.DateInk switch { 1 => SKColors.White, 2 => SKColors.Black, 3 => l.Accent, _ => c };
+        float k = x.DateSize / 100f;
+        var all = new List<Piece>();
+        Piece Middle(string text, float high, float baseline, float size, SKFontStyleWeight weight, SKColor ink, double a = 1) =>
+            new(high, Text.Width(text, size, weight, font), g => Text.Draw(g, text, -Text.Width(text, size, weight, font) / 2, baseline, size, ink, a, weight, family: font));
+        Piece Wide(string text, float high, float baseline, float size, float gap, SKColor ink) =>
+            new(high, Spaced(text, size, Semi, gap, font), g =>
+            {
+                float at = -Spaced(text, size, Semi, gap, font) / 2;
+                foreach (var letter in text) at += Text.Draw(g, letter.ToString(), at, baseline, size, ink, 1, Semi, family: font) + gap;
+            });
+        Piece Date(float high, float baseline, float size, SKFontStyleWeight weight, double a = 1) => Middle(LongDay(l), high * k, baseline * k, size * k, weight, second, a);
+
+        switch (l.Style)
+        {
+            case 0:
+                var day = Weekday(l);
+                if (x.Name)
+                    all.Add(Ours(day) && font == Soft ? new(Cap, DayWide(day, Cap, font), g => Word(g, day, Cap, c)) : Wide(day, Cap, Cap, Cap * 1.4f, Cap * 0.5f, c));
+                if (x.Date) all.Add(Wide(Day(l), 59 * k, 59 * k, DateSize * k, 1.6f, second));
+                if (x.Time) all.Add(Wide("-  " + Times.Full(l.Clock).ToUpper(l.Culture) + "  -", 73, 64, DateSize - 1, 1.6f, c));
+                break;
+            case 1:
+                if (x.Time) all.Add(Middle(Times.Digits(l.Clock), 124, 114, 150, Light, c));
+                if (x.Date) all.Add(Date(54, 44, 25, Regular, 0.95));
+                break;
+            case 2:
+                var parts = Times.Digits(l.Clock).Split(':', '.');
+                if (x.Time)
+                {
+                    all.Add(Middle(parts[0].PadLeft(2, '0'), 144, 144, 190, Semi, c));
+                    all.Add(Middle(parts[^1], 154, 154, 190, Semi, c, 0.62));
+                }
+                if (x.Date) all.Add(Date(54, 46, 22, Regular));
+                break;
+            case 3:
+                if (x.Time) all.Add(new(234, 236, g => Dial(g, l)));
+                if (x.Date) all.Add(Date(52, 44, 22, Regular));
+                break;
+            default:
+                if (x.Time) all.Add(Cities(l, font));
+                if (x.Date) all.Add(Date(48, 36, 22, Regular));
+                break;
+        }
+        return all;
+    }
+
+    /// <summary>The second city's choices, and what Windows calls their time.</summary>
+    public static readonly (string Name, string Zone)[] Places =
+    [
+        ("London", "Europe/London"), ("New York", "America/New_York"), ("Los Angeles", "America/Los_Angeles"), ("Toronto", "America/Toronto"), ("Paris", "Europe/Paris"),
+        ("Dubai", "Asia/Dubai"), ("Mumbai", "Asia/Kolkata"), ("Singapore", "Asia/Singapore"), ("Tokyo", "Asia/Tokyo"), ("Sydney", "Australia/Sydney")
+    ];
+
+    static Piece Cities(DeskLook l, int font)
+    {
+        var (name, zone) = Places[Math.Clamp(l.More.City, 0, Places.Length - 1)];
+        DateTime there;
+        try { there = TimeZoneInfo.ConvertTime(DateTime.SpecifyKind(l.Clock, DateTimeKind.Local), TimeZoneInfo.FindSystemTimeZoneById(zone)); }
+        catch (Exception e) when (e is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException) { there = l.Clock; }
+        const float each = 250;
+        return new(150, 2 * each, g =>
+        {
+            One(g, -each / 2, Times.Digits(l.Clock), "Here", 1);
+            One(g, each / 2, Times.Digits(there), name, 0.8);
+            using var line = new SKPaint { Color = l.Colour.WithAlpha(80), IsAntialias = true };
+            g.DrawRect(SKRect.Create(-0.75f, 26, 1.5f, 100), line);
+        });
+        void One(SKCanvas g, float x, string time, string under, double a)
+        {
+            Text.Draw(g, time, x - Text.Width(time, 82, Light, font) / 2, 88, 82, l.Colour, a, Light, family: font);
+            Text.Draw(g, under, x - Text.Width(under, 24, Semi, font) / 2, 128, 24, l.Colour, a, Semi, family: font);
+        }
+    }
 
     /// <summary>How much room it takes at size 1, with the edge around it.</summary>
     public static SKSize Room(DeskLook l)
     {
-        var (w, h) = l.Style switch
+        var pieces = Pieces(l);
+        float w = pieces.Select(p => p.Wide).DefaultIfEmpty(236).Max(), h = pieces.Sum(p => p.High);
+        float room = Math.Max(w, LineRoom);
+        foreach (var line in Of(l.Above).Concat(Of(l.Below))) w = Math.Max(w, Math.Min(LineWide(l, line), room));
+        return new(w + 2 * Edge, h + Lines(l.Above, l).High + Lines(l.Below, l).High + 2 * Edge);
+    }
+
+    // ---- the lines above and below it ----
+
+    /// <summary>A longer line gets an ellipsis, unless the clock itself is wider than this.</summary>
+    const float LineRoom = 500;
+    static string[] Of(string lines) => lines == "" ? [] : lines.Split('\n');
+    /// <summary>How the date of each style is written. The other lines are written in just the same way.</summary>
+    static (float Size, SKFontStyleWeight Weight, float Gap, double Alpha) Written(int style) => style switch { 0 => (DateSize, Semi, 1.6f, 1), 1 => (25, Regular, 0, 0.95), _ => (22, Regular, 0, 1) };
+    /// <summary>How far one line is from the next, and how much all of them take.</summary>
+    static (float Pitch, float High) Lines(string lines, DeskLook l)
+    {
+        int n = Of(lines).Length;
+        float pitch = Written(l.Style).Size * (l.Style == 0 ? 1.7f : 1.5f);
+        return (pitch, n == 0 ? 0 : n * pitch + (l.Style == 0 ? 20 : 6));
+    }
+    static string AsWritten(DeskLook l, string line) => l.Style == 0 ? line.ToUpper(l.Culture) : line;
+    /// <summary>Some scripts join their letters, so those can't be moved apart.</summary>
+    static bool Apart(string text) => !text.Any(c => c is >= '\u0590' and < '\u1100' or >= '\uFB1D' and < '\uFE00' or >= '\uFE70' and < '\uFEFF');
+    static IEnumerable<string> Signs(string text) { var all = StringInfo.GetTextElementEnumerator(text); while (all.MoveNext()) yield return all.GetTextElement(); }
+    static float LineWide(DeskLook l, string line)
+    {
+        var (size, weight, gap, _) = Written(l.Style);
+        line = AsWritten(l, line);
+        int font = Font(l);
+        return gap > 0 && Apart(line) ? Signs(line).Sum(c => Text.Width(c, size, weight, font) + gap) - gap : Text.Width(line, size, weight, font);
+    }
+
+    static void Line(SKCanvas g, DeskLook l, string line, float baseline, float room)
+    {
+        var (size, weight, gap, alpha) = Written(l.Style);
+        line = AsWritten(l, line);
+        float wide = LineWide(l, line);
+        int font = Font(l);
+        if (gap == 0 || !Apart(line)) { Text.Draw(g, line, -Math.Min(wide, room) / 2, baseline, size, l.Colour, alpha, weight, room + 1, font); return; }
+        var all = Signs(line).ToList();
+        if (wide > room)
         {
-            0 => (Math.Max(DayWide(Weekday(l), Cap), Spaced(Day(l), DateSize, Semi, 1.6f)), 196f),
-            1 => (Math.Max(Text.Width(Times.Digits(l.Clock), 150, Light, Soft), Text.Width(LongDay(l), 25, Regular, Soft)), 178f),
-            2 => (Math.Max(Text.Width("00", 190, Semi, Soft), Text.Width(LongDay(l), 22, Regular, Soft)), 352f),
-            _ => (Math.Max(236, Text.Width(LongDay(l), 22, Regular, Soft)), 286f)
-        };
-        if (l.Below != "") (w, h) = (Math.Max(w, Math.Min(Text.Width(l.Below, 17, Regular, Soft), 620)), h + 34);
-        return new(w + 2 * Edge, h + 2 * Edge);
+            float dots = Text.Width("…", size, weight, font);
+            while (all.Count > 1 && (wide > room - dots - gap || all[^1] is " " or ",")) { wide -= Text.Width(all[^1], size, weight, font) + gap; all.RemoveAt(all.Count - 1); }
+            all.Add("…");
+            wide += dots + gap;
+        }
+        float x = -wide / 2;
+        foreach (var letter in all) x += Text.Draw(g, letter, x, baseline, size, l.Colour, alpha, weight, family: font) + gap;
     }
 
     const float DateSize = 26;
@@ -100,89 +236,82 @@ public static class DeskClock
     public static void Draw(SKCanvas g, DeskLook l, bool shadow = true)
     {
         var room = Room(l);
+        var x = l.More;
         g.Save();
+        if (x.Solid < 100) { using var thin = new SKPaint { Color = SKColors.White.WithAlpha((byte)(255 * Math.Clamp(x.Solid, 10, 100) / 100)) }; g.SaveLayer(thin); }
+        if (x.Behind > 0)
+        {
+            using var plate = new SKPaint { Color = (x.Behind == 1 ? SKColors.Black : SKColors.White).WithAlpha(x.Behind == 1 ? (byte)115 : (byte)135), IsAntialias = true };
+            g.DrawRoundRect(SKRect.Create(4, 4, room.Width - 8, room.Height - 8), 30, 30, plate);
+        }
         g.Translate(room.Width / 2, Edge);
-        if (shadow)
+        if (shadow && x.Shadow > 0)
         {
             // A black clock gets no dark cloud around it.
-            bool dark = Look.On(l.Colour) == SKColors.White && l.Colour.Red + l.Colour.Green + l.Colour.Blue < 200;
-            using var soft = new SKPaint { ImageFilter = SKImageFilter.CreateDropShadowOnly(0, 2, 7, 7, (dark ? SKColors.White : SKColors.Black).WithAlpha(90)) };
+            bool dark = Look.On(l.Colour) == SKColors.White && l.Colour.Red + l.Colour.Green + l.Colour.Blue < 200, strong = x.Shadow > 1;
+            using var soft = new SKPaint { ImageFilter = SKImageFilter.CreateDropShadowOnly(0, 2, strong ? 9 : 7, strong ? 9 : 7, (dark ? SKColors.White : SKColors.Black).WithAlpha(strong ? (byte)200 : (byte)90)) };
             g.SaveLayer(soft);
             Parts(g, l, room.Height - 2 * Edge);
             g.Restore();
         }
         Parts(g, l, room.Height - 2 * Edge);
+        if (x.Solid < 100) g.Restore();
         g.Restore();
     }
 
     static void Parts(SKCanvas g, DeskLook l, float high)
     {
-        var c = l.Colour;
-        void Middle(string text, float y, float size, SKFontStyleWeight weight, double a = 1) => Text.Draw(g, text, -Text.Width(text, size, weight, Soft) / 2, y, size, c, a, weight, family: Soft);
-        void Wide(string text, float y, float size, float gap)
+        float room = Math.Max(Room(l with { Above = "", Below = "" }).Width - 2 * Edge, LineRoom), size0 = Written(l.Style).Size;
+        var (above, below) = (Of(l.Above), Of(l.Below));
+        var (pitch, top) = Lines(l.Above, l);
+        for (int i = 0; i < above.Length; i++) Line(g, l, above[i], size0 * 0.8f + i * pitch, room);
+        for (int i = 0; i < below.Length; i++) Line(g, l, below[i], high - (below.Length - 1 - i) * pitch - size0 * 0.3f, room);
+        g.Save();
+        g.Translate(0, top);
+        foreach (var piece in Pieces(l))
         {
-            float x = -Spaced(text, size, Semi, gap) / 2;
-            foreach (var letter in text) x += Text.Draw(g, letter.ToString(), x, y, size, c, 1, Semi, family: Soft) + gap;
+            piece.Draw(g);
+            g.Translate(0, piece.High);
         }
-        if (l.Style == 0)
-        {
-            var day = Weekday(l);
-            if (Ours(day)) Word(g, day, Cap, c); else Wide(day, Cap, Cap * 1.4f, Cap * 0.5f);
-            Wide(Day(l), 123, DateSize, 1.6f);
-            Wide("-  " + Times.Full(l.Clock).ToUpper(l.Culture) + "  -", 187, DateSize - 1, 1.6f);
-        }
-        else if (l.Style == 1)
-        {
-            Middle(Times.Digits(l.Clock), 114, 150, Light);
-            Middle(LongDay(l), 168, 25, Regular, 0.95);
-        }
-        else if (l.Style == 2)
-        {
-            var parts = Times.Digits(l.Clock).Split(':', '.');
-            Middle(parts[0].PadLeft(2, '0'), 144, 190, Semi);
-            Middle(parts[^1], 298, 190, Semi, 0.62);
-            Middle(LongDay(l), 344, 22, Regular);
-        }
-        else
-        {
-            const float r = 116;
-            g.Save();
-            g.Translate(0, r + 2);
-            using (var ring = Stroke(c, 2.6f, 0.55)) g.DrawCircle(0, 0, r, ring);
-            for (int i = 0; i < 12; i++)
-            {
-                using var tick = Stroke(c, i % 3 == 0 ? 4.4f : 2.6f, i % 3 == 0 ? 1 : 0.6);
-                tick.StrokeCap = SKStrokeCap.Round;
-                g.DrawLine(0, -r + 14, 0, -r + (i % 3 == 0 ? 29 : 22), tick);
-                g.RotateDegrees(30);
-            }
-            double hours = l.Clock.Hour % 12 + l.Clock.Minute / 60.0;
-            Hand((float)hours * 30, 56, 8);
-            Hand(l.Clock.Minute * 6, 86, 5);
-            using (var hub = new SKPaint { Color = c, IsAntialias = true }) g.DrawCircle(0, 0, 7.5f, hub);
-            g.Restore();
-            Middle(LongDay(l), 278, 22, Regular);
+        g.Restore();
+    }
 
-            void Hand(float turned, float length, float thick)
-            {
-                g.Save();
-                g.RotateDegrees(turned);
-                using var line = Stroke(c, thick, 1);
-                line.StrokeCap = SKStrokeCap.Round;
-                g.DrawLine(0, 0, 0, -length, line);
-                g.Restore();
-            }
+    static void Dial(SKCanvas g, DeskLook l)
+    {
+        var c = l.Colour;
+        const float r = 116;
+        g.Save();
+        g.Translate(0, r + 2);
+        using (var ring = Stroke(c, 2.6f, 0.55)) g.DrawCircle(0, 0, r, ring);
+        for (int i = 0; i < 12; i++)
+        {
+            using var tick = Stroke(c, i % 3 == 0 ? 4.4f : 2.6f, i % 3 == 0 ? 1 : 0.6);
+            tick.StrokeCap = SKStrokeCap.Round;
+            g.DrawLine(0, -r + 14, 0, -r + (i % 3 == 0 ? 29 : 22), tick);
+            g.RotateDegrees(30);
         }
-        if (l.Below == "") return;
-        float room = Math.Min(Text.Width(l.Below, 17, Regular, Soft), 620);
-        Text.Draw(g, l.Below, -room / 2, high - 6, 17, c, 0.9, Regular, 621, Soft);
+        double hours = l.Clock.Hour % 12 + l.Clock.Minute / 60.0;
+        Hand((float)hours * 30, 56, 8);
+        Hand(l.Clock.Minute * 6, 86, 5);
+        using (var hub = new SKPaint { Color = c, IsAntialias = true }) g.DrawCircle(0, 0, 7.5f, hub);
+        g.Restore();
+
+        void Hand(float turned, float length, float thick)
+        {
+            g.Save();
+            g.RotateDegrees(turned);
+            using var line = Stroke(c, thick, 1);
+            line.StrokeCap = SKStrokeCap.Round;
+            g.DrawLine(0, 0, 0, -length, line);
+            g.Restore();
+        }
     }
 
     static void Word(SKCanvas g, string word, float cap, SKColor colour)
     {
         g.Save();
         g.Scale(cap / 100);
-        g.Translate(-DayWide(word, 100) / 2, 0);
+        g.Translate(-DayWide(word, 100, Soft) / 2, 0);
         using var ink = new SKPaint { Color = colour, IsAntialias = true };
         foreach (var letter in word)
         {

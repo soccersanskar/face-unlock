@@ -18,7 +18,7 @@ When it starts, the app asks GitHub for a newer version (a switch in the setting
 
 After the setup, a short walkthrough goes through everything that edition has, in the notch itself. After an update, "See what's new" does the same for what came since the version before. Both can be opened again, under General in the settings. The steps are in `Sources/Guide.swift`, each with the version it came in.
 
-The weather goes online only once a town is chosen, and sends nothing but the place. Lyrics are off until you switch them on, and then send the names of song and singer to lrclib.net.
+The weather goes online only once a town is chosen, and sends nothing but the place. The currency widget asks api.frankfurter.dev for the day's table only while it is on the desktop, with the same request for everyone. Lyrics are off until you switch them on, and then send the names of song and singer to lrclib.net.
 
 macOS asks for a permission only when something needs it: Bluetooth for Disconnect, the camera for the mirror, calendars for your meetings, the sound of this Mac for bars that follow the music, and Accessibility for pasting with a click and for showing other apps' notifications. macOS lets no app replace its own banners and volume sign, so those stay. The calendar page can also sign in with Google: your browser opens Google's own page, and FaceNotch only gets to read your events. That button needs a Google client of your own when you build the app yourself (`GOOGLE_CLIENT`, the contents of the file Google gives out for a desktop app); without one, the page takes a calendar's address.
 

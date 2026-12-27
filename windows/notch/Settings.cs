@@ -1,16 +1,18 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using SkiaSharp;
 
 namespace FaceUnlock.Notch;
 
 /// <summary>Everything that can be changed on the notch's settings page, kept as a small file per person.</summary>
-public sealed class Settings
+public sealed partial class Settings
 {
+    /// <summary>The power mode from before performance mode, to go back to, also after a crash. Empty while it's off.</summary>
+    public string BoostWas { get; set; } = "";
     /// <summary>Which defaults these settings started from.</summary>
     public int Made { get; set; }
     /// <summary>They have just been brought up to today's defaults.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool Renewed { get; private set; }
-    const int Today = 5;
+    const int Today = 11;
 
     /// <summary>Takes over better defaults, but only where someone still had the old ones.</summary>
     public void Renew()
@@ -22,7 +24,52 @@ public sealed class Settings
         if (Made < 3) (Size, Corners) = (Grown(Size), Rounded(Corners));
         if (Made < 2 && (Left, Middle, Right) is (Slot.Gone or Slot.Clock, Slot.Clock or Slot.Date or Slot.Nothing, Slot.Battery)) (Left, Middle, Right) = (Slot.Date, Slot.Clock, Slot.Battery);
         // Closed, it is calmer with only the time. Whoever arranged it in any other way keeps that.
-        if (Rest == 2) Rest = 0;
+        if (Made < 5 && Rest == 2) Rest = 0;
+        // The corners have grown, so the same look is a smaller number now.
+        if (Made < 7 && Corners == 100) Corners = 80;
+        // What shone through is frosted glass now, about as strong as it was. A background colour stays in it.
+        if (Made < 7 && Through > 0) (Surface, Tint, Through) = (2, (60 - Math.Clamp(Through, 0, 60)) * 100 / 60, 0);
+        // "Your own" was the sixth gradient in the first test version of 4.0, and is the seventh now.
+        if (Made == 7)
+        {
+            static Look_ Moved(Look_ l) => l.Gradient == 5 ? l with { Gradient = Surfaces.OwnGradient } : l;
+            if (Gradient == 5) Gradient = Surfaces.OwnGradient;
+            Looks = [.. Looks.Select(Moved)];
+            if (LookBefore != null) LookBefore = Moved(LookBefore);
+        }
+        // The home page belongs to the music while it plays. Whoever wants it small again keeps that.
+        // The page of the music comes right after home, also for those who sorted their tabs. The last one moves on to the rest.
+        if (Made < 9 && Tabs is { Count: > 0 } && !Tabs.Contains(Page.Music)) Tabs = [Page.Music, .. Tabs];
+        // Weather has the place the timer had, and the timer is with the rest.
+        if (Made < 9 && Tabs != null && Tabs.Contains(Page.Timer) && !Tabs.Contains(Page.Weather)) Tabs = [.. Tabs.Select(p => p == Page.Timer ? Page.Weather : p)];
+        // The calendar has a place of its own in the row, before the weather.
+        if (Made < 10 && Tabs != null && Tabs.Contains(Page.Weather) && !Tabs.Contains(Page.Calendar)) Tabs = [.. Tabs.SelectMany(p => p == Page.Weather ? new[] { Page.Calendar, p } : [p])];
+        // Lantern lake had its music where the open notch comes down. It's below the weather now.
+        if (Made < 11)
+        {
+            static List<Widget> Clear(List<Widget> all) => [.. all.Select(w => w is { Id: "look-music", X: 200, Y: 40 } && all.Any(o => o is { Id: "look-weather", X: 24, Y: 40 }) ? w with { X = 24, Y = 232 } : w)];
+            Widgets = Clear(Widgets);
+            Looks = [.. Looks.Select(l => l with { Widgets = Clear(l.Widgets) })];
+            if (LookBefore != null) LookBefore = LookBefore with { Widgets = Clear(LookBefore.Widgets) };
+        }
+        // The weather and the music used to be one line below the clock, with one switch.
+        // 4.1: Wi-Fi, Bluetooth and Focus are tiles like the other buttons, not a block of their own.
+        if (Made < 10 && (Keys != null || Blocks != null))
+        {
+            bool linked = Blocks?.Contains("links") ?? true;
+            var keys = Keys ?? ["mic", "dark", "shot", "tape", "awake", "lock", "words", "color", "mirror"];
+            Keys = linked ? ["wifi", "bluetooth", "focus", .. keys] : [.. keys];
+            if (Blocks != null)
+            {
+                Blocks = [.. Blocks.Where(b => b != "links")];
+                if (linked && !Blocks.Contains("keys")) Blocks = [.. Blocks, "keys"];
+            }
+        }
+        // 4.1.1: smart hiding for everyone who has not chosen to hide it until pointed at.
+        if (Made < 11 && !DockHides) DockYields = true;
+        if (Made < 9 && DeskMore) (DeskWeather, DeskMusic, DeskMore) = (2, 2, false);
+        // Only once: whoever switches it off after this keeps it off.
+        if (Made < 6 && !OnlyClaude) OnlyHere = true;
         // What used to live there is gone. The weather takes its place, unless it's there already or has no town yet.
         bool none = !Here && string.IsNullOrEmpty(Town);
         Slot Now(Slot s) => s != Slot.Gone ? s : none || Left == Slot.Weather || Middle == Slot.Weather || Right == Slot.Weather ? Slot.Nothing : Slot.Weather;
@@ -35,6 +82,17 @@ public sealed class Settings
         }
         // It asks in yellow now instead of orange. Whoever changed any of these colours keeps their own.
         if ((GlowBusy, GlowDone, GlowAsk, GlowFail) == (5, 4, 2, 1)) GlowAsk = 3;
+        // 4.1: one font for everything, one thickness, and the clock written in words is gone.
+        if (Made < 11)
+        {
+            if (Font == 0 && ClockFont > 0) Font = ClockFont - 1;
+            (ClockFont, DateFont, ClockWeight, DeskFont) = (0, 0, 1, 0);
+            static int Style(int s) => s switch { 4 => 1, 5 => 4, _ => s };
+            static Look_ Moved(Look_ l) => l with { DeskStyle = Style(l.DeskStyle), ClockFont = 0 };
+            DeskStyle = Style(DeskStyle);
+            Looks = [.. Looks.Select(Moved)];
+            if (LookBefore != null) LookBefore = Moved(LookBefore);
+        }
         if (Made >= 2) { Made = Today; return; }
         if ((GlowBusy, GlowDone, GlowAsk) == (0, 0, 1)) (GlowBusy, GlowDone, GlowAsk) = (5, 4, 3);
         Made = Today;
@@ -49,8 +107,69 @@ public sealed class Settings
     public int Own { get; set; } = 0x57CFFF;
     public int Back { get; set; }               // one of Look.Backs
     public int Shape { get; set; }              // notch, floating island
-    public int Corners { get; set; } = 100;     // how round, in percent
-    public int Through { get; set; }            // how much of what is behind it shines through, in percent
+    public int Corners { get; set; } = 80;      // how round, in percent
+    public int Through { get; set; }            // until 3.4: how much of what is behind it shone through, in percent
+    // ---- 4.0: what the notch, the widgets, the dock and the side of the settings are made of ----
+    /// <summary>0 black, 1 graphite, 2 frosted, 3 liquid glass, 4 gradient, 5 the colours of the music, 6 their wallpaper.</summary>
+    public int Surface { get; set; }
+    /// <summary>0 dusk, 1 dawn, 2 ocean, 3 forest, 4 mono, 5 two of their own.</summary>
+    public int Gradient { get; set; }
+    public int GradientA { get; set; } = 0x5B3DF5;
+    public int GradientB { get; set; } = 0xFF5FA2;
+    /// <summary>The three colours of the picture on the desktop, from left to right with the third in the middle. Empty until they were read.</summary>
+    public int[] WallTones { get; set; } = [];
+    /// <summary>What the notch was made of before it took the wallpaper's colours.</summary>
+    public int[] BeforeWall { get; set; } = [];
+    void FromWall(bool on)
+    {
+        bool is_ = Surface == 4 && Gradient == Surfaces.WallGradient;
+        if (on == is_) return;
+        if (on) (BeforeWall, Surface, Gradient) = ([Surface, Gradient], 4, Surfaces.WallGradient);
+        else
+        {
+            (Surface, Gradient) = BeforeWall is [var s, var g] && !(s == 4 && g == Surfaces.WallGradient) ? (s, g) : (0, 0);
+            BeforeWall = [];
+        }
+    }
+    /// <summary>How much darker the glass is than it has to be, in percent.</summary>
+    public int Tint { get; set; }
+    /// <summary>The color of the glass: 0 for clear, or one of Look.Colours.</summary>
+    public int GlassColor { get; set; }
+    // ---- 4.0: widgets ----
+    public List<Widget> Widgets { get; set; } = [];
+    public bool WidgetsLocked { get; set; }
+    // ---- 4.0: the dock ----
+    public bool Dock { get; set; }
+    /// <summary>0 below, 1 left, 2 right.</summary>
+    public int DockStyle { get; set; }  // DockShape.All
+    public bool DockGrows { get; set; } = true;
+    public int DockSide { get; set; }
+    public bool DockHides { get; set; }
+    public bool DockYields { get; set; } = true; // behind large windows
+    public int DockSize { get; set; } = 100;    // in percent
+    public string DockScreen { get; set; } = "main"; // like DeskScreen
+    /// <summary>Which of the screens it is on, or one more than there are for all of them, like DeskOn.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int DockOn
+    {
+        get => DockScreen switch { "all" => ScreensHere.Length, "main" => 0, "second" => Math.Min(1, ScreensHere.Length - 1), var name => Math.Max(0, Array.IndexOf(ScreensHere, name)) };
+        set => DockScreen = value >= ScreensHere.Length ? "all" : value <= 0 ? "main" : ScreensHere.Length == 2 ? "second" : ScreensHere[value];
+    }
+    /// <summary>The apps that stay in it, by their shortcut or their name for Windows. Null: those from the taskbar.</summary>
+    public List<string>? DockApps { get; set; }
+    /// <summary>What is in it besides apps, in their order.</summary>
+    public List<DockItem> DockItems { get; set; } = [];
+    // ---- 4.0: moving wallpapers ----
+    public bool WallMoves { get; set; }
+    public string WallFilm { get; set; } = "";  // their own video
+    // ---- 4.0: looks ----
+    public List<Look_> Looks { get; set; } = [];
+    public Look_? LookBefore { get; set; }
+    // ---- the wallpaper maker ----
+    public MakerState Maker { get; set => field = value ?? new(); } = new();
+    /// <summary>Where the middle of the settings window was, in dots of the desktop.</summary>
+    public int[]? WindowAt { get; set; }
+    public bool PermissionsSeen { get; set; }
     public int Font { get; set; }               // one of Text.Families
     public int ClockFont { get; set; }          // the same as everything, or one of Text.Families after that
     public int DateFont { get; set; }
@@ -64,11 +183,16 @@ public sealed class Settings
     /// <summary>At most a few things at once in the closed notch.</summary>
     public bool Few { get; set; } = true;
     public bool HomeWeather { get; set; } = true;
+    // What everyone put together for themselves. Without it they have the usual.
+    public List<Page>? Tabs { get; set; }
+    public List<string>? Blocks { get; set; }
+    public List<string>? Keys { get; set; }
     public bool WeatherPage { get; set; } = true;
+    public bool MusicPage { get; set; } = true;
     public bool DeskTab { get; set; } = true;
     public int Width { get; set; } = 1;         // narrow, normal, wide
     public int Place { get; set; }              // middle, left, right
-    public int Motion { get; set; } = 1;        // calm, normal, lively
+    public int Motion { get; set; } = 1;        // calm, normal, lively, off
     public bool Glow { get; set; } = true;
     public int GlowBusy { get; set; } = 5;
     public int GlowDone { get; set; } = 4;
@@ -116,8 +240,10 @@ public sealed class Settings
     public List<Limits> LastLimits { get; set; } = [];
     public int Tone { get; set; }               // one of Tones
     public int ToneVolume { get; set; } = 100;  // in percent
-    public static readonly string[] Tones = ["Soft", "Glass", "Drop", "Windows", "None"];
-    public const int WindowsTone = 3, NoTone = 4;
+    public static readonly string[] Tones = ["Soft", "Glass", "Drop", "Windows", "None", "Chime"];
+    public const int WindowsTone = 3, NoTone = 4, ChimeTone = 5;
+    /// <summary>One of the sounds that come with the notch.</summary>
+    public static bool OwnTone(int tone) => tone is >= 0 and < WindowsTone or ChimeTone;
     public bool DoneSound { get; set; } = true;
     public bool PageKeys { get; set; }
     public bool Gadgets { get; set; } = true;
@@ -129,8 +255,13 @@ public sealed class Settings
     public bool CopyBar { get; set; } = true;
     public bool PasteOnClick { get; set; } = true;
     public bool CopyKeys { get; set; } = true;
+    public bool Snippets { get; set; } = true;
+    public int LevelBar { get; set; }           // volume and brightness: in the notch, left edge, right edge
     public bool Shelf { get; set; } = true;
     public bool Timer { get; set; } = true;
+    /// <summary>The grid of tools and the pages behind it.</summary>
+    public bool ToolsPage { get; set; } = true;
+    public bool HomeQuick { get; set; }
     public bool Quick { get; set; } = true;
     public bool ClaudeCode { get; set; }
     /// <summary>The offer to connect has been answered.</summary>
@@ -152,7 +283,11 @@ public sealed class Settings
     public bool MeetingPopup { get; set; } = true;
     public bool Alerts { get; set; }
     /// <summary>Windows' own pop-ups stay away while the notch shows them.</summary>
-    public bool OnlyHere { get; set; }
+    public bool OnlyHere { get; set; } = true;
+    /// <summary>The app has said that notifications show only in the notch now, and how to change that.</summary>
+    public bool HereSaid { get; set; }
+    /// <summary>A pop-up is lit in the colour of the app it comes from.</summary>
+    public bool AppColour { get; set; } = true;
     public bool AlertText { get; set; } = true;
     public bool DownloadPopup { get; set; } = true;
     public bool RainPopup { get; set; } = true;
@@ -197,7 +332,11 @@ public sealed class Settings
     public int DeskSize { get; set; } = 100;    // in percent
     public int DeskColour { get; set; }         // one of Look.Colours, Look.Own, or black
     public int DeskPlace { get; set; } = 1;     // one of Places
+    /// <summary>Until 4.0 one switch for both of the next two. It's only read now.</summary>
     public bool DeskMore { get; set; }
+    /// <summary>Whether the weather and what plays stand with the clock: 0 not, 1 above it, 2 below it.</summary>
+    public int DeskWeather { get; set; }
+    public int DeskMusic { get; set; }
     /// <summary>The clock's own colour. It can be any, as the clock isn't on black.</summary>
     public int DeskOwn { get; set; } = 0x57CFFF;
     [System.Text.Json.Serialization.JsonIgnore]
@@ -285,10 +424,32 @@ public sealed class Settings
         public bool Typed { get; init; }
         /// <summary>A button that opens the page with it, and takes what is copied there, or one that starts the walkthrough: the calendar's address, or the API key.</summary>
         public Do Paste { get; init; }
+        /// <summary>Only words, about the row above it.</summary>
+        public bool Words { get; init; }
         /// <summary>A slider, from the first to the second.</summary>
         public (int From, int To)? Slide { get; init; }
         /// <summary>The slider is a rainbow, and what it sets is a colour.</summary>
         public bool Rainbow { get; init; }
+        /// <summary>That colour belongs to nothing else, so there is no dropper for it.</summary>
+        public bool Apart { get; init; }
+        /// <summary>The choices in the order they are shown in, where that is another one than their numbers.</summary>
+        public int[]? Order { get; init; }
+        /// <summary>The choice that is shown at this place, and the place a choice is shown at.</summary>
+        public int At(int place) => Order is { } o && (uint)place < (uint)o.Length ? o[place] : place;
+        public int PlaceOf(int choice) => Order is { } o && Array.IndexOf(o, choice) is >= 0 and var p ? p : choice;
+        /// <summary>The choices are small pictures instead of words.</summary>
+        public bool Pictured { get; init; }
+        /// <summary>A choice the arrows pass over, because another row has it already.</summary>
+        public Func<Settings, int, bool>? Skips { get; init; }
+        /// <summary>The next choice from here that can be had.</summary>
+        public int Beyond(Settings s, int now, int side)
+        {
+            int many = Count, to = now;
+            do to = At((PlaceOf(to) + side + many) % many); while (to != now && Skips?.Invoke(s, to) == true);
+            return to;
+        }
+        /// <summary>When it makes sense at all.</summary>
+        public Func<Settings, bool>? If { get; init; }
         /// <summary>The choices are fonts, and each is written in itself. The number is the place of the first.</summary>
         public int? Fonts { get; init; }
         public int Count => Rainbow ? 1 << 24 : Slide is { } s ? s.To + 1 : Swatches?.Length ?? Choices?.Length ?? 2;
@@ -300,10 +461,22 @@ public sealed class Settings
     {
         (Slot.Nothing, "Nothing"), (Slot.Clock, "Clock"), (Slot.Date, "Date"), (Slot.Both, "Date and time"), (Slot.Battery, "Battery"), (Slot.Weather, "Weather"), (Slot.Limit, "Claude limit"), (Slot.Meeting, "Next meeting")
     }.Where(s => Edition.Ai || s.Item1 != Slot.Limit)];
+    /// <summary>Whether two places would show the same.</summary>
+    static bool Same(Slot a, Slot b) => a != Slot.Nothing && a == b || a == Slot.Both && (b is Slot.Clock or Slot.Date) || b == Slot.Both && (a is Slot.Clock or Slot.Date);
+    /// <summary>Whoever chooses what is already in another place swaps the two.</summary>
+    void Apart(string chosen, Slot was)
+    {
+        var now = chosen == "Left" ? Left : chosen == "Middle" ? Middle : Right;
+        Slot Other(string label, Slot has) { if (label == chosen || !Same(has, now)) return has; var gets = was; was = Slot.Nothing; return gets; }
+        (Left, Middle, Right) = (Other("Left", Left), Other("Middle", Middle), Other("Right", Right));
+    }
     static readonly int[] Screens = [0, 2, 3, 1];
-    static Row Shows(string label, Func<Settings, Slot> get, Action<Settings, Slot> set) => new("Closed", label, [.. Spots.Select(x => x.Name)], s => Math.Max(0, Array.FindIndex(Spots, x => x.Slot == get(s))), (s, v) => set(s, Spots[v].Slot));
+    static Row Shows(string label, Func<Settings, Slot> get, Action<Settings, Slot> set) => new("Closed", label, [.. Spots.Select(x => x.Name)], s => Math.Max(0, Array.FindIndex(Spots, x => x.Slot == get(s))), (s, v) => { var was = get(s); set(s, Spots[v].Slot); s.Apart(label, was); })
+    {
+        Skips = (s, v) => new[] { ("Left", s.Left), ("Middle", s.Middle), ("Right", s.Right) }.Any(o => o.Item1 != label && Same(o.Item2, Spots[v].Slot))
+    };
 
-    public static readonly string[] Groups = ["Look", "Fonts", "Closed", "Pages", .. Edition.Ai ? ["AI"] : Array.Empty<string>(), "Pop-ups", "General"];
+    public static readonly string[] Groups = ["Look", "Fonts", "Closed", "Pages", "Dock", .. Edition.Ai ? ["AI"] : Array.Empty<string>(), "Pop-ups", "General"];
 
     static Row[] OfAi =>
     [
@@ -328,28 +501,36 @@ public sealed class Settings
         new("Look", "Color", null, s => s.Accent, (s, v) => s.Accent = v, [.. Look.Colours, default]),
         new("Look", "Your own color", null, s => s.Own, (s, v) => s.Own = v) { Slide = (0, 359), Rainbow = true },
         new("Look", "Shape", ["Notch", "Island"], s => s.Shape, (s, v) => s.Shape = v),
-        new("Look", "Background", null, s => s.Back, (s, v) => s.Back = v, Look.Backs),
-        Slider("See-through", 0, 60, s => s.Through, (s, v) => s.Through = v),
+        new("Look", "Surface", Surfaces.Names, s => s.Surface, (s, v) => s.Surface = v) { Pictured = true },
+        new("Look", "Background", null, s => s.Back, (s, v) => s.Back = v, Look.Backs) { If = s => s.Surface is 0 or 2 },
+        new("Look", "Gradient", Surfaces.Gradients, s => s.Gradient, (s, v) => s.Gradient = v) { Pictured = true, If = s => s.Surface == 4, Order = [Surfaces.WallGradient, 0, 1, 2, 3, 4, 5, Surfaces.OwnGradient] },
+        new("Look", "First color", null, s => s.GradientA, (s, v) => s.GradientA = v) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => s.Surface == 4 && s.Gradient == Surfaces.OwnGradient },
+        new("Look", "Second color", null, s => s.GradientB, (s, v) => s.GradientB = v) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => s.Surface == 4 && s.Gradient == Surfaces.OwnGradient },
+        new("Look", "Tint", null, s => s.Tint, (s, v) => s.Tint = v) { Slide = (0, 100), If = s => Surfaces.IsGlass(s.Surface) },
+        new("Look", "Glass color", null, s => s.GlassColor, (s, v) => s.GlassColor = v, [new(60, 62, 68), .. Look.Colours[1..]]) { If = s => Surfaces.IsGlass(s.Surface) },
         Slider("Corners", 0, 100, s => s.Corners, (s, v) => s.Corners = v),
-        new("Look", "Animations", ["Calm", "Normal", "Lively"], s => s.Motion, (s, v) => s.Motion = v),
+        new("Look", "Animations", ["Calm", "Normal", "Lively", "Off"], s => s.Motion, (s, v) => s.Motion = v),
         new("Look", "Desktop clock and wallpapers", null, _ => 0, (_, _) => { }) { Paste = Do.Desktop },
 
         // These are on the page of the desktop, and not in the settings.
+        .. CustomRows,
+
+        Switch("Desktop", "Lock widgets", s => s.WidgetsLocked, (s, v) => s.WidgetsLocked = v),
         Switch("Desktop", "Clock on the desktop", s => s.Desk, (s, v) => s.Desk = v),
         new("Desktop", "Its color", null, s => s.DeskColour, (s, v) => s.DeskColour = v, [.. Look.Colours, default, SKColors.Black]),
         new("Desktop", "Any other color", null, s => s.DeskOwn, (s, v) => s.DeskOwn = v) { Slide = (0, 359), Rainbow = true },
         new("Desktop", "Its size", null, s => s.DeskSize, (s, v) => s.DeskSize = v) { Slide = (50, 200) },
         new("Desktop", "Its place", Places, s => s.DeskPlace, (s, v) => s.DeskPlace = v),
-        Switch("Desktop", "Weather and music below it", s => s.DeskMore, (s, v) => s.DeskMore = v),
+        new("Desktop", "Weather with the clock", ["Off", "Above", "Below"], s => s.DeskWeather, (s, v) => s.DeskWeather = v),
+        new("Desktop", "Music with the clock", ["Off", "Above", "Below"], s => s.DeskMusic, (s, v) => s.DeskMusic = v),
+        Switch("Desktop", "Notch in the colors of the wallpaper", s => s.Surface == 4 && s.Gradient == Surfaces.WallGradient, (s, v) => s.FromWall(v)),
+        Switch("Desktop", "Wallpapers that move", s => s.WallMoves, (s, v) => s.WallMoves = v),
         new("Desktop", "Its screen", null, s => s.DeskOn, (s, v) => s.DeskOn = v) { Changing = () => ScreenWords },
 
         new("Fonts", "Font", Text.Families, s => s.Font, (s, v) => s.Font = v) { Fonts = 0 },
-        new("Fonts", "Font of the clock", ["Same", .. Text.Families], s => s.ClockFont, (s, v) => s.ClockFont = v) { Fonts = 1 },
-        new("Fonts", "Font of the date", ["Same", .. Text.Families], s => s.DateFont, (s, v) => s.DateFont = v) { Fonts = 1 },
-        new("Fonts", "Clock", ["Thin", "Normal", "Bold"], s => s.ClockWeight, (s, v) => s.ClockWeight = v),
         new("Fonts", "Hours", ["Like Windows", "12", "24"], s => s.Hours, (s, v) => s.Hours = v),
         new("Fonts", "Seconds", ["Off", "Home page", "Always"], s => s.Seconds, (s, v) => s.Seconds = v),
-        Switch("Fonts", "Clock in your color", s => s.ClockColour, (s, v) => s.ClockColour = v),
+        Switch("Fonts", "Closed notch in your color", s => s.ClockColour, (s, v) => s.ClockColour = v),
         new("Fonts", "Date when closed", NotchView.DateWays, s => s.DateAs, (s, v) => s.DateAs = v),
 
         new("Closed", "When nothing goes on", ["Time", "Date and time", "All three"], s => s.Rest, (s, v) => s.Rest = v),
@@ -369,11 +550,12 @@ public sealed class Settings
         Switch("Closed", "Line that follows the song", s => s.SongLine, (s, v) => s.SongLine = v),
         Switch("Closed", "Slim strip over maximised windows", s => s.SlimOverMaximised, (s, v) => s.SlimOverMaximised = v),
 
-        new("Pages", "Opens on", ["Home", "Last page", "Copy bar", "Shelf", "Timer", "Calendar", "Note", "Search", "Weather"], s => s.OpensOn, (s, v) => s.OpensOn = v),
+        new("Pages", "Opens on", ["Home", "Last page", "Copy bar", "Shelf", "Timer", "Calendar", "Note", "Search", "Weather", "Music"], s => s.OpensOn, (s, v) => s.OpensOn = v),
         Switch("Pages", "Music", s => s.Music, (s, v) => s.Music = v),
         Switch("Pages", "Lyrics while a song plays", s => s.Lyrics, (s, v) => s.Lyrics = v),
         Switch("Pages", "Search for apps and files", s => s.Search, (s, v) => s.Search = v),
         Switch("Pages", "Weather on the home page", s => s.HomeWeather, (s, v) => s.HomeWeather = v),
+        Switch("Pages", "Music page", s => s.MusicPage, (s, v) => s.MusicPage = v),
         Switch("Pages", "Weather page", s => s.WeatherPage, (s, v) => s.WeatherPage = v),
         Switch("Pages", "Desktop page", s => s.DeskTab, (s, v) => s.DeskTab = v),
         new("Pages", "Weather for", null, _ => 0, (_, _) => { }) { Typed = true },
@@ -387,19 +569,35 @@ public sealed class Settings
         Switch("Pages", "Focus: no pop-ups while it runs", s => s.Focus, (s, v) => s.Focus = v),
         Switch("Pages", "Calendar", s => s.Calendar, (s, v) => s.Calendar = v),
         Switch("Pages", "Note", s => s.Note, (s, v) => s.Note = v),
+        Switch("Pages", "Snippets", s => s.Snippets, (s, v) => s.Snippets = v),
         Switch("Pages", "Quick controls", s => s.Quick, (s, v) => s.Quick = v),
         Switch("Pages", "Discord in the controls", s => s.Discord, (s, v) => s.Discord = v),
         Switch("Pages", "Discord call beside the notch", s => s.DiscordCall, (s, v) => s.DiscordCall = v),
+        Switch("Pages", "Tools page", s => s.ToolsPage, (s, v) => s.ToolsPage = v),
+        Switch("Pages", "To-do and timers on Home", s => s.HomeQuick, (s, v) => s.HomeQuick = v),
+
+        // Said right here what it does with Windows' own, and how to get that back.
+        Switch("Dock", "Dock instead of the taskbar", s => s.Dock, (s, v) => s.Dock = v),
+        new("Dock", "Hides Windows' taskbar while it's on. Ctrl+Alt+D brings it back.", null, _ => 0, (_, _) => { }) { Words = true },
+        new("Dock", "Design", DockShape.Names, s => s.DockStyle, (s, v) => (s.DockStyle, s.Dock) = (v, true)) { Pictured = true },
+        new("Dock", "Side", ["Bottom", "Left", "Right"], s => s.DockSide, (s, v) => s.DockSide = v),
+        new("Dock", "Size of the dock", null, s => s.DockSize, (s, v) => s.DockSize = v) { Slide = (60, 160) },
+        new("Dock", "Show the dock", ["Smart", "Always", "On hover"], s => s.DockHides ? 2 : s.DockYields ? 0 : 1, (s, v) => (s.DockHides, s.DockYields) = (v == 2, v != 1)),
+
+        Switch("Dock", "Icons grow under the pointer", s => s.DockGrows, (s, v) => s.DockGrows = v),
+        new("Dock", "Screen of the dock", null, s => s.DockOn, (s, v) => s.DockOn = v) { Changing = () => ScreenWords },
 
         .. Edition.Ai ? OfAi : [],
 
         .. Edition.Face ? [Switch("Pop-ups", "Face unlock animation", s => s.FaceAnimation, (s, v) => s.FaceAnimation = v)] : Array.Empty<Row>(),
-        new("Pop-ups", "Sound of notifications", Tones, s => s.Tone, (s, v) => s.Tone = v),
+        new("Pop-ups", "Sound of notifications", Tones, s => s.Tone, (s, v) => s.Tone = v) { Order = [0, 1, 2, ChimeTone, WindowsTone, NoTone] },
         new("Pop-ups", "Volume of notifications", null, s => s.ToneVolume, (s, v) => s.ToneVolume = v) { Slide = (0, 100) },
         Switch("Pop-ups", "Volume", s => s.VolumePopup, (s, v) => s.VolumePopup = v),
+        new("Pop-ups", "Volume and brightness", ["In the notch", "Left edge", "Right edge"], s => s.LevelBar, (s, v) => s.LevelBar = v),
         Switch("Pop-ups", "Bluetooth devices", s => s.GadgetPopup, (s, v) => s.GadgetPopup = v),
         Switch("Pop-ups", "Notifications of other apps", s => s.Alerts, (s, v) => s.Alerts = v),
-        Switch("Pop-ups", "Only in the notch", s => s.OnlyHere, (s, v) => (s.OnlyHere, s.OnlyClaude) = (v, s.OnlyClaude && !v)),
+        Switch("Pop-ups", "Only in the notch", s => s.Alerts && s.OnlyHere, (s, v) => (s.OnlyHere, s.OnlyClaude, s.Alerts) = (v, s.OnlyClaude && !v, s.Alerts || v)),
+        Switch("Pop-ups", "Color of the app", s => s.AppColour, (s, v) => s.AppColour = v),
         .. Edition.Ai ? [Switch("Pop-ups", "Only those from Claude", s => s.OnlyClaude, (s, v) => (s.OnlyClaude, s.OnlyHere) = (v, s.OnlyHere && !v))] : Array.Empty<Row>(),
         Switch("Pop-ups", "Show what notifications say", s => s.AlertText, (s, v) => s.AlertText = v),
         Switch("Pop-ups", "Calendar, 30 minutes before", s => s.MeetingPopup, (s, v) => s.MeetingPopup = v),
@@ -418,6 +616,7 @@ public sealed class Settings
         Switch("General", "Start with Windows", s => s.StartWithWindows, (s, v) => s.StartWithWindows = v),
         Switch("General", "Icon by the clock", s => s.Tray, (s, v) => s.Tray = v),
         Switch("General", "Look for new versions", s => s.Updates, (s, v) => s.Updates = v),
+        new("General", "Permissions", null, _ => 0, (_, _) => { }) { Paste = Do.Permit },
         new("General", "Walkthrough", null, _ => 0, (_, _) => { }) { Paste = Do.Tour },
         new("General", "What's new", null, _ => 1, (_, _) => { }) { Paste = Do.Tour },
         Switch("General", "Hide in full screen", s => s.HideFullScreen, (s, v) => s.HideFullScreen = v),
@@ -441,6 +640,7 @@ public sealed class Settings
         {
             var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FileName)) ?? new();
             s.Files ??= [];
+            s.DockItems ??= [];
             s.HereName ??= "";
             s.Used ??= [];
             s.LastLimits ??= [];

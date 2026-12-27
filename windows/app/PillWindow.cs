@@ -47,8 +47,10 @@ static class PillWindow
     static volatile string _line = "";
     static volatile bool _ended;
 
-    public static int Run(bool anyDesktop)
+    /// <param name="calm">Animations are off for whoever locked the PC. Windows itself only answers for the system's own account here.</param>
+    public static int Run(bool anyDesktop, bool calm)
     {
+        if (calm) Motion.Reduced = true;
         SetProcessDpiAwarenessContext(-2 /* the DPI of the main screen */);
         new Thread(Read) { IsBackground = true }.Start();
         int result = 1;
@@ -56,7 +58,7 @@ static class PillWindow
         var t = new Thread(() =>
         {
             try { result = Show(anyDesktop); }
-            catch (Exception e) { Store.Log("sign-in face: " + e.Message); }
+            catch (Exception e) { Store.Log("sign-in sign: " + e.Message); }
         });
         t.Start();
         t.Join();
@@ -101,7 +103,7 @@ static class PillWindow
         RegisterClassW(ref c);
         // Layered, see-through to clicks, on top, never active, and not in any list of windows.
         var window = CreateWindowExW(0x00080000 | 0x20 | 0x8 | 0x08000000 | 0x80, c.Name, "FaceNotch", 0x80000000, 0, 0, w, h, 0, 0, 0, 0);
-        if (window == IntPtr.Zero) { Store.Log("sign-in face: no window, error " + Marshal.GetLastSystemError()); return 1; }
+        if (window == IntPtr.Zero) { Store.Log("sign-in sign: no window, error " + Marshal.GetLastSystemError()); return 1; }
         var dc = CreateCompatibleDC(IntPtr.Zero);
         var info = new Bits { Size = 40, Width = w, Height = -h, Planes = 1, Depth = 32 };
         var bitmap = CreateDIBSection(dc, ref info, 0, out var pixels, IntPtr.Zero, 0);
@@ -130,8 +132,8 @@ static class PillWindow
             }
             if (_line != line) pill.Say(line = _line, now);
             if (_ended && endedAt < 0) endedAt = now;
-            // A tick stays a moment, unless Windows is faster and takes the whole screen away.
-            if (endedAt >= 0 && now - endedAt > (line == "yes" ? 1.6 : 0)) pill.Leave();
+            // The check mark is drawn and the panel goes back up first, unless Windows is faster and takes the whole screen away.
+            if (endedAt >= 0 && now - endedAt > (line == "yes" ? Pill.Done : 0)) pill.Leave();
             if (pill.Gone || endedAt >= 0 && now - endedAt > 3) return 0;
 
             pill.Step(now, now - last);

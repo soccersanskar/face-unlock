@@ -28,67 +28,14 @@ public sealed partial class NotchView
     Alert? _alert;
     /// <summary>The one on screen now.</summary>
     public Alert? Alert => _alert != null && InNote && !Open && !Hidden ? _alert : null;
-    public void ShowAlert(Alert a, double seconds = 5) { if (Kept) return; Note(a.Title, false, seconds); _alert = a; _alertHit = 0; }
     /// <summary>It stays for as long as the pointer rests on it.</summary>
     public void KeepAlert() { if (Alert != null) _noteFor = Math.Max(_noteFor, _time - _noteAt + 1.2); }
     public void DropAlert() => _noteFor = 0;
     /// <summary>Lets the button that was clicked give way before the pop-up leaves.</summary>
-    public void HitAlert() => _alertHit = OnSecond ? 2 : 1;
+    public void HitAlert(bool on = true) => _alertHit = !on || OnClearAll ? 0 : OnSecond ? 2 : 1;
     int _alertHit;
-    const float AlertW = 348, AlertH = 60, ButtonRoom = 66;
-    static float AlertWide(Alert a) => a.Second != "" ? 392 + ButtonWide(a) - 58 : AlertW;
-    static float ButtonsRoom(Alert a) => a.Button == "" ? 0 : ButtonRoom + ButtonWide(a) - 58 + (a.Second == "" ? 0 : 60 + SecondWide(a) - 58);
-    static float ButtonWide(Alert a) => a.Button == "" ? 58 : Math.Max(58, MathF.Ceiling(Text.Width(a.Button, 13, Semi)) + 24);
-    static float SecondWide(Alert a) => a.Second == "" ? 58 : Math.Max(58, MathF.Ceiling(Text.Width(a.Second, 13, Semi)) + 20);
     /// <summary>Whether the pointer is on the pop-up's quieter button, which only sends it away.</summary>
-    public bool OnSecond => Alert is { Second: not "" } a && Pointer is { } p && p.X < AlertWide(a) / 2 - 16 - ButtonWide(a) && p.X > AlertWide(a) / 2 - 20 - ButtonWide(a) - SecondWide(a);
-
-    void DrawAlert(SKCanvas g, Alert a, float w)
-    {
-        double seen = _note;
-        var body = a.Private && !Settings.AlertText ? "New notification" : a.Body;
-        var title = a.Private && !Settings.AlertText && a.From != "" ? a.From : a.Title;
-        float left = -w / 2 + 14, x = left + 46, room = w - 46 - 30 - ButtonsRoom(a);
-        var tile = SKRect.Create(left, 13, 34, 34);
-        g.Save();
-        using (var round = new SKRoundRect(tile, 9))
-        {
-            if (a.Picture is { } pic)
-            {
-                g.ClipRoundRect(round, SKClipOperation.Intersect, true);
-                using var paint = Ink(White, seen);
-                g.DrawImage(pic, tile, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
-            }
-            else
-            {
-                using (var back = Ink(a.Tone ?? White, seen * (a.Tone == null ? 0.13 : 1))) g.DrawRoundRect(round, back);
-                Icon(g, a.Icon, tile.MidX, tile.MidY, 20, a.Tone is { } tone ? Look.On(tone) : White, seen);
-            }
-        }
-        g.Restore();
-        if (a.From != "" && a.From != title && body != "")
-        {
-            float fw = Math.Min(Text.Width(a.From, 11, SKFontStyleWeight.Normal), 90);
-            Text.Draw(g, a.From, w / 2 - 16 - fw - ButtonsRoom(a), 26, 11, White, seen * 0.45, room: 91);
-            Text.Draw(g, title, x, 26.5f, 13.5f, White, seen, Semi, room - fw - 8);
-        }
-        else Text.Draw(g, title, x, body == "" ? 34.6f : 26.5f, 13.5f, White, seen, Semi, room);
-        if (body != "") Text.Draw(g, body.Replace('\n', ' '), x, 44, 12.5f, White, seen * 0.65, room: room);
-        if (a.Button == "") return;
-        var at = SKRect.Create(w / 2 - 14 - ButtonWide(a), 16, ButtonWide(a), 28);
-        double over = Seen("alert over", Alert != null && Pointer != null && !OnSecond, 18), other = Seen("alert other", OnSecond, 18), hit = Seen("alert hit", _alertHit == 1, 30), hit2 = Seen("alert hit 2", _alertHit == 2, 30);
-        void Squeeze(double hover, double held) { g.Save(); float s = Calm ? 1 : Lerp(1, 1.03, hover) * Lerp(1, 0.9, held); g.Scale(s, s, at.MidX, at.MidY); }
-        Squeeze(over, hit);
-        using (var back = Ink(White, seen * (1 - 0.14 * over))) g.DrawRoundRect(at, 14, 14, back);
-        Text.Draw(g, a.Button, at.MidX - Text.Width(a.Button, 13, Semi) / 2, at.MidY + 4.6f, 13, SKColors.Black, seen, Semi);
-        g.Restore();
-        if (a.Second == "") return;
-        at = SKRect.Create(at.Left - 4 - SecondWide(a), 16, SecondWide(a), 28);
-        Squeeze(other, hit2);
-        using (var back = Ink(White, seen * (0.14 + 0.1 * other))) g.DrawRoundRect(at, 14, 14, back);
-        Text.Draw(g, a.Second, at.MidX - Text.Width(a.Second, 13, Semi) / 2, at.MidY + 4.6f, 13, White, seen, Semi);
-        g.Restore();
-    }
+    public bool OnSecond => Toast is { Second: not "" } a && !OnClearAll && Pointer is { } p && ToastsWide is var wide && p.X < wide / 2 - 16 - ButtonWide(a) && p.X > wide / 2 - 20 - ButtonWide(a) - SecondWide(a);
 
     // ---- the light of Claude ----
 
@@ -156,28 +103,46 @@ public sealed partial class NotchView
     double SenseWidth => Sensed ? DotRoom : 0;
     double _sense;
 
-    /// <summary>Draws the dot at the left of the closed notch, and returns how much room it takes.</summary>
-    float DrawSenses(SKCanvas g, float left, double alpha)
-    {
-        DrawSenseDot(g, left + (MainLight ? 11.5f : 17), alpha * Math.Clamp(_sense / DotRoom, 0, 1));
-        return (float)_sense;
-    }
-
     /// <summary>One click mutes the microphone while something listens. It sits beside the tabs.</summary>
     void MicButton(SKCanvas g, double a)
     {
         a *= Seen("mic there", MicThere);
         if (a < 0.01) return;
         var me = new Hot(Do.MuteMic);
-        const float y = 21;
+        const float y = TabY;
         float x = (float)(Ease("mic at", MicX, 14) + PushedTo(MicX)), own = (float)Spread(me);
         double hover = Hover(Do.MuteMic);
         Push(g, SKRect.Create(x - 13, y - 13, 26, 26), Do.MuteMic);
         using (var back = Ink(Mix(Orange, White, _micOff), a * Lerp(1 - 0.15 * hover, 0.14 + 0.1 * hover, _micOff))) g.DrawRoundRect(SKRect.Create(x - 12, y - 12, 24 + own, 24), 12, 12, back);
         DrawName(g, me, x - 1, a);
-        Turn(g, "mic", MicMuted ? "micoff" : "mic", a, SKRect.Create(x - 15, y - 15, 30, 30), (icon, s) => Icon(g, icon, x, y, 15, White, s));
+        // With only the camera in use it shows that, and a click has nothing to mute.
+        Morph(g, "mic", MicMuted ? "micoff" : InUse.Mic == null && InUse.Camera != null ? "camera" : "mic", x, y, 15, White, a);
         g.Restore();
-        if (MicThere) Spot(SKRect.Create(x - 13, y - 17, 26 + own, 34), Do.MuteMic);
+        if (MicThere) Spot(SKRect.Create(x - 13, y - 20, 26 + own, 40), Do.MuteMic);
+    }
+
+    (string? Mic, string? Camera) _usedWas;
+
+    /// <summary>While the button of the microphone is pointed at: who uses the microphone and the camera, under the row.</summary>
+    void UsedBy(SKCanvas g, double a)
+    {
+        if (InUse != default) _usedWas = InUse;
+        double shown = MicThere && InUse != default ? Math.Clamp(Hover(Do.MuteMic), 0, 1) : 0;
+        a *= shown;
+        if (a < 0.01) return;
+        var lines = new[] { ("mic", _usedWas.Mic), ("camera", _usedWas.Camera) }.Where(l => l.Item2 != null).ToList();
+        if (lines.Count == 0) return;
+        const float line = 22, size = 12.5f, most = 300;
+        float wide = 44 + Math.Min(most, lines.Max(l => Text.Width(l.Item2!, size, Semi)));
+        float middle = (float)MicAt, left = Math.Clamp(middle - wide / 2, L, R - wide), top = 40 - 4 * (float)(1 - shown);
+        var box = SKRect.Create(left, top, wide, 12 + lines.Count * line);
+        using (var back = Ink(new(44, 44, 50), a)) g.DrawRoundRect(box, 12, 12, back);
+        for (int i = 0; i < lines.Count; i++)
+        {
+            float y = box.Top + 6 + i * line;
+            Icon(g, lines[i].Item1, box.Left + 18, y + line / 2, 14, Orange, a);
+            Text.Draw(g, lines[i].Item2!, box.Left + 32, Base(y, line, size), size, White, a, Semi, most);
+        }
     }
 
     // ---- progress ----
@@ -218,16 +183,16 @@ public sealed partial class NotchView
     /// <summary>What's going on for less than ten minutes, or else what comes next.</summary>
     public Meeting? Next { get { var now = Clock.ToUniversalTime(); return Meetings.FirstOrDefault(m => m.End > now && m.Start > now.AddMinutes(-10)); } }
     Meeting? Soon => Next is { } m && m.Start - Clock.ToUniversalTime() < TimeSpan.FromHours(12) ? m : null;
-    const double CardRoom = 44;
+    const double CardRoom = 54;
 
     void MeetingCard(SKCanvas g, Meeting m, float y, double a)
     {
         a *= Come("meeting " + Page, m.Title);
-        var at = SKRect.Create(L, y, R - L, 36);
-        Tile(g, at, 12, a, 0.1);
+        var at = SKRect.Create(L, y, R - L, 44);
+        Tile(g, at, 20, a, 0.09);
         Icon(g, "calendar", L + 18, at.MidY, 17, Accent, a);
         float right = R - 14;
-        if (m.Link != "") { Pill(g, SKRect.Create(R - 63, y + 5, 58, 26), "Join", a, Do.Join, strong: m.Start - Clock.ToUniversalTime() < TimeSpan.FromMinutes(15)); right = R - 73; }
+        if (m.Link != "") { Pill(g, SKRect.Create(R - 66, y + 8, 58, 28), "Join", a, Do.Join, strong: m.Start - Clock.ToUniversalTime() < TimeSpan.FromMinutes(15)); right = R - 76; }
         var when = Agenda.When(m, Clock);
         float w = Text.Width(when, 12.5f, SKFontStyleWeight.Normal);
         Text.Draw(g, when, right - w, at.MidY + 4.4f, 12.5f, White, a * 0.6);

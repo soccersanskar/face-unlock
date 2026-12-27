@@ -57,7 +57,7 @@ public sealed partial class NotchView
         foreach (var a in apps)
         {
             double to = a.Muted ? 0 : a.Level;
-            _apps[a.Id] = _page[(int)Page.Mixer] < 0.02 ? to : Fade(_apps.GetValueOrDefault(a.Id, to), to, dt, 22);
+            _apps[a.Id] = _page[(int)Page.Mixer] < 0.02 && _grown.X <= 0 ? to : Fade(_apps.GetValueOrDefault(a.Id, to), to, dt, 22);
         }
         foreach (var gone in _apps.Keys.Where(k => apps.All(a => a.Id != k)).ToArray()) _apps.Remove(gone);
     }
@@ -65,7 +65,7 @@ public sealed partial class NotchView
     void Mixer(SKCanvas g, double a)
     {
         float bottom = AppsTop + AppH * Math.Clamp(Apps?.Count ?? 0, 2, AppRows), scroll = (float)_scroll[(int)Page.Mixer];
-        if (Apps is not { Count: > 0 } apps)
+        if (Apps is not { Count: > 0 })
         {
             var words = Apps == null ? "Looking for apps with sound" : "No app has any sound right now";
             Icon(g, "speaker", 0, 78, 26, White, a * 0.6);
@@ -73,28 +73,16 @@ public sealed partial class NotchView
         }
         else
         {
-            g.Save();
-            g.ClipRect(new SKRect(-OpenW / 2, AppsTop - 4, OpenW / 2, bottom + 2));
-            int from = _hot.Count;
-            for (int n = 0; n < apps.Count; n++)
-            {
-                float cy = (float)Ease("app at " + apps[n].Id, AppsTop + n * AppH + AppH / 2) - scroll;
-                if (cy < AppsTop - AppH / 2 || cy > bottom + AppH / 2) continue;
-                int row = n;
-                // Rows fade at the edges instead of being cut off.
-                double seen = Ramp(cy, AppsTop - 8, AppsTop + 14) * Ramp(-cy, -bottom - 8, -bottom + 14);
-                Arrive(g, Page.Mixer, n - (int)(scroll / AppH), p => AppRow(g, apps[row], row, cy, a * p * seen * Come("apps", apps[row].Id)));
-            }
-            for (int i = _hot.Count - 1; i >= from; i--) if (_hot[i].Area.MidY < AppsTop || _hot[i].Area.MidY > bottom) _hot.RemoveAt(i);
-            g.Restore();
+            AppList(g, a, AppsTop, bottom, scroll, 0);
             Text.Draw(g, "Click a picture to mute that app.", L + 2, bottom + 21, 12, White, a * 0.5);
         }
         Quietly(g, "Done", R - 2, bottom + 21, a, Do.Back);
     }
 
-    void AppRow(SKCanvas g, AppVolume app, int n, float cy, double a)
+    /// <param name="inset">How far it is from both sides of the page.</param>
+    void AppRow(SKCanvas g, AppVolume app, int n, float cy, double a, float inset = 0)
     {
-        var icon = SKRect.Create(L, cy - 14, 28, 28);
+        var icon = SKRect.Create(L + inset, cy - 14, 28, 28);
         Push(g, icon, Do.AppMute, n);
         using (var back = Ink(White, a * 0.12 * Hover(Do.AppMute, n))) g.DrawRoundRect(SKRect.Create(icon.Left - 3, icon.Top - 3, 34, 34), 10, 10, back);
         double muted = Seen("app muted " + app.Id, app.Muted), on = a * Lerp(1, 0.35, muted);
@@ -106,14 +94,14 @@ public sealed partial class NotchView
         else Icon(g, app.Id == "" ? "bell" : "app", icon.MidX, icon.MidY, 20, White, on * 0.85);
         if (muted > 0.01) SmallMute(g, icon.Right - 3, icon.Bottom - 3, a * muted);
         g.Restore();
-        Spot(SKRect.Create(L - 4, cy - 19, 38, 38), Do.AppMute, n);
+        Spot(SKRect.Create(L + inset - 4, cy - 19, 38, 38), Do.AppMute, n);
 
-        Text.Draw(g, app.Name, L + 40, cy + 4.6f, 13, White, a * Lerp(0.6, 1, Seen("app plays " + app.Id, app.Playing && !app.Muted)), Semi, AppBar.Left - L - 52);
+        Text.Draw(g, app.Name, L + inset + 40, cy + 4.6f, 13, White, a * Lerp(0.6, 1, Seen("app plays " + app.Id, app.Playing && !app.Muted)), Semi, AppBar.Left - L - inset - 52);
         var bar = SKRect.Create(AppBar.Left, cy - AppBar.Height / 2, AppBar.Width, AppBar.Height);
         Slider(g, bar, _apps.GetValueOrDefault(app.Id, app.Muted ? 0 : app.Level), a, Hover(Do.AppVolume, n) + 0.7 * Press(Do.AppVolume, n));
         Spot(new SKRect(bar.Left - 4, cy - 14, bar.Right + 4, cy + 14), Do.AppVolume, n);
         var level = app.Muted ? "Off" : $"{app.Level * 100:0}";
-        Text.Draw(g, level, R - 2 - Text.Width(level, 13, Semi), cy + 4.6f, 13, White, a, Semi);
+        Text.Draw(g, level, R - inset - 2 - Text.Width(level, 13, Semi), cy + 4.6f, 13, White, a, Semi);
     }
 
     static void SmallMute(SKCanvas g, float cx, float cy, double a)

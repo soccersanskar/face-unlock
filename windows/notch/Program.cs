@@ -8,7 +8,7 @@ static class Program
 
     /// <summary>
     /// No arguments: starts, unless it was switched off. This is what Windows runs at sign-in.
-    /// --startup: from Windows' list of startup apps, where it ends at once if it runs already. --show: from the Start menu, switches it on again. --restart: waits for the running one to stop first. --claude and --claude-status: a message from Claude Code. --install and --uninstall: for the installer, as administrator.
+    /// --startup: from Windows' list of startup apps, where it ends at once if it runs already. --show: from the Start menu, switches it on again. --restart: waits for the running one to stop first. --claude and --claude-status: a message from Claude Code. --permissions: from the app's setup, only the page that asks for them. --install and --uninstall: for the installer, as administrator.
     /// </summary>
     [STAThread]
     static int Main(string[] args)
@@ -19,6 +19,7 @@ static class Program
         if (args.Contains("--uninstall")) { Claude.Connect(false, ""); Claude.StatusLine(false, ""); Leave(); Startup.List(false); return Schtasks("/delete", "/tn", TaskName, "/f"); }
         bool show = args.Contains("--show");
         var settings = Settings.Load();
+        if (args.Contains("--permissions")) return Shell.AskOnly(settings);
         if (show && (!settings.StartWithWindows || Startup.Refused)) { settings.StartWithWindows = true; settings.Save(); Startup.List(true, true); }
         // Windows' own list of startup apps has the same switch.
         else if (settings.StartWithWindows && Startup.Refused) { settings.StartWithWindows = false; settings.Save(); }
@@ -32,13 +33,13 @@ static class Program
             return 0;
         }
         Startup.Mark("ready");
-        AppDomain.CurrentDomain.UnhandledException += (_, _) => Leave();
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => { Crash.Note(e.ExceptionObject); Leave(); };
         new Shell(settings).Run(show);
         return 0;
     }
 
-    /// <summary>Windows' own sounds and pop-ups are back once the notch is gone.</summary>
-    static void Leave() { Chime.GiveBack(); Hush.GiveBack(true); }
+    /// <summary>Windows' own sounds, pop-ups and taskbar are back once the notch is gone.</summary>
+    static void Leave() { Chime.GiveBack(); Hush.GiveBack(true); Taskbar.Recover(); }
 
     /// <summary>
     /// A task that runs at sign-in, because Windows holds back ordinary startup apps until the desktop has settled. It runs the

@@ -23,7 +23,7 @@ final class Mirror: ObservableObject {
     }
     private func begin() {
         queue.async {
-            guard let d = Self.choose(), let i = try? AVCaptureDeviceInput(device: d) else { DispatchQueue.main.async { self.state = .none }; return }
+            guard let d = Camera.choose(), let i = try? AVCaptureDeviceInput(device: d) else { DispatchQueue.main.async { self.state = .none }; return }
             self.session.beginConfiguration()
             self.session.sessionPreset = self.session.canSetSessionPreset(.hd1280x720) ? .hd1280x720 : .high
             self.session.inputs.forEach { self.session.removeInput($0) }
@@ -35,10 +35,6 @@ final class Mirror: ObservableObject {
                 if self.wanted { withAnimation(.open) { self.state = ok ? .on : .none } } else { self.queue.async { self.session.stopRunning() } }
             }
         }
-    }
-    /// The Mac's own camera first, and not a phone that happens to be near.
-    private static func choose() -> AVCaptureDevice? {
-        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified) ?? AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .video, position: .unspecified).devices.first
     }
     func pretend(_ s: State) { still = true; state = s }
 
@@ -75,7 +71,11 @@ struct MirrorPage: View {
                 RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.05))
                 switch mirror.state {
                 case .on: Mirror.Glass(session: mirror.session).transition(.opacity)
-                case .refused: Empty(symbol: "video.slash", title: "macOS doesn't allow it yet", detail: "Switch on FaceNotch under Privacy & Security, Camera.")
+                case .refused:
+                    VStack(spacing: 6) {
+                        Empty(symbol: "video.slash", title: "macOS doesn't allow it yet", detail: "Nothing of what the mirror shows is kept.")
+                        PermitHint(.camera) { mirror.follow(true) }.padding(.bottom, 14)
+                    }
                 case .none: Empty(symbol: "video.slash", title: "No camera found", detail: "Or another app doesn't let go of it.")
                 case .asking: Empty(symbol: "person.crop.square", title: "macOS asks once", detail: "Allow the camera to see yourself here. Nothing is kept.")
                 case .off: ProgressView().controlSize(.small)

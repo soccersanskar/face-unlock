@@ -10,8 +10,8 @@ public sealed partial class NotchView
 {
     bool Few => Settings.Few;
 
-    /// <summary>Something at the left matters more than what is usually there, such as the date.</summary>
-    bool LeftTaken => Few && (MainLight || Sensed);
+    /// <summary>The light at the left matters more than what is usually there, such as the date.</summary>
+    bool LeftTaken => Few && MainLight;
     /// <summary>The time and a meeting that is about to begin always stay.</summary>
     static bool CanWait(Slot s) => s is not (Slot.Clock or Slot.Both or Slot.Meeting);
 
@@ -35,9 +35,51 @@ public sealed partial class NotchView
 
     /// <summary>The light of Claude has a bubble of its own. Only without bubbles is it in the notch itself.</summary>
     bool MainLight => Light != null && !Apart;
-    /// <summary>The cover has the left while music plays, so the dot is at the far right then.</summary>
+    /// <summary>The cover has the left while music plays, so the dot is at the right then.</summary>
     bool SenseAtRight => Few && RestMusic && Sensed;
     bool _senseRight;
+
+    /// <summary>
+    /// What the three places really show. Nothing is there twice, and what is there is spread evenly: one thing sits in the middle,
+    /// two at the ends. Only while something else stands at an end does everything keep the place that was chosen for it.
+    /// </summary>
+    (Slot Left, Slot Middle, Slot Right) Arranged
+    {
+        get
+        {
+            Slot a = Placed(Settings.Left), b = Placed(Settings.Middle), c = Placed(AtRight);
+            bool both = a == Slot.Both || b == Slot.Both || c == Slot.Both;
+            Slot Once(Slot s, bool before) => before || both && (s is Slot.Clock or Slot.Date) ? Slot.Nothing : s;
+            (a, b, c) = (Once(a, false), Once(b, b == a), Once(c, c == a || c == b));
+            if (MusicOn)
+            {
+                // The title has all the room up to what is left beside the bars.
+                if (!Hides(b) && Hides(c)) (b, c) = (Slot.Nothing, b);
+                else if (a is Slot.Clock or Slot.Both && !Hides(a) && Hides(b) && Hides(c)) (a, c) = (Slot.Nothing, a);
+                return (a, b, c);
+            }
+            if (MainLight || Aside != Ticks.None || BesideWide > 0) return (a, b, c);
+            return (a, b, c) switch
+            {
+                (_, Slot.Nothing, Slot.Nothing) => (Slot.Nothing, a, Slot.Nothing),
+                (Slot.Nothing, Slot.Nothing, _) => (Slot.Nothing, c, Slot.Nothing),
+                (_, not Slot.Nothing, Slot.Nothing) when a != Slot.Nothing => (a, Slot.Nothing, b),
+                (Slot.Nothing, not Slot.Nothing, not Slot.Nothing) => (b, Slot.Nothing, c),
+                var as_ => as_
+            };
+        }
+    }
+    bool Hides(Slot s) => s == Slot.Nothing || Clean && (s is Slot.Battery or Slot.Weather) || Timeless && (s is Slot.Clock or Slot.Both);
+    Slot Seen(Slot s) => Hides(s) ? Slot.Nothing : s;
+    Slot ShownLeft => LeftTaken && CanWait(Arranged.Left) ? Slot.Nothing : Seen(Arranged.Left);
+    Slot ShownMiddle => Seen(Arranged.Middle);
+    Slot ShownRight => Seen(Arranged.Right);
+
+    /// <summary>The dot stands right before the first thing, so with nothing at the left it goes along to the middle.</summary>
+    bool SenseInMiddle => Sensed && !SenseAtRight && !MainLight && !RestMusic && ShownLeft == Slot.Nothing && (ShownMiddle != Slot.Nothing || OnlyDot);
+    /// <summary>Nothing else is in the closed notch.</summary>
+    bool OnlyDot => Sensed && !MusicOn && !MainLight && Aside == Ticks.None && BesideWide == 0 && Arranged is (Slot.Nothing, Slot.Nothing, Slot.Nothing);
+    double _senseMiddle;
 
     /// <summary>What plays has the closed notch to itself, without the time. Like the battery, that waits a moment before it comes back.</summary>
     bool Timeless => !Settings.SongClock && MusicOn;
@@ -48,6 +90,8 @@ public sealed partial class NotchView
     {
         // It leaves from where it was.
         if (Sensed) _senseRight = SenseAtRight;
+        // It only wanders while it can be seen, and otherwise begins where it belongs.
+        if (Sensed) _senseMiddle = _sense < 0.5 ? SenseInMiddle ? 1 : 0 : Fade(_senseMiddle, SenseInMiddle ? 1 : 0, dt, 12);
         _timeless = Fade(_timeless, Timeless ? 1 : 0, dt, 12);
         var song = RestMusic ? Music!.Title + "\n" + Music.Artist : "";
         if (song != "" && song != _titleOf) _titleUntil = _time + TitleSeconds;
@@ -80,7 +124,7 @@ public sealed partial class NotchView
     }
 
     /// <summary>The color that stands out most on a picture, light enough for a black background. White for one without colors.</summary>
-    static SKColor TintOf(SKImage? art)
+    static SKColor TintOf(SKImage? art, double strongest = 62)
     {
         if (art == null) return White;
         const int n = 24, kinds = 12;
@@ -98,6 +142,6 @@ public sealed partial class NotchView
         int most = Array.IndexOf(weight, weight.Max());
         if (weight[most] < 0.02 * n * n) return White;
         double hue = (Math.Atan2(y[most], x[most]) * 180 / Math.PI + 360) % 360;
-        return SKColor.FromHsv((float)hue, (float)Math.Clamp(full[most] / weight[most], 30, 62), 100);
+        return SKColor.FromHsv((float)hue, (float)Math.Clamp(full[most] / weight[most], 30, strongest), 100);
     }
 }

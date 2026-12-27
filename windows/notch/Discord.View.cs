@@ -19,7 +19,6 @@ public sealed partial class NotchView
     public bool DiscordOpening { get; set; }
     /// <summary>It has a row of its own in the controls. Without Discord on this PC there is nothing.</summary>
     bool DiscordRow => Settings.Discord && (DiscordHere || DiscordFound);
-    const float DiscordRowH = TileH + TileGap;
     bool VoiceAway => !DiscordHere && !VoiceSteps;
     string DiscordWords => !DiscordHere ? DiscordOpening ? "Opening" : "Not open" : !DiscordLinked || Voice == null ? "Mute and deafen" : (Voice.Room?.Name ?? "Not in a call") + (Voice.Deaf ? ", deafened" : Voice.Muted ? ", muted" : "");
     /// <summary>The person has connected their own app, so there is more than the two buttons.</summary>
@@ -193,27 +192,27 @@ public sealed partial class NotchView
     {
         double talks = Seen("call talks", Voice?.Room?.People.Any(p => p.Talking) == true, 16);
         using (var ring = Line(Mix(White, Speaks, talks), a * Lerp(0.2, 1, talks), 2.2)) g.DrawCircle(0, cy, r, ring);
-        Turn(g, "call", CallIcon, a, new SKRect(-r, cy - r, r, cy + r), (icon, k) => Icon(g, icon, 0, cy, 13, icon == "headphones" ? White : Red, k));
+        Morph(g, "call", CallIcon, 0, cy, 13, Mix(Red, White, Seen("call open", CallIcon == "headphones", 20)), a);
     }
 
     /// <summary>The call on the home page, with its buttons right there. A click on its name goes to the page.</summary>
     void CallCard(SKCanvas g, float y, double a)
     {
-        var at = SKRect.Create(L, y, R - L, 36);
+        var at = SKRect.Create(L, y, R - L, 44);
         bool known = DiscordLinked && Voice?.Room != null;
         Push(g, at, Do.Discord, VoicePage);
-        Tile(g, at, 12, a, 0.1 + 0.05 * Hover(Do.Discord, VoicePage));
-        Turn(g, "call card", CallIcon, a, SKRect.Create(L + 6, y + 4, 26, 28), (icon, k) => Icon(g, icon, L + 19, at.MidY, 17, icon == "headphones" ? Accent : Red, k));
-        float x = R - 5;
+        Tile(g, at, 20, a, 0.1 + 0.05 * Hover(Do.Discord, VoicePage));
+        Morph(g, "call card", CallIcon, L + 19, at.MidY, 17, Mix(Red, Accent, Seen("call card open", CallIcon == "headphones", 20)), a);
+        float x = R - 8;
         void Round(string icon, int which, bool on)
         {
             x -= 38;
-            var button = SKRect.Create(x, y + 5, 38, 26);
+            var button = SKRect.Create(x, y + 8, 38, 28);
             double lit = Seen("call " + which, on);
             var ink = which == VoiceLeave ? Red : White;
             Push(g, button, Do.Discord, which);
             using (var back = Ink(Mix(ink, Red, lit), a * Lerp(which == VoiceLeave ? 1 : 0.14 + 0.1 * Hover(Do.Discord, which), 1, lit))) g.DrawRoundRect(button, 13, 13, back);
-            Turn(g, "call button " + which, icon, a, button, (name, k) => Icon(g, name, button.MidX, button.MidY + Hop(Do.Discord, which), which == VoiceLeave ? 20 : 15, White, k));
+            Morph(g, "call button " + which, icon, button.MidX, button.MidY + Hop(Do.Discord, which), which == VoiceLeave ? 20 : 15, White, a);
             g.Restore();
             x -= 6;
         }
@@ -222,9 +221,9 @@ public sealed partial class NotchView
         Round(known && Voice!.Muted ? "micoff" : "mic", VoiceMute, known && Voice!.Muted);
         Text.Draw(g, known ? Voice!.Room!.Name : "In a Discord call", L + 36, at.MidY + 4.6f, 13, White, a, Semi, x - 6 - (L + 36));
         g.Restore();
-        Spot(new SKRect(L, y, x, y + 36), Do.Discord, VoicePage);
-        x = R - 5;
-        foreach (int which in known ? [VoiceLeave, VoiceDeafen, VoiceMute] : new[] { VoiceDeafen, VoiceMute }) { x -= 38; Spot(SKRect.Create(x - 3, y, 44, 36), Do.Discord, which); x -= 6; }
+        Spot(new SKRect(L, y, x, y + 44), Do.Discord, VoicePage);
+        x = R - 8;
+        foreach (int which in known ? [VoiceLeave, VoiceDeafen, VoiceMute] : new[] { VoiceDeafen, VoiceMute }) { x -= 38; Spot(SKRect.Create(x - 3, y, 44, 44), Do.Discord, which); x -= 6; }
     }
 
     void People(SKCanvas g, double a)

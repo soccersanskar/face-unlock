@@ -17,16 +17,16 @@ public sealed partial class NotchView
     bool Gliding => _glides || _glideAt > 0 && _time >= _glideAt;
 
     /// <summary>One line in the room there is. If it's longer, it rests for a moment, glides past once, and rests again.</summary>
-    void Glide(SKCanvas g, string which, string text, float x, float baseline, float size, double alpha, float room, SKFontStyleWeight weight = SKFontStyleWeight.Normal)
+    void Glide(SKCanvas g, string which, string text, float x, float baseline, float size, double alpha, float room, SKFontStyleWeight weight = SKFontStyleWeight.Normal, SKColor? tint = null)
     {
-        if (Calm || alpha < 0.01) { Text.Draw(g, text, x, baseline, size, White, alpha, weight, room); return; }
+        if (Calm || alpha < 0.01) { Text.Draw(g, text, x, baseline, size, (tint ?? White), alpha, weight, room); return; }
         if (!_gliders.TryGetValue((which, text), out var m))
         {
             if (_gliders.Count > 12) _gliders.Clear();
             var plain = string.Concat(text.Where(c => !char.IsControl(c)));
             _gliders[(which, text)] = m = new(plain, Text.Width(plain, size, weight), _time);
         }
-        if (m.Wide <= room) { Text.Draw(g, text, x, baseline, size, White, alpha, weight, room); return; }
+        if (m.Wide <= room) { Text.Draw(g, text, x, baseline, size, (tint ?? White), alpha, weight, room); return; }
         // Out of sight for longer than it ever rests: it starts over.
         if (_time - m.Seen > GlideRest + 1) m.Since = _time;
         m.Seen = _time;
@@ -45,8 +45,8 @@ public sealed partial class NotchView
         g.Save();
         g.ClipRect(area);
         g.SaveLayer(area, null);
-        foreach (var from in new[] { at, next }) if (from < area.Right && from + m.Wide > area.Left) Text.Draw(g, m.Text, from, baseline, size, White, alpha, weight, 1e6f);
-        SKColor full = White.WithAlpha(255), begin = White.WithAlpha((byte)(255 * (1 - start))), end = White.WithAlpha(0);
+        foreach (var from in new[] { at, next }) if (from < area.Right && from + m.Wide > area.Left) Text.Draw(g, m.Text, from, baseline, size, (tint ?? White), alpha, weight, 1e6f);
+        SKColor full = (tint ?? White).WithAlpha(255), begin = (tint ?? White).WithAlpha((byte)(255 * (1 - start))), end = (tint ?? White).WithAlpha(0);
         using (var edge = SKShader.CreateLinearGradient(new(area.Left, 0), new(area.Right, 0), back ? [end, full, full, begin] : [begin, full, full, end], [0, soft / room, 1 - soft / room, 1], SKShaderTileMode.Clamp))
         using (var mask = new SKPaint { Shader = edge, BlendMode = SKBlendMode.DstIn }) g.DrawRect(area, mask);
         g.Restore();

@@ -156,7 +156,10 @@ public sealed partial class NotchView
             using (var white = Ink(White, a * p * lit)) g.DrawRoundRect(at, 18, 18, white);
             byte dark = (byte)(255 * (1 - lit));
             var ink = new SKColor(dark, dark, dark);
-            Icon(g, Choices[i].Icon, at.MidX, at.MidY - 13 - 3 * (float)lit, 32, ink, a * p);
+            // What is about to be let go of lies there already, and comes apart.
+            double there = Arriving.Count > 0 ? lit : 0;
+            Icon(g, Choices[i].Icon, at.MidX, at.MidY - 13 - 3 * (float)lit, 32, ink, a * p * (1 - there));
+            Fan(g, Arriving, at.MidX, at.MidY - 16, 36, Calm ? 1 : there, Math.Min(28, (wide - 52) / 2), a * p * there);
             Text.Draw(g, Choices[i].Name, at.MidX - Text.Width(Choices[i].Name, 13, Semi) / 2, at.MidY + 28, 13, ink, a * p, Semi);
             g.Restore();
         }
@@ -169,28 +172,10 @@ public sealed partial class NotchView
     {
         if (alpha < 0.01) return;
         using (var back = Ink(White, alpha * light)) g.DrawRoundRect(at, round, round, back);
-        using var shine = SKShader.CreateLinearGradient(new(0, at.Top), new(0, at.Bottom), [White.WithAlpha((byte)(46 * alpha)), White.WithAlpha((byte)(9 * alpha))], SKShaderTileMode.Clamp);
+        Glinted(g, at, round, alpha);
+        using var shine = Strand.Along(new(0, at.Top), new(0, at.Bottom), [White.WithAlpha((byte)(40 * alpha)), White.WithAlpha((byte)(5 * alpha)), White.WithAlpha(0)], [0, Math.Min(0.5f, round / at.Height), 1]);
         using var edge = new SKPaint { Shader = shine, IsAntialias = true, IsStroke = true, StrokeWidth = 0.8f };
         at.Inflate(-0.4f, -0.4f);
         g.DrawRoundRect(at, round - 0.4f, round - 0.4f, edge);
-    }
-
-    /// <summary>The notch's own sheen. It fades towards the top, where the notch grows out of the edge of the screen.</summary>
-    void Sheen(SKCanvas g, SKPath shape, float h, double alpha)
-    {
-        if (alpha < 0.01 || h < 4) return;
-        byte Of(double x) => (byte)(255 * x * alpha);
-        // It has so few steps that plain strips look the same as a gradient, and they are drawn many times faster.
-        int steps = Of(0.055);
-        using (var strip = new SKPaint())
-            for (int i = 1; i <= steps; i++)
-            {
-                strip.Color = White.WithAlpha((byte)i);
-                float from = h * (i - 0.5f) / steps, to = i == steps ? h : h * (i + 0.5f) / steps;
-                g.DrawRect(new SKRect(shape.Bounds.Left, from, shape.Bounds.Right, to), strip);
-            }
-        using var rim = SKShader.CreateLinearGradient(new(0, 0), new(0, h), [White.WithAlpha(Of(0.3 * _island)), White.WithAlpha(Of(Lerp(0.08, 0.12, _island))), White.WithAlpha(Of(0.26))], [0, 0.55f, 1], SKShaderTileMode.Clamp);
-        using var line = new SKPaint { Shader = rim, IsAntialias = true, IsStroke = true, StrokeWidth = 1.6f }; // half of it is cut off
-        g.DrawPath(shape, line);
     }
 }

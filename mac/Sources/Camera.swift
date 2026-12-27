@@ -29,9 +29,14 @@ final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     static var allowed: Bool { AVCaptureDevice.authorizationStatus(for: .video) == .authorized }
     static var refused: Bool { [.denied, .restricted].contains(AVCaptureDevice.authorizationStatus(for: .video)) }
 
-    /// The Mac's own camera first. A phone nearby can offer itself as a camera, which isn't wanted here.
+    /// Every camera there is, a phone nearby among them.
+    static func all() -> [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera], mediaType: .video, position: .unspecified).devices
+    }
+    /// The one that was chosen, while it's there. Else the Mac's own, then one that's plugged in. A phone is never taken unasked.
     static func choose() -> AVCaptureDevice? {
-        AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified)
+        if let id = Prefs.camera, let d = AVCaptureDevice(uniqueID: id), d.isConnected { return d }
+        return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .unspecified)
             ?? AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .video, position: .unspecified).devices.first
     }
 

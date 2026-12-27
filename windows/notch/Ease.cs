@@ -54,7 +54,7 @@ public sealed partial class NotchView
     // ---- what is chosen in the settings ----
 
     Hue _accent = new(SKColors.White), _backing = new(SKColors.Black);
-    double _own, _clockTint, _through;
+    double _own, _clockTint;
     SKColor Picked => Settings.Accent == Look.Own ? Settings.OwnColour : Look.Colour(Settings.Accent);
     SKColor Accent => _placed ? _accent.Now : Picked;
     SKColor Backing => _placed ? _backing.Now : Look.Back(Settings.Back);
@@ -62,18 +62,16 @@ public sealed partial class NotchView
 
     void StepLook(double dt)
     {
-        double through = Math.Clamp(Settings.Through, 0, 60) / 100.0;
         if (!_placed)
         {
             (_accent, _backing) = (new(Picked), new(Look.Back(Settings.Back)));
-            (_own, _clockTint, _through) = (Settings.Accent != 0 ? 1 : 0, Settings.ClockColour ? 1 : 0, through);
+            (_own, _clockTint) = (Settings.Accent != 0 ? 1 : 0, Settings.ClockColour ? 1 : 0);
             return;
         }
         _accent.Step(Picked, x => Fade(x, 1, dt, 14));
         _backing.Step(Look.Back(Settings.Back), x => Fade(x, 1, dt, 10));
         _own = Fade(_own, Settings.Accent != 0 ? 1 : 0, dt, 12);
         _clockTint = Fade(_clockTint, Settings.ClockColour ? 1 : 0, dt, 12);
-        _through = Fade(_through, through, dt, 14);
     }
 
     // ---- another font ----
@@ -92,7 +90,10 @@ public sealed partial class NotchView
         using var recorder = new SKPictureRecorder();
         float w = (float)_w.X, h = (float)_h.X;
         using var shape = Body(w, h, (float)Math.Max(_r.X, 0));
+        var second = (Text.Second, Text.Shade);
+        (Text.Second, Text.Shade) = (SecondLine, TextShade);
         Within(recorder.BeginRecording(new SKRect(-w / 2 - 20, -10, w / 2 + 20, h + 20)), shape, w);
+        (Text.Second, Text.Shade) = second;
         _before?.Dispose();
         _before = recorder.EndRecording();
         _melt = 1;
@@ -102,7 +103,8 @@ public sealed partial class NotchView
     void StepMelt(double dt)
     {
         if (_before == null) return;
-        _melt = Fade(_melt, 0, dt, 15);
+        // Without animations it's a short, even fade.
+        if (Calm) { _melt = Math.Max(0, _melt - dt / CalmFor); _fading = true; } else _melt = Fade(_melt, 0, dt, 15);
         if (_melt > 0) return;
         _before.Dispose();
         _before = null;
@@ -116,7 +118,8 @@ public sealed partial class NotchView
     /// <summary>What was in a place leaves before something else takes it.</summary>
     void StepSlots(double dt)
     {
-        Slot[] wanted = [Placed(Settings.Left), Placed(Settings.Middle), Placed(AtRight)];
+        var (l, mid, r) = Arranged;
+        Slot[] wanted = [l, mid, r];
         for (int i = 0; i < 3; i++)
         {
             if (_slots[i] == wanted[i]) { _slotIn[i] = Fade(_slotIn[i], 1, dt, 12); continue; }
@@ -125,29 +128,6 @@ public sealed partial class NotchView
             Keep();
             _slots[i] = wanted[i];
             if (!_placed || Calm || _rest * (1 - _open) <= 0.02) _slotIn[i] = 1; else _fading = true;
-        }
-    }
-
-    /// <summary>A number of which only some digits change, such as the time. Those roll upwards, and the others stay as they are.</summary>
-    void Roll(SKCanvas g, string which, string text, float x, float baseline, float size, SKColor colour, double alpha, SKFontStyleWeight weight, int family)
-    {
-        if (!_turns.TryGetValue(which, out var t)) _turns[which] = t = new(text);
-        if (t.Now != text)
-        {
-            (t.Was, t.Now) = (t.Now, text);
-            t.In = Calm || alpha < 0.3 || t.Was.Length != text.Length ? 1 : 0;
-            _fading = true;
-        }
-        if (t.In >= 1) { Text.Draw(g, text, x, baseline, size, colour, alpha, weight, family: family); return; }
-        double old = 1 - Ramp(t.In, 0, 0.55), fresh = Ramp(t.In, 0.3, 1);
-        float way = size * 0.55f;
-        for (int i = 0; i < text.Length; i++)
-        {
-            string now = text[i].ToString(), was = t.Was[i].ToString();
-            float at = x + (i == 0 ? 0 : Text.Width(text[..i], size, weight, family));
-            if (now == was) { Text.Draw(g, now, at, baseline, size, colour, alpha, weight, family: family); continue; }
-            Text.Draw(g, was, at, baseline - way * (float)(1 - old), size, colour, alpha * old, weight, family: family);
-            Text.Draw(g, now, at, baseline + way * (float)(1 - fresh), size, colour, alpha * fresh, weight, family: family);
         }
     }
 }

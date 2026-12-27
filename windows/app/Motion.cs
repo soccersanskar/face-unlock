@@ -53,20 +53,6 @@ public static class Motion
         return x * x * (3 - 2 * x);
     }
 
-    /// <summary>How closed the eyes are at this time, 0 to 1. Blinks come unevenly, and sometimes twice.</summary>
-    public static double Blink(double t)
-    {
-        static double One(double t, double at) => Math.Max(0, 1 - Math.Abs(t - at) / 0.09);
-        t %= 11.3;
-        return Math.Max(Math.Max(One(t, 1.6), One(t, 5.2)), Math.Max(One(t, 5.48), One(t, 9.1)));
-    }
-
-    /// <summary>Where calm eyes look at this time, -1 to 1: a glance to one side, a stop, the other side, then
-    /// straight ahead for a while. Meant as the target of a spring, which makes the way there smooth.</summary>
-    public static double Glance(double t) => Reduced ? 0 : (t % 7.4) switch { < 1.1 => 0, < 2.0 => -0.85, < 2.5 => -0.3, < 3.6 => 0.85, _ => 0 };
-
-    /// <summary>One turn of the light that runs round the ring while a face is checked, in seconds.</summary>
+    /// <summary>One turn of the light that runs along the marks while a face is checked, in seconds.</summary>
     public const double Lap = 0.9;
-    /// <summary>When it's you: the ring closes, white fills it inwards, and the tick is drawn. In seconds from the start.</summary>
-    public const double Closed = 0.18, TickFrom = 0.34, TickTo = 0.58;
 }

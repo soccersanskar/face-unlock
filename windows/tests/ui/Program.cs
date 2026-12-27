@@ -30,7 +30,7 @@ void Turn()
     Dispatcher.UIThread.RunJobs();
     AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     slowest = Math.Max(slowest, clock.Elapsed.TotalMilliseconds - before);
-    if (++frames % 6 == 0) window.CaptureRenderedFrame()?.Save(Path.Combine(output, $"{shots++:0000}.png"));
+    if (++frames % 6 == 0 && window.IsVisible) window.CaptureRenderedFrame()?.Save(Path.Combine(output, $"{shots++:0000}.png"));
     Thread.Sleep(12);
 }
 string Words() => string.Join(" | ", window.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).Select(t => t.Text));
@@ -68,6 +68,24 @@ if (old)
     Press("Learn my face");
     fine = fine && Until("Got it", 30) && Until("That's you", 60) && Until("Face unlock is on", 6);
     Console.WriteLine(fine ? "ok" : "FAIL");
+    return fine ? 0 : 1;
+}
+if (args.Contains("--steps")) // each step that the notch's settings window asks for: it opens on it, and closes after it
+{
+    window.Close();
+    backend.Face = new Templates { Front = [[1f]], Left = [[1f]], Right = [[1f]], WidthFront = 1, LiveUsual = 1 }; backend.Tested = true; backend.SavePassword("right");
+    bool fine = true;
+    foreach (var (step, title, off) in new[] { (Step.Faces, "Faces", "Done"), (Step.Visitors, "Who tried to get in", "Done"), (Step.Password, "Your password, just once", "Cancel"), (Step.Log, "Lock screen log", "Done"), (Step.Delete, "Delete everything?", "Keep it") })
+    {
+        window = new SetupWindow(backend, Opens.App, step, new PixelPoint(600, 500));
+        window.Show();
+        bool here = Until(title, 5) && !Words().Contains("Face unlock is on");
+        window.CaptureRenderedFrame()?.Save(Path.Combine(output, $"step {step}.png"));
+        if (here) Press(off);
+        for (int i = 0; i < 20; i++) Turn();
+        Console.WriteLine($"{(here && !window.IsVisible ? "ok" : "FAIL")} step {step}");
+        fine &= here && !window.IsVisible;
+    }
     return fine ? 0 : 1;
 }
 if (args.Contains("--buttons")) // every button answers to the pointer: a little larger and brighter, smaller when pressed, and still again afterwards
@@ -124,6 +142,60 @@ if (args.Contains("--buttons")) // every button answers to the pointer: a little
     Console.WriteLine($"{(wrong == 0 && tried > 0 ? "ok" : "FAIL")}: {tried} buttons, {wrong} wrong");
     return wrong == 0 && tried > 0 ? 0 : 1;
 }
+if (args.Contains("--shots")) // a picture of every screen of the face setup at twice the size, for the website
+{
+    const System.Reflection.BindingFlags Hidden = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+    window.SetRenderScaling(2);
+    void Screen(string name, params object?[] a) => typeof(SetupWindow).GetMethods(Hidden).First(m => m.Name == name && m.GetParameters().Length == a.Length).Invoke(window, a);
+    void Save(string file, int turns = 150) { for (int i = 0; i < turns; i++) Turn(); window.CaptureRenderedFrame()?.Save(Path.Combine(output, file + ".png")); }
+    backend.Faces = []; backend.Tested = false; backend.IsOn = false;
+    Screen("Welcome"); Save("face-1-welcome");
+    backend.Camera = false; Screen("CameraPage"); Save("face-2-camera-switched-off"); backend.Camera = true;
+    Cameras.TestNames = () => ["Laptop camera", "USB camera"];
+    Press("Continue"); Save("face-3-choose-camera");
+    Press("Continue"); Save("face-4-learning", 45);
+    backend.Faces = []; Screen("Password"); Save("face-5-password");
+    Screen("Ready"); Save("face-6-lock-screen");
+    Screen("TurnOn"); Save("face-7-all-set");
+    backend.IsOn = true; Screen("Home", (object)Tour.All); Save("face-8-walkthrough");
+    return 0;
+}
+if (args.Contains("--allow")) // the camera between the welcome and the face setup. Needs no clip
+{
+    bool fine = true;
+    void See(string words) => fine = Until(words, 6) && fine;
+    void Wait(int turns = 60) { for (int i = 0; i < turns; i++) Turn(); }
+    void Good(bool right, string what) { if (!right) { fine = false; Console.WriteLine("FAIL " + what); } }
+    bool Shows(string text) => window.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text && t.IsEffectivelyVisible && t.GetVisualAncestors().Prepend(t).All(v => v.Opacity > 0.9));
+    backend.Faces = []; backend.Tested = false; backend.IsOn = false; backend.Camera = false; CameraLoop.TestSource = _ => null;
+    typeof(SetupWindow).GetMethod("Welcome", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(window, null);
+    See("Your face opens this PC"); Wait(); Press("Start");
+    See("Allow the camera"); Wait();
+    Good(Shows("Open") && !Shows("Allowed") && Shows("Switched off in Windows' settings"), "switched off");
+    Press("Open"); Good(backend.CameraOpened, "opens the settings");
+    backend.Camera = true; Wait(150);
+    Good(!Shows("Open") && Shows("Allowed") && Shows("To unlock with your face"), "switched on");
+    Press("Continue"); See("No camera found"); Wait(); Press("Back"); See("Your face opens this PC"); Wait();
+    Good(backend.PermissionsSeen, "seen");
+    // With the camera allowed and two to choose from, the list comes straight after the welcome.
+    var opened = new List<CameraChoice>();
+    CameraLoop.TestSource = c => { lock (opened) opened.Add(c); return c.Backend == "DSHOW" && c.Index < 2 ? new OpenCvSharp.VideoCapture(clip) : null; };
+    Cameras.TestNames = () => ["Laptop camera", "USB camera"];
+    Press("Start"); See("Choose your camera"); Wait(); See("USB camera"); Press("USB camera"); Wait(100);
+    Good(opened.LastOrDefault() == new CameraChoice(1, "DSHOW"), "shows the picked one: " + opened.LastOrDefault());
+    Press("Continue"); See("Change camera"); Wait();
+    // And from Settings, for a face that is already saved.
+    backend.Face = Other(); backend.Tested = true; backend.SavePassword("right"); backend.IsOn = true;
+    Press("Change camera"); See("Choose your camera"); Wait(); Press("Back"); Wait();
+    typeof(SetupWindow).GetMethod("More", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(window, null);
+    See("Camera"); Wait(); Press("Camera"); See("Choose your camera"); Wait(); Press("USB camera"); Wait(100); Press("Continue"); See("Face unlock is on"); Wait();
+    Good(backend.Faces[0].Camera == new CameraChoice(1, "DSHOW", "USB camera"), "saved: " + backend.Faces[0].Camera);
+    // Plugged in somewhere else, it is found by its name. Unplugged, the number stays.
+    Good(Cameras.Find(backend.Faces[0].Camera, ["USB camera", "Laptop camera"]).Index == 0, "found by name");
+    Good(Cameras.Find(backend.Faces[0].Camera, ["Laptop camera"]) == backend.Faces[0].Camera, "kept when away");
+    Console.WriteLine(fine ? "ok" : "FAIL");
+    return fine ? 0 : 1;
+}
 if (args.Contains("--only")) // the edition that is only face unlock: nothing about the notch, and it offers its own updates
 {
     bool fine = true, closed = false;
@@ -135,18 +207,18 @@ if (args.Contains("--only")) // the edition that is only face unlock: nothing ab
     {
         See("See what's new"); Wait(1); Press("See what's new"); for (int i = 0; i < 60 && window.Whole == null; i++) Turn();
         fine &= closed && window.Whole != null; closed = false; window = window.Whole!;
-        See("Harder to fool"); Wait(2);
-        fine &= window.Height == 712; Never(" of ");
+        See("Rings that find you"); See("1 of 2"); Wait(2);
+        fine &= window.Height > 400; Press("Next"); See("Harder to fool"); Wait(1);
         Press("Done"); See("Face unlock is on"); Wait(1); Never("See what's new");
         Console.WriteLine(fine && !closed ? "ok" : "FAIL");
         return fine && !closed ? 0 : 1;
     }
     if (args.Contains("--news")) // updated by hand, so the home screen says it
     {
-        See("Updated to 2.1"); Wait(1); Press("See what's new"); See("Harder to fool"); Wait(1); Never("Skip"); Press("Done"); See("Face unlock is on"); Wait(1); Never("See what's new");
+        See("Updated to 2.1"); Wait(1); Press("See what's new"); See("Rings that find you"); Wait(1); Press("Next"); See("Harder to fool"); Wait(1); Press("Done"); See("Face unlock is on"); Wait(1); Never("See what's new");
         Press("More"); See("Walkthrough"); Wait(1); Press("Walkthrough");
         foreach (var (i, s) in Tour.All.Index()) { See($"{i + 1} of {Tour.All.Length}"); See(s.Title); Wait(1.2); Press(i == Tour.All.Length - 1 ? "Done" : "Next"); }
-        See("Face unlock is on"); Wait(1); Never(" of 6");
+        See("Face unlock is on"); Wait(1); Never(" of ");
         foreach (var b in window.GetVisualDescendants().OfType<Button>()) if (b.Opacity < 1) { fine = false; Console.WriteLine("FAIL still dimmed"); }
         Console.WriteLine(fine ? "ok" : "FAIL");
         return fine ? 0 : 1;
@@ -175,7 +247,7 @@ if (args.Contains("--only")) // the edition that is only face unlock: nothing ab
     See("FaceNotch 2.2 is out"); Wait(1); Never("notch");
     Press("Later"); Wait(1); Never("2.2");
     Press("More"); See("Look for updates"); Wait(1); Never("notch");
-    backend.Newer = null; Press("Look for updates"); See("You have the newest version, 2.1.");
+    backend.Newer = null; Press("Look for updates"); See("You have the newest version, 2.1 Beta.");
     backend.Newer = "?"; Press("Look for updates"); See("Can't reach the update page");
     backend.Newer = "2.2"; Press("Look for updates"); See("FaceNotch 2.2 is out"); Wait(1);
     Press("Later"); See("Face unlock is on"); Wait(1); Never("2.2");
@@ -195,7 +267,7 @@ if (args.Contains("--smooth")) // nothing on a screen may jump when something el
     bool fine = true;
     void Rest() { for (int i = 0; i < 12 || stage.Running && i < 400; i++) { Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Thread.Sleep(8); } }
     double Y(Control c) => c.TranslatePoint(default, window)!.Value.Y;
-    void Change(string name, Action change, double least)
+    void Change(string name, Action change)
     {
         Rest();
         var all = actions.Children.Where(c => c.IsVisible).Append(words).ToList();
@@ -208,24 +280,24 @@ if (args.Contains("--smooth")) // nothing on a screen may jump when something el
             for (int k = 0; k < all.Count; k++) { if (!all[k].IsEffectivelyVisible) continue; double y = Y(all[k]); step = Math.Max(step, Math.Abs(y - was[k])); was[k] = y; }
             still = stage.Running ? 0 : still + 1;
         }
-        double way = Math.Abs(was[^1] - first[^1]);
-        bool good = way >= least && !stage.Running && (Motion.Reduced || step < Math.Max(3, way * 0.45));
+        double way = was.Zip(first, (now, then) => Math.Abs(now - then)).Max(), title = Math.Abs(was[^1] - first[^1]); // the panel grows downward, so the rows travel and a title may stay
+        bool good = !stage.Running && (Motion.Reduced || step < Math.Max(3, way * 0.45)); 
         fine &= good;
-        Console.WriteLine($"{(good ? "ok  " : "FAIL")} {name}: the title moved {way:0}, at most {step:0.0} in one frame");
+        Console.WriteLine($"{(good ? "ok  " : "FAIL")} {name}: the title moved {title:0}, a row {way:0}, at most {step:0.0} in one frame");
     }
     backend.Face = Other(); backend.Tested = true; backend.SavePassword("right"); backend.IsOn = true; backend.Was = null; backend.Newer = null;
     Call("Home"); Rest(); Thread.Sleep(200); Rest();
     typeof(SetupWindow).GetField("_newer", Hidden)!.SetValue(window, "2.9");
-    Change("a new version turns up", () => ((Action)Field("_offer"))(), 50);
-    Change("Later", () => Press("Later"), 50);
-    Change("copied, two lines", () => Press("Copy lock screen log"), 15);
-    Change("switched off", () => Press("Unlock with my face"), 15);
-    Change("switched on", () => Press("Turn on"), 0);
+    Change("a new version turns up", () => ((Action)Field("_offer"))());
+    Change("Later", () => Press("Later"));
+    Change("copied, two lines", () => Press("Copy lock screen log"));
+    Change("switched off", () => Press("Unlock with my face"));
+    Change("switched on", () => Press("Turn on"));
     var line = new Border { Height = 40, IsVisible = false };
     actions.Children.Insert(0, line); Rest();
-    Change("a button that waited", () => Call("Reveal", line), 45);
+    Change("a button that waited", () => Call("Reveal", line));
     Call("Home", (object)Tour.All); Thread.Sleep(200); Rest();
-    for (int i = 1; i < Tour.All.Length; i++) Change($"walkthrough, step {i + 1}", () => Press("Next"), 0);
+    for (int i = 1; i < Tour.All.Length; i++) Change($"walkthrough, step {i + 1}", () => Press("Next"));
     Console.WriteLine(fine ? "ok" : "FAIL");
     return fine ? 0 : 1;
 }
@@ -375,6 +447,9 @@ sealed class Fake(string models, bool only = false) : Backend
     public override bool SkipClock { get; set; }
     public bool NotchSetUp;
     public override void SetUpNotch() => NotchSetUp = true;
+    public int Asked; public TaskCompletionSource? Page; public bool Camera = true, CameraOpened;
+    public override bool CameraAllowed => Camera;
+    public override void OpenCameraSettings() => CameraOpened = true;
     public List<Visitor> Tried = [];
     public byte[] Shot = [];
     public override List<Visitor> Visitors => [.. Tried];

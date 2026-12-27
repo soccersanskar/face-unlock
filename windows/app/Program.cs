@@ -21,13 +21,17 @@ static class Program
         switch (args)
         {
             case ["--watch", var sid]: return Watch(sid);
-            case ["--pill", .. var rest]: return PillWindow.Run(anyDesktop: rest.Contains("--here"));
+            case ["--pill", .. var rest]: return PillWindow.Run(anyDesktop: rest.Contains("--here"), calm: rest.Contains("--calm"));
             case ["--guard", ..]: return 0; // version 1.6 started itself this way, and an old copy still may
             case ["--signed-in"]: Win.AfterSignIn(); return 0;
-            case ["--prepare"]: Store.Prepare(); Win.AfterUpdate(); return 0;
+            case ["--prepare"]: Store.Prepare(); Win.AfterUpdate(); Status.WriteAll(); return 0;
             case ["--off"]: Win.TurnOff(); return 0;
             case ["--self-test"]: return SelfTest();
             case ["--uninstall"]: Win.TurnOff(); Store.DeleteAll(); return 0;
+#if !FACEONLY
+            // A single switch of the notch's settings window. Windows asked before this program could start.
+            case ["--do", var what]: return Do(what);
+#endif
         }
 #if FACEONLY
         var backend = new WindowsBackend();
@@ -37,12 +41,53 @@ static class Program
         var backend = new WindowsBackend { NotchWaits = args.Contains("--installed") };
         var opens = Opens.App;
 #endif
-        var app = AppBuilder.Configure(() => new App(backend, opens)).UsePlatformDetect().WithInterFont();
+        var (step, middle) = Asked(args);
+        var app = AppBuilder.Configure(() => new App(backend, opens, step, middle)).UsePlatformDetect().WithInterFont();
         // For a PC whose graphics driver shows an empty window.
         if (args.Contains("--software"))
             app = app.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software], CompositionMode = [Win32CompositionMode.RedirectionSurface] });
         return app.StartWithClassicDesktopLifetime(args);
     }
+
+    /// <summary>"--step faces" opens on one screen only, "--at 960,540" in the middle of the window it came from. Anything else counts as neither.</summary>
+    static (Step, PixelPoint?) Asked(string[] args)
+    {
+        var step = Step.None;
+        PixelPoint? middle = null;
+        for (int i = 0; i + 1 < args.Length; i++)
+        {
+            if (args[i] == "--step") step = Enum.GetValues<Step>().FirstOrDefault(s => s.ToString().Equals(args[i + 1], StringComparison.OrdinalIgnoreCase));
+            if (args[i] == "--at" && args[i + 1].Split(',') is [var a, var b] && int.TryParse(a, out int x) && int.TryParse(b, out int y)) middle = new(x, y);
+        }
+        return (step, middle);
+    }
+
+#if !FACEONLY
+    static int Do(string what)
+    {
+        try
+        {
+            Store.Prepare();
+            if (Win.CurrentUser()?.Sid is not { } sid) return Error;
+            // Nothing is switched on or tried that was not set up and tested in this app before.
+            bool ready = Store.LoadFaces(sid).Count > 0 && Store.HasPassword(sid) && Store.Tested(sid);
+            switch (what)
+            {
+                case "on" when ready: Win.TurnOn(); break;
+                case "off": Win.TurnOff(); break;
+                case "skipclock": Win.SkipClock = true; break;
+                case "showclock": Win.SkipClock = false; break;
+                case "keep": Visitors.Set(sid, true); break;
+                case "nokeep": Visitors.Set(sid, false); break;
+                case "try" when ready && Win.IsOn: new WindowsBackend().LockNow(); break;
+                default: return NotReady;
+            }
+            Status.Write(sid);
+            return 0;
+        }
+        catch (Exception e) { Store.Log("--do " + what + ": " + e.GetType().Name); return Error; }
+    }
+#endif
 
 #if FACEONLY
     /// <summary>Quietly, after signing in, when the network may still be on its way, after an unlock, and every 3 hours. Not twice within a quarter of an hour, and the same version is offered once a day at most.</summary>
@@ -116,7 +161,7 @@ static class Program
             var clock = Stopwatch.StartNew();
             double Now() => clock.Elapsed.TotalSeconds;
             using var someone = new Presence(Now);
-            using var pill = new PillLink();
+            using var pill = new PillLink(() => Win.Calm(sid));
             var trying = Store.Trying;
             // The models load while the camera starts, since both take a moment.
             var loading = Task.Run(() => { var e = new FaceEngine(Store.ModelDir); e.WarmUp(); return e; });
@@ -147,7 +192,7 @@ static class Program
             while (true)
             {
                 bool on = false;
-                using (var cap = CameraLoop.Open(faces[0].Camera))
+                using (var cap = CameraLoop.Open(Cameras.Find(faces[0].Camera)))
                 {
                     on = cap != null;
                     if (cap != null) Store.Log("camera on");
@@ -196,7 +241,7 @@ static class Program
     }
 }
 
-public sealed class App(Backend backend, Opens opens = Opens.App) : Application
+public sealed class App(Backend backend, Opens opens = Opens.App, Step step = Step.None, PixelPoint? middle = null) : Application
 {
     public override void Initialize()
     {
@@ -206,7 +251,7 @@ public sealed class App(Backend backend, Opens opens = Opens.App) : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.MainWindow = new SetupWindow(backend, opens);
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.MainWindow = new SetupWindow(backend, opens, step, middle);
         base.OnFrameworkInitializationCompleted();
     }
 }

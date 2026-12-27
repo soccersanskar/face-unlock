@@ -33,6 +33,7 @@ sealed class Pane(nint hwnd) : IDisposable
         g.ClipRect(new SKRect(screen.Left - corner, 0, screen.Right - corner, ph));
         g.Translate(half + (view.Flowing ? (float)(middle - whole) : 0), 0);
         g.Scale((float)scale);
+        view.Stands(middle, screen.Top);
         view.Draw(g);
         g.Restore();
         g.Flush();
@@ -94,7 +95,7 @@ sealed unsafe partial class Shell
     delegate bool EachMonitor(nint monitor, nint dc, nint rect, nint data);
     [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(nint dc, nint clip, EachMonitor each, nint data);
     [DllImport("user32.dll")] static extern bool DestroyWindow(nint hwnd);
-    static List<nint> Monitors()
+    internal static List<nint> Monitors()
     {
         var all = new List<nint>();
         EnumDisplayMonitors(0, 0, (m, _, _, _) => { all.Add(m); return true; }, 0);

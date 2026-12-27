@@ -74,7 +74,7 @@ sealed partial class Shell
     {
         _view.Tape = Taping.No;
         foreach (var window in _twins.Select(t => t.Hwnd).Prepend(_hwnd)) SetWindowDisplayAffinity(window, 0);
-        SetThreadExecutionState(_view.Awake ? 0x80000003u : 0x80000000u);
+        StayUp();
         _dirty = true;
         if (!File.Exists(file)) { _view.Say(wrong ?? "The recording is gone", true); return; }
         var told = new Alert("", "Recording saved", wrong ?? "In " + (Path.GetFileName(Path.GetDirectoryName(file)) ?? "your videos"), file, null, "record", Button: "Show");
@@ -109,8 +109,7 @@ sealed partial class Shell
                     (settings.DeskOwn, settings.DeskColour) = (picked.Red << 16 | picked.Green << 8 | picked.Blue, Look.Own);
                     settings.Save();
                     _deskFresh = true;
-                    Open(Page.Desktop, 4);
-                    _view.DeskPart = 0;
+                    ShowDesktop();
                     Did("Saved", Settings.Find("Any other color"));
                     return;
                 }

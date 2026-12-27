@@ -24,7 +24,7 @@ static class Chime
     {
         int loud = Math.Max(_loud, least);
         if (loud <= 0) return "";
-        var name = Settings.Tones[Math.Clamp(tone, 0, Settings.WindowsTone - 1)].ToLowerInvariant() + tune;
+        var name = Settings.Tones[Settings.OwnTone(tone) ? tone : 0].ToLowerInvariant() + tune;
         string whole = Path.Combine(Folder, name + ".wav"), soft = Path.Combine(Soft, $"{name}-{loud}.wav");
         if (loud >= 100 || File.Exists(soft)) return loud >= 100 ? whole : soft;
         try
@@ -94,7 +94,7 @@ static class Chime
     /// <summary>Something came in. Windows plays it for its own pop-ups, so this is only for when it keeps those back.</summary>
     public static void Came(int tone)
     {
-        if (tone < Settings.WindowsTone && Disturbing) Play(FileOf(tone, ""));
+        if (Settings.OwnTone(tone) && Disturbing) Play(FileOf(tone, ""));
     }
     /// <summary>An agent is done, or failed.</summary>
     public static void Went(int tone, bool well)
@@ -110,7 +110,7 @@ static class Chime
     /// <summary>To hear what is being chosen.</summary>
     public static void Try(int tone)
     {
-        if (tone < Settings.WindowsTone) Play(FileOf(tone, "")); else if (tone == Settings.WindowsTone) PlaySoundW("Notification.Default", 0, 0x10000 | 0x1 | 0x200000);
+        if (Settings.OwnTone(tone)) Play(FileOf(tone, "")); else if (tone == Settings.WindowsTone) PlaySoundW("Notification.Default", 0, 0x10000 | 0x1 | 0x200000);
     }
 
     [DllImport("ntdll.dll")] static extern int NtQueryWnfStateData(in ulong name, nint type, nint scope, out uint stamp, out uint value, ref uint size);

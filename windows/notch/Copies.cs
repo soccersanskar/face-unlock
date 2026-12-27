@@ -15,7 +15,8 @@ sealed unsafe class Copies
     const int MaxItems = 40, MaxPictures = 10, MaxText = 200_000, MaxPicture = 60_000_000;
     const uint TextFormat = 13, DibFormat = 8;
     static readonly uint Png = RegisterClipboardFormatW("PNG"), Never = RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing"),
-        Ignore = RegisterClipboardFormatW("Clipboard Viewer Ignore"), Allowed = RegisterClipboardFormatW("CanIncludeInClipboardHistory");
+        Ignore = RegisterClipboardFormatW("Clipboard Viewer Ignore"), Allowed = RegisterClipboardFormatW("CanIncludeInClipboardHistory"),
+        Upload = RegisterClipboardFormatW("CanUploadToCloudClipboard");
 
     sealed record Item(Clip Clip, byte[]? Dib, byte[]? Png);
     readonly List<Item> _items = [];
@@ -168,10 +169,16 @@ sealed unsafe class Copies
     }
 
     /// <summary>Puts new text on the clipboard.</summary>
-    public bool Put(string text, nint hwnd)
+    /// <param name="here">Windows must not carry it to their other devices.</param>
+    public bool Put(string text, nint hwnd, bool here = false)
     {
         if (text == "" || !Open(hwnd)) return false;
-        try { EmptyClipboard(); Put(TextFormat, Encoding.Unicode.GetBytes(text.Replace("\n", "\r\n") + "\0")); }
+        try
+        {
+            EmptyClipboard();
+            Put(TextFormat, Encoding.Unicode.GetBytes(text.Replace("\n", "\r\n") + "\0"));
+            if (here) Put(Upload, new byte[4]);
+        }
         finally { CloseClipboard(); }
         return true;
     }
@@ -194,14 +201,27 @@ sealed unsafe class Copies
         SavePins();
     }
 
-    public void Forget(int id)
+    /// <summary>Takes them out, and gives what brings them back to where they were.</summary>
+    Action Without(Func<Clip, bool> which)
     {
-        bool pinned = _items.Any(i => i.Clip.Id == id && i.Clip.Pinned);
-        _items.RemoveAll(i => i.Clip.Id == id);
+        var lost = _items.Select((item, at) => (At: at, Item: item)).Where(l => which(l.Item.Clip)).ToArray();
+        bool pinned = lost.Any(l => l.Item.Clip.Pinned);
+        _items.RemoveAll(i => which(i.Clip));
         Publish();
         if (pinned) SavePins();
+        return () =>
+        {
+            // One that was copied again since then is there already.
+            foreach (var (at, item) in lost)
+                if (!_items.Any(i => i.Clip.Id == item.Clip.Id || i.Clip.Picture == null && item.Clip.Picture == null && i.Clip.Text == item.Clip.Text))
+                    _items.Insert(Math.Clamp(at, item.Clip.Pinned ? 0 : _items.Count(i => i.Clip.Pinned), item.Clip.Pinned ? _items.Count(i => i.Clip.Pinned) : _items.Count), item);
+            Publish();
+            if (pinned) SavePins();
+        };
     }
 
+    public Action Forget(int id) => Without(c => c.Id == id);
+
     /// <summary>Pinned ones stay.</summary>
-    public void Clear() { _items.RemoveAll(i => !i.Clip.Pinned); Publish(); }
+    public Action Clear() => Without(c => !c.Pinned);
 }

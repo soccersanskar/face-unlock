@@ -198,3 +198,91 @@ final class Rail: NSView {
         }
     }
 }
+
+/// The played part of a song as a wave that runs along while it plays and lies down when it stops. Core Animation moves it, so it costs the app nothing.
+struct Wave: View {
+    var part: Double, tint: Color, rolls: Bool
+    static let length = 24.0, height = 3.0, thick = 4.0, knob = 10.0, turn = 1.6
+    @Environment(\.accessibilityReduceMotion) private var calm
+    var body: some View {
+        GeometryReader { g in
+            let room = g.size.width - Self.knob, x = Self.knob / 2 + room * max(0, min(1, part)), mid = g.size.height / 2
+            ZStack(alignment: .topLeading) {
+                Capsule().fill(.white.opacity(0.18)).frame(width: max(0, g.size.width - x), height: Self.thick).offset(x: x, y: mid - Self.thick / 2)
+                if Alive.flat { Path(Self.line(g.size.width, mid, rolls ? Self.height : 0)).stroke(tint, style: StrokeStyle(lineWidth: Self.thick, lineCap: .round)).mask(alignment: .leading) { Rectangle().frame(width: x) }; Circle().fill(tint).frame(width: Self.knob, height: Self.knob).offset(x: x - Self.knob / 2, y: mid - Self.knob / 2) }
+                else { Roll(at: x, tint: tint, rolls: rolls, calm: calm && !Glide.always) }
+            }
+        }
+    }
+    /// It begins a wave before the edge, so that it can move on by one without a gap.
+    static func line(_ wide: CGFloat, _ mid: CGFloat, _ high: Double) -> CGPath {
+        let p = CGMutablePath(), from = -length, n = Int(((wide + length) / 2).rounded(.up))
+        for i in 0...max(1, n) {
+            let x = from + Double(i) * 2, at = CGPoint(x: x, y: mid + high * sin(x / length * 2 * .pi))
+            if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
+        }
+        return p
+    }
+
+    struct Roll: NSViewRepresentable {
+        var at: CGFloat, tint: Color, rolls: Bool, calm: Bool
+        func makeNSView(context: Context) -> Strip { Strip() }
+        func updateNSView(_ v: Strip, context: Context) { v.show(at, tint.resolve(in: context.environment).cgColor, rolls, calm) }
+    }
+    final class Strip: NSView {
+        private let pane = CALayer(), shade = CAGradientLayer(), wave = CAShapeLayer(), dot = CALayer()
+        private var at: CGFloat = -1, rolls = false, calm = false, size = CGSize.zero
+        init() {
+            super.init(frame: .zero)
+            wantsLayer = true
+            Alive.now {
+                wave.fillColor = nil; wave.lineWidth = Wave.thick; wave.lineJoin = .round; wave.lineCap = .round
+                // The start fades in over a few points, a wave that runs would be cut off there.
+                shade.colors = [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1)]; shade.startPoint = .zero; shade.endPoint = CGPoint(x: 1, y: 0); shade.anchorPoint = .zero
+                pane.anchorPoint = .zero; pane.mask = shade; pane.addSublayer(wave)
+                dot.bounds = CGRect(x: 0, y: 0, width: Wave.knob, height: Wave.knob); dot.cornerRadius = Wave.knob / 2
+                layer?.addSublayer(pane); layer?.addSublayer(dot)
+            }
+        }
+        @available(*, unavailable) required init?(coder: NSCoder) { nil }
+        override func hitTest(_ p: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); run() }
+        override func layout() {
+            super.layout()
+            if size == bounds.size { return }
+            size = bounds.size
+            Alive.now { pane.bounds = bounds; wave.frame = bounds; wave.path = Wave.line(size.width, bounds.midY, rolls ? Wave.height : 0); place() }
+        }
+        private func place() {
+            shade.bounds = CGRect(x: 0, y: 0, width: max(0, at), height: size.height); shade.locations = [0, NSNumber(value: min(1, 6 / max(6, Double(at))))]
+            dot.position = CGPoint(x: at, y: size.height / 2)
+        }
+        func show(_ x: CGFloat, _ c: CGColor, _ on: Bool, _ still: Bool) {
+            if wave.strokeColor != c { let first = wave.strokeColor == nil; CATransaction.begin(); CATransaction.setDisableActions(first); wave.strokeColor = c; dot.backgroundColor = c; CATransaction.commit() }
+            if x != at {
+                // It's told twice a second and slides there in between. A jump is quick.
+                let far = at < 0 || abs(x - at) > 8, first = at < 0; at = x
+                CATransaction.begin(); CATransaction.setDisableActions(first); CATransaction.setAnimationDuration(far ? 0.2 : 0.5)
+                CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: far ? .easeOut : .linear)); place(); CATransaction.commit()
+            }
+            if on == rolls, still == calm { return }
+            let flips = on != rolls; rolls = on; calm = still
+            if flips, size.width > 0 {
+                let to = Wave.line(size.width, size.height / 2, on ? Wave.height : 0)
+                let a = CABasicAnimation(keyPath: "path"); a.fromValue = wave.presentation()?.path ?? wave.path; a.toValue = to; a.duration = 0.35; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                Alive.now { wave.path = to }; wave.add(a, forKey: "lies")
+            }
+            run()
+        }
+        /// It keeps running while it lies flat for a moment, that can't be seen. Without a song it rests.
+        private func run() {
+            guard window != nil, rolls, !calm else {
+                if calm || window == nil { wave.removeAnimation(forKey: "runs") } else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if self?.rolls == false { self?.wave.removeAnimation(forKey: "runs") } } }
+                return
+            }
+            if wave.animation(forKey: "runs") != nil { return }
+            let a = CABasicAnimation(keyPath: "transform.translation.x"); a.fromValue = 0; a.toValue = Wave.length; a.duration = Wave.turn; a.repeatCount = .infinity
+            a.isRemovedOnCompletion = false; a.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 60, preferred: 30); wave.add(a, forKey: "runs")
+        }
+    }
+}

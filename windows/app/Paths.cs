@@ -60,6 +60,7 @@ public static class Store
     {
         File.Delete(TestedFile(sid));
         Save(FaceFile(sid), t.ToBytes());
+        Status.Write(sid);
     }
 
     public static Templates? LoadFace(string sid)
@@ -90,6 +91,7 @@ public static class Store
         faces[0].Others = [.. faces.Skip(1)];
         try { Save(FaceFile(sid), faces[0].ToBytes()); }
         finally { faces[0].Others = []; }
+        Status.Write(sid);
     }
 
     public static void SavePassword(string sid, string password)
@@ -97,6 +99,7 @@ public static class Store
         var raw = Encoding.Unicode.GetBytes(password);
         Save(PasswordFile(sid), raw);
         CryptographicOperations.ZeroMemory(raw);
+        Status.Write(sid);
     }
 
     /// <summary>The accounts that are fully set up.</summary>
@@ -104,7 +107,7 @@ public static class Store
         Directory.GetFiles(DataDir, "*.pw").Select(f => Path.GetFileNameWithoutExtension(f)!).Where(sid => File.Exists(FaceFile(sid)));
     public static bool HasPassword(string sid) => File.Exists(PasswordFile(sid));
     public static bool Tested(string sid) => File.Exists(TestedFile(sid));
-    public static void MarkTested(string sid) => File.WriteAllText(TestedFile(sid), "");
+    public static void MarkTested(string sid) { File.WriteAllText(TestedFile(sid), ""); Status.Write(sid); }
 
     public static int Fails(string sid)
     {
@@ -157,10 +160,12 @@ public static class Store
     {
         foreach (var f in new[] { PasswordFile(sid), FaceFile(sid), FailsFile(sid), TestedFile(sid) }) File.Delete(f);
         Visitors.Forget(sid);
+        Status.Write(sid);
     }
 
     public static void DeleteAll()
     {
         if (Directory.Exists(DataDir)) Directory.Delete(DataDir, true);
+        Status.ForgetAll();
     }
 }

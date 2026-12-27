@@ -54,7 +54,9 @@ sealed class Alerts(Action<Alert> came)
                 SKImage? logo = null;
                 try { app = n.AppInfo.DisplayInfo.DisplayName; id = n.AppInfo.AppUserModelId; logo = await Logo(id, n.AppInfo); } catch (Exception) { }
                 if (words.Length == 0 && app == "") continue;
-                came(new(app, words.FirstOrDefault() ?? app, string.Join(" ", words.Skip(1)), id == "" ? "" : @"shell:AppsFolder\" + id, logo, "bell", true));
+                // Looked up now: once it is cleared away in Windows, it can't be found any more.
+                var lands = id == "" ? null : await Task.Run(() => Lander.Of(n.Id, id, words));
+                came(new(app, words.FirstOrDefault() ?? app, string.Join(" ", words.Skip(1)), id == "" ? "" : @"shell:AppsFolder\" + id, logo, "bell", true, Lands: lands));
             }
         }
         catch (Exception) { }

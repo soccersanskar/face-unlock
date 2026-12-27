@@ -22,7 +22,7 @@ public sealed partial class NotchView
     /// <summary>The red dot. It breathes, slowly enough not to nag.</summary>
     void TapeDot(SKCanvas g, float cx, float cy, float r, double alpha)
     {
-        double breath = Calm || Tape != Taping.On ? 1 : 0.72 + 0.28 * Math.Cos(_time * 2.6);
+        double breath = Calm || Tape != Taping.On && !Voicing ? 1 : 0.72 + 0.28 * Math.Cos(_time * 2.6);
         using var ink = Ink(Red, alpha * breath);
         g.DrawCircle(cx, cy, r, ink);
     }

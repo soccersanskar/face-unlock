@@ -64,6 +64,7 @@ sealed partial class Shell(Settings settings)
         _pane = new(_hwnd);
         _view.Calm = SystemParametersInfoW(0x1042, 0, out int animate, 0) && animate == 0;
         _view.Dark = IsDark();
+        ReadSheer();
         Place(true);
         ReadPower();
         _view.Clock = DateTime.Now;
@@ -75,6 +76,7 @@ sealed partial class Shell(Settings settings)
 
         WTSRegisterSessionNotification(_hwnd, 0);
         _copies.LoadPins();
+        LoadSnippets();
         _view.Clips = _copies.Clips;
         AddClipboardFormatListener(_hwnd);
         _drop = new DropTarget(() => settings.Shelf, DraggedOver, p => { int at = _view.ChoiceAt(InView(p).X); if (at != _view.DropOver) { _view.DropOver = at; _dirty = true; } }, Dropped);
@@ -82,7 +84,7 @@ sealed partial class Shell(Settings settings)
         LoadFiles();
         _sound = new Sound((level, muted) => Later(() => VolumeChanged(level, muted)));
 #if WINDOWS
-        _music = new Music(t => Later(() => SongChanged(t)));
+        _music = new Music(t => Later(() => SongChanged(t)), all => Later(() => { _view.Singers = all; _dirty = true; }));
         _ = Task.Run(_music.Start);
         _bluetooth = new Bluetooth((all, one, came) => Later(() => GadgetsChanged(all, one, came)));
         _ = Task.Run(_bluetooth.Start);
@@ -107,13 +109,15 @@ sealed partial class Shell(Settings settings)
         if (settings.Renewed) settings.Save();
         Updated();
         ReadyToRecord();
+        EndBoost();
         if (settings.Tray) _tray.Show();
         Tray.DarkMenus();
         Keys();
         if (settings.SetUp < NotchView.SetupVersion) Open(Page.Welcome); else if (show) Open(Page.Home, 3);
         Startup.Mark("everything");
+        Frugal();
         _startAt = Now + 15;
-        try { Loop(); Chime.GiveBack(); Hush.GiveBack(true); Rise(); } finally { EndPhone(); FinishRecording(); Chime.GiveBack(); Hush.GiveBack(true); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
+        try { Loop(); Chime.GiveBack(); Hush.GiveBack(true); Rise(); } finally { EndBoost(); EndDock(); EndWalls(); EndPhone(); FinishRecording(); EndVoice(); Chime.GiveBack(); Hush.GiveBack(true); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
     }
 
     void Loop()
@@ -122,19 +126,23 @@ sealed partial class Shell(Settings settings)
         while (!_quit)
         {
             while (PeekMessageW(out var m, 0, 0, 0, 1)) { if (m.Id == 0x12) return; TranslateMessage(ref m); DispatchMessageW(ref m); }
-            while (_work.TryDequeue(out var a)) { a(); if (_quietly) _quietly = false; else _dirty = true; }
+            while (_work.TryDequeue(out var a)) { try { a(); } catch (Exception e) { Crash.Note(e); } if (_quietly) _quietly = false; else _dirty = true; }
             double now = Now;
             _view.Pass(now - passed);
             if ((_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && DateTime.Now.Second != _view.Clock.Second) _dirty = true;
             passed = now;
-            if (now >= _pollAt) { Poll(); _pollAt = now + 0.5; }
+            if (now >= _pollAt) { Poll(); _pollAt = now + 0.5; Tidy(); }
             Follow(now);
             OverTwins();
             Pointing(now);
             Attend();
+            Behold();
             TellTwins();
             Grab.Step();
             Desks(now);
+            Windows(now);
+            SearchTick(now);
+            SafeDocks(now);
 
             bool moving = !_locked && (_view.Moving || _dirty || TwinsMove);
             if (moving || (_view.Dancing || TwinsDance) && !_locked)
@@ -147,10 +155,11 @@ sealed partial class Shell(Settings settings)
                     continue;
                 }
                 // The bars are smoother when there is no battery to save. Sixty times a second is enough for them.
-                if (_view.Power.PluggedIn) InStep(now, 0.012); else Wait(33);
+                if (_view.Power.PluggedIn || _windowMoves || _dockMoves) InStep(now, _dockMoves ? 0 : 0.012); else Wait(33);
                 continue;
             }
-            Wait(Math.Min(Math.Min(_deskMoves ? 12 : Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : Following ? 150 : 500, (int)(_view.Until * 1000) + 5), (_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && !_locked ? 1003 - DateTime.Now.Millisecond : 500));
+            if (_windowMoves || _dockMoves && !_locked) { InStep(now, 0); last = Now - 1 / 60.0; _pace.Restart(); continue; }
+            Wait(Math.Min(Math.Min(_deskMoves ? 12 : Grab.Open ? 8 : _overSince >= 0 && !_view.Open ? 20 : _view.Open ? 60 : Following ? 150 : 500, (int)(Math.Min(_view.Until, _dockUntil) * 1000) + 5), (_view.TicksOn || _twins.Any(t => t.View.TicksOn)) && !_locked ? 1003 - DateTime.Now.Millisecond : _widgetWait));
             last = Now - 1 / 60.0;
             _pace.Restart();
         }
@@ -164,11 +173,13 @@ sealed partial class Shell(Settings settings)
         _view.Rising = true;
         double begun = Now, last = begun;
         _quit = true;
-        while ((_view.Visible || _twins.Count > 0 || _desks.Count > 0) && !_view.Calm && !_locked && Now - begun < 0.35)
+        FollowWalls();
+        while ((_view.Visible || _twins.Count > 0 || _desks.Count > 0 || _widgets.Count > 0 || _docks.Count > 0) && !_view.Calm && !_locked && Now - begun < 0.35)
         {
             double now = Now;
             Frame(Math.Clamp(now - last, 0.001, 0.05));
             Desks(now);
+            Docks(now);
             last = now;
             InStep(now, 0);
         }
@@ -199,6 +210,7 @@ sealed partial class Shell(Settings settings)
         if (_beating) _beat.Read(_levels);
         _view.Travel = (Side(1) - Side(-1)) / _scaleTo;
         _view.Move(dt);
+        SwipedByWheel();
         // Out of sight, it can change screens.
         if (_view.Rising && !_view.Visible && !_quit) { _view.Rising = false; Place(true); }
         bool on = _view.Visible;
@@ -248,6 +260,8 @@ sealed partial class Shell(Settings settings)
         if (_locked) return;
         // Also after another profile came on. A slider that is still held isn't set yet.
         if ((_tone, _toneVolume) != (settings.Tone, settings.ToneVolume) && _down.What != Do.Slide) Tones();
+        FollowTones();
+        FollowDesktop();
         _several = settings.Screen == OnPointers && Monitors().Count > 1;
         if (!_view.Open) Place();
         var before = (_view.Hidden, _view.Slim, _view.Clock.Minute, _view.Power);
@@ -256,15 +270,18 @@ sealed partial class Shell(Settings settings)
         foreach (var t in _twins)
         {
             var (all, most) = Covered(front, t.Screen);
-            bool hidden = _away || settings.HideFullScreen && all, slim = settings.SlimOverMaximised && most && _view.Tape == Taping.No;
+            bool hidden = _away || settings.HideFullScreen && all, slim = settings.SlimOverMaximised && most && _view.Tape == Taping.No && !_view.Voicing;
             if ((hidden, slim) != (t.View.Hidden, t.View.Slim)) (t.View.Hidden, t.View.Slim, _dirty) = (hidden, slim, true);
         }
         _view.Hidden = _away || settings.HideFullScreen && full;
-        _view.Slim = settings.SlimOverMaximised && large && _view.Tape == Taping.No; // a recording has to stay in sight
+        _view.Slim = settings.SlimOverMaximised && large && _view.Tape == Taping.No && !_view.Voicing; // a recording has to stay in sight
         AllowedYet();
+        FollowLevelBar();
+        FollowWalls();
         ReadPower();
         if (before != (_view.Hidden, _view.Slim, DateTime.Now.Minute, _view.Power)) _dirty = true;
         if (_view.Timer.Finish(DateTime.UtcNow)) TimeUp();
+        if (_view.LapOver(DateTime.UtcNow)) { _view.NoteDone(_view.Resting ? "Time for a break" : "Break is over", 8); Chime.Up(settings.Tone); _dirty = true; }
         if (_phone != null && DateTime.UtcNow >= _view.PhoneUntil) EndPhone();
         if (_view.PhoneCode != null && _view.Open) _dirty = true; // the minutes that are left
         Locks();
@@ -277,10 +294,12 @@ sealed partial class Shell(Settings settings)
         if (_settingsAt > 0 && Now > _settingsAt) { _settingsAt = -1; settings.Save(); }
         if (settings.Timer) TellReminders();
         ReadControls();
+        WatchLevel();
         ReadApps();
+        ReadComputer();
         FollowDiscord();
         if (_view.Typing != null) _dirty = true; // the caret blinks
-        if (_view.Timer.Running || _view.Watch.Running || _view.Open && _view.Track is { Playing: true }) _dirty = true;
+        if (_view.Timer.Running || _view.Watch.Running || _view.Voicing || _view.Open && _view.Track is { Playing: true }) _dirty = true;
 
         if (settings.Codex && Now >= _codexAt && !_codexBusy) { _codexAt = Now + 1.5; ReadCodex(); }
         if (Now >= _weatherAt) { _weatherAt = Now + 900; ReadWeather(); }
@@ -291,7 +310,7 @@ sealed partial class Shell(Settings settings)
             _soundAt = Now + 3;
             if (_sound.Follow() && _sound.Now is { } v) _view.Volume = v;
         }
-        if (_view.Open && _view.Page == Page.Quick && Now >= _loadAt) { _loadAt = Now + 1; ReadLoad(); }
+        if (_view.Open && _view.Page == Page.Quick && Now >= _loadAt) { _loadAt = Now + 1; ReadLoad(); ReadPowerMode(); }
     }
 
     /// <summary>Whether the window in front fills that screen completely, or is just maximised there.</summary>
@@ -336,7 +355,7 @@ sealed partial class Shell(Settings settings)
     {
         int held = _held;
         _held = 0;
-        _view.Note(held > 0 ? $"Time's up, {held} waited" : "Time's up", true, 8);
+        _view.NoteDone(held > 0 ? $"Time's up, {held} waited" : "Time's up", 8);
         Chime.Up(settings.Tone);
         _dirty = true;
     }
@@ -443,6 +462,7 @@ sealed partial class Shell(Settings settings)
     {
         _view.TownTrouble = words;
         _dirty = true;
+        if (WindowTold(words, -1, true)) return;
         if (!_view.Open || _view.Page is not (Page.Settings or Page.Welcome)) _view.Say(words, true);
     }
 
@@ -456,6 +476,7 @@ sealed partial class Shell(Settings settings)
     void Did(string words, int row = -1)
     {
         _dirty = true;
+        if (WindowTold(words, row)) return;
         if (!_view.Open) { if (!_view.Hidden && !_locked) _view.Say(words); return; }
         _view.Mark(row);
         _did = _did == "" || _did == words ? words : "All saved";
@@ -467,6 +488,7 @@ sealed partial class Shell(Settings settings)
         _dirty = true;
         if (_view.Open && _view.Page == Page.Welcome) { _view.SetupTrouble = words; return; }
         Close();
+        if (WindowTold(words, -1, true)) return;
         _view.Say(words, true);
     }
 
@@ -512,6 +534,7 @@ sealed partial class Shell(Settings settings)
             });
         }
         if (Now >= _agendaAt) { _agendaAt = Now + 300; ReadAgenda(); }
+        LookAtPermits();
         if (settings.MeetingPopup) Remind();
         if (Now >= _sunAt) { _sunAt = Now + 20; SunAhead(); }
         if (settings.Progress || settings.DownloadPopup) LookAtDownloads(); else _view.Downloading = 0;
@@ -522,6 +545,7 @@ sealed partial class Shell(Settings settings)
             _alerts ??= new(a => Later(() => { if (!settings.OnlyClaude || a.From.Contains("Claude", StringComparison.OrdinalIgnoreCase)) { if (Show(a, 6)) Chime.Came(settings.Tone); } }));
             _ = Task.Run(_alerts.Look);
         }
+        if (!PermitsFirst) TellHere();
         // Only while the notch really shows them all, so that nothing stays unseen.
         bool hush = settings is { Alerts: true, OnlyHere: true, OnlyClaude: false };
         if (hush != _hushed || hush && Now >= _hushAt)
@@ -545,7 +569,35 @@ sealed partial class Shell(Settings settings)
         _dirty = true;
     }
 
-    void AskForAlerts()
+    /// <summary>In the setup, at the page about what's inside: notifications start chosen. Windows is asked on their own screen.</summary>
+    void Listen()
+    {
+        if (settings.HereSaid) return;
+        settings.HereSaid = true;
+        settings.Alerts = true;
+        settings.Save();
+    }
+
+#if WINDOWS
+    double _hereAt = 10;
+    /// <summary>Once, to whoever had the app before this was usual: where notifications show from now on, and how to change it.</summary>
+    void TellHere()
+    {
+        if (settings.HereSaid || Now < _hereAt) return;
+        _hereAt = Now + 2;
+        if (_news || settings.SetUp < NotchView.SetupVersion || Busy || _view.Alert != null || _view.Quiet) return;
+        settings.HereSaid = true;
+        settings.Save();
+        if (!settings.OnlyHere || settings.OnlyClaude) return;
+        bool on = settings.Alerts || Alerts.IsAllowed;
+        if (on && !settings.Alerts) { settings.Alerts = true; settings.Save(); }
+        Show(on ? new("", "Notifications show only here now", "They no longer slide in at the side", "here:", null, "bell", Button: "Change")
+            : new("", "Show notifications here?", "Then they no longer slide in at the side", "here on:", null, "bell", Button: "Turn on", Second: "Not now"), 14);
+    }
+#endif
+
+    /// <param name="unasked">Nobody switched it on just now, so a no stays a no.</param>
+    void AskForAlerts(bool unasked = false)
     {
         if (!settings.Alerts) return;
 #if WINDOWS
@@ -555,11 +607,14 @@ sealed partial class Shell(Settings settings)
         asked.ContinueWith(t => Later(() =>
         {
             if (!settings.Alerts) return;
-            if (t.Result) { Did("Notifications are on"); return; }
+            _view.AlertsRefused = !t.Result;
+            if (t.Result) { if (unasked) _dirty = true; else Did("Notifications are on"); return; }
             settings.Alerts = false;
             settings.Save();
-            Trouble("Allow notification access, then it switches on");
-            Start("ms-settings:privacy-notifications");
+            if (unasked) { _dirty = true; return; }
+            // The row says so, with a button that opens the right page. Once it's allowed there, it switches on.
+            if (_view.Page is Page.Settings or Page.Welcome && _view.Open) { if (_view.Page == Page.Welcome) Trouble(Permissions.SwitchedOff); Permits.Read(); } else Trouble("Notifications are switched off in Windows");
+            _dirty = true;
             _allowTill = Now + 300;
         }));
 #else
@@ -708,7 +763,7 @@ sealed partial class Shell(Settings settings)
         if (_view.Typing == null) return;
         bool town = _view.Town.Focused;
         bool note = _view.NoteText.Focused;
-        _view.NoteText.Focused = _view.Town.Focused = _view.Query.Focused = _view.Remind.Focused = false;
+        _view.NoteText.Focused = _view.Town.Focused = _view.Query.Focused = _view.Remind.Focused = _view.ToolQuery.Focused = _view.CalcLine.Focused = _view.SnipName.Focused = _view.SnipText.Focused = false;
         if (note) SaveNote();
         if (town && _view.Town.Text.Trim() is var typed && (typed != settings.Town || typed != "" && settings.Here)) TakeTown(typed);
         SetWindowLongW(_hwnd, -20, GetWindowLongW(_hwnd, -20) | 0x8000000);
@@ -749,6 +804,7 @@ sealed partial class Shell(Settings settings)
             case 0x25: t.Left(); break;
             case 0x27: t.Right(); break;
             case 0x26 or 0x28 when t == _view.Query: Choose(key == 0x26 ? -1 : 1); return;
+            case 0x26 or 0x28 when t == _view.SnipText: t.Up(key == 0x26 ? -1 : 1, 13.5f, 400); break;
             case 0x26 when t == _view.NoteText: _view.CaretUp(-1); break;
             case 0x28 when t == _view.NoteText: _view.CaretUp(1); break;
             case 0x24: t.Home(); break;
@@ -765,6 +821,9 @@ sealed partial class Shell(Settings settings)
         if (_view.Typing is not { } t) return;
         if (c == '\r' && t == _view.Query) { Enter(); return; }
         if (c == '\r' && t == _view.Remind) { AddReminder(); return; }
+        if (c == '\r' && t == _view.SnipName) { if (_view.SnipText.Text.Trim() != "") SaveWritten(); else (t.Focused, _view.SnipText.Focused, _dirty) = (false, true, true); return; }
+        if (t == _view.ToolQuery && ToolKey(c)) return;
+        if (t == _view.CalcLine) { CalcType(c); return; }
         if (c == '\b') t.Back();
         else if (c == 0x7F) t.Back(true); // with Ctrl
         else if (c == '\r') { if (t == _view.Town) { StopTyping(); return; } t.Type("\n"); }
@@ -777,7 +836,7 @@ sealed partial class Shell(Settings settings)
     }
     char _half;
 
-    void Typed() { _view.Typed(); if (_view.Query.Focused) LookFor(); else _saveAt = Now + 1; _dirty = true; }
+    void Typed() { _view.Typed(); if (_view.Query.Focused) LookFor(); else if (!_view.ToolQuery.Focused && !_view.CalcLine.Focused) _saveAt = Now + 1; _dirty = true; }
 
     void ReadPower()
     {
@@ -829,7 +888,10 @@ sealed partial class Shell(Settings settings)
     // ---- opening and closing ----
 
     /// <summary>The page it opens on when it's pointed at.</summary>
-    Page StartPage => _view.InCall ? Page.Home : _view.Tape != Taping.No && settings.Quick ? Page.Quick : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Discord or Page.Desktop ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, _ => Page.Home };
+    /// <summary>A recording is stopped on Tools.</summary>
+    Page RecordingPage { get { _view.ControlsPart = 1; return Page.Quick; } }
+
+    Page StartPage => _view.InCall ? Page.Home : _view.Tape != Taping.No && settings.Quick ? RecordingPage : _view.Voicing && settings.ToolsPage ? Page.Voice : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Discord or Page.Desktop or Page.Guide ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, 9 => Page.Music, _ => Page.Home };
 
     void Open(Page? page = null, double hold = 0)
     {
@@ -837,7 +899,7 @@ sealed partial class Shell(Settings settings)
         // Leaving the welcome for anything else, such as a dropped file, counts as having seen it.
         if (_view.Open && _view.Page == Page.Welcome && page != Page.Welcome) Introduced();
         if (page is { } p) _view.Go(p);
-        if (!_view.Open) { _loadAt = 0; _view.ScrollToStart(Page.Copy); }
+        if (!_view.Open) { _loadAt = 0; _room = default; _view.ScrollToStart(Page.Copy); }
         _view.Open = true;
         _holdUntil = Now + hold;
         _outSince = -1;
@@ -850,10 +912,57 @@ sealed partial class Shell(Settings settings)
     {
         if (_view.OverBubble && _view.LightBubble) Open(Page.Claude);
         else if (_view.OverBubble && _view.CallBubble) { Open(Page.Discord); FindFaces(); }
+        else if (_view.OverBubble && _view.VoiceBubble) Open(Page.Voice);
         else if (_view.OverBubble && !_view.TapeBubble && settings.Timer) { _view.FollowBubble(); Open(Page.Timer); } else Open(StartPage);
+        // A bubble can lie farther out than the page it opens. The pointer is still on it then, and that isn't leaving.
+        GetCursorPos(out var p);
+        var (x, y) = InView(p);
+        _room = (Math.Abs(x) * 2, Math.Max(0, y));
     }
 
-    void Introduced() { settings.Welcomed = true; settings.SetUp = NotchView.SetupVersion; settings.Save(); }
+    /// <summary>A button of the setup: to another of its screens, or out of it.</summary>
+    void SetupGo(int step)
+    {
+        if (step == NotchView.NotNow) { Introduced(); Close(); return; }
+        // Leaving the second page, how Windows has things is looked at first. What's given already isn't asked.
+        if (_view.WelcomeStep == NotchView.InsideStep && step > NotchView.InsideStep)
+        {
+            Permits.Read(() =>
+            {
+                if (!_view.Open || _view.Page != Page.Welcome || _view.WelcomeStep != NotchView.InsideStep) return;
+                _view.SetupAsks = _view.ChosenAsks();
+                SetupShow(step);
+                _dirty = true;
+            });
+            return;
+        }
+        SetupShow(step);
+    }
+
+    void SetupShow(int step)
+    {
+        if (step <= _view.LastStep)
+        {
+            _view.WelcomeStep = step;
+            if (step == NotchView.InsideStep) Listen();
+            return;
+        }
+        Introduced();
+        Tour(false);
+    }
+
+    /// <summary>The setup is over, or was left. It asked for what it wanted, so the page with all permissions doesn't come by itself.</summary>
+    void Introduced()
+    {
+#if WINDOWS
+        // Chosen, and then not allowed.
+        if (settings.Alerts && !Alerts.IsAllowed) settings.Alerts = false;
+#endif
+        Asked(settings);
+        settings.Welcomed = true;
+        settings.SetUp = NotchView.SetupVersion;
+        settings.Save();
+    }
 
     void Close()
     {
@@ -877,6 +986,7 @@ sealed partial class Shell(Settings settings)
     }
     bool _limitsOffered;
 
+    (double W, double H) _room; // how large it was when the pointer was last in it
     /// <summary>Opens after a short rest on the notch, so passing over it does nothing. Closes when the pointer has left.</summary>
     void Pointing(double now)
     {
@@ -892,11 +1002,13 @@ sealed partial class Shell(Settings settings)
             }
             return;
         }
-        if (_view.Dropping || _view.Typing != null || _view.Page == Page.Welcome || _view.Touring || _view.Ask != null && _view.Page == Page.Claude || _down.What != Do.None || now < _holdUntil) return;
+        if (_view.Dropping || _view.Typing != null || _view.Page == Page.Welcome || _view.Touring || _view.Ask != null && _view.Page == Page.Claude || _down.What != Do.None || RowHeld || now < _holdUntil) return;
         GetCursorPos(out var p);
         var (x, y) = InView(p);
-        var (w, h) = _view.Goal;
-        if (Math.Abs(x) < w / 2 + 14 && y < h + 14 && y > -1 - _view.Lift) { _outSince = -1; return; }
+        bool In((double W, double H) of) => Math.Abs(x) < of.W / 2 + 14 && y < of.H + 14 && y > -1 - _view.Lift;
+        if (In(_view.Goal)) { (_room, _outSince) = (_view.Goal, -1); return; }
+        // A click led to a page that is smaller, and the pointer is where the larger one was. It hasn't left then.
+        if (In(_room)) { _outSince = -1; return; }
         if (_outSince < 0) _outSince = now;
         else if (now - _outSince > 0.3) { _outSince = -1; Close(); }
     }
@@ -906,6 +1018,7 @@ sealed partial class Shell(Settings settings)
     nint Handle(nint hwnd, uint msg, nint w, nint l)
     {
         if (_hwnd != 0 && hwnd != _hwnd) return TwinSaid(hwnd, msg, w, l);
+        if (DockHears(msg, w, l)) return 0;
         try
         {
             switch (msg)
@@ -916,16 +1029,19 @@ sealed partial class Shell(Settings settings)
                 case 0x2A3: _inside = false; _overSince = -1; _view.Pointer = null; _dirty = true; return 0;
                 case 0x201: case 0x203: Pressed(Point(l)); return 0;
                 case 0x202: Released(Point(l)); return 0;
-                case 0x215: _down = _view.Pressed = default; _dirty = true; return 0; // something else took the mouse
+                case 0x215: _down = _view.Pressed = default; _view.DragEnd(); _view.WallDrop(); LoseRow(); _dirty = true; return 0; // something else took the mouse
                 case 0x205: Menu(false); return 0;
+                case 0x11A: Touched(l); break;
                 case 0x20A: case 0x20E:
-                    if (_view.Open) { _view.Wheel((short)(w >> 16) / 120.0 * (msg == 0x20E ? -1 : 1)); _dirty = true; }
+                    if (msg == 0x20E && _view.SwipeWheel((short)(w >> 16) / 120.0)) { _dirty = true; return 0; }
+                    if (_view.Open) { if (!WheelLevel((short)(w >> 16) / 120.0)) _view.Wheel((short)(w >> 16) / 120.0 * (msg == 0x20E ? -1 : 1)); _dirty = true; }
                     return 0;
                 case 0x312 when w == 2: MuteMic(); return 0;
                 case 0x312 when w is 3 or 4 or 5: Shortcut((int)w); return 0;
                 case 0x312 when w == 6: GrabText(); return 0;
                 case 0x312 when w == 7: PickColor(); return 0;
                 case 0x312 when w == 8: Record(); return 0;
+                case 0x312 when w == 40: OpenTools(); return 0;
                 case TrayMessage: Trayed((int)(l & 0xFFFF)); return 0;
                 case 0x312:
                     var asked = w == 1 ? Page.Copy : NotchView.Keyed[(int)w - 10];
@@ -942,20 +1058,23 @@ sealed partial class Shell(Settings settings)
                     if (settings.CopyBar) { _copies.Changed(hwnd); _view.Clips = _copies.Clips; _dirty = true; }
                     return 0;
                 case 0x2B1: Session((int)w); return 0;
-                case 0x7E: case 0x2E0: Place(true); return 0;
+                case 0x7E: case 0x2E0: _deskFresh = true; Place(true); return 0;
                 case 0x1A:
-                    if (w == 0x2F) _deskFresh = true; // the taskbar takes more or less room
+                    if (w is 0x2F or 0x14) _deskFresh = true; // the taskbar takes more or less room, or there is another wallpaper
                     _view.Calm = SystemParametersInfoW(0x1042, 0, out int animate, 0) && animate == 0;
                     if (_view.Dark != (_view.Dark = IsDark())) _dirty = true;
+                    ReadSheer();
+                    if (w == 0x14) NewWallpaper();
                     return 0;
-                case 0x218: _pollAt = 0; return 1;
+                case 0x218: if (w == 4) StopVoice(); _pollAt = 0; return 1;
                 case ShowMessage: Open(Page.Home, 3); return 0;
-                case SetupMessage: Open(Page.Welcome); _view.WelcomeStep = 1; return 0; // from the app's window
+                case SetupMessage: Open(Page.Welcome); _view.WelcomeStep = NotchView.LookStep; return 0; // from the app's window
+                case PermitMessage: ShowPermits(() => { }); return 0;
                 case WorkMessage: return 0; // only wakes the loop
                 case 0x10: case 0x16: if (msg == 0x10 || w != 0) _quit = true; return 0;
             }
         }
-        catch (Exception e) when (e is Win32Exception or COMException or IOException or UnauthorizedAccessException or InvalidOperationException) { }
+        catch (Exception e) { Crash.Note(e); }
         return DefWindowProcW(hwnd, msg, w, l);
     }
 
@@ -967,7 +1086,7 @@ sealed partial class Shell(Settings settings)
 
     void Session(int what)
     {
-        if (what == 7) { _locked = true; Grab.Cancel(); StopRecording(); _answer?.TrySetResult(""); Close(); ReadApps(); }
+        if (what == 7) { _locked = true; Grab.Cancel(); StopRecording(); StopVoice(); _answer?.TrySetResult(""); Close(); ReadApps(); }
         if (what != 8) return;
         _locked = false;
         _deskFresh = true;
@@ -994,71 +1113,74 @@ sealed partial class Shell(Settings settings)
         var (x, y) = InView(p);
         _view.Pointer = (x, y);
         _dirty = true;
-        if (_down.What == Do.Volume) SetVolume(x);
-        else if (_down.What == Do.Brightness) SetBrightness(x);
+        if (MoveRow(x, y)) return;
+        if (_down.What is Do.Volume or Do.Brightness) DragLevel(x);
+        else if (_down.What == Do.Held) _view.DragTo(x, y);
         else if (_down.What == Do.AppVolume) SetApp(x);
+        else if (_down.What == Do.SongVolume) SetSong(x);
         else if (_down.What == Do.Slide) Slide(x);
-        else if (_down.What == Do.File && Math.Abs(p.X - _downAt.X) + Math.Abs(p.Y - _downAt.Y) > 6 && _down.Which < _view.Files.Count)
-        {
-            var path = _view.Files[_down.Which].Path;
-            _down = _view.Pressed = default;
-            ReleaseCapture();
-            _drop.Own = true;
-            try { ShelfIcons.DragOut(_hwnd, path); } finally { _drop.Own = false; }
-        }
+        else if (_down.What == Do.WallSlide) _view.WallDrag(x);
+        else if (_down.What == Do.Ruler) _view.RulerDrag(x);
+        else if (_down.What == Do.WidgetPick && _down.Which < NotchView.WidgetKinds.Length && Math.Abs(p.X - _downAt.X) + Math.Abs(p.Y - _downAt.Y) > 6) TakeOut(_down.Which, p);
     }
 
     void Pressed(Pt p)
     {
-        if (!_view.Open && _view.Alert is { } alert)
-        {
-            bool second = _view.OnSecond;
-            _view.HitAlert();
-            _view.DropAlert();
-            _dirty = true;
-            if (second) return;
-            if (alert.Open == UpdateLink) GetUpdate();
-            else if (alert.Open == "awaited:") Start(PageOf(_awaits));
-            else if (alert.Open == "discord:") Open(Page.Discord, 4);
-            else if (alert.Open == "news:") Tour(true);
-            else if (alert.Open == "limits:") { if (ClaudeLimits(true) is { } wrong) Trouble(wrong); else _view.Say("Shows after Claude Code's next answer", false, 5); }
-            else if (alert.Open.StartsWith("session:")) { Open(Page.Claude, 4); if (_view.Sessions.FirstOrDefault(s => "session:" + s.Id == alert.Open) is { Doing: Doing.Done, Line.Length: > 12 } s) _view.ReadingId = s.Id; }
-            else if (alert.Open == "reminder:") { _view.TimerMode = 2; Open(Page.Timer, 4); }
-            else if (alert.Open == "copied:") Open(settings.CopyBar ? Page.Copy : StartPage, 4);
-            else if (alert.Open == "answer:") Open(Page.Find, 4);
-            else if (alert.Open == "") Open(Page.Calendar, 1.5);
-            else if (alert.Icon is "down" or "record") ShowInFolder(alert.Open);
-            else Start(alert.Open);
-            return;
-        }
-        if (!_view.Open) { OpenHere(); return; }
         var (x, y) = InView(p);
+        if (_view.Alert != null) { _view.Pointer = (x, y); HoldToast(x, y); return; }
+        if (!_view.Open) { OpenHere(); return; }
         _down = _view.Pressed = _view.HitTest(x, y);
         _dirty = true;
         _downAt = p;
+        HoldRow(x, y);
         if (_down.What == Do.None) return;
-        if (_down.What is Do.Type or Do.Town or Do.Query or Do.Remind) { StartTyping(_down, x, y); _down = _view.Pressed = default; return; }
+        if (_down.What is Do.Type or Do.Town or Do.Query or Do.Remind or Do.ToolType or Do.SnipName or Do.SnipText) { StartTyping(_down, x, y); _down = _view.Pressed = default; return; }
         SetCapture(_hwnd);
-        if (_down.What == Do.Volume) SetVolume(x); else if (_down.What == Do.Brightness) SetBrightness(x); else if (_down.What == Do.AppVolume) HoldApp(_down.Which, x); else if (_down.What == Do.Slide) Slide(x);
+        if (_down.What is Do.Volume or Do.Brightness) HoldLevel(x); else if (_down.What == Do.Held) _view.DragStart(_down.Which, x, y); else if (_down.What == Do.AppVolume) HoldApp(_down.Which, x); else if (_down.What == Do.SongVolume) SetSong(x); else if (_down.What == Do.Slide) Slide(x); else if (_down.What == Do.WallSlide) _view.WallHold(x); else if (_down.What == Do.Ruler) _view.RulerHold(x);
+    }
+
+    /// <summary>A pop-up was clicked.</summary>
+    void Answer(Alert alert)
+    {
+        if (alert.Lands is { } lands) Lander.Go(lands, () => Later(() => Start(alert.Open)));
+        else if (alert.Open == UpdateLink) GetUpdate();
+        else if (alert.Open == "undo:") Undone();
+        else if (alert.Open == "awaited:") Start(PageOf(_awaits));
+        else if (alert.Open == "discord:") Open(Page.Discord, 4);
+        else if (alert.Open == "news:") Tour(true);
+        else if (alert.Open == "here:") { Open(Page.Settings, 6); _view.ShowRow("Only in the notch"); }
+        else if (alert.Open == "here on:") Change(Settings.Find("Only in the notch"), 1);
+        else if (alert.Open == "limits:") { if (ClaudeLimits(true) is { } wrong) Trouble(wrong); else _view.Say("Shows after Claude Code's next answer", false, 5); }
+        else if (alert.Open.StartsWith("session:")) { Open(Page.Claude, 4); if (_view.Sessions.FirstOrDefault(s => "session:" + s.Id == alert.Open) is { Doing: Doing.Done, Line.Length: > 12 } s) _view.ReadingId = s.Id; }
+        else if (alert.Open == "reminder:") { _view.TimerMode = 2; Open(Page.Timer, 4); }
+        else if (alert.Open == "copied:") Open(settings.CopyBar ? Page.Copy : StartPage, 4);
+        else if (alert.Open == "answer:") Open(Page.Find, 4);
+        else if (alert.Open == "") Open(Page.Calendar, 1.5);
+        else if (alert.Icon is "down" or "record") ShowInFolder(alert.Open);
+        else Start(alert.Open);
     }
 
     void Released(Pt p)
     {
+        var (x, y) = InView(p);
+        if (LeaveRow(x, y)) { _down = _view.Pressed = default; _dirty = true; return; }
         var down = _down;
         _down = _view.Pressed = default;
         _dirty = true;
         if (down.What == Do.None) return;
         ReleaseCapture();
         if (down.What == Do.Slide) { Slid(down.Which); return; }
-        var (x, y) = InView(p);
-        if (down.What is Do.Volume or Do.Brightness or Do.AppVolume || _view.HitTest(x, y) != down) return;
+        if (down.What == Do.WallSlide) { _view.WallDrop(); return; }
+        if (down.What == Do.Ruler) { _view.RulerDrop(); return; }
+        if (down.What is Do.Volume or Do.Brightness) { LeaveLevel(down.What, x); return; }
+        if (down.What == Do.Held) { _view.DragEnd(); settings.Save(); return; }
+        if (down.What is Do.AppVolume or Do.SongVolume || _view.HitTest(x, y) != down) return;
         Act(down, x);
         _dirty = true;
     }
 
-    void SetVolume(double x)
+    void SetVolume(double level)
     {
-        double level = NotchView.VolumeAt(x);
         _view.Volume = (level, false);
         _sound.Set(level);
         _sound.Mute(false);
@@ -1075,15 +1197,24 @@ sealed partial class Shell(Settings settings)
             case Do.Next: _music.Next(); break;
             case Do.Play: _music.Toggle(); break;
             case Do.Seek: _music.Seek(_view.SeekTo(x)); break;
+            // It shows at once, and what the player says about it a moment later counts.
+            case Do.Shuffle: if (_view.Track is { Shuffle: { } mixed } a) { _view.Track = a with { Shuffle = !mixed }; _music.Shuffle(!mixed); } break;
+            case Do.Repeat: if (_view.Track is { Repeat: { } again } b) { _view.Track = b with { Repeat = (again + 1) % 3 }; _music.Repeat((again + 1) % 3); } break;
+            case Do.Singer: if (_view.NextSinger is { } singer) _music.Choose(singer.Id); break;
 #endif
             case Do.Weather: StopTyping(); _view.GoWeather(n == 1); break;
             case Do.Unlink: Disconnect(n); break;
             case Do.Pipette: PickColor(own: true, desk: n == 1); break;
-            case Do.MuteMic: MuteMic(); break;
+            case Do.MuteMic: if (_view.InUse.Mic != null || _view.MicMuted) MuteMic(); break;
+            case Do.HeardAway: _view.PutAwayHeard(); break;
             case Do.Join: if (_view.Next is { Link: not "" } m) { Close(); Start(m.Link); } break;
-            case Do.Agenda: if (n == 0) SetAgenda(""); else if (n == 1 && _google != null) SignIn(); else Await(Do.Agenda); break;
+            case Do.Agenda: if (n == 0) SetAgenda(""); else Connect(n == 1 && _google != null ? Connects.Google : Connects.Address); break;
             case Do.Help: Close(); Start("ms-settings:privacy-webcam"); break;
-            case Do.Key: if (n == 1) Await(Do.Key); else SetKey(""); break;
+            case Do.Key: if (n == 1) Connect(Connects.Key); else SetKey(""); break;
+            case Do.Guide:
+                if (n == 0) _view.Go(Page.Home);
+                else if (_view.Connecting == Connects.Google) SignIn(); else Await(_view.Connecting == Connects.Key ? Do.Key : Do.Agenda);
+                break;
             case Do.Locate:
                 if (n == 0) { StopTyping(); Locate(); }
                 else if (_view.Typing == _view.Town) StopTyping();
@@ -1098,48 +1229,73 @@ sealed partial class Shell(Settings settings)
             case Do.Month: _view.TurnMonth(n); break;
             case Do.Today: _view.TurnMonth(0); break;
             case Do.Session: _view.ReadingId = n >= 0 && n < _view.Sessions.Count ? _view.Sessions[n].Id : null; break;
+            case >= Do.SnipUse and <= Do.SnipFromClip: ActSnippet(hot); break;
             case Do.CopyNote: if (_copies.Put(_view.NoteText.Text, _hwnd)) { Close(); _view.Say("Copied"); } break;
-            case Do.ClearNote: _view.NoteText.Text = ""; SaveNote(); break;
-            case Do.Awake: _view.Awake = !_view.Awake; SetThreadExecutionState(_view.Awake ? 0x80000003u : 0x80000000u); Did(_view.Awake ? "Staying awake" : "May sleep again"); break;
+            case Do.ClearNote: _view.TakeNote(); SaveNote(); break;
+            case Do.Awake: _view.Awake = !_view.Awake; StayUp(); Did(_view.Awake ? "Staying awake" : "May sleep again"); break;
             case Do.Glance: StopTyping(); _view.FollowCard(n); _loadAt = 0; _pollAt = 0; break;
-            case Do.Page: StopTyping(); _view.Go((Page)n); _loadAt = 0; _pollAt = 0; if (_view.Page == Page.Find) GetReady(); else if (_view.Page == Page.Desktop) ReadDesktop(); break;
+            case Do.Page: StopTyping(); _view.Go(_view.Behind((Page)n)); _loadAt = 0; _pollAt = 0; if (_view.Page == Page.Find) GetReady(); else if (_view.Page == Page.Desktop) ReadDesktop(); break;
             case Do.Clip:
                 if (!_copies.Use(n, _hwnd)) break;
                 Close();
                 if (settings.PasteOnClick) Paste(); else _view.Say("Copied");
                 break;
             case Do.Pin: _copies.Pin(n); _view.Clips = _copies.Clips; Did("Pin saved"); break;
-            case Do.Forget: _copies.Forget(n); _view.Clips = _copies.Clips; break;
-            case Do.ClearClips: _copies.Clear(); _view.Clips = _copies.Clips; break;
+            case Do.Forget: _view.CanUndo(Page.Copy, _copies.Forget(n)); _view.Clips = _copies.Clips; break;
+            case Do.ClearClips: _view.CanUndo(Page.Copy, _copies.Clear()); _view.Clips = _copies.Clips; break;
             case Do.File: if (n < _view.Files.Count) Start(_view.Files[n].Path); break;
-            case Do.Unshelve: if (n < settings.Files.Count) { settings.Files.RemoveAt(n); settings.Save(); LoadFiles(); } break;
-            case Do.ClearShelf: settings.Files.Clear(); settings.Save(); LoadFiles(); break;
-            case Do.Preset: _view.Timer.Length = TimeSpan.FromMinutes(NotchView.Presets[n]); break;
+            case Do.Unshelve: _view.TakeFiles(n); settings.Save(); LoadFiles(); break;
+            case Do.ClearShelf: _view.TakeFiles(null); settings.Save(); LoadFiles(); break;
+            case Do.Preset: _view.Timer.Length = TimeSpan.FromMinutes(NotchView.Presets[n % NotchView.PresetStarts]); if (n >= NotchView.PresetStarts) _view.Timer.Start(DateTime.UtcNow); break;
             case Do.StartTimer: if (_view.Timer.Running) _view.Timer.Pause(DateTime.UtcNow); else _view.Timer.Start(DateTime.UtcNow); break;
             case Do.ResetTimer: _view.Timer.Reset(); _held = 0; break;
+            case Do.LapGo: if (_view.FocusLap.Running) _view.FocusLap.Pause(DateTime.UtcNow); else _view.FocusLap.Start(DateTime.UtcNow); break;
+            case Do.LapLess: case Do.LapMore: _view.LapStep(hot.What == Do.LapMore ? 1 : -1, DateTime.UtcNow); break;
             case Do.Mode: StopTyping(); _view.TimerMode = n; break;
             case Do.StartWatch: if (_view.Watch.Running) _view.Watch.Pause(DateTime.UtcNow); else _view.Watch.Start(DateTime.UtcNow); break;
             case Do.Round: if (_view.Watch.Running) _view.Watch.Round(DateTime.UtcNow); else _view.Watch.Reset(); break;
             case Do.RemindIn: _view.RemindIn = n; break;
             case Do.AddReminder: AddReminder(); break;
-            case Do.TickOff: if (n < settings.Reminders.Count) { settings.Reminders.RemoveAt(n); settings.Save(); Did("Reminder done"); } break;
+            case Do.TickOff: if (_view.TakeReminder(n)) { settings.Save(); Did("Reminder done"); } break;
             case Do.Mirror: _view.Go(Page.Mirror); _holdUntil = Now + 20; break; // the eyes are on the picture, not on the pointer
             case Do.Back: _view.Go(Page.Quick); _holdUntil = 0; break;
-            case Do.Mixer: _view.Go(Page.Mixer); ReadApps(); break;
+            case Do.SongMute: MuteSong(); break;
+            case Do.Mixer: if (!_view.GrowApps()) _view.Go(Page.Mixer); ReadApps(); break;
+            case Do.Apps: _view.AppsOpen = false; break;
+            case Do.Undo: Undone(); break;
+            case Do.Toast: _view.DropToast(n); break;
             case Do.Discord: ActDiscord(n); if (n == NotchView.VoicePage) FindFaces(); break;
             case Do.AppMute: MuteApp(n); break;
             case Do.Words: GrabText(); break;
             case Do.Tape: Record(); break;
             case Do.Color: PickColor(); break;
-            case Do.Desktop: StopTyping(); ShowDesktop(); break;
+            case Do.Desktop: StopTyping(); ShowDesktop(); Close(); break;
             case Do.DeskPart: _view.DeskPart = n; break;
             case Do.DeskStyle: ChooseDesk(n); break;
             case Do.DeskMove: MoveDesk(); break;
-            case Do.Wall: Hang(n); break;
+            case Do.WidgetPick: PickWidget(n); break;
+            case Do.WidgetLock: LockWidgets(); break;
+            case Do.WidgetStyle: StyleWidget(n); break;
+            case Do.WidgetFilter: _view.WidgetGroup = n; break;
+            case Do.PinPage: PinPage((Page)n); break;
+                        case Do.Wall: Hang(n, false); break;
+            case Do.WallAlive: Hang(n, true); break;
             case Do.WallKind: _view.WallKind = n; ReadKind(n); break;
+            case Do.WallLook: _view.WallLook = n; ReadLarge(); break;
             case Do.OwnWall: AskPicture(); break;
             case Do.OldWall: PutBack(); break;
+            case Do.WallFilm: AskFilm(); break;
             case Do.Part: _view.ControlsPart = n; _loadAt = 0; break;
+            case Do.PowerMode: SetPowerMode(n); break;
+            case Do.Boost: SwitchBoost(); break;
+            case Do.Links: ShowLinks(n); break;
+            case Do.Network: JoinNetwork(n); break;
+            case Do.Focus: SwitchFocus(); break;
+            case Do.Arrange: _view.Arranging = !_view.Arranging; if (!_view.Arranging) settings.Save(); break;
+            case Do.TakeOut: _view.Take(n); settings.Save(); break;
+            case Do.PutIn: _view.Put(n); settings.Save(); break;
+            case Do.SendAll: SendAll(); break;
+            case Do.ZipAll: ZipAll(); break;
             case Do.TrayPart: StopTyping(); _view.Go(NotchView.InTray[n]); break;
             case Do.Phone: SendToPhone(n); break;
             case Do.EndPhone: EndPhone(); break;
@@ -1149,14 +1305,9 @@ sealed partial class Shell(Settings settings)
             case Do.Screenshot: Close(); Start("ms-screenclip:"); break;
             case Do.Lock: Close(); LockWorkStation(); break;
             case Do.Dark: Did((_view.Dark = SwitchDark()) ? "Dark mode is on" : "Light mode is on"); break;
-            case Do.Welcome:
-                StopTyping();
-                if (n <= NotchView.LastStep) { _view.WelcomeStep = n; break; }
-                Introduced();
-                if (n > NotchView.LastStep && _view.WelcomeStep > 0) { Tour(false); break; }
-                Close();
-                break;
+            case Do.Welcome: StopTyping(); SetupGo(n); break;
             case Do.Tour: TourStep(n); break;
+            case Do.Permit: Permit(n); break;
             case Do.Connect:
                 settings.ClaudeAsked = true;
                 Link(n == 1);
@@ -1167,7 +1318,13 @@ sealed partial class Shell(Settings settings)
             case Do.Deny: _answer?.TrySetResult("deny"); break;
             case Do.Later: _answer?.TrySetResult(""); break;
             case Do.Update: GetUpdate(); break;
+            case Do.LookPick or Do.LookSave or Do.LookBack: ActLooks(hot); break;
+            case Do.Window: ActWindow(n); break;
             case Do.Setting: Change(n / 10, n % 10); break;
+            case Do.Tool or Do.ToolType: ActTools(hot); break;
+            case Do.Calc: ActCalc(n); break;
+            case Do.Voice: ActVoice(n); break;
+            case Do.Speed: ActSpeed(n); break;
         }
     }
 
@@ -1190,7 +1347,7 @@ sealed partial class Shell(Settings settings)
     void Change(int row, int value)
     {
         _view.SetupTrouble = "";
-        bool fine = true, here = settings.OnlyHere, alerts = settings.Alerts, claude = settings.ClaudeCode, limits = settings.ClaudeLimits, degrees = settings.Fahrenheit;
+        bool fine = true, alerts = settings.Alerts, claude = settings.ClaudeCode, limits = settings.ClaudeLimits, degrees = settings.Fahrenheit;
         int tone = settings.Tone, place = settings.Place;
         if (Settings.Rows[row] is { Group: "Fonts", Swatches: null } or { Label: "Temperature" } && Settings.Rows[row].Get(settings) != value) _view.Melt();
         Settings.Rows[row].Set(settings, value);
@@ -1202,9 +1359,8 @@ sealed partial class Shell(Settings settings)
         if (settings.Tone != tone) { Tones(); Chime.Try(settings.Tone); }
         // It flows away from under the pointer, and stays open so that another place can be tried.
         if (settings.Place != place) _holdUntil = Now + 2.5;
-        // It needs the notifications in the notch, and those need it no more once they're off.
-        if (settings.OnlyHere && !here) settings.Alerts = true; else if (!settings.Alerts) settings.OnlyHere = false;
-        if (settings.Alerts != alerts) AskForAlerts();
+        // The setup asks for them on a screen of its own.
+        if (settings.Alerts != alerts && !(_view.Open && _view.Page == Page.Welcome)) AskForAlerts();
         if (settings.Tray) _tray.Show(); else _tray.Hide();
         if (settings.Lyrics && _view.Sung == null) ReadLyrics();
         if (settings.Fahrenheit != degrees) _weatherAt = 0;
@@ -1230,7 +1386,7 @@ sealed partial class Shell(Settings settings)
         if (settings.OpenKeys != _openKeys)
         {
             _openKeys = settings.OpenKeys;
-            foreach (var (id, key) in new[] { (3, 'N'), (4, 'H'), (5, 'K') }) if (!_openKeys) UnregisterHotKey(_hwnd, id); else if (!Letters(key)) RegisterHotKey(_hwnd, id, 0x1 | 0x2 | 0x4000, key);
+            foreach (var (id, key) in new[] { (3, 'N'), (4, 'H'), (5, 'K'), (40, 'G') }) if (!_openKeys) UnregisterHotKey(_hwnd, id); else if (!Letters(key)) RegisterHotKey(_hwnd, id, 0x1 | 0x2 | 0x4000, key);
         }
         if (settings.MicKeys != _micKeys) { _micKeys = settings.MicKeys; if (_micKeys) RegisterHotKey(_hwnd, 2, 0x1 | 0x2 | 0x4000, 'M'); else UnregisterHotKey(_hwnd, 2); }
         if (settings.WordKeys != _wordKeys)
@@ -1245,6 +1401,8 @@ sealed partial class Shell(Settings settings)
             had = want;
             if (!want) UnregisterHotKey(_hwnd, id); else if (!Letters(key)) RegisterHotKey(_hwnd, id, 0x1 | 0x2 | 0x4000, key);
         }
+        // The way out has to be there on every keyboard. Where these keys write a letter, Shift goes with them.
+        if (settings.Dock != _dockKeys) { _dockKeys = settings.Dock; if (_dockKeys) RegisterHotKey(_hwnd, 9, 0x1 | 0x2 | 0x4000 | (Letters('D') ? 0x4u : 0), 'D'); else UnregisterHotKey(_hwnd, 9); _dockFresh = true; }
         Key(ref _colorKeys, settings.ColorKeys, 7, 'C');
         Key(ref _tapeKeys, settings.TapeKeys, 8, 'R');
         bool want = settings.CopyBar && settings.CopyKeys;
@@ -1401,10 +1559,12 @@ sealed partial class Shell(Settings settings)
         Open(Page.Shelf, 1.5);
     }
 
+    readonly Dictionary<string, string> _sizes = [];
+
     void LoadFiles()
     {
-        _view.Files = [.. settings.Files.Select(f => new ShelfFile(f, _icons.GetValueOrDefault(f)))];
-        _dirty = true;
+        void Show() { _view.Files = [.. settings.Files.Select(f => new ShelfFile(f, _icons.GetValueOrDefault(f)) { More = _sizes.GetValueOrDefault(f, "") })]; _dirty = true; }
+        Show();
         var missing = settings.Files.Where(f => !_icons.ContainsKey(f)).ToArray();
         if (missing.Length == 0) return;
         foreach (var f in missing) _icons[f] = null;
@@ -1412,15 +1572,29 @@ sealed partial class Shell(Settings settings)
         Task.Run(() =>
         {
             foreach (var f in missing)
-                if (ShelfIcons.Load(f) is { } icon) Later(() => { _icons[f] = icon; _view.Files = [.. settings.Files.Select(p => new ShelfFile(p, _icons.GetValueOrDefault(p)))]; });
+            {
+                var (icon, size) = (ShelfIcons.Load(f), SizeOf(f));
+                if (icon != null || size != "") Later(() => { (_icons[f], _sizes[f]) = (icon, size); Show(); });
+            }
         });
+    }
+
+    static string SizeOf(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path)) return Directory.EnumerateFileSystemEntries(path).Take(1000).Count() is var n && n == 1 ? "1 item" : n == 1000 ? "Over 1000 items" : n + " items";
+            return Converter.Size(new FileInfo(path).Length);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return ""; }
     }
 
     void VolumeChanged(double level, bool muted)
     {
         bool same = Math.Abs(level - _view.Volume.Level) < 0.002 && muted == _view.Volume.Muted;
         _view.Volume = (level, muted);
-        if (settings.VolumePopup && !same && !_view.Open) _view.NoteVolume();
+        if (!settings.VolumePopup || same || _view.Open) return;
+        if (settings.LevelBar == 0) _view.NoteVolume(); else ShowLevel(false, level, muted);
     }
 
     /// <param name="one">The device that has just come or gone, if any.</param>
@@ -1455,6 +1629,7 @@ sealed partial class Shell(Settings settings)
         var name = t == null ? null : t.Artist == "" ? t.Title : t.Title + ", " + t.Artist;
         if (settings is { Music: true, SongNames: true } && t is { Playing: true } && name != _song && _song != null && !_view.Open && !_view.Quiet) _view.Note(name!);
         if (t is { Playing: true } || _song == null) _song = name ?? _song;
+        _view.Hear(t, DateTime.UtcNow);
         _view.Track = t;
         ReadLyrics();
     }

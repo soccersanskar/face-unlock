@@ -74,7 +74,7 @@ public static class Converter
         static void Drop(string to) { try { File.Delete(to); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
     }
 
-    static void Zip(IReadOnlyList<string> paths, string to)
+    public static void Zip(IReadOnlyList<string> paths, string to)
     {
         using var zip = new ZipArchive(new FileStream(to, FileMode.CreateNew), ZipArchiveMode.Create);
         var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

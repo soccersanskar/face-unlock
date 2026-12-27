@@ -59,8 +59,8 @@ enum Speed {
         open(); _ = watch(1) {}
         for turn in 1...2 {
             var work = 0.0, stuck = 0.0
-            for p in s.tabs + [.settings, .home] {
-                let a = watch(0.7) { p == .settings ? s.settings(s.part) : s.go(p) }
+            for p in s.tabs + [.home] {
+                let a = watch(0.7) { s.go(p) }
                 say("tab \(turn): \(p.rawValue), longest stop", a.stuck); work += a.work; stuck = max(stuck, a.stuck)
             }
             say("tab \(turn): all of them, main thread", work); say("tab \(turn): all of them, longest stop", stuck)

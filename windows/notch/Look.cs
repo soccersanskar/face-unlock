@@ -43,7 +43,7 @@ public sealed record WeatherNow(double Degrees, int Code, bool Day, string Place
     /// <summary>How far the clocks of the town are ahead of UTC.</summary>
     public TimeSpan Offset { get; init; }
     public string Icon => IconOf(Code, Day);
-    public static string IconOf(int code, bool day) => code switch { 0 or 1 => day ? "sun" : "moon", 2 or 3 => "cloud", 45 or 48 => "fog", >= 71 and <= 77 or 85 or 86 => "snow", >= 95 => "storm", _ => "rain" };
+    public static string IconOf(int code, bool day) => code switch { 0 or 1 => day ? "sun" : "moon", 2 when day => "weather", 2 or 3 => "cloud", 45 or 48 => "fog", >= 71 and <= 77 or 85 or 86 => "snow", >= 95 => "storm", _ => "rain" };
     public string Words => Code switch
     {
         0 or 1 => Day ? "Sunny" : "Clear", 2 => "Partly cloudy", 3 => "Cloudy", 45 or 48 => "Fog", >= 51 and <= 57 => "Drizzle",
@@ -79,7 +79,7 @@ public sealed record Gadget(string Name, string Kind, int? Battery)
 /// <param name="Open">What a click opens: a file, a link or an app. Empty for a page of the notch.</param>
 /// <param name="Tone">Colours the picture, to tell good news from bad at a glance.</param>
 /// <param name="Private">Whether it holds someone's message, which can be left out.</param>
-public sealed record Alert(string From, string Title, string Body, string Open, SKImage? Picture, string Icon, bool Private = false, string Button = "", SKColor? Tone = null, string Second = "");
+public sealed record Alert(string From, string Title, string Body, string Open, SKImage? Picture, string Icon, bool Private = false, string Button = "", SKColor? Tone = null, string Second = "", Landing? Lands = null);
 
 /// <summary>How much of a plan has been used, in percent, and when that starts over.</summary>
 public sealed record Limits(string Agent, double? Hours, DateTime? HoursReset, double? Week, DateTime? WeekReset);

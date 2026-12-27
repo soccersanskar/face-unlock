@@ -85,6 +85,18 @@ public static class Win
             System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal) : null;
     }
 
+    /// <summary>Whether this person switched "Animation effects" off in Windows. Right after a start Windows hasn't loaded their settings yet, and then it's no.</summary>
+    public static bool Calm(string sid)
+    {
+        try
+        {
+            using var users = RegistryKey.OpenBaseKey(RegistryHive.Users, RegistryView.Registry64);
+            using var k = users.OpenSubKey(sid + @"\Control Panel\Desktop");
+            return k?.GetValue("UserPreferencesMask") is byte[] { Length: > 4 } mask && (mask[4] & 2) == 0; // SPI_GETCLIENTAREAANIMATION
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return false; }
+    }
+
     /// <summary>Notes when a face was last recognised at the lock screen, for the notch. Never gets in the way of unlocking.</summary>
     public static void NoteFace()
     {

@@ -30,6 +30,22 @@ enum Measure {
     static func line(_ f: NSFont) -> CGFloat { height("X", f, 1000) }
 }
 
+/// How to connect something, one short step after the other.
+struct NumberedSteps: View {
+    var steps: [String]
+    var size: CGFloat = 11.5
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { i, s in
+                HStack(alignment: .top, spacing: 7) {
+                    Text("\(i + 1)").font(Letters.face(10, .semibold)).frame(width: 16, height: 16).background(Circle().fill(.white.opacity(0.14)))
+                    Text(s).font(Letters.face(size)).foregroundStyle(.white.opacity(0.75)).frame(maxWidth: .infinity, minHeight: 16, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 private struct Pill: View {
     var title: String, strong = false, go: () -> Void
     var body: some View {
@@ -57,7 +73,7 @@ struct AgentsPage: View {
 
     static func height(_ a: Agents, _ width: CGFloat) -> CGFloat {
         if let q = a.ask { return 126 + detail(q, width).2 }
-        if !a.on { return 166 }
+        if !a.on { return 206 }
         if let r = a.reading { return 82 + read(r, width) }
         let rows = a.sessions.isEmpty ? 70 : CGFloat(min(3, a.sessions.count)) * 44 - 6
         return 30 + rows + (meters(a) > 0 ? CGFloat(meters(a)) * 20 + 8 : 0) + 44
@@ -74,15 +90,15 @@ struct AgentsPage: View {
 
     private var offer: some View {
         HStack(spacing: 10) {
-            card("terminal", "Claude Code", "See what it's doing, answer its requests and see your limits. This changes its settings.", agents.busy ? "Connecting" : "Connect") { agents.connect(true) }
-            card("sparkle", "Ask Claude", "Short questions and answers, right here. Uses your own API key.", ask.hasKey ? "Ask" : "Get key") { if ask.hasKey { state.page = .ask } else { state.fetch(.key) } }
-        }.frame(height: 136)
+            card("terminal", "Claude Code", ["Press Connect (changes its settings).", "Start a new Claude Code session.", "It shows up here."], agents.busy ? "Connecting" : "Connect") { agents.connect(true) }
+            card("sparkle", "Ask Claude", ask.hasKey ? ["Press Ask.", "Type your question."] : ["Press Get key.", "Create a key on Claude's page.", "Copy it. FaceNotch adds it."], ask.hasKey ? "Ask" : "Get key") { if ask.hasKey { state.page = .ask } else { state.fetch(.key) } }
+        }.frame(height: 176)
     }
-    private func card(_ symbol: String, _ title: String, _ detail: String, _ button: String, _ go: @escaping () -> Void) -> some View {
+    private func card(_ symbol: String, _ title: String, _ steps: [String], _ button: String, _ go: @escaping () -> Void) -> some View {
         Tile {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) { Glyph(name: symbol, size: 13.5, weight: .medium); Text(title).font(.system(size: 13.5, weight: .semibold)) }
-                Text(detail).font(.system(size: 11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
+                NumberedSteps(steps: steps).padding(.top, 3)
                 Spacer(minLength: 0)
                 Pill(title: button, strong: true, go: go)
             }.padding(.vertical, 13)
@@ -181,7 +197,7 @@ struct AskPage: View {
         return min(Measure.height(visible(a.answer), Measure.text, width - 28), 190) + 20
     }
     static func height(_ a: AskState, _ width: CGFloat) -> CGFloat {
-        guard a.hasKey else { return 170 }
+        guard a.hasKey else { return 196 }
         let r = room(a, width)
         return 30 + 22 + 8 + (r > 0 ? r + 10 : 0) + 38
     }
@@ -189,7 +205,8 @@ struct AskPage: View {
     var body: some View {
         if !ask.hasKey {
             VStack(spacing: 10) {
-                Empty(symbol: "sparkle", title: "Ask Claude something", detail: "It needs an API key of your own, once.")
+                Text("Ask Claude needs your own API key, once").font(.system(size: 13, weight: .semibold))
+                NumberedSteps(steps: ["Press Add your key.", "In Settings, press Get key.", "Create a key on Claude's page and copy it."]).frame(width: 300)
                 Pill(title: "Add your key", strong: true) { state.settings(.ai) }
             }
         } else {

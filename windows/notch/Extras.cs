@@ -80,7 +80,13 @@ sealed partial class Shell
         nint menu = CreatePopupMenu(), screens = CreatePopupMenu(), places = CreatePopupMenu();
         void Item(nint to, int id, string text, bool ticked = false, bool off = false) => AppendMenuW(to, (ticked ? 8u : 0) | (off ? 3u : 0), id, text);
         string Keys(char key) => settings.OpenKeys ? "\tCtrl+Alt+" + key : "";
-        Item(menu, 0, "FaceNotch " + Updates.Mine, off: true);
+        // First what belongs to whatever was clicked.
+        GetCursorPos(out var on);
+        var (vx, vy) = InView(on);
+        var row = tray ? [] : _view.RowMenu(vx, vy);
+        for (int i = 0; i < row.Count; i++) Item(menu, 60 + i, row[i].Words);
+        if (row.Count > 0) AppendMenuW(menu, 0x800, 0, null);
+        Item(menu, 0, "FaceNotch " + NotchView.Said(Updates.Mine) + " Beta", off: true);
         AppendMenuW(menu, 0x800, 0, null);
         Item(menu, 10, "Open the notch" + Keys('N'));
         if (settings.Search || settings.QuickAsk) Item(menu, 11, (settings.QuickAsk ? "Search or ask Claude" : "Search") + Keys('K'));
@@ -89,6 +95,17 @@ sealed partial class Shell
         Item(menu, 13, "Copy text from the screen" + (settings.WordKeys ? "\tCtrl+Alt+T" : ""));
         Item(menu, 14, "Pick a color" + (settings.ColorKeys ? "\tCtrl+Alt+C" : ""));
         if (_view.CanTape) Item(menu, 15, (_view.Tape is Taping.On or Taping.Starting ? "Stop recording" : "Record the screen") + (settings.TapeKeys ? "\tCtrl+Alt+R" : ""), off: _view.Tape == Taping.Saving);
+        // The ready-made looks, then their own. The one that is on is ticked.
+        nint looks = CreatePopupMenu();
+        bool ticked = false;
+        for (int i = 0; _view.LookAt(i) is { } look; i++)
+        {
+            if (i == ReadyLooks.All.Length) AppendMenuW(looks, 0x800, 0, null);
+            bool current = !ticked && ReadyLooks.On(settings, look);
+            ticked |= current;
+            Item(looks, 100 + i, look.Name.Replace("&", "&&"), current);
+        }
+        AppendMenuW(menu, 0x10, looks, "Looks");
         Item(menu, 40, "Desktop clock and wallpapers");
         AppendMenuW(menu, 0x800, 0, null);
         Item(menu, 1, "Settings");
@@ -118,14 +135,16 @@ sealed partial class Shell
             case 13: GrabText(true); break;
             case 14: PickColor(true); break;
             case 15: Record(true); break;
-            case 40: Tuck(false); ShowDesktop(); Open(Page.Desktop, 4); break;
-            case 1: Tuck(false); Open(Page.Settings, 4); break;
+            case 40: ShowDesktop("Wallpaper"); break;
+            case 1: Tuck(false); ShowSettings(); break;
             case 5: Tuck(false); Open(Page.Welcome); _view.WelcomeStep = 1; break;
             case 2: Close(); Start(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "FaceUnlock.exe"))); break; // the notch has a folder of its own inside the app's
             case 3: settings.StartWithWindows = !settings.StartWithWindows; settings.Save(); Did(settings.StartWithWindows ? "Starts with Windows" : "Won't start with Windows"); break;
             case 6: if (_newer != null) GetUpdate(); else LookForUpdates(true); break;
             case 7: Start(Exe, "--restart"); _quit = true; break;
             case 4: _quit = true; break;
+            case >= 100: ActLooks(new(Do.LookPick, chosen - 100)); break;
+            case >= 60: Act(row[chosen - 60].Does, 0); _dirty = true; break;
             case >= 20 and <= 23: settings.Screen = chosen - 20; settings.Save(); Place(true); break;
             case >= 30 and <= 32: settings.Place = chosen - 30; settings.Save(); Place(true); break;
         }
@@ -217,7 +236,7 @@ sealed partial class Shell
         if (_icons.TryGetValue(f.Open, out var known)) return f with { Icon = known };
         if (_icons.Count > 400) _icons.Clear();
         _icons[f.Open] = null;
-        OnShellThread(() => { if (ShelfIcons.Load(f.Open) is { } icon) Later(() => { _icons[f.Open] = icon; _view.Results = [.. _view.Results.Select(r => r.Open == f.Open ? r with { Icon = icon } : r)]; }); });
+        OnShellThread(() => { if (ShelfIcons.Load(f.Open) is { } icon) Later(() => { _icons[f.Open] = icon; _findDirty = true; _view.Results = [.. _view.Results.Select(r => r.Open == f.Open ? r with { Icon = icon } : r)]; }); });
         return f;
     }
 
@@ -324,7 +343,7 @@ sealed partial class Shell
 
     void ReadLyrics()
     {
-        if (!settings.Lyrics || _view.Track is not { } t) return;
+        if (!settings.Lyrics && !settings.Widgets.Any(w => w.Kind == "lyrics") || _view.Track is not { } t) return;
         var song = (t.Title, t.Artist, (int)Math.Round(t.Length.TotalSeconds));
         if (song == _lyricsFor && _view.Sung != null) return;
         if (song == _lyricsFor && _lyricsStop is { IsCancellationRequested: false }) return;
@@ -360,7 +379,7 @@ sealed partial class Shell
     void DraggedOver(string[]? paths)
     {
         _view.Dropping = paths != null;
-        if (paths != null) { _view.Choices = Converter.Choices(paths, settings.DropTools); Tuck(false); Open(Page.Shelf, 0.6); }
+        if (paths != null) { ShowArriving(paths); _view.Choices = Converter.Choices(paths, settings.DropTools); Tuck(false); Open(Page.Shelf, 0.6); }
         _dirty = true;
     }
 
@@ -369,6 +388,13 @@ sealed partial class Shell
         int n = _view.ChoiceAt(InView(at).X);
         var what = n < _view.Choices.Count ? _view.Choices[n].What : DropDo.Keep;
         if (what == DropDo.Keep) { AddFiles(paths); return; }
+        Change(what, paths);
+    }
+
+    void ZipAll() { if (settings.Files.Count > 0) Change(DropDo.Zip, [.. settings.Files]); }
+
+    void Change(DropDo what, string[] paths)
+    {
         Close();
         _view.Note(what switch { DropDo.Zip => "Zipping", DropDo.Shrink => "Making it smaller", _ => "Converting" }, false, 600, what == DropDo.Zip ? "zip" : what == DropDo.Shrink ? "shrink" : "swap");
         var spare = DownloadsFolder() ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);

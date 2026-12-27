@@ -29,15 +29,27 @@ public sealed partial class NotchView
     const float NoteRoom = 372;
     double SignWide => 13 + 18 + 9 + Math.Min(Text.Width(_noteText, 13, Semi), NoteRoom + 1) + 18;
 
-    /// <summary>A disc that pops up, with a tick or a cross that is drawn in one stroke.</summary>
+    /// <summary>A timer that is done, or anything else that is good news and must not be missed.</summary>
+    public void NoteDone(string words, double seconds) { Note(words, true, seconds); _noteSign = Sign.Tick; }
+
+    /// <summary>A ring that closes in 0.22 seconds, a tick or a cross that is drawn in 0.16, and one small push at the end.</summary>
     void Disc(SKCanvas g, float cx, float cy, float r, double t, double alpha, bool cross = false, SKColor? color = null)
     {
         if (alpha < 0.01) return;
-        double pop = Calm || t > 0.6 ? 1 : 1 - Math.Exp(-t * 13) * Math.Cos(t * 15), drawn = Calm ? 1 : Smooth(Ramp(t, 0.1, 0.36));
-        float size = r * (float)Math.Max(0, pop);
-        using (var back = Ink(color ?? (cross ? Red : White), alpha)) g.DrawCircle(cx, cy, size, back);
+        if (Calm) t = 9;
+        double closed = Smooth(Ramp(t, 0, 0.22)), drawn = 1 - Math.Pow(1 - Ramp(t, 0.22, 0.38), 2);
+        r *= 1 + 0.04f * (float)Math.Sin(Math.PI * Ramp(t, 0.34, 0.52));
+        var fill = color ?? (cross ? Red : White);
+        // It fills while the ring closes, so the ring never stands around an empty hole.
+        if (closed < 1)
+        {
+            float thick = r * 0.2f;
+            using var ring = Line(color != null ? White : fill, alpha, thick);
+            g.DrawArc(SKRect.Create(cx - r + thick / 2, cy - r + thick / 2, 2 * r - thick, 2 * r - thick), -90, 360 * (float)Math.Max(0.02, closed), false, ring);
+        }
+        using (var back = Ink(fill, alpha * Ramp(closed, 0.55, 1))) g.DrawCircle(cx, cy, r, back);
         // A black one would vanish in the black notch.
-        if (color != null) using (var ring = Line(White, alpha * 0.35, 1)) g.DrawCircle(cx, cy, size, ring);
+        if (color != null && closed >= 1) using (var ring = Line(White, alpha * 0.35, 1)) g.DrawCircle(cx, cy, r, ring);
         if (drawn <= 0) return;
         using var ink = Line(color is { } on ? Look.On(on) : cross ? White : SKColors.Black, alpha, r * 0.23);
         if (cross)
@@ -63,6 +75,6 @@ public sealed partial class NotchView
 
     /// <summary>How far the closed notch's side with less in it moves inwards, so the time has the same gap on both sides.</summary>
     double Nudged(double left, double right, double middle) =>
-        middle > 0 && left > 14 && right > 14 && !LeftTaken && !RestMusic && Aside == Ticks.None ? Math.Clamp(right - left, -26, 26) : 0;
+        middle > 0 && left > 14 && right > 14 && !MainLight && !RestMusic && Aside == Ticks.None ? Math.Clamp(right - left, -26, 26) : 0;
     double _nudge;
 }

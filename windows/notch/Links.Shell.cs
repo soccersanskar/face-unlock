@@ -9,6 +9,17 @@ sealed partial class Shell
     static string PageOf(Do what) => what == Do.Key ? "https://platform.claude.com/settings/keys" : "https://calendar.google.com/calendar/u/0/r/settings";
     static bool Fits(Do what, string text) => what == Do.Key ? IsKey(text.Trim()) : Agenda.Address(text) != null;
 
+    /// <summary>First the steps. Asked again while it's already waiting, the browser opens at once.</summary>
+    void Connect(Connects what)
+    {
+        var waits = what == Connects.Key ? Do.Key : Do.Agenda;
+        if (_view.Awaited == waits) { if (what == Connects.Google) SignIn(); else Await(waits); return; }
+        _view.Connecting = what;
+        Open(Page.Guide, 60);
+        _view.Go(Page.Guide);
+        _dirty = true;
+    }
+
     // ---- signing in with Google ----
 
     const string ByGoogle = "google:";
@@ -89,6 +100,7 @@ sealed partial class Shell
         if (!Alerts.IsAllowed) return;
         _allowTill = 0;
         settings.Alerts = true;
+        _view.AlertsRefused = false;
         settings.Save();
         Did("Notifications are on");
 #endif

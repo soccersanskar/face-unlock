@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import ServiceManagement
 import SwiftUI
 
@@ -7,6 +8,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     let notch = NotchController()
     private lazy var unlocker = Unlocker()
     private var item: NSStatusItem?, window: NSWindow?, setup: Setup?
+    /// Waits until what's new was read.
 
     /// The question whether to move to Applications, while it's open.
     private var moving: NSAlert?
@@ -26,8 +28,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             Self.end(mine)
         }
         Launch.mark("checks")
-        notch.state.openSettings = { [weak self] in self?.notch.close(); self?.open() }
+        notch.state.openSettings = { [weak self] in self?.notch.close(); if let s = self { if Prefs.setUp, Edition.notch, s.window == nil { SettingsWindow.shared.open(Edition.face ? .face : .about) } else { s.openWindow() } } }
         notch.state.changed = { [weak self] in self?.changed() }
+        let w = SettingsWindow.shared
+        w.state = notch.state; w.closed = { [weak self] in self?.rest() }
+        w.show = { [weak self] p in self?.notch.toggle(p) }; w.walk = { [weak self] l in self?.notch.walk(l) }; w.update = { [weak self] in self?.update() }
         notch.appear()
         Launch.mark("notch made")
         // The notch is there first. What the keychain and the Secure Enclave have to do for the rest comes after.
@@ -39,9 +44,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         Launch.mark("menu")
         Vault.shared.load(explain: Self.explain)
         Launch.mark("keychain")
-        if !Edition.face, Leftovers.remove() { Log.add("Took away what face unlock had kept"); DispatchQueue.global(qos: .utility).async { Leftovers.returnPermissions() } }
+        if !Edition.face, Leftovers.remove() { Log.add("Took away what face unlock had kept"); DispatchQueue.global(qos: .utility).async { Leftovers.returnPermissions(); Prefs.askedTyping = false } }
         notch.start()
         Launch.mark("rest of notch")
+        Memory.sweep(after: 15)
         notch.state.faceReady = Edition.face && Unlocker.missing == nil
         unlocker.onLook = { [weak self] l in self?.notch.show(l) }
         // Also when face unlock is off, the notch has to know that the screen is locked.
@@ -54,6 +60,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         Updates.shared.offer = { [weak self] in if Edition.notch { self?.notch.offer() } else { self?.offerWindow() } }
         Updates.shared.failed = { [weak self] w in if Edition.notch { self?.notch.failed(w) } }
         Updates.shared.start()
+        if Variant.had(setUp: Prefs.setUp, toured: Prefs.toured, known: Prefs.known, updated: updated, now: Updates.mine) { Prefs.picked = true }
         let before = Lesson.before(Updates.mine, known: Prefs.known, used: Prefs.setUp && (Prefs.toured || !Edition.notch))
         Prefs.known = Updates.mine
         if let before { Prefs.since = before; Prefs.toured = true }
@@ -67,15 +74,41 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             withAnimation(.open) { s.objectWillChange.send() }
             self.notch.tools.letters(); self.fillMenu()
         }
-        if Edition.notch { notch.tools.shortcuts(); notch.state.mixer.start(); DeskKeeper.shared.start(notch.state.music); Wallpaper.shared.start() }
+        if Edition.notch { notch.tools.shortcuts(); notch.state.mixer.start(); DeskKeeper.shared.start(notch.state.music); Wallpaper.shared.start(); Backdrop.shared.start(); widgets(); Moving.shared.start() }
+        DockKeeper.shared.start(notch.state)
+        if Edition.notch { offers() }
         Visitors.shared.tidy()
         Launch.mark("everything")
+        if CommandLine.arguments.contains("--memory") { Memory.walk(notch) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { Launch.done() }
-        if !Prefs.setUp || CommandLine.arguments.contains("--again") { open() } else if Edition.notch, !Prefs.toured { showAround() }
+        Permits.shared.changed = { [weak self] in self?.changed() }
+        if let back = Permits.shared.comeBack() { permits(back) }
+        else if !Prefs.setUp || CommandLine.arguments.contains("--again") { openWindow() } else if Edition.notch, !Prefs.toured { showAround() }
+    }
+
+    private var dock: AnyCancellable?
+    /// The widgets, which get out of the way of our dock.
+    private func widgets() {
+        let k = WidgetKeeper.shared
+        k.connect(notch.state)
+        k.open = { [weak self] p, part in
+            if let part { self?.notch.state.timerPart = part }
+            self?.notch.toggle(p)
+        }
+        dock = DockKeeper.shared.$book.sink { b in
+            let deep = b.on && !b.hides ? 92 * CGFloat(b.size) / 100 : 0
+            k.margins = NSEdgeInsets(top: 0, left: b.edge == 1 ? deep : 0, bottom: b.edge == 0 ? deep : 0, right: b.edge == 2 ? deep : 0)
+        }
+        k.start()
+    }
+    /// What the settings show that lives in other files, and what belongs to a look.
+    private func offers() {
+        SettingsWindow.offer(notch.state)
+        Permits.shared.showSettings = { SettingsWindow.shared.open(.general) }
     }
 
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool { if moving != nil { askToMove() } else { open() }; return true }
-    func applicationWillTerminate(_ n: Notification) { notch.state.watch.leaveBanners(); notch.state.note.save(); notch.state.music.stop(); Log.finish() }
+    func applicationWillTerminate(_ n: Notification) { DockKeeper.shared.stop(); VoiceNotes.shared.stop(); notch.state.watch.leaveBanners(); notch.state.note.save(); notch.state.music.stop(); Log.finish() }
     /// A recording isn't lost by quitting.
     func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
         let r = notch.state.recorder
@@ -90,6 +123,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private func makeMenu() {
         // Without a menu, Command-V and Command-Q wouldn't work in the window.
         let main = NSMenu(), a = NSMenuItem(), e = NSMenuItem(), app = NSMenu(), edit = NSMenu(title: "Edit")
+        if Edition.notch { app.addItem(withTitle: "Settings\u{2026}", action: #selector(settings), keyEquivalent: ",").target = self }
         app.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         app.addItem(withTitle: "Quit FaceNotch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
@@ -125,18 +159,26 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         return false
     }
 
-    /// The app's face in the menu bar's own color.
+    /// The notch with its dot, in the menu bar's own color.
     static func mark(_ side: CGFloat = 18) -> NSImage {
-        let i = NSImage(size: NSSize(width: side, height: side), flipped: true) { r in
+        let i = NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
             let u = side / 18
-            NSColor.black.setFill(); NSColor.black.setStroke()
-            NSBezierPath(roundedRect: r.insetBy(dx: 1 * u, dy: 1 * u), xRadius: 4.4 * u, yRadius: 4.4 * u).fill()
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            NSColor.black.setFill()
             let p = NSBezierPath()
-            p.lineCapStyle = .round; p.lineWidth = 1.7 * u
-            for x in [6.0, 12.0] { p.move(to: NSPoint(x: x * u, y: 5.8 * u)); p.line(to: NSPoint(x: x * u, y: 8.2 * u)) }
-            p.move(to: NSPoint(x: 6 * u, y: 11.6 * u)); p.curve(to: NSPoint(x: 12 * u, y: 11.6 * u), controlPoint1: NSPoint(x: 7.6 * u, y: 13.7 * u), controlPoint2: NSPoint(x: 10.4 * u, y: 13.7 * u))
-            p.stroke()
+            func at(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: (x + 0.5) * u, y: (y + 3.5) * u) }
+            p.move(to: at(0, 0))
+            p.curve(to: at(2.2, 2.2), controlPoint1: at(1.2, 0), controlPoint2: at(2.2, 1))
+            p.line(to: at(2.2, 6))
+            p.curve(to: at(7, 10.8), controlPoint1: at(2.2, 9), controlPoint2: at(4, 10.8))
+            p.line(to: at(10, 10.8))
+            p.curve(to: at(14.8, 6), controlPoint1: at(13, 10.8), controlPoint2: at(14.8, 9))
+            p.line(to: at(14.8, 2.2))
+            p.curve(to: at(17, 0), controlPoint1: at(14.8, 1), controlPoint2: at(15.8, 0))
+            p.close()
+            p.fill()
+            // The dot is a hole in it.
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            NSBezierPath(ovalIn: NSRect(x: 7.4 * u, y: 6.6 * u, width: 3.2 * u, height: 3.2 * u)).fill()
             return true
         }
         i.isTemplate = true; i.accessibilityDescription = "FaceNotch"
@@ -160,7 +202,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             for (i, n) in names.enumerated() { add(n, s, to: sub, tag: i, on: i == now) }
             x.submenu = sub; m.addItem(x)
         }
-        add("FaceNotch \(Updates.mine)", #selector(open), off: true); m.addItem(.separator())
+        add("FaceNotch \(Updates.named)", #selector(open), off: true); m.addItem(.separator())
         if Edition.notch {
             let s = notch.state
             add("Open the notch", #selector(openNotch), Prefs.openKeys ? "n" : "")
@@ -169,7 +211,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             add(s.hidden ? "Bring the notch back" : "Tuck the notch away", #selector(hideNotch), Prefs.openKeys ? "h" : ""); m.addItem(.separator())
             add("Copy text from the screen", #selector(grab), Prefs.wordKeys ? "t" : ""); add("Pick a color", #selector(pick), Prefs.colorKeys ? "c" : "")
             add(s.taping ? "Stop recording" : "Record the screen", #selector(record), Prefs.tapeKeys ? "r" : "")
-            add("Desktop", #selector(desktop)); m.addItem(.separator())
+            add("Widgets", #selector(desktop)); m.addItem(.separator())
             add("Settings", #selector(settings))
         }
         if Edition.face { add("Face unlock\u{2026}", #selector(open)); add("Lock Mac", #selector(lock)) } else { add("Open FaceNotch\u{2026}", #selector(open)) }
@@ -182,7 +224,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         add(Updates.shared.found.map { "Update to \($0.version)" } ?? "Look for updates", #selector(update), off: Updates.shared.part != nil); m.addItem(.separator())
         add("Restart", #selector(again)); add("Quit", #selector(quit))
     }
-    @objc private func desktop() { notch.toggle(.desktop) }
+    @objc private func desktop() { SettingsWindow.shared.open(.widgets) }
     @objc private func screen(_ i: NSMenuItem) { Prefs.screen = i.tag; changed() }
     @objc private func place(_ i: NSMenuItem) { Modes.shared.style.spot = i.tag; changed() }
     @objc private func again() { App.restart(with: "--quiet") }
@@ -302,28 +344,35 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
     }
     private func tellNews() { if Edition.notch { notch.news() } else { open(); withAnimation(.open) { setup?.updated = true } } }
+    /// The page of permissions, where it was before the app had to start again.
+    private func permits(_ p: Permits.Place) {
+        if p == .settings, let show = Permits.shared.showSettings { return show() }
+        openWindow(); setup?.permits(p)
+    }
     /// Some setting is different now.
     private func changed() {
         withAnimation(.open) { notch.state.faceReady = Edition.face && Unlocker.missing == nil }
         showIcon(); fillMenu(); notch.put()
         if Edition.notch { notch.state.copies.start(); notch.readers(); notch.tools.letters() }
     }
-    @objc func settings() { notch.settings() }
+    @objc func settings() { notch.state.settings() }
     /// The icon in the menu bar can go. Opening the app again brings its window.
     func showIcon() { item?.isVisible = Prefs.menuIcon || !Edition.notch }
     @objc func quit() { NSApp.terminate(nil) }
 
-    @objc func open() {
+    /// Once it's set up, everything is in the settings. The window of the setup is for the first time, and for the edition without a notch.
+    @objc func open() { if Prefs.setUp, Edition.notch, window == nil { SettingsWindow.shared.open() } else { openWindow() } }
+    private func openWindow() {
         if window == nil {
             let s = Setup()
             s.changed = { [weak self] in self?.changed() }
-            s.settings = { [weak self] in self?.notch.settings() }
+            s.settings = { [weak self] in self?.settings() }
             s.walk = { [weak self] in self?.showAround() }
             s.say = { [weak self, weak s] t, bad in if Edition.notch { self?.notch.state.did(t, bad: bad) } else { s?.tell(note: t, bad) } }
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Landscape.size.width, height: Landscape.size.height), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
-            w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "FaceNotch"; w.isMovableByWindowBackground = true
-            w.backgroundColor = .black; w.appearance = NSAppearance(named: .darkAqua); w.isReleasedWhenClosed = false; w.delegate = self
-            w.contentView = NSHostingView(rootView: MainWindow(s: s)); w.center()
+            // The first setup is a panel out of the notch, afterwards it's an ordinary window.
+            let w: NSWindow = Prefs.setUp ? plainWindow(s) : SetupPanel(s)
+            w.delegate = self
+            s.resize = { [weak self] z in self?.fit(z) }; s.close = { [weak w] in w?.close() }
             (window, setup) = (w, s)
         }
         // With a window it's an ordinary app in the Dock, without one it only lives in the notch.
@@ -333,10 +382,39 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         window?.makeKeyAndOrderFront(nil); window?.orderFrontRegardless()
     }
 
+    private func plainWindow(_ s: Setup) -> NSWindow {
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: Setup.size(s.step)), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+        w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.title = "FaceNotch"; w.isMovableByWindowBackground = true
+        w.backgroundColor = .black; w.appearance = NSAppearance(named: .darkAqua); w.isReleasedWhenClosed = false
+        let v = NSHostingView(rootView: MainWindow(s: s)); v.sizingOptions = []
+        w.contentView = v; w.center()
+        return w
+    }
+    /// The window grows and shrinks around its middle, and stays on its screen.
+    private func fit(_ z: CGSize) {
+        if let p = window as? SetupPanel {
+            // Without a notch the window stays open after the setup, and has to be an ordinary one then: one that can be closed and moved.
+            guard !Edition.notch, let s = setup, [.main, .tour, .visitors].contains(s.step) else { return p.fit(z) }
+            let w = plainWindow(s); w.delegate = self; s.close = { [weak w] in w?.close() }
+            p.delegate = nil; window = w
+            w.makeKeyAndOrderFront(nil)
+            DispatchQueue.main.async { p.close() }
+            return
+        }
+        guard let w = window, abs(w.frame.width - z.width) > 0.5 || abs(w.frame.height - z.height) > 0.5 else { return }
+        let f = w.frame, s = w.screen?.visibleFrame ?? f
+        let x = max(s.minX, min(s.maxX - z.width, f.midX - z.width / 2)), y = max(s.minY, min(s.maxY - z.height, f.midY - z.height / 2))
+        let to = NSRect(x: x, y: y, width: z.width, height: z.height)
+        if !w.isVisible || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { w.setFrame(to, display: true); return }
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.34; $0.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut); w.animator().setFrame(to, display: true) }
+    }
+
     func windowWillClose(_ n: Notification) {
         setup?.closed(); window = nil; setup = nil
-        NSApp.setActivationPolicy(.accessory)
+        rest()
     }
+    /// Without any window it's not in the Dock.
+    private func rest() { if window == nil, !SettingsWindow.shared.isOpen { NSApp.setActivationPolicy(.accessory) } }
 
     static func restart(_ app: URL = Bundle.main.bundleURL, with why: String = "--again", failed: ((Error) -> Void)? = nil) {
         let c = NSWorkspace.OpenConfiguration()
@@ -349,7 +427,12 @@ Launch.mark("main")
 // Started by Claude Code, for a moment and without anything to see.
 if CommandLine.arguments.dropFirst().first == Claude.flag { Claude.hook(); exit(0) }
 if CommandLine.arguments.dropFirst().first == Claude.statusFlag { Claude.status(); exit(0) }
+// Started by the app itself while our dock is on: puts Apple's Dock back when the app is gone.
+if CommandLine.arguments.dropFirst().first == AppleDock.flag { AppleDock.watch() }
+// Started by the app itself, to hear what macOS allows it now.
+if CommandLine.arguments.dropFirst().first == Permit.flag { exit(Permit.report()) }
 Prefs.start()
+if let n = DockChecks.asked() { exit(n) }
 if CommandLine.arguments.contains("--test") { exit(SelfTest.run()) }
 let app = NSApplication.shared
 if CommandLine.arguments.contains("--icon") { MainActor.assumeIsolated { Icon.write() } }

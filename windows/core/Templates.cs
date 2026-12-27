@@ -90,4 +90,5 @@ public sealed class Templates
     public static Templates? FromBytes(byte[] b) => JsonSerializer.Deserialize<Templates>(b);
 }
 
-public sealed record CameraChoice(int Index, string Backend);
+/// <param name="Name">What Windows calls it, when the person picked it from the list.</param>
+public sealed record CameraChoice(int Index, string Backend, string? Name = null);

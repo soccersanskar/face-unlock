@@ -94,9 +94,8 @@ sealed partial class Shell
 
     double _radioClicked = -1;
 
-    void SetBrightness(double x)
+    void SetBrightness(double level)
     {
-        double level = NotchView.BrightnessAt(x);
         _view.Brightness = level;
         _brightness?.Set(level);
         _dirty = true;
@@ -126,7 +125,7 @@ sealed partial class Shell
         if (settings.Reminders.Count >= Reminder.Most) { MessageBeep(0x30); return; }
         var now = DateTime.Now;
         var (text, at) = Reminder.Read(_view.Remind.Text, now);
-        settings.Reminders = [.. settings.Reminders.Append(new(text, (at ?? Reminder.Chosen(_view.RemindIn, now)).ToUniversalTime())).OrderBy(r => r.At)];
+        settings.Reminders = [.. settings.Reminders.Append(new(text, (at ?? Reminder.Chosen(_view.Page == Page.Home ? NotchView.HomeRemindIn : _view.RemindIn, now)).ToUniversalTime())).OrderBy(r => r.At)];
         settings.Save();
         _view.Remind.Text = "";
         Did("Reminder set");

@@ -9,6 +9,7 @@ KINDS = {
     "soft": dict(over=[(1, 1, 1), (2, 0.18, 1.8), (3.98, 0.10, 5)], rise=0.006, ring=0.20, low=1),
     "glass": dict(over=[(1, 1, 1), (2.76, 0.22, 2.2), (5.4, 0.08, 4)], rise=0.003, ring=0.26, low=1.5),
     "drop": dict(over=[(1, 1, 1), (2, 0.08, 2)], rise=0.004, ring=0.085, low=0.9, slide=0.55),
+    "chime": dict(over=[(1, 1, 1), (2, 0.14, 1.6), (3, 0.06, 2.5)], rise=0.004, ring=0.14, low=1),
 }
 # Which notes, and when: one comes in, one went well, one went wrong.
 TUNES = {
@@ -16,14 +17,18 @@ TUNES = {
     "-good": [(587.33, 0, 0.7), (739.99, 0.10, 0.85), (1174.66, 0.20, 1)],
     "-bad": [(493.88, 0, 1), (369.99, 0.16, 0.9)],
 }
+# The chime rings three notes, one after the other.
+CHIME = [(659.26, 0, 0.8), (830.61, 0.09, 0.9), (987.77, 0.18, 1)]
+OWN = {"chime": {"": CHIME, "-good": CHIME, "-bad": [(493.88, 0, 1), (369.99, 0.09, 0.9)]}}
 
 
 def make(kind, tune):
     k = KINDS[kind]
-    last = max(at for _, at, _ in TUNES[tune])
+    notes = OWN.get(kind, TUNES)[tune]
+    last = max(at for _, at, _ in notes)
     n = int(RATE * (last + k["ring"] * 5 + 0.05))
     out = [0.0] * n
-    for note, at, loud in TUNES[tune]:
+    for note, at, loud in notes:
         for times, part, faster in k["over"]:
             phase, first = 0.0, int(at * RATE)
             for i in range(first, n):

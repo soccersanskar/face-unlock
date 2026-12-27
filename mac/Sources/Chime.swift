@@ -4,14 +4,14 @@ import AppKit
 /// The sounds of other apps' notifications belong to macOS, which lets no app change them.
 enum Chime {
     enum Kind { case good, bad }
-    static let tones = ["Soft", "Glass", "Drop", "Mac's own", "None"]
-    static let macs = 3, none = 4
+    static let tones = ["Soft", "Glass", "Drop", "Mac's own", "None", "Chime"]
+    static let macs = 3, none = 4, order = [0, 1, 2, 5, 3, 4]
     private static var made: [String: Data] = [:], playing: NSSound?
 
     static func play(_ k: Kind, tone: Int = Prefs.tone, loud: Int = Prefs.loud) {
         if tone == none || loud <= 0 { return }
         let s: NSSound?
-        if !(0..<macs).contains(tone) { s = NSSound(named: k == .good ? "Glass" : "Basso") } else {
+        if tone == macs || !tones.indices.contains(tone) { s = NSSound(named: k == .good ? "Glass" : "Basso") } else {
             let key = "\(tone) \(k)", d = made[key] ?? wave(notes(tone, k))
             made[key] = d
             s = NSSound(data: d)
@@ -32,6 +32,10 @@ enum Chime {
         switch tone {
         case 0: return [Note(at: 0, pitch: pair.0, length: 0.55, loud: 0.3, over: [(2, 0.12)]), Note(at: 0.13, pitch: pair.1, length: 0.8, loud: 0.26, over: [(2, 0.08)])]
         case 1: return [Note(at: 0, pitch: pair.0 * 2, length: 0.9, loud: 0.17, over: [(2.76, 0.25), (5.4, 0.08)]), Note(at: 0.1, pitch: pair.1 * 2, length: 1.2, loud: 0.15, over: [(2.76, 0.2), (5.4, 0.06)])]
+        case 5:
+            // Three bells upwards, or two down.
+            let l = k == .good ? [659.26, 830.61, 987.77] : [493.88, 369.99]
+            return l.enumerated().map { i, p in Note(at: Double(i) * 0.09, pitch: p, length: 0.7 + Double(i) * 0.2, loud: 0.2, over: [(2, 0.14), (3, 0.05)]) }
         default: return [Note(at: 0, pitch: pair.0 * 0.9, length: 0.16, loud: 0.34, over: [], slide: 1.5), Note(at: 0.14, pitch: pair.1 * 0.9, length: 0.22, loud: 0.3, over: [], slide: 1.4)]
         }
     }

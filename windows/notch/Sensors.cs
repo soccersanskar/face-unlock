@@ -18,10 +18,13 @@ static class Sensors
     public static Use Read()
     {
         var mic = Recordings.Now().Concat(User("microphone")).ToList();
-        string? camera = Cameras.Now().Concat(User("webcam")).Select(Named).FirstOrDefault();
+        var camera = Cameras.Now().Concat(User("webcam"));
         // Discord is named last, because in a call the notch shows that anyway.
-        return new(mic.OrderBy(IsDiscord).Select(Named).FirstOrDefault(), camera, Calls(mic.Any(IsDiscord)));
+        return new(All(mic.OrderBy(IsDiscord)), All(camera), Calls(mic.Any(IsDiscord)));
     }
+
+    /// <summary>Every app once, by its name, or null for none.</summary>
+    static string? All(IEnumerable<string> paths) => string.Join(", ", paths.Select(Named).Distinct(StringComparer.OrdinalIgnoreCase)) is { Length: > 0 } names ? names : null;
 
     static bool _calls;
     static int _missed;

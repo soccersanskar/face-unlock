@@ -47,8 +47,15 @@ public abstract class Backend
     public virtual Task<bool> Update(Action<double> sofar) => Task.FromResult(false);
     /// <summary>Opens the notch after an install, once the setup is out of its way.</summary>
     public virtual void StartNotch() { }
+    /// <summary>The camera was asked about.</summary>
+    public virtual bool PermissionsSeen { get; set; }
+    /// <summary>False when Windows' settings keep the camera from desktop apps.</summary>
+    public virtual bool CameraAllowed => true;
+    public virtual void OpenCameraSettings() { }
     /// <summary>Opens the notch's own setup.</summary>
     public virtual void SetUpNotch() { }
+    /// <summary>Starts the uninstaller, which closes this program. False when there is none.</summary>
+    public virtual bool Uninstall() => false;
     public abstract string LockLog { get; }
     public abstract string ModelDir { get; }
 }
@@ -112,7 +119,15 @@ public sealed class WindowsBackend : Backend
     public override void DeleteVisitor(Visitor? v) { if (v == null) FaceUnlock.Visitors.DeleteAll(Sid); else FaceUnlock.Visitors.Delete(Sid, v.Id); }
     public override bool KeepVisitors { get => FaceUnlock.Visitors.On(Sid); set => FaceUnlock.Visitors.Set(Sid, value); }
     public override string LockLog => Store.ReadLog();
+    public override bool CameraAllowed => Allowing.Camera(_user?.Sid);
+    public override void OpenCameraSettings() => Allowing.OpenCamera();
 #if FACEONLY
+    const string Own = @"Software\FaceUnlock", Seen = "PermissionsSeen";
+    public override bool PermissionsSeen
+    {
+        get { using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Own); return k?.GetValue(Seen) is 1; }
+        set { using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Own); k.SetValue(Seen, value ? 1 : 0); }
+    }
     public override bool HasNotch => false;
     public override bool Updates => true;
     Notch.Updates.Newer? _newer;
@@ -163,6 +178,14 @@ public sealed class WindowsBackend : Backend
     }
 #endif
     public override void LockNow() { StartNotch(); Store.MarkTry(); LockWorkStation(); }
+    public override bool Uninstall()
+    {
+        var remover = Path.Combine(AppContext.BaseDirectory, "Uninstall.exe");
+        if (!File.Exists(remover)) return false;
+        // Without a window: it closes this program and the notch, and takes away everything.
+        System.Diagnostics.Process.Start(remover, "/S").Dispose();
+        return true;
+    }
     public override bool SkipClock { get => Win.SkipClock; set => Win.SkipClock = value; }
     public override string ModelDir => Store.ModelDir;
 }

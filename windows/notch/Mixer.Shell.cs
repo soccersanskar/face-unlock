@@ -13,14 +13,14 @@ sealed partial class Shell
     /// <summary>Follows the apps while their page is open.</summary>
     void ReadApps()
     {
-        bool on = _view.Open && _view.Page == Page.Mixer && !_locked;
+        bool on = _view.Open && (_view.Page is Page.Mixer or Page.Music || _view.Page == Page.Quick && _view.AppsOpen) && !_locked;
         if (on == _mixing) return;
         _mixing = on;
         _freshApps = on; // the order starts afresh, but what it showed last stays until then
         (_mixer ??= new(now => Later(() =>
         {
             if (!_mixing) return;
-            _view.Apps = AppVolume.Merge(_freshApps ? null : _view.Apps, now, _down.What == Do.AppVolume || Now - _appSet < 0.5 ? _heldApp : null);
+            _view.Apps = AppVolume.Merge(_freshApps ? null : _view.Apps, now, _down.What is Do.AppVolume or Do.SongVolume || Now - _appSet < 0.5 ? _heldApp : null);
             _freshApps = false;
         }))).Follow(on);
     }
@@ -32,10 +32,24 @@ sealed partial class Shell
         SetApp(x);
     }
 
-    void SetApp(double x)
+    void SetApp(double x) => SetApp(_heldApp, NotchView.AppVolumeAt(x));
+
+    /// <summary>The slider on the page of the music: only the player's own volume, or the PC's where nobody can tell which app it is.</summary>
+    void SetSong(double x) => SetSongTo(NotchView.SongVolumeAt(x));
+    void SetSongTo(double level)
     {
-        if (_heldApp is not { } id) return;
-        double level = NotchView.AppVolumeAt(x);
+        if (_view.SongApp is not { } app) { SetVolume(Math.Clamp(level, 0, 1)); return; }
+        _heldApp = app.Id;
+        SetApp(app.Id, Math.Clamp(level, 0, 1));
+    }
+    void MuteSong()
+    {
+        if (_view.SongApp is { } app) MuteApp((_view.Apps ?? []).ToList().IndexOf(app)); else Act(new(Do.Mute), 0);
+    }
+
+    void SetApp(string? held, double level)
+    {
+        if (held is not { } id) return;
         _mixer?.Set(id, level);
         ShowApp(id, a => a with { Level = level, Muted = false });
     }

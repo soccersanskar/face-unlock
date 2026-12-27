@@ -39,6 +39,7 @@ public sealed class Editor(bool lines, int longest)
     public void Right() => Caret = After(Caret);
     public void End() => Caret = _text.Length;
     public void Home() => Caret = 0;
+    public void Clear() => (_text, Caret) = ("", 0);
 
     // ---- where everything is ----
 

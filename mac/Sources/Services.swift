@@ -8,6 +8,8 @@ import SwiftUI
 
 struct Track: Equatable {
     var title = "", artist = "", app = "", playing = false, length = 0.0, at = 0.0, stamp = Date(), rate = 1.0
+    /// As macOS counts: shuffle is off at 1, repeat is off at 1, one song at 2 and all at 3. Nil when the player doesn't say.
+    var shuffle: Int?, again: Int?
     /// How far it is right now, in seconds.
     func position(_ now: Date = Date()) -> Double {
         let p = playing ? at + now.timeIntervalSince(stamp) * rate : at
@@ -44,9 +46,17 @@ struct Sleeve {
 /// Reads and controls whatever plays, in any app. macOS only tells its own programs about this, so a small helper
 /// runs inside one of them (mediaremote-adapter by Jonas van den Berg, BSD 3-Clause).
 final class Music: ObservableObject {
-    @Published var track: Track?
+    @Published var track: Track? {
+        didSet {
+            guard process != nil, let o = oldValue, o.title != track?.title || o.artist != track?.artist, o.position() > 15 else { return }
+            Played.shared.add(o, cover)
+        }
+    }
     @Published var cover: NSImage?
     @Published var tint = Color.white
+    /// Two colors of the cover, for the ground of its row.
+    @Published private var pair: (Color, Color)?
+    var tints: (Color, Color) { cover == nil || tint == .white ? (.white.opacity(0.3), .white.opacity(0.2)) : pair ?? (tint, tint) }
     private var process: Process?, buffer = Data(), sleeve = Sleeve(), shown = "", looks = 0, starts = 0
     private let queue = DispatchQueue(label: "music")
 
@@ -100,8 +110,8 @@ final class Music: ObservableObject {
     private func show() {
         guard sleeve.art != shown else { return }
         shown = sleeve.art
-        let image = Data(base64Encoded: shown, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:)), colour = image.map(Self.average) ?? .white
-        DispatchQueue.main.async { self.cover = image; self.tint = colour }
+        let image = Data(base64Encoded: shown, options: .ignoreUnknownCharacters).flatMap(NSImage.init(data:)), colour = image.map { Self.average($0) } ?? .white, two = image.map { (Self.average($0, 0, deep: true), Self.average($0, 1, deep: true)) }
+        DispatchQueue.main.async { self.cover = image; self.tint = colour; self.pair = two }
     }
 
     /// Looks for the picture of a new song a few more times, until one comes that isn't the last song's.
@@ -147,6 +157,7 @@ final class Music: ObservableObject {
         t.length = p["duration"] as? Double ?? 0
         t.at = p["elapsedTime"] as? Double ?? 0
         if let r = p["playbackRate"] as? Double, r > 0 { t.rate = r }
+        t.shuffle = p["shuffleMode"] as? Int; t.again = p["repeatMode"] as? Int
         if let s = p["timestamp"] as? String {
             let f = ISO8601DateFormatter()
             if let d = f.date(from: s) { t.stamp = d } else { f.formatOptions.insert(.withFractionalSeconds); if let d = f.date(from: s) { t.stamp = d } }
@@ -155,10 +166,12 @@ final class Music: ObservableObject {
     }
 
     /// A colour that goes with the cover, bright enough to see on black.
-    private static func average(_ i: NSImage) -> Color {
+    /// The color of a cover, or of its upper or lower half. A deep one lies under white words.
+    private static func average(_ i: NSImage, _ half: Int? = nil, deep: Bool = false) -> Color {
         guard let c = i.cgImage(forProposedRect: nil, context: nil, hints: nil), let f = Frame(c) else { return .white }
-        let s = f.part(x: 0, y: 0, width: f.width, height: f.height, to: (1, 1))
+        let s = f.part(x: 0, y: half == 1 ? f.height / 2 : 0, width: f.width, height: half == nil ? f.height : max(1, f.height / 2), to: (1, 1))
         let n = NSColor(srgbRed: CGFloat(s.bytes[2]) / 255, green: CGFloat(s.bytes[1]) / 255, blue: CGFloat(s.bytes[0]) / 255, alpha: 1)
+        if deep { return Color(nsColor: NSColor(hue: n.hueComponent, saturation: min(0.8, n.saturationComponent * 1.5), brightness: min(0.95, max(0.5, n.brightnessComponent * 1.15)), alpha: 1)) }
         return Color(nsColor: NSColor(hue: n.hueComponent, saturation: min(0.65, n.saturationComponent * 1.4), brightness: max(0.85, n.brightnessComponent), alpha: 1))
     }
 
@@ -181,6 +194,14 @@ final class Music: ObservableObject {
         if var t = track { t.at = s; t.stamp = Date(); track = t }
         send(["seek", String(Int(s * 1_000_000))])
     }
+    /// Some players change it without telling, so these two are also shown for the ones that are known to have it.
+    var shuffles: Bool { track.map { $0.shuffle != nil || Self.known.contains($0.app) } ?? false }
+    var repeats: Bool { track.map { $0.again != nil || Self.known.contains($0.app) } ?? false }
+    private static let known: Set<String> = ["com.apple.Music", "com.spotify.client"]
+    func mix() { let n = (track?.shuffle ?? 1) > 1 ? 1 : 3; track?.shuffle = n; send(["shuffle", String(n)]) }
+    /// Off, all of them, this one.
+    static func after(_ n: Int?) -> Int { n == 3 ? 2 : n == 2 ? 1 : 3 }
+    func again() { let n = Self.after(track?.again); track?.again = n; send(["repeat", String(n)]) }
     func openPlayer() {
         if let a = track?.app, let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: a) { NSWorkspace.shared.open(u) }
     }
@@ -305,8 +326,19 @@ final class Copies: ObservableObject {
         justCopied = c.id
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if self.justCopied == c.id { self.justCopied = nil } }
     }
-    func remove(_ c: Copy) { list.removeAll { $0.id == c.id }; pinned.remove(c.id) }
-    func clear() { list.removeAll { !pinned.contains($0.id) } }
+    func remove(_ c: Copy) { take([c]) }
+    func clear() { take(list.filter { !pinned.contains($0.id) }) }
+    private func take(_ gone: [Copy]) {
+        let ids = Set(gone.map(\.id)), kept = pinned.intersection(ids)
+        guard list.contains(where: { ids.contains($0.id) }) else { return }
+        list.removeAll { ids.contains($0.id) }; pinned.subtract(ids)
+        Undo.shared.keep(.copies) { [weak self] in
+            guard let self else { return }
+            // What was copied again meanwhile is there already.
+            let l = gone.filter { g in !self.list.contains { $0.kind == g.kind } }
+            self.list += l; self.pinned.formUnion(kept.intersection(l.map(\.id))); self.sort()
+        }
+    }
 }
 
 // MARK: Shelf
@@ -316,8 +348,16 @@ final class Shelf: ObservableObject {
     @Published var files: [URL] = []
     init() { files = (UserDefaults.standard.stringArray(forKey: "shelf") ?? []).map { URL(fileURLWithPath: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) } }
     func add(_ list: [URL]) { for u in list where !files.contains(u) { files.append(u) }; save() }
-    func remove(_ u: URL) { files.removeAll { $0 == u }; save() }
-    func clear() { files = []; save() }
+    /// Only out of the tray. The file itself stays where it is.
+    func remove(_ u: URL) { take([u]) }
+    func clear() { take(files) }
+    private func take(_ l: [URL]) {
+        let gone = files.enumerated().filter { l.contains($0.element) }.map { (at: $0.offset, one: $0.element) }
+        guard !gone.isEmpty else { return }
+        files.removeAll { l.contains($0) }; save()
+        Undo.shared.keep(.shelf) { [weak self] in guard let self else { return }; self.files = Places.back(self.files, gone); self.save() }
+    }
+    func move(_ u: URL, to other: URL) { files = Places.move(files, u, to: other); save() }
     func share() { NSSharingService(named: .sendViaAirDrop)?.perform(withItems: files) }
     private func save() { UserDefaults.standard.set(files.map(\.path), forKey: "shelf") }
 }

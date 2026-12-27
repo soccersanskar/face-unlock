@@ -6,23 +6,53 @@ import UniformTypeIdentifiers
 /// One of the pictures to choose from. The app has a small one of each, the large one comes from the internet when it's chosen. Windows has the same.
 struct Scenery: Decodable, Equatable {
     var id: String, section: String, name: String, file: String, bytes: Int, sha256: String
-    private struct List: Decodable { var from: String, sections: [String], pictures: [Scenery] }
+    /// What moves over it, and its two main colors. Nothing that moves, and it's a still one.
+    var moves: Moves?, colors: Colors?
+    /// A video that loops, instead of things that move over the picture. The picture is its first frame.
+    var video: Video?
+    struct Video: Decodable, Equatable { var file: String, bytes: Int, sha256: String }
+    /// Read loosely: one odd entry mustn't cost the whole list.
+    struct Moves: Decodable, Equatable {
+        var list: [Movement]
+        init(from d: Decoder) throws {
+            struct Try: Decodable { var move: Movement?; init(from d: Decoder) throws { move = try? Movement(from: d) } }
+            list = ((try? d.singleValueContainer().decode([Try].self)) ?? []).compactMap(\.move)
+        }
+    }
+    struct Colors: Decodable, Equatable {
+        var tints: [Int]
+        init(from d: Decoder) throws { tints = ((try? d.singleValueContainer().decode([String].self)) ?? []).compactMap(Scenery.tint) }
+    }
+    /// "#RRGGBB" as a number.
+    static func tint(_ s: String) -> Int? { Int(s.drop { $0 == "#" }, radix: 16) }
+    /// Says where its water is and which way things flow.
+    func map() -> CGImage? { Bundle.main.url(forResource: id + ".move", withExtension: "webp", subdirectory: "walls").flatMap { Self.small($0) } }
+    private struct List: Decodable { var from: String, videoFrom: String?, sections: [String], pictures: [Scenery] }
     private static let list: List = {
-        guard let u = Bundle.main.url(forResource: "walls", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u), let l = try? JSONDecoder().decode(List.self, from: d) else { return List(from: "", sections: [], pictures: []) }
+        guard let u = Bundle.main.url(forResource: "walls", withExtension: "json", subdirectory: "walls"), let d = try? Data(contentsOf: u), let l = try? JSONDecoder().decode(List.self, from: d) else { return List(from: "", videoFrom: nil, sections: [], pictures: []) }
         return l
     }()
     static var all: [Scenery] { list.pictures }
     static var sections: [String] { list.sections }
+    /// The sections that are videos, and those of still pictures. The videos and "Live" are the ones that move.
+    static var videoSections: [String] { sections.filter { s in of(s).contains { $0.video != nil } } }
+    static var stillSections: [String] { sections.filter { $0 != "Live" && !videoSections.contains($0) } }
+    /// Each can be put up still. Those of "Live" are with the kind that their id begins with.
+    static func stills(_ s: String) -> [Scenery] { of(s) + of("Live").filter { $0.id.hasPrefix(s.lowercased() + "-") } }
     /// The first one of a section is its cover.
     static func of(_ s: String) -> [Scenery] { all.filter { $0.section == s } }
 
     /// Its name in our folder. The pictures up to 3.2 had only their name there.
     var kept: String { "w-" + id }
-    /// Nothing but one fixed state of our own pictures.
-    var web: URL? {
-        guard Self.list.from.range(of: "^https://raw\\.githubusercontent\\.com/soccersanskar/face-unlock/[0-9a-f]{40}/$", options: .regularExpression) != nil, file.range(of: "^[A-Za-z0-9_-]+\\.webp$", options: .regularExpression) != nil else { return nil }
-        return URL(string: Self.list.from + file)
+    /// Nothing but one fixed state of our own pictures. Those with a video, and their videos, are in a later one than the rest.
+    var web: URL? { Self.fixed(video == nil ? Self.list.from : Self.list.videoFrom, file, "webp") }
+    var videoWeb: URL? { video.flatMap { Self.fixed(Self.list.videoFrom, $0.file, "mp4") } }
+    private static func fixed(_ from: String?, _ file: String, _ kind: String) -> URL? {
+        guard let from, from.range(of: "^https://raw\\.githubusercontent\\.com/soccersanskar/face-unlock/[0-9a-f]{40}/$", options: .regularExpression) != nil, file.range(of: "^[A-Za-z0-9_-]+\\.\(kind)$", options: .regularExpression) != nil else { return nil }
+        return URL(string: from + file)
     }
+    /// The short small loop that comes with the app, for the pointer.
+    var loop: URL? { video == nil ? nil : Bundle.main.url(forResource: id, withExtension: "mp4", subdirectory: "walls") }
     func right(_ d: Data) -> Bool { d.count == bytes && SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined() == sha256.lowercased() }
     func small() -> CGImage? { Bundle.main.url(forResource: id, withExtension: "webp", subdirectory: "walls").flatMap { Self.small($0) } }
     /// Read without opening the whole picture.
@@ -51,31 +81,40 @@ final class Wallpaper: ObservableObject {
 
     /// macOS changes only the desktop that's in front, so the others get theirs when they come to the front.
     func start() {
+        WallMatch.shared.start()
         let again: (Notification) -> Void = { [weak self] _ in DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self?.follow() } }
         watching = [NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main, using: again),
                     NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main, using: again)]
     }
-    /// Small ones for the page, read once when it opens.
-    func draw() {
-        guard small.isEmpty else { return }
-        let old = name
+    private var wanted: Set<String> = [], asked: Set<String> = []
+    /// The small one, or nil while it's being read. Only those that somebody sees are read, all of them together would need 40 MB.
+    func picture(_ k: String?) -> CGImage? {
+        guard let k else { return nil }
+        if let i = small[k] { return i }
+        guard Thread.isMainThread, asked.insert(k).inserted else { return nil }
+        if wanted.isEmpty { DispatchQueue.main.async { [weak self] in self?.fetch() } }
+        wanted.insert(k)
+        return nil
+    }
+    private func fetch() {
+        let l = wanted; wanted = []
         queue.async { [weak self] in
-            let l = Self.read(old)
-            DispatchQueue.main.async { withAnimation(.small) { self?.small = l } }
+            var new: [String: CGImage] = [:]
+            for k in l { new[k] = Self.read(one: k) }
+            DispatchQueue.main.async { guard let self, l.isSubset(of: self.asked) else { return }; withAnimation(.small) { self.small.merge(new) { $1 } } }
         }
     }
-    func drawNow() { small = Self.read(name) }
-    private static func read(_ old: String?) -> [String: CGImage] {
-        var l: [String: CGImage] = [:]
-        for s in Scenery.all { l[s.kept] = s.small() }
-        // One from before is only on the desktop any more.
-        if let old, l[old] == nil { l[old] = Scenery.small(folder.appendingPathComponent(old + ".jpg")) }
-        return l
-    }
+    /// One from before is only on the desktop any more.
+    private static func read(one k: String) -> CGImage? { Scenery.all.first { $0.kept == k }?.small() ?? Scenery.small(folder.appendingPathComponent(k + ".jpg")) }
+    func letGo() { wanted = []; asked = []; if !small.isEmpty { small = [:] } }
+    /// All of them at once, for the pictures of the tests.
+    func drawNow() { for k in Scenery.all.map(\.kept) + [name].compactMap({ $0 }) where small[k] == nil { small[k] = Self.read(one: k) } }
 
     static func number(_ s: NSScreen) -> CGDirectDisplayID? { (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value }
     private static func id(_ s: NSScreen) -> String { "\(number(s) ?? 0)" }
-    private static func ours(_ u: URL?) -> Bool { u?.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path) == true }
+    /// The file that's on the desktop, if it's one of ours.
+    var shown: URL? { (kept.own ?? kept.name.map { $0 + ".jpg" }).map { Self.folder.appendingPathComponent($0) } }
+    static func ours(_ u: URL?) -> Bool { u?.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path) == true }
     /// What was there before ours.
     private func note() {
         for s in NSScreen.screens { if let u = NSWorkspace.shared.desktopImageURL(for: s), !Self.ours(u) { kept.before[Self.id(s)] = u.path } }
@@ -92,12 +131,17 @@ final class Wallpaper: ObservableObject {
         load?.cancel(); load = nil; following = nil; turn += 1
         let mine = turn, u = Self.folder.appendingPathComponent(s.kept + ".jpg")
         func end(_ wrong: String?) { guard turn == mine else { return }; withAnimation(.small) { busy = nil }; load = nil; following = nil; done(wrong) }
-        func use() {
+        func apply() {
             guard turn == mine else { return }
             note()
             guard NSScreen.screens.map({ Self.set(u, $0) }).allSatisfy({ $0 }) else { return end("macOS didn't take it") }
             withAnimation(.small) { name = s.kept; own = nil }
             kept.name = s.kept; kept.own = nil; tidy(); end(nil)
+        }
+        // The one that's up already doesn't spread again.
+        func use() {
+            guard turn == mine else { return }
+            if name == s.kept { apply() } else { Reveal.play(u, then: apply) }
         }
         if FileManager.default.fileExists(atPath: u.path) { return use() }
         guard let web = s.web else { return end("Couldn't load it") }
@@ -126,20 +170,35 @@ final class Wallpaper: ObservableObject {
         (try? NSWorkspace.shared.setDesktopImageURL(u, for: s, options: [.imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue, .allowClipping: true])) != nil
     }
 
+    /// One of ours that isn't listed any more, but is still here from before.
+    func again(_ n: String) -> Bool {
+        let u = Self.folder.appendingPathComponent(n + ".jpg")
+        guard FileManager.default.fileExists(atPath: u.path) else { return false }
+        note()
+        guard NSScreen.screens.map({ Self.set(u, $0) }).allSatisfy({ $0 }) else { return false }
+        load?.cancel(); load = nil; following = nil; turn += 1
+        withAnimation(.small) { name = n; own = nil; busy = nil }
+        kept.name = n; kept.own = nil; tidy(); return true
+    }
+
     /// Lets the person look for a picture. It's copied, so it may be moved or deleted later.
     func pick(done: @escaping (Bool) -> Void) {
         let p = NSOpenPanel(); p.allowedContentTypes = [.image]; p.allowsMultipleSelection = false; p.canChooseDirectories = false; p.message = "Choose a picture for your desktop"; p.prompt = "Use it"
         NSApp.activate(ignoringOtherApps: true)
         p.begin { [weak self] r in
             guard let self, r == .OK, let u = p.url else { return }
-            done(self.take(u))
+            self.turn += 1; let mine = self.turn
+            self.load?.cancel(); self.load = nil; self.following = nil; withAnimation(.small) { self.busy = nil }
+            Reveal.play(u) { if self.turn == mine { done(self.take(u)) } }
         }
     }
     func take(_ u: URL) -> Bool {
         let kind = u.pathExtension.lowercased(), same = ["jpg", "jpeg", "png", "heic"].contains(kind), n = "Own-\(UUID().uuidString.prefix(8)).\(same ? kind : "jpg")", to = Self.folder.appendingPathComponent(n)
         note()
         guard let i = NSImage(contentsOf: u), same ? (try? FileManager.default.copyItem(at: u, to: to)) != nil : (try? Data(contentsOf: u)).map { Self.jpeg($0, to) } == true, NSScreen.screens.map({ Self.set(to, $0) }).allSatisfy({ $0 }) else { try? FileManager.default.removeItem(at: to); return false }
-        withAnimation(.small) { name = nil; own = Self.shrunk(i) }
+        // One that's still loading would come over it.
+        load?.cancel(); load = nil; following = nil; turn += 1
+        withAnimation(.small) { name = nil; own = Self.shrunk(i); busy = nil }
         kept.name = nil; kept.own = n; tidy(); return true
     }
     private static func shrunk(_ i: NSImage) -> NSImage {
@@ -202,184 +261,43 @@ final class Colours: NSObject {
 
 // MARK: The page
 
-/// What's on the desktop: the clock and the picture.
-struct DesktopPage: View {
-    @ObservedObject var state: NotchState
-    @ObservedObject var keeper = DeskKeeper.shared
-    @ObservedObject var paper = Wallpaper.shared
-    @Environment(\.style) private var style
-    @Namespace private var grow
-    var back: () -> Void
-    static func height(_ part: Int, _ screens: Int) -> CGFloat { part == 0 ? 252 + (screens > 1 ? 38 : 0) : 348 }
-    private var desk: Desk { keeper.desk }
-
-    var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 0) {
-                Parts(names: ["Clock", "Wallpaper"], at: state.deskPart) { state.deskPart = $0 }
-                Spacer(minLength: 0)
-                if !style.desktop { Button(action: back) { Text("Done").font(Letters.face(12, .semibold)).foregroundStyle(Color.dim).padding(.horizontal, 6).frame(height: 26) }.buttonStyle(Press()) }
-            }.frame(height: 26)
-            Group { if state.deskPart == 0 { clock } else { pictures } }.frame(height: state.deskPart == 0 ? (keeper.screens > 1 ? 220 : 182) : 278).transition(.blurReplace)
-        }.onAppear { paper.draw() }
-    }
-
-    // MARK: The clock
-
-    private var clock: some View {
-        HStack(spacing: 16) {
-            VStack(spacing: 0) {
-                preview
-                Text("Click a dot to put it there").font(Letters.face(11.5)).foregroundStyle(Color.dim).frame(height: 30, alignment: .bottom)
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Toggle("", isOn: Binding(get: { desk.on }, set: { v in keeper.change { $0.on = v } })).toggleStyle(Switch()).labelsHidden()
-                    Text("On the desktop").font(Letters.face(12.5, .semibold)).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if desk.on { Chip(keeper.moving ? "Done" : "Move it", keeper.moving ? "checkmark" : "arrow.up.and.down.and.arrow.left.and.right", on: keeper.moving) { keeper.move(!keeper.moving) }.transition(.blurReplace) }
-                }.frame(height: 30)
-                if keeper.screens > 1 {
-                    let n = keeper.screens
-                    HStack(spacing: 8) {
-                        Text("Screen").font(Letters.face(12)).foregroundStyle(Color.dim).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Segments(list: Desk.places(n), value: Binding(get: { desk.screen == 0 ? n : desk.shown(n).lowerBound }, set: { v in keeper.change { $0.screen = v == n ? 0 : v + 1 } }))
-                    }.frame(height: 30).transition(.blurReplace)
-                }
-                Parts(names: Desk.kinds, at: desk.kind) { v in keeper.change { $0.kind = v } }.padding(.leading, -11).frame(height: 30)
-                HStack(spacing: 0) {
-                    ForEach(0...Desk.tints.count, id: \.self) { i in
-                        let own = i == Desk.tints.count
-                        Button { if own { Colours.shared.open(desk.own) { v in keeper.change { $0.tint = i; $0.own = v } } }; keeper.change { $0.tint = i } } label: {
-                            Circle().fill(own ? AnyShapeStyle(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center)) : AnyShapeStyle(Desk.tints[i]))
-                                .overlay { if own { Circle().fill(desk.ownColour).padding(4) } }
-                                .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.8)).frame(width: 16, height: 16)
-                                .padding(3).overlay { if desk.tint == i { Circle().strokeBorder(.white, lineWidth: 1.5).transition(.scale(scale: 0.7).combined(with: .opacity)) } }.contentShape(Circle())
-                        }.buttonStyle(Press()).help(own ? "Any other color" : "Color of the clock")
-                        if !own { Spacer(minLength: 0) }
-                    }
-                }.frame(height: 30)
-                HStack(spacing: 10) {
-                    Text("Size").font(Letters.face(12)).foregroundStyle(Color.dim)
-                    Slide(value: Double(desk.size - 50) / 150) { v in keeper.change { $0.size = 50 + Int((v * 30).rounded()) * 5 } }
-                    Text("\(desk.size)%").font(Letters.face(12)).monospacedDigit().foregroundStyle(Color.dim).frame(width: 38, alignment: .trailing)
-                }.frame(height: 30)
-                HStack(spacing: 8) {
-                    Text("Weather and music").font(Letters.face(12)).foregroundStyle(Color.dim).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Toggle("", isOn: Binding(get: { desk.extra }, set: { v in keeper.change { $0.extra = v } })).toggleStyle(Switch()).labelsHidden()
-                }.frame(height: 30)
-            }.frame(maxWidth: .infinity)
-        }
-    }
-    /// A small desktop. A click on one of the nine spots puts the clock there.
-    private var preview: some View {
-        let z = CGSize(width: 236, height: 152)
-        return ZStack {
-            picture(paper.name).frame(width: z.width, height: z.height)
-            ForEach(Desk.spots.indices, id: \.self) { i in
-                Button { keeper.change { $0.x = Desk.spots[i].x; $0.y = Desk.spots[i].y } } label: { Circle().fill(.white.opacity(desk.spot == i ? 0 : 0.4)).frame(width: 5, height: 5).frame(width: 46, height: 38).contentShape(Rectangle()) }
-                    .buttonStyle(Press()).position(x: z.width * Desk.spots[i].x, y: z.height * Desk.spots[i].y).help("Put the clock here")
-            }
-            DeskClock(desk: { var d = desk; d.size = 100; return d }(), now: keeper.now, hours: style.hours, extra: keeper.extra)
-                .scaleEffect(0.16 * CGFloat(desk.size) / 100).frame(width: 1, height: 1).position(x: z.width * desk.x, y: z.height * desk.y).opacity(desk.on ? 1 : 0.45).allowsHitTesting(false)
-        }
-        .frame(width: z.width, height: z.height).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
-    }
-
-    // MARK: The picture
-
-    /// Without a name it's what's on the desktop, or the first of ours.
-    @ViewBuilder private func picture(_ n: String?) -> some View {
-        if n == nil, let o = paper.own { Image(nsImage: o).resizable().scaledToFill() }
-        else if let i = paper.small[n ?? Scenery.all.first?.kept ?? ""] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) }
-        else { Color.white.opacity(0.06) }
-    }
-    /// The four kinds, or one of them. A card grows into its pictures and back.
-    private var pictures: some View {
-        ZStack {
-            if let o = state.gallery, Scenery.sections.contains(o) { section(o).transition(.opacity) } else { kinds.transition(.opacity) }
-        }.animation(.small, value: paper.on)
-    }
-    private var kinds: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                Button { paper.pick { state.did($0 ? "Your picture is on the desktop" : "Couldn't use that picture", bad: !$0) } } label: {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            Color.white.opacity(0.14)
-                            if let o = paper.own { Image(nsImage: o).resizable().scaledToFill().transition(.opacity) } else { Image(systemName: "plus").font(.system(size: 12, weight: .semibold)) }
-                        }.frame(width: 42, height: 26).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous)).overlay { ring(paper.own != nil, 7) }
-                        Text("Your own picture").font(Letters.face(12.5, .semibold))
-                        Spacer(minLength: 0)
-                    }.padding(.horizontal, 7).frame(maxWidth: .infinity).frame(height: 38).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.tile)).contentShape(Rectangle())
-                }.buttonStyle(Press()).help("Use any picture on this Mac")
-                old
-            }.frame(height: 38)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
-                ForEach(Scenery.sections, id: \.self) { k in
-                    let l = Scenery.of(k)
-                    Button { withAnimation(.open) { state.gallery = k } } label: {
-                        Color.clear.overlay { picture(l.first?.kept ?? "") }.overlay { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom) }
-                            .overlay(alignment: .bottomLeading) { Text(k).font(Letters.face(14, .semibold)).foregroundStyle(.white).padding(.horizontal, 12).padding(.vertical, 8) }
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous)).overlay { ring(l.contains { $0.kept == paper.name }, 14) }
-                            .matchedGeometryEffect(id: k, in: grow).frame(height: 112).contentShape(Rectangle())
-                    }.buttonStyle(Press())
-                }
-            }
-        }
-    }
-    @ViewBuilder private var old: some View {
-        if paper.on { Chip("Put my old one back") { let same = paper.putBack(); state.did(same ? "Your old wallpaper is back" : "macOS' own wallpaper is back") }.transition(.blurReplace) }
-    }
-    private func section(_ k: String) -> some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 10) { Button { withAnimation(.open) { state.gallery = nil } } label: {
-                HStack(spacing: 7) { Image(systemName: "chevron.left").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.dim); Text(k).font(Letters.face(13.5, .semibold)); Spacer(minLength: 0) }.frame(height: 26).contentShape(Rectangle())
-            }.buttonStyle(Press()).help("Back"); old }.frame(height: 26)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) { ForEach(Array(Scenery.of(k).enumerated()), id: \.element.id) { i, w in
-                // The card's picture flies here and is the first one. The others come out from behind it.
-                if i == 0 { WallTile(s: w, state: state, paper: paper).matchedGeometryEffect(id: k, in: grow).frame(height: 76).zIndex(1) }
-                else { WallTile(s: w, state: state, paper: paper).frame(height: 76).modifier(FanOut(column: i % 3, row: i / 3)) }
-            } }
-        }
-    }
-    private func ring(_ on: Bool, _ corner: CGFloat) -> some View { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.13), lineWidth: on ? 2 : 1).animation(.small, value: on) }
-}
-
-/// Starts behind the first picture and goes to its own place.
-private struct FanOut: ViewModifier {
-    var column: Int, row: Int
-    @Environment(\.accessibilityReduceMotion) private var calm
-    @State private var out = false
-    func body(content: Content) -> some View {
-        content.offset(x: out || calm ? 0 : CGFloat(column) * -170, y: out || calm ? 0 : CGFloat(row) * -84).opacity(out ? 1 : 0)
-            .onAppear { withAnimation(.spring(duration: 0.55, bounce: 0.12).delay(0.03 * Double(column + row))) { out = true } }
-    }
-}
-
 /// One picture. Its name shows while the pointer is on it, and a small ring fills while it loads.
-private struct WallTile: View {
+/// Where it can move, it has a small sign, shows how while the pointer is on it, and moves as soon as it's clicked.
+struct WallTile: View {
     var s: Scenery
+    /// False in the sections of still pictures: there it's put up still, also one that could move.
+    var live = true
     var state: NotchState
     @ObservedObject var paper: Wallpaper
+    /// Where there's a large preview, the pointer shows it there and not in the tile.
+    var hover: ((Scenery?) -> Void)? = nil
+    @ObservedObject var moving = Moving.shared
+    @ObservedObject var videos = VideoWalls.shared
     @State private var over = false
+    @Environment(\.accessibilityReduceMotion) private var calm
     var body: some View {
-        let on = paper.name == s.kept, busy = paper.busy == s.kept
-        Button { paper.choose(s) { state.did($0 ?? "\(s.name) is on the desktop", bad: $0 != nil) } } label: {
-            Color.white.opacity(0.06).overlay { if let i = paper.small[s.kept] { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) } }
+        let fetching = videos.loading == s.id, busy = paper.busy == s.kept || fetching, scene = live ? MovingScene.all.first { $0.id == s.id } : nil
+        let moves = moving.on && moving.film == nil && moving.scene?.id == s.id
+        let on = paper.name == s.kept && moves == (scene != nil)
+        let rest = on && moves ? moving.resting : nil
+        Button {
+            if let scene { moving.choose(scene) { state.did($0 ?? moving.resting?.words ?? "\(s.name) is moving", bad: $0 != nil) } }
+            else { moving.still(s) { state.did($0 ?? "\(s.name) is on the desktop", bad: $0 != nil) } }
+        } label: {
+            Color.white.opacity(0.06).overlay { if let i = paper.picture(s.kept) { Image(decorative: i, scale: 1).resizable().scaledToFill().transition(.opacity) } }
+                .overlay { if over, hover == nil, !calm || Glide.always, let scene, let i = paper.picture(s.kept) { MovingPreview(scene: scene, picture: i).transition(.opacity) } }
                 .overlay { if over { LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom).transition(.opacity) } }
-                .overlay(alignment: .bottomLeading) { if over { Text(s.name).font(Letters.face(10.5, .semibold)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 5).transition(.opacity) } }
+                .overlay(alignment: .bottomLeading) { if over { Text(s.name).font(Letters.face(11, .semibold)).foregroundStyle(.white).lineLimit(1).padding(.horizontal, 8).padding(.vertical, 5).transition(.opacity) } }
+                .overlay(alignment: .topTrailing) { if scene != nil { Image(systemName: rest == nil ? "play.fill" : "pause.fill").font(.system(size: 8, weight: .bold)).foregroundStyle(.white).frame(width: 18, height: 18).background(Circle().fill(.black.opacity(0.55))).padding(6).help(rest?.words ?? "This one moves") } }
                 .overlay {
                     if busy {
-                        ZStack { Circle().fill(.black.opacity(0.45)); Circle().stroke(.white.opacity(0.25), lineWidth: 2.5).padding(5); Circle().trim(from: 0, to: max(0.04, paper.part)).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)).padding(5) }
+                        ZStack { Circle().fill(.black.opacity(0.45)); Circle().stroke(.white.opacity(0.25), lineWidth: 2.5).padding(5); Circle().trim(from: 0, to: max(0.04, fetching ? videos.part : paper.part)).stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90)).padding(5) }
                             .frame(width: 30, height: 30).transition(.scale(scale: 0.7).combined(with: .opacity))
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(on ? 1 : 0.13), lineWidth: on ? 2 : 1).animation(.small, value: on) }.contentShape(Rectangle())
-        }.buttonStyle(Press()).onHover { h in withAnimation(.small) { over = h } }.accessibilityLabel(s.name)
+        }.buttonStyle(Press()).onHover { h in withAnimation(.small) { over = h }; hover?(h ? s : nil) }.accessibilityLabel(s.name).accessibilityValue(scene == nil ? "" : "Moves").accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

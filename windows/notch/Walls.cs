@@ -2,7 +2,7 @@ using SkiaSharp;
 
 namespace FaceUnlock.Notch;
 
-// The wallpapers: one large card for each kind, and behind it nine pictures.
+// The wallpapers: a card for each kind, behind it its nine pictures, and each of those large (WallLarge.cs).
 public sealed partial class NotchView
 {
     /// <summary>Small pictures of the wallpapers, in the order of <see cref="Wallpapers.All"/>, as far as they are read.</summary>
@@ -16,16 +16,17 @@ public sealed partial class NotchView
     /// <summary>What hangs there from an older version, which had other pictures.</summary>
     public SKImage? OldLook { get; set; }
     /// <summary>The kind of wallpaper that is open, or -1.</summary>
-    public int WallKind { get; set { if (value >= 0) _kind = value; field = value; } } = -1;
+    public int WallKind { get; set { if (value != field) WallLook = -1; if (value >= 0) ToKind(value, _windowed || field >= 0 && _fan > 0.5); field = value; } } = -1;
     int _kind;
     double _fan; // 0 on the first page, 1 with a kind open
 
-    const float OwnH = 44, KindH = 88, KindsTop = StyleTop + OwnH + 8, PictureH = 70, PicturesTop = StyleTop + 32;
+    const float OwnH = 44, KindH = 62, KindsTop = StyleTop + OwnH + RowH + 14, PictureH = 70, PicturesTop = StyleTop + 32;
     const int PicturesAcross = 3;
-    static int KindRows => (Wallpapers.Kinds.Length + 1) / 2;
+    const string MovesRow = "Wallpapers that move";
+    static int KindRows => (Wallpapers.Kinds.Length + PicturesAcross - 1) / PicturesAcross;
     static float KindsBottom => KindsTop + KindRows * (KindH + Gap) - Gap;
     static float PicturesBottom(int kind) => PicturesTop + (Wallpapers.Of(kind).Length + PicturesAcross - 1) / PicturesAcross * (PictureH + Gap) - Gap;
-    double WallsHeight => WallKind >= 0 ? PicturesBottom(WallKind) + 34 : KindsBottom + (Settings.WallBefore != "" ? 34 : 16);
+    double WallsHeight => WallLook >= 0 ? LookBottom + 18 : WallKind >= 0 ? PicturesBottom(WallKind) + 34 : KindsBottom + (Settings.WallBefore != "" ? 34 : 16);
 
     SKImage? Small(int i) => (uint)i < (uint)Walls.Length ? Walls[i] : null;
 
@@ -34,7 +35,10 @@ public sealed partial class NotchView
 
     void StepWalls(bool unseen, double dt)
     {
+        StepAlive(unseen, dt);
         if (unseen && WallKind >= 0) WallKind = -1;
+        StepKinds(dt);
+        StepLarge(unseen, dt);
         double to = WallKind >= 0 ? 1 : 0;
         if (unseen || Calm) _fan = to;
         else if (_fan != to) { _fan = to > _fan ? Math.Min(to, _fan + dt / 0.55) : Math.Max(to, _fan - dt / 0.45); _fading = true; }
@@ -44,8 +48,8 @@ public sealed partial class NotchView
 
     static SKRect KindAt(int kind)
     {
-        float wide = (R - L - Gap) / 2;
-        return SKRect.Create(L + kind % 2 * (wide + Gap), KindsTop + kind / 2 * (KindH + Gap), wide, KindH);
+        float wide = (R - L - (PicturesAcross - 1) * Gap) / PicturesAcross;
+        return SKRect.Create(L + kind % PicturesAcross * (wide + Gap), KindsTop + kind / PicturesAcross * (KindH + Gap), wide, KindH);
     }
 
     static SKRect PictureAt(int place)
@@ -61,16 +65,34 @@ public sealed partial class NotchView
         using var shape = new SKRoundRect(at, round);
         using (var empty = Ink(White, a * 0.08)) g.DrawRoundRect(shape, empty);
         if (small == null) return;
-        g.Save();
-        g.ClipRoundRect(shape, SKClipOperation.Intersect, true);
-        using var paint = Ink(White, a * read);
-        float s = Math.Max(at.Width / small.Width, at.Height / small.Height), w = at.Width / s, h = at.Height / s;
-        g.DrawImage(small, SKRect.Create((small.Width - w) / 2, (small.Height - h) / 2, w, h), at, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), paint);
-        if (light > 0.01) using (var shine = Ink(White, a * 0.1 * light)) g.DrawRect(at, shine);
-        g.Restore();
+        // Smaller versions of a picture are made anew each time it's drawn with them, which takes thirty times as long as drawing it.
+        // Down to 0.4 it does without them, and for a tiny one a smaller picture is kept.
+        small = Halved(small, at);
+        float s = Fill(small, at);
+        var where = SKMatrix.CreateScaleTranslation(s, s, at.MidX - small.Width * s / 2, at.MidY - small.Height * s / 2);
+        using (var look = small.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, new SKSamplingOptions(SKFilterMode.Linear, s < 0.4f ? SKMipmapMode.Linear : SKMipmapMode.None), where))
+        using (var paint = Ink(White, a * read)) { paint.Shader = look; g.DrawRoundRect(shape, paint); }
+        if (light > 0.01) using (var shine = Ink(White, a * 0.1 * light)) g.DrawRoundRect(shape, shine);
         // A dark picture would run into the black around it.
         using var rim = Line(White, a * read * 0.13, 1);
         g.DrawRoundRect(new SKRoundRect(SKRect.Inflate(at, -0.5f, -0.5f), round - 0.5f), rim);
+    }
+
+    static float Fill(SKImage small, SKRect at) => Math.Max(at.Width / small.Width, at.Height / small.Height);
+
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<SKImage, SKImage> _halves = [];
+    /// <summary>The picture, or half of it as often as it takes to still be sharp here on a screen at 200%.</summary>
+    SKImage Halved(SKImage picture, SKRect at)
+    {
+        while (Fill(picture, at) < 0.25f && picture is { Width: > 1, Height: > 1 })
+            picture = _halves.GetValue(picture, static p =>
+            {
+                using var s = SKSurface.Create(new SKImageInfo(p.Width / 2, p.Height / 2));
+                using var copy = new SKPaint { BlendMode = SKBlendMode.Src };
+                s.Canvas.DrawImage(p, new SKRect(0, 0, p.Width / 2, p.Height / 2), new SKSamplingOptions(SKFilterMode.Linear), copy);
+                return s.Snapshot();
+            });
+        return picture;
     }
 
     void DeskWalls(SKCanvas g, double a)
@@ -87,37 +109,31 @@ public sealed partial class NotchView
 
     void WallKinds(SKCanvas g, double a)
     {
-        var own = SKRect.Create(L, StyleTop, R - L, OwnH);
+        float half = (R - L - Gap) / 2;
+        SKRect own = SKRect.Create(L, StyleTop, half, OwnH), film = SKRect.Create(L + half + Gap, StyleTop, half, OwnH);
+        bool plays = Settings.WallFilm != "", mine = Settings.Wall == "own";
         Arrive(g, Page.Desktop, 0, p =>
         {
-            Push(g, own, Do.OwnWall);
-            Plate(g, own, a * p, 0, Do.OwnWall, 0);
-            var at = SKRect.Create(own.Left + 7, own.Top + 7, 48, OwnH - 14);
-            Hung(g, OwnWall, at, 7, a * p * Seen("own wall", OwnWall != null, 9), 0);
-            double mine = Seen("own hangs", Settings.Wall == "own");
-            if (mine > 0.01) using (var edge = Line(White, a * p * mine, 2)) g.DrawRoundRect(new SKRoundRect(SKRect.Inflate(at, -1, -1), 6), edge);
-            Text.Draw(g, "Your own picture", Lerp(own.Left + 14, at.Right + 12, Seen("own wall there", OwnWall != null, 9)), own.MidY + 4.5f, 13, White, a * p, Semi);
-            using var plus = Line(White, a * p * Lerp(0.7, 1, Hover(Do.OwnWall)), 2);
-            float x = own.Right - 22;
-            g.DrawLine(x - 6, own.MidY, x + 6, own.MidY, plus);
-            g.DrawLine(x, own.MidY - 6, x, own.MidY + 6, plus);
-            g.Restore();
+            OwnTile(g, own, "Your picture", Do.OwnWall, OwnWall != null && !plays, mine && !plays, a * p);
+            OwnTile(g, film, "Your video", Do.WallFilm, OwnWall != null && plays, mine && plays, a * p);
         });
         Spot(own, Do.OwnWall);
+        Spot(film, Do.WallFilm);
+        Arrive(g, Page.Desktop, 1, p => Option(g, Settings.Find(MovesRow), StyleTop + OwnH + 8 + RowH / 2 - 1, a * p));
         for (int n = 0; n < Wallpapers.Kinds.Length; n++)
         {
             int kind = n;
             var at = KindAt(kind);
-            Arrive(g, Page.Desktop, n + 1, p =>
+            Arrive(g, Page.Desktop, n + 2, p =>
             {
                 Push(g, at, Do.WallKind, kind);
                 // The open one's picture is on its way to its place among the nine.
                 double here = a * p * (kind == _kind && _fan > 0 ? 0 : 1);
                 var all = Wallpapers.Of(kind);
-                if (all.Length > 0) Hung(g, Small(all[0]), at, 14, here, Hover(Do.WallKind, kind), Showing(all[0]));
+                if (all.Length > 0) Hung(g, Small(all[0]), at, 13, here, Hover(Do.WallKind, kind), Showing(all[0]));
                 KindName(g, kind, at, here);
                 double chosen = Seen("kind " + kind, all.Any(i => Wallpapers.All[i].Id == Settings.Wall));
-                if (chosen > 0.01) using (var edge = Line(White, here * chosen, 2)) g.DrawRoundRect(new SKRoundRect(SKRect.Inflate(at, -1, -1), 13), edge);
+                if (chosen > 0.01) using (var edge = Line(White, here * chosen, 2)) g.DrawRoundRect(new SKRoundRect(SKRect.Inflate(at, -1, -1), 12), edge);
                 g.Restore();
             });
             Spot(at, Do.WallKind, kind);
@@ -132,59 +148,67 @@ public sealed partial class NotchView
     static void KindName(SKCanvas g, int kind, SKRect at, double a)
     {
         if (a < 0.01) return;
-        using (var shade = new SKPaint { IsAntialias = true, Shader = SKShader.CreateLinearGradient(new(0, at.Bottom - 46), new(0, at.Bottom), [SKColors.Black.WithAlpha(0), SKColors.Black.WithAlpha((byte)(165 * a))], SKShaderTileMode.Clamp) })
+        using (var shade = new SKPaint { IsAntialias = true, Shader = SKShader.CreateLinearGradient(new(0, at.Bottom - 38), new(0, at.Bottom), [SKColors.Black.WithAlpha(0), SKColors.Black.WithAlpha((byte)(165 * a))], SKShaderTileMode.Clamp) })
         {
             g.Save();
-            g.ClipRoundRect(new SKRoundRect(at, 14), SKClipOperation.Intersect, true);
+            g.ClipRoundRect(new SKRoundRect(at, 13), SKClipOperation.Intersect, true);
             g.DrawRect(at, shade);
             g.Restore();
         }
-        Text.Draw(g, Wallpapers.Kinds[kind], at.Left + 13, at.Bottom - 12, 15, White, a, Semi);
+        Text.Draw(g, Wallpapers.Kinds[kind], at.Left + 11, at.Bottom - 10, 13, White, a, Semi);
+    }
+
+    /// <summary>A kind that is open: its name, a small button for each of the others, and its pictures.</summary>
+    void WallPictures(SKCanvas g, double a, double words)
+    {
+        double grown = Math.Clamp(_grow.X, 0, 1);
+        KindHead(g, a, words, 1 - Ramp(grown, 0, 0.5));
+        for (int k = 0; k < _kindIn.Length; k++)
+        {
+            int kind = k;
+            double seen = _kindIn[k];
+            if (seen < 0.01) continue;
+            int from = _hot.Count;
+            g.Save();
+            g.Translate((float)_kindX[k].X, 0);
+            Soft(g, seen, 0, 0, new SKRect(-OpenW / 2 - 30, StyleTop + 16, OpenW / 2 + 30, 460), () => Nine(g, kind, a * seen, words * (1 - Ramp(grown, 0, 0.5))));
+            g.Restore();
+            if (kind != _kind || WallLook >= 0) _hot.RemoveRange(from, _hot.Count - from);
+        }
+        if (grown > 0 || WallLook >= 0) Large(g, a, grown);
     }
 
     /// <summary>The pictures of a kind. They lie on its card at first, and fan out from there.</summary>
-    void WallPictures(SKCanvas g, double a, double words)
+    void Nine(SKCanvas g, int kind, double a, double words)
     {
-        var all = Wallpapers.Of(_kind);
-        var card = KindAt(_kind);
-        Soft(g, words, 0, 8, new SKRect(-OpenW / 2, StyleTop - 12, OpenW / 2, PicturesTop), () =>
-        {
-            PushSmall(g, L + 20, StyleTop + 10, Do.WallKind, -1);
-            using (var line = Line(White, a * words * Lerp(0.7, 1, Hover(Do.WallKind, -1)), 2))
-            using (var arrow = new SKPath())
-            {
-                arrow.MoveTo(L + 9, StyleTop + 4);
-                arrow.LineTo(L + 3, StyleTop + 10);
-                arrow.LineTo(L + 9, StyleTop + 16);
-                g.DrawPath(arrow, line);
-            }
-            Text.Draw(g, Wallpapers.Kinds[_kind], L + 19, StyleTop + 15, 15, White, a * words, Semi);
-            g.Restore();
-        });
-        Spot(new SKRect(L - 8, StyleTop - 8, L + 40 + Text.Width(Wallpapers.Kinds[_kind], 15, Semi), StyleTop + 26), Do.WallKind, -1);
+        var all = Wallpapers.Of(kind);
+        var card = KindAt(kind);
+        double open = kind == _kind ? _fan : 1, rest = 1 - Ramp(_grow.X, 0, 0.5);
         string name = "";
         // The cover comes last, so that it lies on top of the others.
         for (int n = all.Length - 1; n >= 0; n--)
         {
             int i = all[n];
-            double late = 0.3 * n / Math.Max(1, all.Length - 1), t = Glide(Ramp(_fan, late, late + 0.7));
+            double late = 0.3 * n / Math.Max(1, all.Length - 1), t = Glide(Ramp(open, late, late + 0.7));
             var to = PictureAt(n);
             var at = new SKRect(Lerp(card.Left, to.Left, t), Lerp(card.Top, to.Top, t), Lerp(card.Right, to.Right, t), Lerp(card.Bottom, to.Bottom, t));
-            double there = a * (n == 0 ? 1 : Ramp(t, 0.02, 0.35));
-            Push(g, at, Do.Wall, i);
+            // The one that is seen large has left its place.
+            double there = a * (n == 0 ? 1 : Ramp(t, 0.02, 0.35)) * (kind != _kind || _grow.X <= 0 ? 1 : n == Looked ? 0 : rest);
+            Push(g, at, Do.WallLook, i);
             double busy = Seen("wall hangs " + i, Hanging == i);
-            Hung(g, Small(i), at, Lerp(14, 11, t), there, Hover(Do.Wall, i), Showing(i));
-            if (n == 0) KindName(g, _kind, at, there * (1 - Ramp(_fan, 0, 0.35)));
+            Hung(g, Livened(i), at, Lerp(13, 11, t), there, Hover(Do.WallLook, i), Showing(i));
+            PlaySign(g, at, i, there * Showing(i) * Ramp(t, 0.6, 1) * (1 - busy));
+            if (n == 0) KindName(g, kind, at, there * (1 - Ramp(open, 0, 0.35)));
             if (busy > 0.01) OnItsWay(g, at, there * busy);
             double chosen = Seen("wall " + i, Settings.Wall == Wallpapers.All[i].Id);
             if (chosen > 0.01) using (var edge = Line(White, there * chosen * Ramp(t, 0.5, 1), 2)) g.DrawRoundRect(new SKRoundRect(SKRect.Inflate(at, -1, -1), 10), edge);
             g.Restore();
-            Spot(to, Do.Wall, i);
-            if (Hover(Do.Wall, i) > 0.5) name = Wallpapers.All[i].Name;
+            Spot(to, Do.WallLook, i);
+            if (Hover(Do.WallLook, i) > 0.5) name = Wallpapers.All[i].Name;
         }
         if (name == "") name = all.Where(i => Wallpapers.All[i].Id == Settings.Wall).Select(i => Wallpapers.All[i].Name).FirstOrDefault("");
-        float y = PicturesBottom(_kind) + 22;
-        Turn(g, "wall name", name, a * words, new SKRect(L - 4, y - 16, R + 4, y + 8), (x, k) => Text.Draw(g, x, L + 2, y, 12.5f, White, k * 0.75, room: R - L - 4));
+        float y = PicturesBottom(kind) + 22;
+        if (kind == _kind) Turn(g, "wall name", name, a * words, new SKRect(L - 4, y - 16, R + 4, y + 8), (x, k) => Text.Draw(g, x, L + 2, y, 12.5f, White, k * 0.75, room: R - L - 4));
     }
 
     /// <summary>A small ring that fills while the picture is on its way.</summary>

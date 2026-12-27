@@ -6,7 +6,7 @@ namespace FaceUnlock.Notch;
 public sealed partial class NotchView
 {
     readonly Dictionary<Hot, Spring> _press = [];
-    readonly Dictionary<Hot, double> _hops = [];
+    readonly Dictionary<Hot, double> _hops = [], _pressedAt = [];
     Hot _wasPressed;
 
     /// <summary>What the mouse button is being held on.</summary>
@@ -16,12 +16,15 @@ public sealed partial class NotchView
     Hot Same(Hot h)
     {
         if (h.What is Do.Key or Do.Locate || h == new Hot(Do.Agenda, 0) || h == new Hot(Do.Agenda, 1)) return new(h.What);
-        if (h.What != Do.Setting || Settings.Rows[h.Which / 10] is not { Swatches: null } row) return h;
+        // In the window every choice is a button of its own.
+        if (_windowed && h.What == Do.Setting && Settings.Rows[h.Which / 10].Choices != null) return h;
+        if (h.What != Do.Setting || Settings.Rows[h.Which / 10] is not { Swatches: null, Pictured: false } row) return h;
         int all = row.Choices?.Length ?? 2, start = h.Which - h.Which % 10;
         return all > 3 ? new(h.What, start + (h.Which % 10 == (row.Get(Settings) + 1) % all ? 9 : 8)) : all == 2 && row.Choices == null ? new(h.What, start) : h;
     }
 
-    double Hover(Do what, int which = 0) => _hover.GetValueOrDefault(Same(new(what, which)));
+    /// <summary>How far it lights up. With reduced motion a press takes some of the light away, as nothing gets smaller then.</summary>
+    double Hover(Do what, int which = 0) => _hover.GetValueOrDefault(Same(new(what, which))) * (Calm ? 1 - 0.5 * Press(what, which) : 1);
     /// <summary>How far it is pressed, from 0 to 1. On its way back it goes a little past where it was.</summary>
     double Press(Do what, int which = 0) => _press.TryGetValue(Same(new(what, which)), out var p) ? p.X : 0;
 
@@ -32,17 +35,19 @@ public sealed partial class NotchView
         foreach (var key in _hover.Keys.ToArray())
             if ((_hover[key] = Fade(_hover[key], key == over ? 1 : 0, dt, 18)) == 0 && key != over) _hover.Remove(key);
 
-        if (Pressed != _wasPressed && Pressed.What != Do.None) { _press.TryAdd(Pressed, new(0)); if (!Calm) _hops[Pressed] = 0; }
+        if (Pressed != _wasPressed && Pressed.What != Do.None) { _press.TryAdd(Pressed, new(0)); _pressedAt[Pressed] = 0; if (!Calm) _hops[Pressed] = 0; }
         _wasPressed = Pressed;
         foreach (var key in _press.Keys.ToArray())
         {
             var p = _press[key];
-            double to = key == Pressed ? 1 : 0;
-            if (Calm) p = new(to); else if (to > 0) p.Step(to, dt, 1400, 75, 0.004); else p.Step(to, dt, 520, 24, 0.004);
-            if (to == 0 && p.Still(0)) _press.Remove(key); else _press[key] = p;
+            // A quick click goes all the way down first, or nobody would see it.
+            double held = _pressedAt[key] = _pressedAt.GetValueOrDefault(key) + dt, to = key == Pressed || held < LeastPress && !Calm ? 1 : 0;
+            var how = to > 0 ? Down : Back;
+            if (Calm) { if (p.X != to) _still.Jump(); p = new(to); } else p.Step(to, dt, how.K, how.C, 0.004);
+            if (to == 0 && p.Still(0)) { _press.Remove(key); _pressedAt.Remove(key); } else _press[key] = p;
             _fading |= !p.Still(to);
         }
-        foreach (var key in _hops.Keys.ToArray()) if ((_hops[key] += dt / 0.38) >= 1) _hops.Remove(key); else _fading = true;
+        foreach (var key in _hops.Keys.ToArray()) if ((_hops[key] += dt / 0.33) >= 1) _hops.Remove(key); else _fading = true;
     }
 
     /// <summary>Makes a button larger under the pointer, and smaller while it's held. A wide one by no more than a few points. Restore the canvas afterwards.</summary>
@@ -50,7 +55,7 @@ public sealed partial class NotchView
     {
         g.Save();
         if (Calm) return;
-        float side = Math.Max(at.Width, at.Height), s = (1 + Math.Min(0.03f, 4 / side) * (float)Hover(what, which)) * (1 - Math.Min(0.07f, 12 / side) * (float)Press(what, which));
+        float side = Math.Max(at.Width, at.Height), s = Given(Math.Min(0.03f, 4 / side) * Hover(what, which) * (Settings.Pointing switch { 0 => 0, 2 => 2.3f, _ => 1 }), Press(what, which), IsTile(at));
         g.Scale(s, s, at.MidX, at.MidY);
     }
 
@@ -59,7 +64,7 @@ public sealed partial class NotchView
     {
         g.Save();
         if (Calm) return;
-        float s = (1 + 0.08f * (float)Hover(what, which)) * (1 - 0.14f * (float)Press(what, which));
+        float s = Given(0.08 * Hover(what, which) * (Settings.Pointing switch { 0 => 0, 2 => 2.0, _ => 1 }), Press(what, which));
         g.Scale(s, s, x, y);
     }
 
@@ -80,20 +85,8 @@ public sealed partial class NotchView
 
     /// <summary>Whether Windows is dark now.</summary>
     public bool Dark { get; set; }
-    double _dark = double.NaN;
 
-    void StepDark(double dt) => _dark = double.IsNaN(_dark) || _open < 0.02 ? Dark ? 1 : 0 : Fade(_dark, Dark ? 1 : 0, dt, 9);
 
     /// <summary>What the button makes of it: a sun while it's dark, a moon while it's light. One turns into the other.</summary>
-    void SunOrMoon(SKCanvas g, float x, float y, float size, SKColor colour, double a)
-    {
-        var area = SKRect.Create(x - size, y - size, 2 * size, 2 * size);
-        void One(string icon, double seen, float turned)
-        {
-            if (seen < 0.01) return;
-            Soft(g, seen, 0, 0, area, () => { g.Save(); g.RotateDegrees(turned * (float)(1 - seen), x, y); Icon(g, icon, x, y, size * Lerp(0.55, 1, seen), colour, a * seen); g.Restore(); });
-        }
-        One("moon", 1 - Ramp(_dark, 0, 0.6), -100);
-        One("sun", Ramp(_dark, 0.4, 1), 100);
-    }
+    void SunOrMoon(SKCanvas g, float x, float y, float size, SKColor colour, double a) => Morph(g, "dark", Dark ? "sun" : "moon", x, y, size, colour, a);
 }
