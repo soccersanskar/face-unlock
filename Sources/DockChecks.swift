@@ -71,6 +71,9 @@ enum DockChecks {
     }
 
     private static func lists(_ check: (Bool, String) -> Void) {
+        var how = DockBook()
+        check(how.showing == 0, "smart hide unless chosen otherwise")
+        how.showing = 2; check(how.hides, "only on hover"); how.showing = 1; check(!how.hides && !how.clears, "always there")
         var own = DockBook(); own.apps = ["/b.app", "/a.app"]
         DockKeeper.mirror(&own, ["/a.app", "/b.app"], [])
         check(own.apps == ["/a.app", "/b.app"], "Apple's order, until ours is arranged by hand")

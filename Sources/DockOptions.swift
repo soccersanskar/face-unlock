@@ -47,8 +47,7 @@ struct DockOptions: View {
             row("Icon tint", "All icons in one color.") { Tones(none: "None", list: Tones.light, value: book.tint) { c in keeper.change { $0.tint = c } } }; line
             row("Trash", nil) { Segments(list: ["At the end", "At the start"], value: Binding(get: { keeper.book.trashFirst ? 1 : 0 }, set: { v in keeper.change { $0.trashFirst = v == 1 } })) }; line
             if DockLook.all[book.design].grow > 0 { toggle("Icons grow under the pointer", nil, \.grows); line }
-            if !book.hides { toggle("Hide behind windows", "While one reaches over its place. It comes back when you go to the edge.", \.clears); line }
-            toggle("Always hide by itself", "It comes back when you go to the edge.", \.hides)
+            row("Showing", ["Slides away when a window, full screen app or game is under it.", "Stays on the screen.", "Comes when the pointer is at its edge."][book.showing]) { Segments(list: ["Smart hide", "Always show", "Only on hover"], value: at(\.showing)) }
         }
     }
     @ViewBuilder private var colors: some View {

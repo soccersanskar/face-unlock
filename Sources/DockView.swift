@@ -282,7 +282,8 @@ final class DockScreen {
             add(s.track?.playing == true ? "Pause" : "Play") { s.toggle() }; add("Next") { s.next() }; add("Previous") { s.previous() }
             m.addItem(.separator()); add("Open the player") { s.openPlayer() }
         } else {
-            add("Hide by itself", on: k.book.hides) { k.change { $0.hides.toggle() } }
+            for (n, t) in ["Smart hide", "Always show", "Only on hover"].enumerated() { add(t, on: k.book.showing == n) { k.change { $0.showing = n } } }
+            m.addItem(.separator())
             for (n, t) in ["At the bottom", "At the left", "At the right"].enumerated() { add(t, on: k.book.edge == n) { k.change { $0.side = n; if DockLook.all[$0.design].stands, n != 1 { $0.design = 1 } } } }
             m.addItem(.separator())
             for (n, d) in DockLook.all.enumerated() { add(d.name, on: k.book.design == n) { k.change { $0.design = n } } }
@@ -319,7 +320,8 @@ final class DockPanel: NSPanel {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false; backgroundColor = .clear; hasShadow = false; isMovable = false; isReleasedWhenClosed = false; hidesOnDeactivate = false; animationBehavior = .none
         level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
-        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
+        // Also in full screen, where it stays away until the pointer is at the edge.
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         appearance = NSAppearance(named: .darkAqua)
     }
     override var canBecomeKey: Bool { false }

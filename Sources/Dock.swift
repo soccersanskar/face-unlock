@@ -55,6 +55,11 @@ extension DockBook {
         get { UserDefaults.standard.data(forKey: "dock").flatMap { try? JSONDecoder().decode(DockBook.self, from: $0) } ?? DockBook() }
         set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "dock") }
     }
+    /// 0 slides away while a window is under it, 1 is always there, 2 only comes to the pointer at the edge.
+    var showing: Int {
+        get { hides ? 2 : clears ? 0 : 1 }
+        set { hides = newValue == 2; clears = newValue != 1 }
+    }
     /// The edge it's at. One of the designs only stands at the left.
     var edge: Int { DockLook.all[design].stands ? 1 : side }
     /// Which screens have it. If the chosen one is gone, it's on the main one until it's back.
@@ -420,6 +425,7 @@ final class DockKeeper: ObservableObject {
             if self.cover != nil { self.uncover() }
         }
         hear(NSWorkspace.didWakeNotification) { [weak self] _ in guard let self, self.book.on else { return }; self.guardian.hide(firm: self.book.firm); self.ask() }
+        hear(NSWorkspace.activeSpaceDidChangeNotification) { [weak self] _ in if self?.cover != nil { self?.uncover() } }
         // An app without an icon that gets one doesn't launch again, but the list changes.
         list = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in DispatchQueue.main.async { self?.look() } }
         front = NSWorkspace.shared.frontmostApplication.map(Self.id) ?? ""
@@ -476,9 +482,14 @@ final class DockKeeper: ObservableObject {
             return (d, flip(d.on.frame), flip(d.ground))
         }
         DispatchQueue.global(qos: .utility).async {
-            let l = NotchController.windows(), over = all.map { NotchController.front(l, $0.1)?.intersects($0.2) == true }
+            let l = NotchController.windows(), over = all.map { d in DockKeeper.under(l, d.2) }
             DispatchQueue.main.async { for (a, o) in zip(all, over) { a.0.covered = o } }
         }
+    }
+
+    /// Whether any ordinary window, also one that fills the screen, reaches over the dock's place.
+    static func under(_ l: [NotchController.Seen], _ ground: CGRect) -> Bool {
+        l.contains { $0.layer == 0 && $0.box.width > 120 && $0.box.height > 80 && $0.box.intersects(ground) }
     }
 
     // MARK: What's in it
