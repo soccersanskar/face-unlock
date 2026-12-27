@@ -10,6 +10,7 @@ for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = d
 CultureInfo.CurrentCulture = new CultureInfo("en-US");
 int failed = 0;
 if (args.Contains("search")) return SearchShots.Run(output);
+if (args.Contains("menu")) return MenuShots.Run(output);
 if (args.Contains("clocks")) return ClockShots.Run(output);
 if (args.Contains("settings")) return SettingsWindow.Run(output);
 // A player that changes its title at once and its picture when it gets to it.

@@ -54,10 +54,6 @@ static unsafe class Native
     [DllImport("user32.dll")] public static extern nint SetFocus(nint hwnd);
     [DllImport("user32.dll")] public static extern bool IsZoomed(nint hwnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassNameW(nint hwnd, char* name, int length);
-    [DllImport("user32.dll")] public static extern nint CreatePopupMenu();
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool AppendMenuW(nint menu, uint flags, nint id, string? text);
-    [DllImport("user32.dll")] public static extern int TrackPopupMenu(nint menu, uint flags, int x, int y, int zero, nint hwnd, nint rect);
-    [DllImport("user32.dll")] public static extern bool DestroyMenu(nint menu);
     [DllImport("user32.dll")] public static extern bool RegisterHotKey(nint hwnd, int id, uint mods, uint key);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(nint hwnd, int id);
     [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint n, Input[] inputs, int size);

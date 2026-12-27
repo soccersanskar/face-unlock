@@ -309,7 +309,9 @@ sealed unsafe class MovingWalls : IDisposable
         if (_panes.Count == 0) { if (now >= _tryAt && !_looking) Look(); return; }
         if (now >= _stampAt) { _stampAt = now + 1; if (Stamp() is var s && s != _stamp) { _stamp = s; if (!_looking) Look(); else _lookAgain = true; } }
         if (_raised && ++_hung % 8 == 0) Below();
-        bool game = SHQueryUserNotificationState(out int state) == 0 && state is 2 or 3 or 4;
+        // A game that has the screen to itself, or a presentation. A window that merely fills the screen is seen like any other:
+        // Windows can go on saying "busy" after it closed, as it can after our settings, and then nothing would move again.
+        bool game = SHQueryUserNotificationState(out int state) == 0 && state is 3 or 4;
         See(game);
         _film?.Pause(_panes.All(p => p.Covered));
     }

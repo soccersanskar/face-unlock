@@ -514,7 +514,7 @@ sealed unsafe partial class Shell
             case DockDo.System: if (settings.Quick) { Tuck(false); Open(Page.Quick, 4); } else Taskbar.Press(0x5B, 'A'); break;
             // Windows 11 has its notifications apart from the quick settings.
             case DockDo.Time or DockDo.Bell: Taskbar.Press(0x5B, Environment.OSVersion.Version.Build >= 22000 ? 'N' : 'A'); break;
-            case DockDo.Own: ShowOwn(); break;
+            case DockDo.Own: TrayPanel(d); break;
         }
     }
 
@@ -620,7 +620,6 @@ sealed unsafe partial class Shell
             if (app.Windows.Count > 0) Rule();
             Item(1, app.Windows.Count > 0 ? "New window" : "Open");
             Item(2, app.Pinned ? "Take out of the dock" : "Keep in the dock");
-            if (app.Windows.Count > 0) { Rule(); Item(3, app.Windows.Count == 1 ? "Close window" : $"Close all {app.Windows.Count} windows"); }
         }
         else
         {
@@ -653,7 +652,6 @@ sealed unsafe partial class Shell
             case >= 100: ToFront(app!.Windows[chosen - 100].Id); break;
             case 1: NewWindow(d, app!.Id); break;
             case 2: if (app!.Pinned) { settings.DockItems = d.View.Items(app.Id, true); KeepApps(d.View.Order(app.Id, true)); } else { var ids = d.View.Order(); ids.Insert(ids.Count > 0 && ids[^1] == DockApp.Bin ? ids.Count - 1 : ids.Count, app.Id); KeepApps(ids); } break;
-            case 3: foreach (var w in app!.Windows) CloseOther(w.Id); break;
             case 20: Taskbar.Press(0x5B, 'X'); break;
             case 21: Launch("shell:RecycleBinFolder"); break;
             case 22: Aside(() => { DockWindows.EmptyBin(0); Quietly(() => _binAt = _windowsAt = 0); }); break;
