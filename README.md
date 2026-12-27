@@ -33,6 +33,32 @@ Installing one replaces the other. Your saved faces and password stay when you s
 
 4.1 hasn't been fully tried on real computers yet. What's untested is listed in the notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.1) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.1).
 
+## What it asks you for
+
+Setup says why before each permission, and each one can be skipped. If your computer has more than one camera, you choose which one to use, and you can change it in Settings.
+
+### Windows
+
+| It asks for | What it's for | Good to know |
+| --- | --- | --- |
+| Admin approval | Installing | Windows asks when you open the setup. |
+| Camera | Face unlock and the mirror | Pictures are checked on your PC and never uploaded. A stranger's picture is kept there for up to 30 days; you can switch that off. |
+| Your Windows password (not your PIN) | Signing you in with your face | Kept encrypted on your PC and sent nowhere. |
+| Notifications (optional) | Showing other apps' messages in the notch | Read as they arrive, never saved or sent. |
+| Location (optional) | Weather | Rounded to about 1 km and sent to Open-Meteo or MET Norway. If Windows can't find you, ipwho.is or geojs.io guess from your internet address. You can type a town instead. |
+| Google Calendar (optional) | Showing your events | Read only. |
+
+### Mac
+
+| It asks for | What it's for | Good to know |
+| --- | --- | --- |
+| Camera | Face unlock and the mirror | Never records video or sends pictures anywhere. |
+| Your Mac password | Signing you in with your face | Kept encrypted on your Mac. |
+| Accessibility | Typing your password at the lock screen | It never records what you type. |
+| Screen Recording, System audio, Calendar, Bluetooth and others | One feature each | Each is only needed for that feature, and you can leave it off. |
+
+*Only notch* needs no password and no face, and *Only face unlock* skips the notch's permissions.
+
 ## What it looks like
 
 <p align="center"><img src="docs/images/desktop-clock.jpg" width="820" alt="The day, the date and the time in large letters on a desktop with mountains above the clouds"></p>
