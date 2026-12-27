@@ -53,6 +53,7 @@ struct NotchView: View {
     @ObservedObject var ask = AskState.shared
     @ObservedObject var weather = Weather.shared
     @ObservedObject var updates = Updates.shared
+    @ObservedObject var backdrop = Backdrop.shared
 
     var body: some View {
         let right = state.flowsRight, out = state.awayRight
@@ -77,7 +78,7 @@ struct NotchView: View {
     /// Its left and right edge are this far from where they are in the middle.
     private func notch(_ l: CGFloat, _ r: CGFloat) -> some View {
         let apart = abs(r - l), z = state.size, card = state.pop?.kind == .card, big = state.isOpen || state.showsFace || card, island = state.style.shape == 1 && !state.place.real && !state.locked, top: CGFloat = big ? 14 : z.height < 12 ? 2 : 7
-        let shape = NotchShape(top: top, bottom: state.isOpen ? min(58, 46 * CGFloat(state.style.corners) / 100) * state.scale : (state.showsFace ? 28 : card ? 24 : big ? 36 : min(island ? 16 : state.pop == nil ? 12 : 17, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
+        let shape = NotchShape(top: top, bottom: state.isOpen ? min(58, 46 * CGFloat(state.style.corners) / 100) * state.scale : (state.showsFace ? 28 : card ? 24 : big ? 36 : min(island ? 16 : state.pop == nil ? state.place.real ? 10 : 12 : 17, z.height / 2)) * CGFloat(state.style.corners) / 100, island: island)
         let lit = state.pop.map { $0.kind == .card && !state.isOpen && !state.locked ? state.light($0) : .clear } ?? .clear
         // Closed it's black, like the real one. What opens or pops up is on the chosen ground.
         let own = state.style.surface != .black && !state.locked && (state.isOpen || card || state.pop != nil && !state.place.real)
@@ -94,6 +95,7 @@ struct NotchView: View {
                 if own { shape.fill(.black).blendMode(.destinationOut) }
             }.compositingGroup().padding(.horizontal, -apart / 2)
             if own { surface(shape, z, top, island).padding(.horizontal, -apart / 2).transition(.opacity) }
+            if !own, !state.isOpen, !card { hem(shape, z).padding(.horizontal, -apart / 2).transition(.opacity) }
             content.frame(width: z.width, height: z.height, alignment: .top)
                 .clipShape(shape.inset(by: top))
             if let p = state.pop, p.kind == .card, !state.isOpen, !state.locked { CardEdge(shape: shape, tint: state.light(p)).id(state.cards).padding(.horizontal, -apart / 2).transition(.opacity) }
@@ -165,6 +167,27 @@ struct NotchView: View {
             }
             .clipShape(shape)
             .overlay { shape.stroke(LinearGradient(colors: [.clear, .white.opacity(state.style.surface.rim)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+    }
+
+    /// The colors of a closed notch on a surface that has some. Nothing for black, graphite and the glasses.
+    private var hues: [Color] {
+        switch state.style.surface {
+        case .paper: return backdrop.trio
+        case .gradient: return state.style.lights
+        case .music: let c = (state.playing ? music.tints : nil) ?? backdrop.pair; return [c.0, c.1]
+        default: return []
+        }
+    }
+    /// Closed, the notch stays black, with those colors along its lower edge: that's what shows below a real one.
+    @ViewBuilder private func hem(_ shape: NotchShape, _ z: CGSize) -> some View {
+        let c = hues
+        if !c.isEmpty, !state.locked, !state.thin, z.height >= 12 {
+            // The one at the left, the one in the middle and the one at the right.
+            let across = c.count > 2 ? [c[0], c[2], c[1]] : c
+            LinearGradient(colors: across, startPoint: .leading, endPoint: .trailing)
+                .mask { LinearGradient(stops: [.init(color: .clear, location: max(0, 1 - 9 / z.height)), .init(color: .black, location: max(0, 1 - 2 / z.height))], startPoint: .top, endPoint: .bottom) }
+                .clipShape(shape).allowsHitTesting(false)
+        }
     }
 
     /// Black beside a real notch, which can't be any other colour. What was chosen begins below it.
@@ -254,7 +277,7 @@ struct ClosedView: View {
             }
         }
         .font(Letters.face(12.5, .semibold)).lineLimit(1).fixedSize(horizontal: false, vertical: true)
-        .frame(height: state.pop?.kind == .card ? nil : state.place.height)
+        .frame(height: state.pop.map { $0.kind == .card || state.hang($0) != nil } == true ? nil : state.place.height)
     }
 
     private func group(_ l: [NotchState.Piece], _ now: Date) -> some View { HStack(spacing: NotchState.between) { ForEach(l, id: \.self) { piece($0, now) } } }
@@ -310,7 +333,7 @@ struct ClosedView: View {
     }
     private var beside: Beside { Beside(width: state.place.real ? state.wing : nil) }
     @ViewBuilder private func pop(_ p: Pop) -> some View {
-        if p.kind == .card { card(p) } else {
+        if p.kind == .card { card(p) } else if let d = state.hang(p) { hanging(p, d) } else {
             switch p.kind {
             case .plain, .card:
                 around(HStack(spacing: 6) { Glyph(name: p.symbol, size: 12.5).foregroundStyle(p.tint).modifier(Leap()); Fit(text: p.left) }.padding(.horizontal, 8).modifier(beside).modifier(Wash(tint: state.light(p))),
@@ -332,7 +355,27 @@ struct ClosedView: View {
             }
         }
     }
-    /// Two lines under the notch, for what has to be read. The next one pushes the last one up.
+    /// Long words below the camera, with the picture beside it.
+    @ViewBuilder private func hanging(_ p: Pop, _ d: NotchState.Hang) -> some View {
+        let words = Text(d.words).font(Letters.face(12.5, .semibold)).lineLimit(d.rows).multilineTextAlignment(state.place.real ? .center : .leading).minimumScaleFactor(0.9).fixedSize(horizontal: false, vertical: true)
+        if state.place.real {
+            let side = (d.size.width - state.place.width) / 2
+            VStack(spacing: 2) {
+                around(hung(p).frame(width: side), Color.clear.frame(width: side, height: 1)).frame(height: state.place.height)
+                words.frame(width: d.room)
+            }.frame(width: d.size.width, height: d.size.height, alignment: .top)
+        } else {
+            HStack(spacing: 10) { hung(p).frame(width: 20); words.frame(maxWidth: d.room, alignment: .leading) }.frame(width: d.size.width, height: d.size.height)
+        }
+    }
+    @ViewBuilder private func hung(_ p: Pop) -> some View {
+        switch p.kind {
+        case .done, .wrong: SignMark(bad: p.kind == .wrong, swatch: p.swatch)
+        case .song: Cover(image: music.cover, size: 20, corner: 5)
+        default: Glyph(name: p.symbol, size: 12.5).foregroundStyle(p.tint).modifier(Leap())
+        }
+    }
+    /// Lines under the notch, for what has to be read. The next one pushes the last one up.
     private func card(_ p: Pop) -> some View {
         let up = Animation.motion == 0 || !Animation.flows ? 0.0 : 26
         let push = AnyTransition.asymmetric(insertion: .opacity.combined(with: .offset(y: up)), removal: .opacity.combined(with: .offset(y: -up)))
@@ -590,7 +633,13 @@ struct OpenView: View {
                 }.buttonStyle(Press()).help("FaceNotch \(updates.found?.version ?? "") is out")
             }
             // What went wrong needs words, a tick doesn't.
-            if let m = state.mark, let w = words { Glide(text: m.words, size: 12).frame(width: max(40, min(free, w))).transition(.opacity) }
+            // Words that are longer than the room take a second line, so that none of them are cut off at the side.
+            if let m = state.mark, let w = words {
+                Group {
+                    if w <= max(40, free) { Glide(text: m.words, size: 12).frame(width: max(40, w)) }
+                    else { Text(m.words).font(Letters.face(12, .semibold)).lineLimit(2).multilineTextAlignment(.trailing).minimumScaleFactor(0.8).frame(width: max(40, free), alignment: .trailing) }
+                }.transition(.opacity)
+            }
             else if !state.taping {
                 if let p = battery.power, p.percent <= 20, !p.charging { BatteryMark(power: p).padding(.trailing, 6) }
                 if page != .home, free > offered + 60 {

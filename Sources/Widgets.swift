@@ -625,8 +625,9 @@ final class WidgetKeeper: ObservableObject {
         // It can be had back where it was.
         if let f, let l { UndoPanel(step, at: f, level: l).stay() }
     }
-    func removeAll() { take(list.map(\.id)) }
-    @discardableResult private func take(_ ids: [UUID]) -> UUID? {
+    /// `also` is what else Undo brings back with them.
+    func removeAll(_ also: @escaping () -> Void = {}) { take(list.map(\.id), also) }
+    @discardableResult private func take(_ ids: [UUID], _ also: @escaping () -> Void = {}) -> UUID? {
         let gone = list.enumerated().filter { ids.contains($0.element.id) }.map { (at: $0.offset, one: $0.element) }
         guard !gone.isEmpty else { return nil }
         mark()
@@ -635,7 +636,7 @@ final class WidgetKeeper: ObservableObject {
         return Undo.shared.keep(.widgets) { [weak self] in
             guard let self else { return }
             self.list = Array(Places.back(self.list, gone.filter { g in !self.list.contains { $0.id == g.one.id } }).prefix(Self.most))
-            self.save(); self.put()
+            self.save(); self.put(); also()
         }
     }
     func lock(_ on: Bool) { guard on != locked else { return }; stopTrip(); withAnimation(.small) { locked = on }; save() }

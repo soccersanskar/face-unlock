@@ -16,7 +16,7 @@ final class SettingsWindow {
                  .widgets: { AnyView(WidgetGallery(state: s)) },
                  .wallpaper: { AnyView(MovingPicks(wide: true) { s.did($0, bad: $1); shared.model.say($0, bad: $1) }) }]
         words = [.general: Permit.allCases.map(\.name) + ["permissions privacy allow"], .dock: DockLook.all.map(\.name) + ["design style taskbar icons apps folders left right hide preview badge processor memory network disk clock bar"],
-                 .widgets: WidgetKind.offered.flatMap { [$0.name, $0.about] } + ["desktop", "library undo reset"], .wallpaper: ["moving live video animated battery"]]
+                 .widgets: WidgetKind.offered.flatMap { [$0.name, $0.about] } + ["desktop", "library undo reset"], .wallpaper: ["moving video animated battery"]]
         Looks.widgets = Looks.Hook(get: { WidgetKeeper.shared.data }, set: { WidgetKeeper.shared.data = $0 })
         Looks.dock = Looks.Hook(get: { DockKeeper.shared.data }, set: { DockKeeper.shared.data = $0 })
     }
@@ -77,6 +77,15 @@ final class SettingsModel: ObservableObject {
     @Published var papers = 0
     /// The picture that the pointer is on, which the preview shows.
     @Published var hovered: Scenery?
+    private var aimed: Scenery?
+    /// The preview follows only a pointer that stays for a moment. One that sweeps over the tiles doesn't have a scene and a player made for each.
+    func point(_ s: Scenery, _ on: Bool) {
+        if on { aimed = s } else if aimed == s { aimed = nil } else { return }
+        let wanted = aimed
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            if let self, self.aimed == wanted, self.hovered != wanted { self.hovered = wanted }
+        }
+    }
     /// Whether it asks if the app should go.
     @Published var leaving = false
     /// The second click on Delete does it.
@@ -105,7 +114,7 @@ final class SettingsModel: ObservableObject {
         turn += 1
         let mine = turn
         if p != .face { leaveFaces() }
-        hovered = nil
+        aimed = nil; hovered = nil
         withAnimation(.small) { if part != p { part = p; kind = p == .closed ? 0 : p == .pops ? 2 : 1 }; lit = nil }
         guard let row else { return }
         // The page has to be there first.
@@ -120,7 +129,7 @@ final class SettingsModel: ObservableObject {
     /// Something changed that doesn't tell by itself.
     func touch() { withAnimation(.small) { objectWillChange.send() } }
     func listen(_ s: NotchState) { ear = s.$errand.removeDuplicates().sink { [weak self] e in withAnimation(.small) { self?.errand = e } } }
-    func rest() { turn += 1; leaveFaces(); leaving = false; typed = ""; town = ""; lit = nil; mark = nil; ear = nil; kind = 1; papers = 0; hovered = nil }
+    func rest() { turn += 1; leaveFaces(); leaving = false; typed = ""; town = ""; lit = nil; mark = nil; ear = nil; kind = 1; papers = 0; aimed = nil; hovered = nil }
 }
 
 /// One row: its words, and what's at its right. The search knows the words.
@@ -154,7 +163,7 @@ extension Setting {
         "Surface": "What the notch is made of", "Gradient": "The colors in the notch", "First color": "One end of your gradient", "Second color": "The other end",
         "Shape": "For a screen without a notch", "Tint of the glass": "Darker is easier to read", "Color of the glass": "Tints the liquid glass", "Background": "The color behind everything", "See-through": "How much shines through",
         "Corners": "How round the notch is", "Color": "For what's switched on", "Your own color": "Any hue you like", "Size": "How large the open notch is", "Animations": "How lively it moves",
-        "Looks": "Wallpaper, notch, dock, clock and font in one click",
+        "Saved looks": "Use, rename or remove",
         "Font": "The letters in the notch", "Hours": "12 or 24 hour time",
         "Seconds": "Where seconds are shown", "Closed notch in your color": "Instead of white", "Date when closed": "How the date is written",
         "It shows": "What's beside the camera", "When nothing goes on": "While it's quiet", "Left": "Left of the camera", "Middle": "Beside the camera", "Right": "Right of the camera",
@@ -175,7 +184,7 @@ extension Setting {
         "Dock": "Design, place, colors and what's in it", "On your desktop": "Drag widgets to move them", "Add a widget": "Click one, or drag it out", "Clock on the desktop": "A large clock on the wallpaper",
         "Its style": "What kind of clock", "Its color": "The color of the clock", "Its size": "How large the clock is", "Its font": "The letters of the clock", "Its place": "Nine spots, or drag it",
         "What it shows": "The lines of the clock", "Weather with the clock": "Above or below it", "Music with the clock": "The song that plays", "Which screen shows the clock": "For more than one display", "For all widgets": "Lock them, or give all one surface",
-        "Your old wallpaper": "The one from before ours", "Match the wallpaper": "Accent color, letters and corners follow the picture", "Browse": "All pictures in one row", "Animated": "Point to preview, click to use", "Gaming": "Point to preview, click to use", "Live": "Point to preview, click to use", "Moving wallpapers": "Your own videos",
+        "Your old wallpaper": "The one from before ours", "Match the wallpaper": "Notch, accent, letters and corners follow the picture", "Browse": "All pictures in one row", "Animated": "Point to preview, click to use", "Gaming": "Point to preview, click to use", "Moving wallpapers": "Your own videos",
         "Anime": "Click one to use it", "Gradients": "Click one to use it", "Calm": "Click one to use it", "Nature": "Click one to use it", "Space": "Click one to use it", "Cars": "Click one to use it",
         "Unlock with my face": "Look at the camera when locked", "Faces": "Who can open this Mac", "Test without locking": "Shows whether it knows you",
         "Claude and Codex": "Both assistants", "Ask Claude in the search box": "Type a question there", "It answers with": "Which model", "Claude Code": "Shows its work in the notch", "Answer its requests here": "Allow or deny from the notch",
@@ -329,7 +338,7 @@ struct SettingsView: View {
     @ViewBuilder private func pinned(_ z: CGSize) -> some View {
         let high: CGFloat = z.height < 620 ? 130 : 200
         switch model.part {
-        case .look, .wallpaper, .fonts, .closed, .pops:
+        case .look, .wallpaper, .closed, .pops:
             let over = model.part == .wallpaper ? model.hovered : nil
             SmallNotch(style: modes.style, kind: model.kind, image: over.flatMap { paper.picture($0.kept) } ?? behind.image, height: high, play: Self.paperMoves(model.papers) && !calm ? over : nil)
                 .overlay(alignment: .bottomTrailing) { Segments(list: ["Closed", "Open", "Notification"], value: $model.kind).background(.ultraThinMaterial, in: Capsule()).padding(10) }
@@ -589,15 +598,16 @@ struct Pref {
 
 /// What Reset does to a page.
 extension SettingsView {
-    var resets: Bool { [.general, .ai, .look, .fonts, .closed, .pages, .controls, .pops, .dock, .widgets, .wallpaper].contains(model.part) }
+    var resets: Bool { [.general, .ai, .look, .closed, .pages, .controls, .pops, .dock, .widgets, .wallpaper].contains(model.part) }
     func reset() {
         let n = Style()
         var s = modes.style
         switch model.part {
         case .general: s.spot = n.spot
         case .ai: (s.glow, s.glowBusy, s.glowDone, s.glowAsk, s.glowFail) = (n.glow, n.glowBusy, n.glowDone, n.glowAsk, n.glowFail)
-        case .look: WallMatch.shared.set(false); s = modes.style.plainLook
-        case .fonts: (s.font, s.hours, s.seconds, s.clockColour, s.dateAs) = (n.font, n.hours, n.seconds, n.clockColour, n.dateAs)
+        case .look:
+            WallMatch.shared.set(false); s = modes.style.plainLook
+            (s.font, s.hours, s.seconds, s.clockColour, s.dateAs) = (n.font, n.hours, n.seconds, n.clockColour, n.dateAs)
         case .closed:
             (s.closed, s.idle, s.left, s.middle, s.right, s.closedWeather, s.gadgetSign, s.sensors) = (n.closed, n.idle, n.left, n.middle, n.right, n.closedWeather, n.gadgetSign, n.sensors)
             (s.progress, s.split, s.strip, s.songTitle, s.songLine, s.keepTime, s.realBars) = (n.progress, n.split, n.strip, n.songTitle, n.songLine, n.keepTime, n.realBars)
@@ -611,10 +621,8 @@ extension SettingsView {
         case .dock:
             // Whether it's on, what's in it, and what happens to Apple's stay.
             DockKeeper.shared.change { b in var d = DockBook(); (d.on, d.apps, d.folders, d.firm) = (b.on, b.apps, b.folders, b.firm); b = d }
-        case .widgets:
-            keeper.change { d in var f = Desk(); (f.on, f.screen) = (d.on, d.screen); d = f }
-            WidgetKeeper.shared.plain()
-        case .wallpaper: s.takePaper(false); if paper.on { paper.putBack() }
+        case .widgets: Desktop.clear()
+        case .wallpaper: Desktop.unpaper(); s = Modes.shared.style
         default: return
         }
         withAnimation(.open) { modes.style = s }
@@ -737,66 +745,20 @@ struct Gradients: View {
     private func with(_ i: Int) -> Style { var n = style; n.gradient = i; return n }
 }
 
-/// The ready-made looks, the saved ones, and the button that saves one.
-struct LookPictures: View {
-    /// The clock of a look as a picture, drawn once and made small smoothly.
-    @MainActor private enum SmallClock {
-        private static var kept: [String: CGImage] = [:]
-        static func letGo() { kept = [:] }
-        static func of(_ d: Desk, _ hours: Int) -> CGImage? {
-            let key = "\(d.kind) \(d.tint) \(d.own) \(hours) \(d.font) \(d.date) \(d.weekday) \(d.time)"
-            if let i = kept[key] { return i }
-            var plain = d; plain.size = 100
-            let r = ImageRenderer(content: DeskClock(desk: plain, now: DeskKeeper.shared.now, hours: hours).fixedSize())
-            r.scale = 1; let i = r.cgImage; kept[key] = i; return i
-        }
-    }
-    @MainActor static func letGo() { SmallClock.letGo() }
+/// The saved looks, one line each.
+struct SavedLooks: View {
     @ObservedObject var looks: Looks
-    var style: Style, behind: CGImage?
-    /// How many beside each other, and how high they are.
-    var across = 5, high: CGFloat = 78
     var say: (String) -> Void
-    @State private var over: String?
-    @ObservedObject private var paper = Wallpaper.shared
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: across == 5 ? 18 : 14), count: across), spacing: across == 5 ? 18 : 12) {
-            ForEach(Looks.ready) { o in tile(o) { caption(o.name, looks.worn(o)) } }
+        VStack(alignment: .trailing, spacing: 6) {
             ForEach(looks.own) { o in
-                tile(o) { Rename(name: o.name) { looks.rename(o, $0) } }
-                    .overlay(alignment: .topTrailing) {
-                        if over == o.id { Button { looks.remove(o) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(.black).frame(width: 20, height: 20).background(Circle().fill(.white)) }.buttonStyle(Press()).help("Remove this look").offset(x: 6, y: -6).transition(.scale.combined(with: .opacity)) }
-                    }
-                    .onHover { h in withAnimation(.small) { over = h ? o.id : over == o.id ? nil : over } }.transition(.scale(scale: 0.9).combined(with: .opacity))
+                HStack(spacing: 8) {
+                    Rename(name: o.name) { looks.rename(o, $0) }.frame(width: 160)
+                    Button(looks.worn(o) ? "On" : "Use") { looks.wear(o) { if let w = $0 { say(w) } } }.accessibilityLabel("Use " + o.name)
+                    Button { looks.remove(o) } label: { Image(systemName: "xmark") }.help("Remove this look").accessibilityLabel("Remove " + o.name)
+                }.buttonStyle(.bordered).controlSize(.small)
             }
-            Button { looks.keep() } label: {
-                VStack(spacing: 9) {
-                    Image(systemName: "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(Color.dim).frame(maxWidth: .infinity).frame(height: high).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(.white.opacity(0.06)))
-                    caption("Save this look", false)
-                }
-            }.buttonStyle(Press())
-        }.padding(.top, 2)
-    }
-    private func tile<C: View>(_ o: Looks.One, @ViewBuilder _ name: () -> C) -> some View {
-        VStack(spacing: 9) {
-            Button { looks.wear(o) { if let w = $0 { say(w) } } } label: {
-                Mini(style: o.on(style), image: looks.picture(o) ?? behind, song: nil, height: high, part: 0.7).overlay { clock(o) }.modifier(Chosen(on: looks.worn(o)))
-            }.buttonStyle(Press()).accessibilityLabel(o.name)
-            name()
-        }
-    }
-    /// The clock where it would be, in a small desktop of 124 x 78.
-    @ViewBuilder private func clock(_ o: Looks.One) -> some View {
-        if o.desk.on {
-            GeometryReader { g in
-                if let p = SmallClock.of(o.desk, style.hours) {
-                    let k = min(0.13 * CGFloat(o.desk.size) / 100, 0.64 * g.size.width / CGFloat(p.width), 0.4 * g.size.height / CGFloat(p.height))
-                    Image(decorative: p, scale: 1).resizable().interpolation(.high).frame(width: CGFloat(p.width) * k, height: CGFloat(p.height) * k)
-                        // Below the small notch, which is much larger than a real one would be here.
-                        .position(x: max(26, min(g.size.width - 26, g.size.width * o.desk.x)), y: g.size.height * 0.7)
-                }
-            }.allowsHitTesting(false)
-        }
+        }.padding(.vertical, 10)
     }
     /// A name that can be typed over.
     private struct Rename: View {
@@ -804,7 +766,7 @@ struct LookPictures: View {
         @State private var typed = ""
         @FocusState private var on: Bool
         var body: some View {
-            TextField("", text: $typed).textFieldStyle(.plain).multilineTextAlignment(.center).font(.system(size: 12, weight: .medium)).focused($on)
+            TextField("", text: $typed).textFieldStyle(.plain).multilineTextAlignment(.trailing).font(.system(size: 12, weight: .medium)).focused($on)
                 .onAppear { typed = name }.onSubmit { on = false }.onChange(of: on) { _, o in if !o { done(typed); if typed.trimmingCharacters(in: .whitespaces).isEmpty { typed = name } } }.help("Click to rename")
         }
     }

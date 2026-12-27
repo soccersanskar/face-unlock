@@ -7,8 +7,8 @@ enum SettingsChecks {
     private static let before: [Part: [String]] = [
         .general: ["Open it by", "Place", "Screen", "Open when I sign in", "Icon in the menu bar", "Look for new versions", "Walkthrough", "Hide in full screen", "Tap on the trackpad when it opens",
                    "⌃⌥ N opens, H hides, K searches, G shows tools", "⌃⌥ V opens what I copied", "⌃⌥ 1 to 9 open a page", "⌃⌥ M mutes the microphone", "⌃⌥ T copies text off the screen", "⌃⌥ R records the screen", "⌃⌥ C picks a color"],
-        .look: ["Size", "Color", "Your own color", "Background", "See-through", "Corners", "Animations", "The look as it was at first"],
-        .fonts: ["Font", "Hours", "Seconds", "Closed notch in your color", "Date when closed"],
+        .look: ["Size", "Color", "Your own color", "Background", "See-through", "Corners", "Animations", "The look as it was at first",
+                "Font", "Hours", "Seconds", "Closed notch in your color", "Date when closed"],
         .closed: ["It shows", "When nothing goes on", "Left", "Middle", "Right", "Bluetooth device while connected", "Weather when nothing goes on", "Mic and camera in use", "Line for timers and downloads", "Time while music plays", "Title of what is playing",
                   "Sound bars follow the real sound", "Own bubble for a second thing", "Slim strip over maximized windows", "Line that follows the song"],
         .pages: ["Opens on", "Lyrics while a song plays", "Search for apps and files", "Weather on the home page", "Weather page", "Music page", "Weather for", "Temperature", "Calendars of this Mac", "Calendar", "Tray: what I copied", "Remember what I copy",
@@ -80,7 +80,6 @@ enum SettingsChecks {
             s.takePaper(true, d); let on = s.fromPaper; s.takePaper(false, d)
             check(on && s == was, "switched off, the notch is as it was before")
         }
-        check(Looks.ready[0].on({ var s = Style(); s.accent = 1; s.ground = 3; return s }()).accent == 0, "nothing red stays on the black one")
 
         let next = ComingUp.read("Blue\tNora\nRed\t\n")
         check(next.map(\.title) == ["Blue", "Red"] && next[0].artist == "Nora" && ComingUp.read("").isEmpty, "reads the next songs")
@@ -124,25 +123,15 @@ enum SettingsChecks {
     }
 
     private static func looks(_ check: (Bool, String) -> Void) {
-        check(Looks.ready.count == 5 && Set(Looks.ready.map(\.id)).count == 5 && Set(Looks.ready.map(\.surface)).count == 5, "five different looks")
-        check(Looks.ready.allSatisfy { o in Scenery.all.contains { $0.kept == o.wall } }, "with wallpapers that are there")
-        // With the weather and a song above it, which makes it as tall as it gets.
-        let macs: [(Int, Int, Int)] = [(1280, 800, 24), (1440, 900, 24), (1470, 956, 37), (1512, 982, 37), (1728, 1117, 37), (1920, 1080, 24), (2560, 1440, 24)]
-        let clear = Looks.ready.allSatisfy { o in
-            let z = NSHostingView(rootView: DeskClock(desk: o.desk, now: Date(), hours: 1, above: ["72\u{B0} Clear", "Paper Boats"]).padding(30)).fittingSize
-            return macs.allSatisfy { w, h, top in
-                let f = CGRect(x: 0, y: 0, width: w, height: h), r = DeskPanel.place(z, f, x: o.desk.x, y: o.desk.y, top: CGFloat(top))
-                return r.minX >= 0 && r.maxX <= f.maxX && r.minY >= 0 && r.maxY <= f.maxY - CGFloat(top)
-            }
-        }
-        check(clear, "no ready look puts its clock under the menu bar or the notch")
         var s = Style(); s.accent = 3; s.font = 2; s.row = ["home"]
-        let n = Looks.ready[1].on(s)
+        var mine = Looks.One(name: "Pink", surface: .liquid)
+        (mine.accent, mine.font) = (7, 2); (mine.desk.on, mine.desk.kind) = (true, 1)
+        let n = mine.on(s)
         check(Style.weatherIn(["home", "music", "controls", "timer", "calendar"]) == ["home", "music", "controls", "weather", "calendar"] && Style.weatherIn(["home", "weather", "timer"]) == ["home", "weather"], "the weather takes the timer's place in the row")
         check(Style.tidied(["home", "music", "controls", "weather", "tray", "calendar"]) == Style().row && Style.tidied(["home", "search", "timer"]) == ["home", "music", "search", "controls", "tray", "calendar", "weather"], "six tabs, and an order of one's own stays")
         check(n.surface == .liquid && n.accent == 7 && n.font == 2 && n.row == ["home"], "a look changes nothing else")
         var d = Desk(); d.screen = 2; d.weather = 1
-        let e = Looks.ready[1].on(d)
+        let e = mine.on(d)
         check(e.on && e.kind == 1 && e.screen == 2 && e.weather == 1, "nor where the clock is shown")
         var o = Looks.One(name: "Mine", surface: .gradient); o.widgets = Data([1, 2]); o.corners = 40
         check((try? JSONDecoder().decode(Looks.One.self, from: JSONEncoder().encode(o))) == o && o.on(Style()).corners == 40, "a saved look comes back")

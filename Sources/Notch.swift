@@ -549,6 +549,23 @@ final class NotchState: ObservableObject {
         }
     }
 
+    /// Something short whose words are too long to stand beside the camera. They go below it, and the notch grows down for them.
+    struct Hang { var words: String; var rows: Int; var room: CGFloat; var size: CGSize }
+    func hang(_ p: Pop) -> Hang? {
+        func long(_ s: String, _ most: CGFloat) -> Bool { Glide.width(s, 12.5, .semibold) > most }
+        let words: String
+        switch p.kind {
+        case .plain: guard long(p.left, 104) || long(p.right, 126) else { return nil }; words = [p.left, p.right].filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
+        case .done, .wrong: guard long(p.right, 164) else { return nil }; words = p.right
+        case .song: guard long(p.left, place.real ? 102 : 150) || long(p.right, place.real ? 128 : 110) else { return nil }; words = [p.left, p.right].filter { !$0.isEmpty }.joined(separator: " \u{00B7} ")
+        case .level, .card: return nil
+        }
+        // Beside a camera the picture stays at its side. Without one it's in front of the words.
+        let width = max(place.real ? place.width + 120 : 0, 340), room = width - 2 * 22 - (place.real ? 0 : 30)
+        let rows = Letters.rows(words, 12.5, .semibold, room, most: 3), tall = CGFloat(rows) * 16
+        return Hang(words: words, rows: rows, room: room, size: CGSize(width: width, height: place.real ? place.height + tall + 10 : max(38, tall + 18)))
+    }
+
     /// The visible black shape, without the small curves that join it to the edge of the screen.
     var size: CGSize {
         let h = place.height
@@ -585,10 +602,12 @@ final class NotchState: ObservableObject {
             return CGSize(width: openWidth * scale, height: (above + 2 + body + (guide == nil ? 0 : Guide.height)) * scale)
         }
         if pop?.kind == .card { return CGSize(width: max(place.real ? place.width + 150 : 0, CardView.width), height: (place.real ? h - 6 : 6) + CardView.height(pop!) + (spread ? Pile.height(pile.count) : 0)) }
+        if let p = pop, let d = hang(p) { return d.size }
         let under: CGFloat = line == nil ? 0 : 4
         // With nothing to say, macOS' own island stands there alone.
         if place.pill, wing == 0 { return CGSize(width: place.width, height: 0) }
-        if place.real { return CGSize(width: place.width + 2 * wing, height: h + under + (hover ? 3 : 0)) }
+        // A twentieth lower than the camera, so there's an edge below it that can have a color.
+        if place.real { return CGSize(width: place.width + 2 * wing, height: h + under + (place.pill || thin ? 0 : (h * 0.05).rounded(.up)) + (hover ? 3 : 0)) }
         if pop != nil { return CGSize(width: max(300, 2 * wing + 30), height: max(h, 38)) }
         if thin { return hover ? CGSize(width: 112, height: 10) : CGSize(width: 104, height: 7) }
         if pieces.isEmpty { return CGSize(width: 90, height: hover ? 8 : 4) }
@@ -655,9 +674,9 @@ final class NotchState: ObservableObject {
         // Something small doesn't push away what has to be read.
         if pop?.kind == .card, p.kind != .card, !p.pressing { return }
         withAnimation(.open) { pile = Pile.behind(pop, pile, p); pop = p }
-        // What doesn't fit glides past, and that takes a moment.
+        // What's long takes longer to read.
         let over = p.kind == .card ? CardView.line(p) - CardView.room : 0
-        fade(p, over > 0 ? min(16, max(seconds, Glide.rest + 1 + over / Glide.speed)) : seconds)
+        fade(p, over > 0 ? min(16, max(seconds, Glide.rest + 1 + over / Glide.speed)) : hang(p) != nil ? max(seconds, 4.5) : seconds)
     }
     private func fade(_ p: Pop, _ seconds: Double) {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in

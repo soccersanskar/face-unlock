@@ -34,11 +34,9 @@ struct Scenery: Decodable, Equatable {
     }()
     static var all: [Scenery] { list.pictures }
     static var sections: [String] { list.sections }
-    /// The sections that are videos, and those of still pictures. The videos and "Live" are the ones that move.
+    /// The sections that are videos, and those of still pictures. Only the videos move.
     static var videoSections: [String] { sections.filter { s in of(s).contains { $0.video != nil } } }
-    static var stillSections: [String] { sections.filter { $0 != "Live" && !videoSections.contains($0) } }
-    /// Each can be put up still. Those of "Live" are with the kind that their id begins with.
-    static func stills(_ s: String) -> [Scenery] { of(s) + of("Live").filter { $0.id.hasPrefix(s.lowercased() + "-") } }
+    static var stillSections: [String] { sections.filter { !videoSections.contains($0) } }
     /// The first one of a section is its cover.
     static func of(_ s: String) -> [Scenery] { all.filter { $0.section == s } }
 
@@ -210,6 +208,8 @@ final class Wallpaper: ObservableObject {
     @discardableResult func putBack() -> Bool {
         withAnimation(.small) { name = nil; own = nil }
         kept.name = nil; kept.own = nil; turn += 1
+        // One that's still on its way doesn't come any more.
+        load?.cancel(); load = nil; following = nil; busy = nil
         var same = true
         for s in NSScreen.screens { same = restore(s) && same }
         return same

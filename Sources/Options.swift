@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The settings by subject, in the order they have at the left of their window.
 enum Part: String, CaseIterable, Identifiable {
-    case general = "General", look = "Look", wallpaper = "Wallpaper", fonts = "Clock and fonts", closed = "Closed notch", pages = "Pages", controls = "Controls", pops = "Notifications"
+    case general = "General", look = "Look", wallpaper = "Wallpaper", closed = "Closed notch", pages = "Pages", controls = "Controls", pops = "Notifications"
     case dock = "Dock", widgets = "Widgets", face = "Face unlock", ai = "AI and apps", about = "About", ideas = "Suggestions and bugs"
     var id: String { rawValue }
     /// The dock and the widgets have a page as soon as there's something for it.
@@ -13,7 +13,6 @@ enum Part: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "square.grid.2x2"
         case .look: return "paintpalette"
-        case .fonts: return "textformat"
         case .closed: return "rectangle.topthird.inset.filled"
         case .pages: return "macwindow"
         case .controls: return "slider.horizontal.3"
@@ -36,7 +35,6 @@ extension SettingsView {
         switch p {
         case .general: l = general
         case .look: l = look
-        case .fonts: l = fonts
         case .closed: l = closed
         case .pages: l = pages
         case .controls: l = controls
@@ -94,9 +92,7 @@ extension SettingsView {
     private var real: Bool { state.place.real }
     private var look: [SettingGroup] {
         let s = modes.style, own = s.accent >= Style.colours.count
-        return [SettingGroup("Complete looks", bare: true) {
-            Setting("Looks", words: "theme preset save complete " + Looks.ready.map(\.name).joined(separator: " ")) { LookPictures(looks: looks, style: s, behind: behind.image, high: 74, say: { model.say($0, bad: true) }) }
-        }, SettingGroup("Make it yours") {
+        return [SettingGroup("") {
             toggle("Match the wallpaper", Binding(get: { WallMatch.shared.on }, set: { v in withAnimation(.open) { WallMatch.shared.set(v); model.touch() } }), words: "accent color colour font")
             Setting("Surface", words: "black graphite frosted liquid glass gradient music wallpaper background material") {
                 Segments(list: ["Black", "Graphite", "Frosted", "Glass", "Gradient", "Music", "Wallpaper"], pad: 9, value: Binding(get: { modes.style.surface.rawValue }, set: { change(\.surface, Surface(rawValue: $0) ?? .black) }))
@@ -121,7 +117,15 @@ extension SettingsView {
             // The panel has to be laid out anew for each step, so its size changes when the slider is let go.
             slider("Size", 75...150, \.size, live: false, words: "scale larger smaller")
             choice("Animations", ["Calm", "Normal", "Lively"], style(\.motion), words: "movement motion")
-        }, SettingGroup("") {
+        }, SettingGroup("Fonts and closed notch") {
+            steps("Font", Letters.names, style(\.font), written: 0)
+            choice("Hours", ["Like macOS", "12", "24"], style(\.hours), words: "clock time")
+            choice("Seconds", ["Off", "Home page", "Always"], style(\.seconds), words: "clock")
+            toggle("Closed notch in your color", style(\.clockColour), words: "clock battery weather text tint")
+            steps("Date when closed", Style.dates, style(\.dateAs))
+        }, SettingGroup("Your looks") {
+            Setting("Save this look", "Notch, clock, wallpaper, widgets and dock", words: "looks theme preset keep") { pill("Save") { looks.keep() } }
+            if !looks.own.isEmpty { Setting("Saved looks", words: "looks theme preset use remove rename " + looks.own.map(\.name).joined(separator: " ")) { SavedLooks(looks: looks, say: { model.say($0, bad: true) }) } }
             if looks.before != nil { Setting("The look before", "Click again to come back to this one", words: "undo back") { pill("Put it back") { looks.back { if let w = $0 { model.say(w, bad: true) } } } } }
             Setting("The look as it was at first", "Colors, fonts, size and shape", words: "reset default") { pill("Start over") { withAnimation(.open) { modes.style = modes.style.plainLook } } }
         }]
@@ -147,19 +151,6 @@ extension SettingsView {
                 Capsule().fill(Surface.rgb(modes.style[keyPath: k])).overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 0.8)).frame(width: 52, height: 24)
             }.buttonStyle(Press()).accessibilityLabel(t)
         }
-    }
-
-    // MARK: Clock and fonts
-
-    private var fonts: [SettingGroup] {
-        [SettingGroup("Fonts") {
-            steps("Font", Letters.names, style(\.font), written: 0)
-        }, SettingGroup("Clock and date") {
-            choice("Hours", ["Like macOS", "12", "24"], style(\.hours), words: "time")
-            choice("Seconds", ["Off", "Home page", "Always"], style(\.seconds))
-            toggle("Closed notch in your color", style(\.clockColour), words: "battery weather text tint")
-            steps("Date when closed", Style.dates, style(\.dateAs))
-        }]
     }
 
     // MARK: Closed
@@ -311,70 +302,80 @@ extension SettingsView {
     // MARK: Widgets
 
     private var widgets: [SettingGroup] {
-        [SettingGroup("On your desktop", bare: true) { Setting("On your desktop", words: "arrange move place size remove surface widgets") { DesktopMap() } },
+        [resetting,
+         SettingGroup("On your desktop", bare: true) { Setting("On your desktop", words: "arrange move place size remove surface widgets") { DesktopMap() } },
+         SettingGroup("The clock") {
+            toggle("Clock on the desktop", Binding(get: { keeper.desk.on }, set: { v in withAnimation(.open) { keeper.change { $0.on = v } } }), words: "day time date")
+            // Also while it's off: a click on a style puts it on the desktop.
+            choice("Its style", Desk.kinds, Binding(get: { keeper.desk.on ? keeper.desk.kind : -1 }, set: { v in keeper.change { $0.on = true; $0.kind = v } }), words: "clock")
+            if keeper.desk.on {
+                Setting("Its color", words: "clock tint") {
+                    Swatches(list: Desk.tints, value: desk(\.tint))
+                    Chip("Any color", on: keeper.desk.tint >= Desk.tints.count) { Colours.shared.open(keeper.desk.own) { v in keeper.change { $0.own = v } }; keeper.change { $0.tint = Desk.tints.count } }
+                }
+                Setting("Its font", words: "clock letters typeface") { Steps(list: ["Its own"] + Letters.names, value: desk(\.font), written: 1) }
+                Setting("Its place", words: "clock position move") {
+                    VStack(spacing: 3) {
+                        ForEach(0..<3, id: \.self) { row in
+                            HStack(spacing: 3) {
+                                ForEach(0..<3, id: \.self) { column in
+                                    let n = row * 3 + column, on = keeper.desk.spot == n
+                                    Button { keeper.change { $0.x = Double(Desk.spots[n].x); $0.y = Double(Desk.spots[n].y) } } label: {
+                                        RoundedRectangle(cornerRadius: 3).fill(.white.opacity(on ? 0.9 : 0.14)).frame(width: 22, height: 13)
+                                    }.buttonStyle(Press()).accessibilityLabel(["Top", "Middle", "Bottom"][row] + " " + ["left", "center", "right"][column]).accessibilityAddTraits(on ? .isSelected : [])
+                                }
+                            }
+                        }
+                    }.padding(.vertical, 6)
+                    Chip("Drag it") { keeper.change { $0.on = true }; keeper.move(true) }
+                }
+                Setting("What it shows", words: "clock date weekday time lines") {
+                    if keeper.desk.kind == 0 {
+                        Chip("Weekday", on: keeper.desk.weekday) { keeper.change { $0.weekday.toggle() } }
+                        Chip("Time", on: keeper.desk.time) { keeper.change { $0.time.toggle() } }
+                    }
+                    Chip("Date", on: keeper.desk.date) { keeper.change { $0.date.toggle() } }
+                }
+                Setting("Its size", words: "clock large small") {
+                    Dimmer(value: Double(keeper.desk.size - 50) / 150) { v in keeper.change { $0.size = 50 + Int((v * 30).rounded()) * 5 } }
+                    percent(keeper.desk.size)
+                }
+                choice("Weather with the clock", Desk.sides, desk(\.weather)); choice("Music with the clock", Desk.sides, desk(\.song), words: "song")
+                if keeper.screens > 1 {
+                    let n = keeper.screens
+                    choice("Which screen shows the clock", Desk.places(n), Binding(get: { keeper.desk.screen == 0 ? n : keeper.desk.shown(n).lowerBound }, set: { v in keeper.change { $0.screen = v == n ? 0 : v + 1 } }), words: "monitor")
+                }
+            }
+         },
          slot(.widgets, "Add a widget"),
          SettingGroup("") {
             toggle("Hide the desktop icons", "Finder restarts for it. Quitting FaceNotch brings them back.", kept({ DesktopIcons.hidden }, { DesktopIcons.set($0) }), words: "finder files clean")
-         },
-         SettingGroup("The clock") {
-            toggle("Clock on the desktop", Binding(get: { keeper.desk.on }, set: { v in keeper.change { $0.on = v } }), words: "day time date")
-            choice("Its style", Desk.kinds, desk(\.kind), words: "clock")
-            Setting("Its color", words: "clock tint") {
-                Swatches(list: Desk.tints, value: desk(\.tint))
-                Chip("Any color", on: keeper.desk.tint >= Desk.tints.count) { Colours.shared.open(keeper.desk.own) { v in keeper.change { $0.own = v } }; keeper.change { $0.tint = Desk.tints.count } }
-            }
-            Setting("Its font", words: "clock letters typeface") { Steps(list: ["Its own"] + Letters.names, value: desk(\.font), written: 1) }
-            Setting("Its place", words: "clock position move") {
-                VStack(spacing: 3) {
-                    ForEach(0..<3, id: \.self) { row in
-                        HStack(spacing: 3) {
-                            ForEach(0..<3, id: \.self) { column in
-                                let n = row * 3 + column, on = keeper.desk.spot == n
-                                Button { keeper.change { $0.x = Double(Desk.spots[n].x); $0.y = Double(Desk.spots[n].y) } } label: {
-                                    RoundedRectangle(cornerRadius: 3).fill(.white.opacity(on ? 0.9 : 0.14)).frame(width: 22, height: 13)
-                                }.buttonStyle(Press()).accessibilityLabel(["Top", "Middle", "Bottom"][row] + " " + ["left", "center", "right"][column]).accessibilityAddTraits(on ? .isSelected : [])
-                            }
-                        }
-                    }
-                }.padding(.vertical, 6)
-                Chip("Drag it") { keeper.change { $0.on = true }; keeper.move(true) }
-            }
-            Setting("What it shows", words: "clock date weekday time lines") {
-                if keeper.desk.kind == 0 {
-                    Chip("Weekday", on: keeper.desk.weekday) { keeper.change { $0.weekday.toggle() } }
-                    Chip("Time", on: keeper.desk.time) { keeper.change { $0.time.toggle() } }
-                }
-                Chip("Date", on: keeper.desk.date) { keeper.change { $0.date.toggle() } }
-            }
-            Setting("Its size", words: "clock large small") {
-                Dimmer(value: Double(keeper.desk.size - 50) / 150) { v in keeper.change { $0.size = 50 + Int((v * 30).rounded()) * 5 } }
-                percent(keeper.desk.size)
-            }
-            choice("Weather with the clock", Desk.sides, desk(\.weather)); choice("Music with the clock", Desk.sides, desk(\.song), words: "song")
-            if keeper.screens > 1 {
-                let n = keeper.screens
-                choice("Which screen shows the clock", Desk.places(n), Binding(get: { keeper.desk.screen == 0 ? n : keeper.desk.shown(n).lowerBound }, set: { v in keeper.change { $0.screen = v == n ? 0 : v + 1 } }), words: "monitor")
-            }
          }, SettingGroup("For all widgets", bare: true) { Setting("For all widgets", words: "lock surface glass remove all") { WidgetOptions() } }]
+    }
+    /// At the top of the pages for widgets and wallpapers.
+    private var resetting: SettingGroup {
+        SettingGroup("") {
+            Setting("Reset desktop", "Removes widgets and the clock, puts back your wallpaper, icons and Apple's Dock", words: "remove all clear start over clock widgets wallpaper") {
+                ResetDesktopButton { model.touch(); model.say("Your desktop is as it was") }
+            }
+        }
     }
     private func desk(_ k: WritableKeyPath<Desk, Int>) -> Binding<Int> { Binding(get: { keeper.desk[keyPath: k] }, set: { v in keeper.change { $0[keyPath: k] = v } }) }
 
     // MARK: Wallpaper
 
-    /// One row of sections: the videos, the moving pictures, the still ones by kind, all of them in one row, and one's own.
-    static var paperTabs: [String] { Scenery.videoSections + ["Live"] + Scenery.stillSections + ["All", "Yours"] }
+    /// One row of sections: what moves, the still ones by kind, all of them in one row, and one's own.
+    static var paperTabs: [String] { Scenery.videoSections + Scenery.stillSections + ["All", "Yours"] }
     /// Whether what's in a section moves, so the preview above plays it.
-    static func paperMoves(_ tab: Int) -> Bool { tab <= Scenery.videoSections.count }
+    static func paperMoves(_ tab: Int) -> Bool { tab < Scenery.videoSections.count }
 
     private var wallpaper: [SettingGroup] {
         let moving = Moving.shared, tabs = Self.paperTabs
-        var l: [SettingGroup] = []
+        var l: [SettingGroup] = [resetting]
         for (i, k) in tabs.dropLast(2).enumerated() {
             let live = Self.paperMoves(i)
-            // "Live" has every still picture that can move as well.
-            var pictures = live ? Scenery.of(k) : Scenery.stills(k)
-            if k == "Live" { pictures += Scenery.stillSections.flatMap { Scenery.of($0) }.filter { p in MovingScene.all.contains { $0.id == p.id } } }
-            l.append(SettingGroup("", bare: true, tab: i) { Setting(k, words: "wallpaper " + (live ? "animated moving live " : "still picture ") + pictures.map(\.name).joined(separator: " ")) { gallery(pictures, live: live) } })
+            let pictures = Scenery.of(k)
+            l.append(SettingGroup("", bare: true, tab: i) { Setting(k, words: "wallpaper " + (live ? "animated moving video " : "still picture ") + pictures.map(\.name).joined(separator: " ")) { gallery(pictures, live: live) } })
         }
         l.append(SettingGroup("", bare: true, tab: tabs.count - 2) {
             Setting("Browse", words: "wallpaper carousel all pictures") { WallCarousel(state: state) }
@@ -395,7 +396,7 @@ extension SettingsView {
     private func gallery(_ pictures: [Scenery], live: Bool) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 5), spacing: 10) {
             ForEach(pictures, id: \.id) { w in
-                WallTile(s: w, live: live, state: state, paper: paper, hover: { over in if let over { model.hovered = over } else if model.hovered == w { model.hovered = nil } }).frame(height: 66)
+                WallTile(s: w, live: live, state: state, paper: paper, hover: { over in model.point(w, over != nil) }).frame(height: 66)
             }
         }
     }

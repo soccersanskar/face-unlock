@@ -47,9 +47,16 @@ struct WidgetFace: View {
             .onTapGesture { if leads, let p = spot.widget.kind.page { keeper.open?(p, spot.widget.kind == .reminders ? 2 : spot.widget.kind == .timer ? 0 : nil) } }
             .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .global).onChanged { _ in pull() }, including: keeper.locked ? .subviews : .all)
             .overlay(alignment: .bottomTrailing) { if (over || sizing) && !keeper.locked { grip } }
+            .overlay(alignment: .topLeading) { if over && !sizing { cross } }
             .onHover { over = $0 }
             .contextMenu { menu }
             .accessibilityElement(children: .contain).accessibilityLabel(spot.widget.kind.name)
+    }
+    /// Takes it off the desktop. "Undo" shows where it was.
+    private var cross: some View {
+        Button { keeper.remove(spot.widget.id) } label: {
+            Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: 22).background(Circle().fill(.black.opacity(0.65))).padding(7).contentShape(Rectangle())
+        }.buttonStyle(.plain).help("Remove").accessibilityLabel("Remove " + spot.widget.kind.name)
     }
     /// Pulling this corner gives it any size.
     private var grip: some View {
@@ -77,7 +84,8 @@ struct WidgetFace: View {
         Divider()
         Button(keeper.locked ? "Unlock widgets" : "Lock widgets") { keeper.lock(!keeper.locked) }
         Button("Change it in the settings") { keeper.chosen = w.id; SettingsWindow.shared.open(.widgets) }
-        Button("Remove") { keeper.remove(w.id) }
+        Button("Remove widget") { keeper.remove(w.id) }
+        ResetDesktopMenu()
     }
 }
 
