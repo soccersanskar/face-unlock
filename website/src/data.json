@@ -361,6 +361,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.2.3",
+        "version": "4.2.3",
+        "title": "Sharper small text and bigger CPU and RAM numbers",
+        "notes": "FaceNotch 4.2.3 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- Sharper small text in the notch, dock, widgets and settings.\n- Bigger, easier to read CPU and RAM numbers in the dock.\n- Locked widgets and clock can't be removed from Settings either. \"Reset desktop\" and saved looks leave them alone.\n\n**Not tried yet:** on a real PC."
+      },
+      {
         "tag": "v4.2.2",
         "version": "4.2.2",
         "title": "Clearer glass, locked widgets and the FN logo",
