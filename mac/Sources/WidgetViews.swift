@@ -1069,19 +1069,26 @@ private struct GraphsWidget: View {
     }
     private func speed(_ s: String, _ v: Double) -> some View { HStack(spacing: 3) { Image(systemName: s).font(.system(size: 9, weight: .bold)); Text(Speeds.words(v)).monospacedDigit().contentTransition(.numericText()) }.lettered(11.5).foregroundStyle(pale).lineLimit(1).fixedSize() }
 }
-/// The last minutes as a line. It fills up from the right.
+/// The last minutes as a line. It fills up from the right. Shapes, not a canvas: a canvas in a resized widget is drawn
+/// at its old size and stretched, which shows as blocks.
 private struct Trace: View {
     var values: [Int], tint: Color
     var body: some View {
-        Canvas { g, z in
-            guard values.count > 1 else { return }
-            let step = z.width / CGFloat(WidgetHealth.most - 1), from = z.width - step * CGFloat(values.count - 1)
-            var p = Path()
-            for (i, v) in values.enumerated() { let q = CGPoint(x: from + step * CGFloat(i), y: 1.5 + (z.height - 3) * (1 - CGFloat(max(0, min(100, v))) / 100)); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }
-            var under = p; under.addLine(to: CGPoint(x: z.width, y: z.height)); under.addLine(to: CGPoint(x: from, y: z.height)); under.closeSubpath()
-            g.fill(under, with: .linearGradient(Gradient(colors: [tint.opacity(0.35), tint.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: z.height)))
-            g.stroke(p, with: .color(tint), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+        ZStack {
+            TraceLine(values: values, closed: true).fill(LinearGradient(colors: [tint.opacity(0.35), tint.opacity(0)], startPoint: .top, endPoint: .bottom))
+            TraceLine(values: values, closed: false).stroke(tint, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
         }.background(alignment: .bottom) { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
+    }
+}
+private struct TraceLine: Shape {
+    var values: [Int], closed: Bool
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        guard values.count > 1 else { return p }
+        let step = r.width / CGFloat(WidgetHealth.most - 1), from = r.width - step * CGFloat(values.count - 1)
+        for (i, v) in values.enumerated() { let q = CGPoint(x: r.minX + from + step * CGFloat(i), y: r.minY + 1.5 + (r.height - 3) * (1 - CGFloat(max(0, min(100, v))) / 100)); if i == 0 { p.move(to: q) } else { p.addLine(to: q) } }
+        if closed { p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX + from, y: r.maxY)); p.closeSubpath() }
+        return p
     }
 }
 enum Speeds {
