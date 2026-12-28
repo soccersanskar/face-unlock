@@ -8,8 +8,8 @@
 
 | Windows | Mac |
 | :---: | :---: |
-| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.2.2/FaceNotch-Mac.dmg)** |
-| Version 4.2.3. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.2.2. macOS 14 or newer, Apple silicon |
+| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.2.3/FaceNotch-Mac.dmg)** |
+| Version 4.2.3. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.2.3. macOS 14 or newer, Apple silicon |
 
 One download for each. Setup first asks which version you want:
 
@@ -35,7 +35,7 @@ Voice and email haven't been tried on a real computer, and neither has most of 4
 
 **New in 4.2.2:** clearer liquid glass, locked widgets can't be deleted by mistake, and a new FN logo. Notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2.2) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2.2).
 
-**New in 4.2.3 (Windows):** sharper small text and bigger CPU and RAM numbers in the dock. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2.3)
+**New in 4.2.3:** sharper small text and bigger CPU and RAM numbers in the Windows dock, and sharp widget graphs when resized on Mac. Notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2.3) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2.3).
 
 ## What it asks you for
 
