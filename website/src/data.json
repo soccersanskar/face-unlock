@@ -144,7 +144,7 @@
       "group": "Your own look",
       "items": [
         [
-          "Six surfaces: black, graphite, frosted glass, liquid glass, gradient, colors of your music"
+          "Six surfaces: color (black at first), graphite, frosted glass, liquid glass, gradient, colors of your music"
         ],
         [
           "Save your own looks"
@@ -584,6 +584,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v4.2.2",
+        "version": "4.2.2",
+        "title": "Clearer glass, locked widgets and the FN logo",
+        "notes": "- A new FN logo\n- Locked widgets and the clock can't be deleted\n- Liquid glass is blurrier and less grey\n\nThis is a **beta**. It works, but expect small things to change.\n\n**Changed**\n- A new logo for the app and the menu bar.\n- While widgets are locked, they and the desktop clock can't be removed, from the desktop or from Settings.\n- Unlocked, click a widget or the clock and press Delete to remove it. The x on it is gone.\n- Liquid glass is blurrier and less grey.\n- The \"Black\" surface is now called \"Color\". Black is still its first color.\n\n**Not tried yet:** on a real Mac."
+      },
       {
         "tag": "mac-v4.2.1",
         "version": "4.2.1",
