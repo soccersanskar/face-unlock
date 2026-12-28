@@ -62,6 +62,7 @@ struct Lesson: Equatable {
             Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", part: .general, row: "Look for new versions", since: "2.4"),
         ]
         l.append(Lesson(title: "Say it", words: "Press the mic and say \u{201C}pause the music\u{201D} or \u{201C}set a timer for 5 minutes\u{201D}.", symbol: "mic", part: .notch, row: "Voice commands", since: "4.2"))
+        if Edition.face { l.append(Lesson(title: "Lock an app", words: "Pick apps that only open for your face, such as your chats or your mail.", symbol: "lock.rectangle", part: .face, row: "Locked apps", since: "4.3")) }
         l.append(Lesson(title: "Tell us what you think", words: "Write an idea or a bug right there. You don't need an account.", symbol: "bubble.left", part: .about, row: "Suggestions and bugs", since: "4.0"))
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens. Faces, password and a test are on this page.", symbol: "lock.fill", part: .face, row: "Lock now and try it")) }
         if Edition.face { l.append(Lesson(title: "A new face scan", words: "Adding a face fills a ring as you turn your head.", symbol: "lock.fill", part: .face, row: "Faces", since: "4.1")) }
@@ -77,6 +78,7 @@ struct Lesson: Equatable {
         Lesson(title: "After a restart", words: "macOS always asks for your password the first time. From then on, your face is enough.", symbol: "power"),
         Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", since: "2.4"),
         Lesson(title: "A new face scan", words: "Adding a face fills a ring as you turn your head.", symbol: "lock.fill", since: "4.1"),
+        Lesson(title: "Lock an app", words: "Pick apps that only open for your face, such as your chats or your mail.", symbol: "lock.rectangle", since: "4.3"),
         Lesson(title: "See this again", words: "Walkthrough and What's new are at the bottom of this window.", symbol: "arrow.counterclockwise", since: "2.1"),
     ]
     /// Only what came after a version.

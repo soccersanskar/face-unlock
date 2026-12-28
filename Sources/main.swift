@@ -57,6 +57,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if let s = self { s.notch.show(s.unlocker.look) } }
         }
         if Edition.face { unlocker.start() }
+        #if !NOTCHONLY
+        AppLock.shared.start()
+        #endif
         Updates.shared.offer = { [weak self] in if Edition.notch { self?.notch.offer() } else { self?.offerWindow() } }
         Updates.shared.failed = { [weak self] w in if Edition.notch { self?.notch.failed(w) } }
         Updates.shared.start()
@@ -353,6 +356,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
     private func changed() {
         withAnimation(.open) { notch.state.faceReady = Edition.face && Unlocker.missing == nil }
         showIcon(); fillMenu(); notch.put()
+        #if !NOTCHONLY
+        AppLock.shared.reload()
+        #endif
         if Edition.notch { notch.state.copies.start(); notch.readers(); notch.tools.letters() }
     }
     @objc func settings() { notch.state.settings() }
@@ -414,7 +420,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         rest()
     }
     /// Without any window it's not in the Dock.
-    private func rest() { if window == nil, !SettingsWindow.shared.isOpen { NSApp.setActivationPolicy(.accessory) } }
+    private func rest() {
+        guard window == nil, !SettingsWindow.shared.isOpen else { return }
+        NSApp.setActivationPolicy(.accessory)
+        #if !NOTCHONLY
+        AppLock.shared.forgetCheck()
+        #endif
+    }
 
     static func restart(_ app: URL = Bundle.main.bundleURL, with why: String = "--again", failed: ((Error) -> Void)? = nil) {
         let c = NSWorkspace.OpenConfiguration()

@@ -45,7 +45,12 @@ extension SettingsView {
         case .dock: l = [slot(p, p.name)]
         case .widgets: l = widgets
         case .wallpaper: l = wallpaper
-        case .face: l = face
+        case .face:
+            #if NOTCHONLY
+            l = face
+            #else
+            l = face + lockGroups
+            #endif
         case .ai: l = assistants
         case .about: l = about
         }
@@ -629,7 +634,7 @@ extension SettingsView {
             Setting("Open-source licenses", words: "credits license") { pill("Show") { if let u = Bundle.main.url(forResource: "Credits", withExtension: "txt") { NSWorkspace.shared.open(u) } } }
             Setting("Log", "What the app did, for a report", words: "copy bug") { pill("Copy") { let b = NSPasteboard.general; b.clearContents(); b.setString(Log.text, forType: .string); model.say("Log copied") } }
             if Edition.face || AskState.kept { Setting(Edition.face ? "My data" : "My API key", Edition.face ? "Your face, the password and pictures" : nil, words: "delete remove privacy") {
-                pill(model.sure ? "Really delete?" : "Delete") { if model.sure { model.sure = false; model.faces(state).deleteAll(); model.say("Deleted") } else { model.ask() } }
+                pill(model.sure ? "Really delete?" : "Delete") { if model.sure { model.sure = false; model.faces(state).deleteAll { model.say("Deleted") } } else { model.ask() } }
             } }
             Setting("Quit FaceNotch", words: "close exit stop") { pill("Quit") { NSApp.terminate(nil) } }
             Setting("Uninstall FaceNotch", "Takes it off this Mac", words: "remove delete app") { pill("Uninstall") { withAnimation(.open) { model.leaving = true } } }
