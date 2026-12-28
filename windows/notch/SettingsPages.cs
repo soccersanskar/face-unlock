@@ -149,8 +149,10 @@ public sealed partial class NotchView
         if (row.Label == "Calendar, 30 minutes before") (more, tall) = (Settings.Agenda == "" ? "Needs Google Calendar, under Notch, Calendar" : "A card with a sound", 54);
         if (row.Paste == Do.Mail) (more, tall) = (MailMore ?? more, 54);
         if (row.Typed) (more, tall) = (TownTrouble != "" ? TownTrouble : "Find me can use your internet address", 54);
+        bool held = row.Label == "Clock on the desktop" && Settings.WidgetsLocked && Settings.Desk;
+        if (held) (more, tall) = ("Unlock to remove", 54);
         if (row.Choices is { } all && !Abreast(row, name)) tall = (more != "" ? 50 : 42) + Rowed(row, all).Count * 34 + 8;
-        return new($"row {i}", name, more, tall, (g, at, a) => DrawRow(g, i, name, more, at, a)) { Row = i, There = Useful(row) || _winFound == i || Seeking, Words = row.Label + " " + row.Group + " " + (row.Choices != null ? string.Join(' ', row.Choices) : "") };
+        return new($"row {i}", name, more, tall, (g, at, a) => DrawRow(g, i, name, more, at, held ? a * 0.45 : a)) { Row = i, There = Useful(row) || _winFound == i || Seeking, Words = row.Label + " " + row.Group + " " + (row.Choices != null ? string.Join(' ', row.Choices) : "") };
     }
 
     /// <summary>What the inbox row says once there is something to say.</summary>
@@ -228,8 +230,9 @@ public sealed partial class NotchView
     }
 
     /// <summary>A line with a button.</summary>
-    Entry Link(string key, string name, string more, string button, Hot hot, bool there = true) => new(key, name, more, more != "" ? 54 : 48, (g, at, a) =>
+    Entry Link(string key, string name, string more, string button, Hot hot, bool there = true, bool dim = false) => new(key, name, more, more != "" ? 54 : 48, (g, at, a) =>
     {
+        if (dim) a *= 0.45;
         float w = Math.Max(82, Text.Width(button, 13, Semi) + 32);
         Titled_(g, name, more, at, a, at.Width - 2 * WinIn - w - 16);
         Knob(g, SKRect.Create(at.Right - WinIn - w, at.MidY - 14, w, 28), button, a, hot);

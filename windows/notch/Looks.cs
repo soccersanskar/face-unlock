@@ -24,8 +24,10 @@ public static class ReadyLooks
     {
         s.LookBefore = Of(s, "The one before");
         (s.Surface, s.Gradient, s.GradientA, s.GradientB, s.Tint) = (l.Surface, l.Gradient, l.GradientA, l.GradientB, l.Tint);
-        (s.Desk, s.DeskStyle, s.DeskColour, s.DeskSize, s.DeskPlace) = (l.Desk, l.DeskStyle, l.DeskColour, l.DeskSize, l.DeskPlace);
-        (s.Widgets, s.WallMoves) = ([.. l.Widgets], l.WallMoves);
+        (s.Desk, s.DeskStyle, s.DeskColour, s.DeskSize, s.DeskPlace) = (l.Desk || s.WidgetsLocked && s.Desk, l.DeskStyle, l.DeskColour, l.DeskSize, l.DeskPlace);
+        s.WallMoves = l.WallMoves;
+        // A look can't take away what is locked. It may still add the clock.
+        if (!s.WidgetsLocked) s.Widgets = [.. l.Widgets];
         if (l.Accent >= 0) s.Accent = l.Accent;
         if (l.GlassColor >= 0) s.GlassColor = l.GlassColor;
         if (l.Back >= 0) s.Back = l.Back;

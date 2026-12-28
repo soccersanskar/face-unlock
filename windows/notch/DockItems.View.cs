@@ -195,8 +195,8 @@ public sealed partial class NotchView
                     {
                         Ring(r, value ?? 0, colour);
                         float d = Math.Min(w, h);
-                        Middle(number, mx, my - d * 0.08f, d * 0.31f, d * 0.6f);
-                        Middle(name, mx, my + d * 0.2f, d * 0.17f, d * 0.6f, second);
+                        Middle(number, mx, my - d * 0.11f, Math.Max(d * 0.33f, 11), d * 0.66f);
+                        Middle(name, mx, my + d * 0.2f, Math.Max(d * 0.2f, 8.5f), d * 0.7f, second);
                     }
                     else if (style == 1)
                     {

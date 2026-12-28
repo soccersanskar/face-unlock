@@ -382,6 +382,11 @@ static class WidgetTests
         off.Undo();
         check("the clock can be taken off, and undo brings it back", gone && there.Desk);
         there.ResetDesktop();
+        check("reset desktop keeps locked widgets and clock, and stops the rest", there.Widgets.Count == 1 && there.Desk && there.WidgetsLocked && !there.WallMoves && there.Wall == "");
+        ReadyLooks.PutOn(there, ReadyLooks.Of(there, "Empty") with { Widgets = [], Desk = false });
+        check("a look can't take locked widgets or the clock away", there.Widgets.Count == 1 && there.Desk);
+        (there.WidgetsLocked, there.Wall, there.WallMoves, there.WallDim) = (false, "own", true, 20);
+        there.ResetDesktop();
         var back = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(there))!;
         check("reset desktop leaves no widget, clock or moving wallpaper, also after a restart", back.Widgets.Count == 0 && !back.Desk && !back.WallMoves && back.Wall == "" && back.WallDim == 0 && back.DeskStyle == 0 && !back.WidgetsLocked && back.LookBefore == null);
         check("reset desktop keeps saved looks, their own picture, and the old wallpaper until it's back", back.Looks.Count == 1 && back.WallOwn == "mine.jpg" && back.WallBefore != "");

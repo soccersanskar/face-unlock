@@ -13,11 +13,16 @@ public sealed partial class Settings
     public void ResetDesktop()
     {
         var plain = new Settings();
-        (Widgets, WidgetsLocked, Dock) = ([], false, false);
-        (Desk, DeskStyle, DeskSize, DeskColour, DeskOwn) = (false, plain.DeskStyle, plain.DeskSize, plain.DeskColour, plain.DeskOwn);
-        (DeskPlace, DeskX, DeskY, DeskWeather, DeskMusic, DeskMore) = (plain.DeskPlace, plain.DeskX, plain.DeskY, 0, 0, false);
-        (DeskScreen, DeskAll) = (plain.DeskScreen, plain.DeskAll);
-        TakeExtras(plain.DeskExtras);
+        Dock = false;
+        // Locked widgets and a locked clock stay as they are.
+        if (!WidgetsLocked)
+        {
+            Widgets = [];
+            (Desk, DeskStyle, DeskSize, DeskColour, DeskOwn) = (false, plain.DeskStyle, plain.DeskSize, plain.DeskColour, plain.DeskOwn);
+            (DeskPlace, DeskX, DeskY, DeskWeather, DeskMusic, DeskMore) = (plain.DeskPlace, plain.DeskX, plain.DeskY, 0, 0, false);
+            (DeskScreen, DeskAll) = (plain.DeskScreen, plain.DeskAll);
+            TakeExtras(plain.DeskExtras);
+        }
         Match(false);
         FromWall(false);
         (Wall, WallMoves, WallFilm, WallMade) = ("", false, "", "");

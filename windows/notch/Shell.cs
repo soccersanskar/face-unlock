@@ -1368,6 +1368,8 @@ sealed partial class Shell(Settings settings)
     void Change(int row, int value)
     {
         _view.SetupTrouble = "";
+        // Switching the clock off takes it off the desktop, which the lock is there to stop.
+        if (Settings.Rows[row].Label == "Clock on the desktop" && value == 0 && settings.Desk && settings.WidgetsLocked) { Did("Widgets are locked", Row("Lock widgets")); return; }
         bool fine = true, alerts = settings.Alerts, claude = settings.ClaudeCode, limits = settings.ClaudeLimits, degrees = settings.Fahrenheit;
         int tone = settings.Tone, place = settings.Place;
         if (Settings.Rows[row] is { Group: "Fonts", Swatches: null } or { Label: "Temperature" } && Settings.Rows[row].Get(settings) != value) _view.Melt();

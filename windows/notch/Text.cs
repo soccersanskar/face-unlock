@@ -15,7 +15,7 @@ public static class Text
     {
         /// <summary>Each run as outlines, or as letters where it comes from one of Windows' fonts, whose signs may have colours.</summary>
         public readonly List<(SKPath? Outline, SKTextBlob? Letters, float At)> Runs = [];
-        public float Wide;
+        public float Wide, Small; // Small: how high a small letter is
         public void Dispose() { foreach (var (outline, letters, _) in Runs) { outline?.Dispose(); letters?.Dispose(); } }
     }
     // Pictures of the screen are read on other threads, and some of those write on them.
@@ -148,6 +148,9 @@ public static class Text
             {
                 g.Save();
                 g.Translate(x + at, baseline);
+                // Small letters also end on a whole dot at the top, or their round tops come out soft and uneven.
+                float tall = line.Small * m.ScaleY;
+                if (m.SkewY == 0 && tall is > 3 and < 14) g.Scale(1, MathF.Round(tall) / tall);
                 if (shade != null) g.DrawPath(outline, shade);
                 g.DrawPath(outline, paint);
                 g.Restore();
@@ -171,6 +174,7 @@ public static class Text
             float tall = size * Evened.GetValueOrDefault(f.Handle, 1);
             using var font = Font(f, tall);
             var (glyphs, places, wide) = Shape(t, f);
+            if (at == 0) line.Small = Math.Abs(font.Metrics.XHeight);
             for (int i = 0; i < places.Length; i++) places[i] = new(places[i].X * tall, places[i].Y * tall);
             // Our own fonts are drawn as shapes. Windows' way with small letters leaves steps in their curves,
             // above all for light letters on the black notch and in the dock.
