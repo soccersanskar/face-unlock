@@ -824,6 +824,10 @@ final class WidgetKeeper: ObservableObject {
         if up || !Self.pressed { return land() }
         let m = NSEvent.mouseLocation
         t.panel.setFrameOrigin(CGPoint(x: m.x - t.grip.x, y: m.y - t.grip.y))
+        // Over the settings window it gets pale: let go there and it's off the desktop.
+        let back = overSettings(t, m)
+        t.panel.alphaValue = back ? 0.5 : 1
+        if back { t.to = nil; shade?.leave(); return }
         guard !t.home.contains(m), let s = screens.first(where: { NSMouseInRect(m, $0.screen.frame, false) }) else { t.to = nil; shade?.leave(); return }
         let a = area(s.screen), f = t.panel.frame
         guard let r = WidgetGrid.land(CGRect(x: f.minX - a.minX, y: a.maxY - f.maxY, width: f.width, height: f.height), taken(s.id, but: t.widget.id), a.size) else { t.to = nil; shade?.leave(); return }
@@ -833,8 +837,10 @@ final class WidgetKeeper: ObservableObject {
     }
     private func land() {
         guard let t = trip else { return }
-        let to = t.to
+        let to = t.to, back = overSettings(t, NSEvent.mouseLocation)
         letGo(t)
+        t.panel.alphaValue = 1
+        if back { if t.fresh { t.panel.leave() } else { put(); remove(t.widget.id) }; return }
         guard let to else { if t.fresh { t.panel.leave() } else { put() }; return }
         var w = list.first { $0.id == t.widget.id } ?? t.widget
         w.screen = to.screen; w.sit(to.rect, to.area)
@@ -843,12 +849,18 @@ final class WidgetKeeper: ObservableObject {
         save(); put()
         if t.fresh { DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self, weak p = t.panel] in if self?.trip?.panel !== p { p?.lift(false) } } }
     }
+    /// Whether the settings window is what lies under the pointer, leaving the one being carried aside.
+    private func overSettings(_ t: Trip, _ m: NSPoint) -> Bool {
+        guard let w = SettingsWindow.shared.window, w.isVisible, w.frame.contains(m) else { return false }
+        // Not through another app's window. One of ours in front, such as the shadow where it would land, doesn't count.
+        return NSApp.window(withWindowNumber: NSWindow.windowNumber(at: m, belowWindowWithWindowNumber: t.panel.windowNumber)) != nil
+    }
     private func letGo(_ t: Trip) {
         trip = nil; hands.forEach { NSEvent.removeMonitor($0) }; hands = []
         shade?.leave(); t.panel.held(false)
     }
     /// Something else came in between, so it goes back to where it was.
-    private func stopTrip() { if let t = trip { letGo(t); if t.fresh { t.panel.leave() } } }
+    private func stopTrip() { if let t = trip { letGo(t); t.panel.alphaValue = 1; if t.fresh { t.panel.leave() } } }
 }
 
 /// What a widget's window shows, and whether anyone can see it.
