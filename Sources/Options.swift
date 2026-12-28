@@ -127,7 +127,10 @@ extension SettingsView {
             if s.surface == .liquid { Setting("Color of the glass", words: "liquid tint colour") { Tones(none: "None", list: Tones.glass, value: s.glassTint < 0 ? nil : s.glassTint) { v in change(\.glassTint, v ?? -1) } } }
             // One plain color, black to begin with.
             if s.surface == .black {
-                swatches("Background", Style.backs, style(\.ground), words: "black plain")
+                swatches("Background", Style.backs + [Style.shade(s.deep)], style(\.ground), words: "black plain any color")
+                if s.ground == Style.backs.count { Setting("Your own background", words: "any color rainbow hue") {
+                    Rainbow(value: s.deep) { v in change(\.deep, v) }.frame(width: 190)
+                } }
                 slider("See-through", 0...60, \.through, words: "transparent opacity")
             }
             swatches("Color", Style.colours + [mine], style(\.accent), words: "accent tint")

@@ -13,7 +13,7 @@ final class Looks: ObservableObject {
     struct One: Codable, Equatable, Identifiable {
         var id = UUID().uuidString, name: String
         var surface = Surface.black, gradient = 0, gradientOne: Int?, gradientTwo: Int?, shade = 0, ground = 0, through = 0
-        var accent: Int?, own: Double?, exact: Int?, corners: Int?
+        var accent: Int?, own: Double?, exact: Int?, corners: Int?, deep: Double?
         /// The letters, and the design of the dock. Nil leaves them.
         var font: Int?, design: Int?, glassTint: Int?
         var desk = Desk()
@@ -30,6 +30,7 @@ final class Looks: ObservableObject {
             if let v = gradientTwo { s.gradientTwo = v }
             if let v = accent { s.accent = v }
             if let v = own { s.own = v }
+            if let v = deep { s.deep = v }
             if let v = exact { s.exact = v }
             if let v = corners { s.corners = v }
             if let v = font { s.font = v }
@@ -89,6 +90,7 @@ final class Looks: ObservableObject {
     private func now(_ name: String) -> One {
         let s = Modes.shared.style
         var o = One(name: name, surface: s.surface, gradient: s.gradient, gradientOne: s.gradientOne, gradientTwo: s.gradientTwo, shade: s.shade, ground: s.ground, through: s.through)
+        o.deep = s.deep
         (o.accent, o.own, o.exact, o.corners) = (s.accent, s.own, s.exact, s.corners)
         (o.font, o.glassTint) = (s.font, s.glassTint)
         o.desk = DeskKeeper.shared.desk; o.wall = Self.wall(copy: true)

@@ -161,7 +161,7 @@ extension Setting {
         "⌃⌥ M mutes the microphone": "Mutes it for every app", "⌃⌥ T copies text off the screen": "Reads words from a picture", "⌃⌥ R records the screen": "Press again to stop",
         "⌃⌥ C picks a color": "Copies the color under the pointer", "⌃⌥ A asks Claude": "Opens the question box",
         "Surface": "What the notch is made of", "Gradient": "The colors in the notch", "First color": "One end of your gradient", "Second color": "The other end",
-        "Shape": "For a screen without a notch", "Tint of the glass": "Darker is easier to read", "Color of the glass": "Tints the liquid glass", "Background": "The color behind everything", "See-through": "How much shines through",
+        "Shape": "For a screen without a notch", "Tint of the glass": "Darker is easier to read", "Color of the glass": "Tints the liquid glass", "Background": "The color behind everything", "Your own background": "Any hue, kept dark", "See-through": "How much shines through",
         "Corners": "How round the notch is", "Color": "For what's switched on", "Your own color": "Any hue you like", "Size": "How large the open notch is", "Animations": "How lively it moves",
         "Saved looks": "Use, rename or remove",
         "Font": "The letters in the notch", "Hours": "12 or 24 hour time",

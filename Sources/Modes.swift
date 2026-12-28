@@ -48,6 +48,8 @@ struct Style: Codable, Equatable {
     var musicPage = true, weather = true, homeWeather = true, closedWeather = false
     // The look
     var accent = 0, own = 0.55, ground = 0, through = 0, corners = 100, size = 100
+    /// The hue of a background of one's own, while `ground` is one past the ready ones.
+    var deep = 0.6
     /// A color from the screen, as 0xRRGGBB. It goes before the one from the rainbow.
     var exact = -1
     /// Calm, normal or lively.
@@ -86,7 +88,7 @@ struct Style: Codable, Equatable {
     var plainLook: Style {
         var s = self
         let n = Style()
-        (s.accent, s.own, s.exact, s.ground, s.through, s.corners, s.size, s.motion, s.shape) = (n.accent, n.own, n.exact, n.ground, n.through, n.corners, n.size, n.motion, n.shape)
+        (s.accent, s.own, s.exact, s.ground, s.deep, s.through, s.corners, s.size, s.motion, s.shape) = (n.accent, n.own, n.exact, n.ground, n.deep, n.through, n.corners, n.size, n.motion, n.shape)
         (s.surface, s.gradient, s.gradientOne, s.gradientTwo, s.shade, s.glassTint) = (n.surface, n.gradient, n.gradientOne, n.gradientTwo, n.shade, n.glassTint)
         (s.font, s.hours, s.dateAs, s.seconds, s.clockColour) = (n.font, n.hours, n.dateAs, n.seconds, n.clockColour)
         return s
@@ -101,7 +103,7 @@ extension Style {
         try get(.closed, &closed)
         try get(.copies, &copies); try get(.shelf, &shelf); try get(.timer, &timer); try get(.songPop, &songPop); try get(.powerPop, &powerPop); try get(.claude, &claude)
         try get(.musicPage, &musicPage); try get(.weather, &weather); try get(.homeWeather, &homeWeather); try get(.closedWeather, &closedWeather)
-        try get(.accent, &accent); try get(.own, &own); try get(.ground, &ground); try get(.through, &through); try get(.corners, &corners); try get(.size, &size)
+        try get(.accent, &accent); try get(.own, &own); try get(.ground, &ground); try get(.deep, &deep); try get(.through, &through); try get(.corners, &corners); try get(.size, &size)
         try get(.font, &font); try get(.hours, &hours); try get(.dateAs, &dateAs)
         // It was only on or off before.
         if let n = try? c.decodeIfPresent(Int.self, forKey: .seconds) { seconds = n } else if (try? c.decodeIfPresent(Bool.self, forKey: .seconds)) == true { seconds = 1 }

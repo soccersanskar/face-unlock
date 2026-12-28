@@ -82,7 +82,9 @@ extension Style {
         }
         return Self.colours.indices.contains(accent) ? Self.colours[accent] : Self.rainbow(own)
     }
-    var back: Color { Self.backs.indices.contains(ground) ? Self.backs[ground] : .black }
+    var back: Color { Self.backs.indices.contains(ground) ? Self.backs[ground] : ground == Self.backs.count ? Self.shade(deep) : .black }
+    /// Any hue for behind everything, never so bright that white words get lost.
+    static func shade(_ hue: Double) -> Color { Color(hue: max(0, min(1, hue)), saturation: 0.66, brightness: 0.66) }
     /// As large as it was made, but never larger than its screen.
     /// How large the open notch should be. NotchState.scale is how large it can be on its screen.
     var wished: CGFloat { CGFloat(max(75, min(150, size))) / 100 }
