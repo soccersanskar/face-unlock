@@ -144,6 +144,38 @@ enum Finder {
         for t in sections where t != "More" { if let l = by[t], l.count == 1 { by[t] = nil; by["More", default: []] += l } }
         return sections.compactMap { t in by[t].map { Shelved(title: t, apps: $0.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) } }
     }
+
+    /// Files by name, from Spotlight. It waits for the answer, so never on the main thread.
+    static func files(_ typed: String) -> [Found] {
+        guard let question = query(typed), let q = MDQueryCreate(kCFAllocatorDefault, question as CFString, nil, [kMDItemContentModificationDate as Any] as CFArray) else { return [] }
+        MDQuerySetSearchScope(q, [kMDQueryScopeHome as Any] as CFArray, 0)
+        MDQuerySetSortOptionFlagsForAttribute(q, kMDItemContentModificationDate, UInt32(kMDQueryReverseSortOrderFlag.rawValue))
+        MDQuerySetMaxCount(q, 60)
+        guard MDQueryExecute(q, CFOptionFlags(kMDQuerySynchronous.rawValue)) else { return [] }
+        var all: [Found] = []
+        for i in 0..<MDQueryGetResultCount(q) {
+            guard let raw = MDQueryGetResultAtIndex(q, i), let path = MDItemCopyAttribute(Unmanaged<MDItem>.fromOpaque(raw).takeUnretainedValue(), kMDItemPath) as? String else { continue }
+            if path.hasSuffix(".app") || path.hasPrefix(NSHomeDirectory() + "/Library/") || path.contains("/node_modules/") || path.contains("/.") { continue }
+            all.append(file(path))
+            if all.count == 20 { break }
+        }
+        return all
+    }
+    static func file(_ path: String) -> Found {
+        let u = URL(fileURLWithPath: path)
+        return Found(kind: .file, name: u.lastPathComponent, more: u.deletingLastPathComponent().lastPathComponent, open: path)
+    }
+}
+
+/// The box to open an app or a file in, to do a sum, or to ask Claude.
+final class Search: ObservableObject {
+    @Published var typed = "" { didSet { if typed != oldValue { look() } } }
+    @Published private(set) var found: [Found] = []
+    /// The one that Return opens.
+    @Published var chosen = 0
+    static let most = 5
+    private var apps: [Found] = [], files: [Found] = [], turn = 0, read = Date.distantPast, still = false
+    private let queue = DispatchQueue(label: "search", qos: .userInitiated)
     /// All apps by heading, for when nothing is typed, and their pictures.
     @Published private(set) var shelves: [Shelved] = []
     private(set) var pictures: [String: NSImage] = [:]
