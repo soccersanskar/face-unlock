@@ -85,6 +85,15 @@ extension Style {
     var back: Color { Self.backs.indices.contains(ground) ? Self.backs[ground] : ground == Self.backs.count ? Self.shade(deep) : .black }
     /// Any hue for behind everything, never so bright that white words get lost.
     static func shade(_ hue: Double) -> Color { Color(hue: max(0, min(1, hue)), saturation: 0.66, brightness: 0.66) }
+    var solidBlack: Bool { surface == .black && ground == 0 && through == 0 }
+    /// A tile of the settings: black, and then the surfaces in their order.
+    mutating func pick(_ tile: Int) {
+        if tile == 0 { (surface, ground, through) = (.black, 0, 0); return }
+        let black = solidBlack
+        surface = Surface(rawValue: tile - 1) ?? .black
+        // "Color" has to look like one, so black gives way to one's own.
+        if surface == .black, black { ground = Self.backs.count }
+    }
     /// As large as it was made, but never larger than its screen.
     /// How large the open notch should be. NotchState.scale is how large it can be on its screen.
     var wished: CGFloat { CGFloat(max(75, min(150, size))) / 100 }

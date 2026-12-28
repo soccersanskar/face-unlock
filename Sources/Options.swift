@@ -109,7 +109,8 @@ extension SettingsView {
     private var theme: SettingGroup {
         SettingGroup("Theme") {
             Setting("Surface", words: "color black graphite frosted liquid glass gradient music wallpaper background material") {
-                Segments(list: ["Color", "Graphite", "Frosted", "Glass", "Gradient", "Music", "Wallpaper"], pad: 9, value: Binding(get: { modes.style.surface.rawValue }, set: { change(\.surface, Surface(rawValue: $0) ?? .black) }))
+                // Black is the plain color in its darkest, on a tile of its own.
+                Segments(list: ["Black", "Color", "Graphite", "Frosted", "Glass", "Gradient", "Music", "Wallpaper"], pad: 7, value: Binding(get: { modes.style.solidBlack ? 0 : modes.style.surface.rawValue + 1 }, set: { i in withAnimation(.small) { modes.style.pick(i) } }))
             }
         }
     }
@@ -127,13 +128,13 @@ extension SettingsView {
             if s.surface == .liquid { Setting("Color of the glass", words: "liquid tint colour") { Tones(none: "None", list: Tones.glass, value: s.glassTint < 0 ? nil : s.glassTint) { v in change(\.glassTint, v ?? -1) } } }
             // One plain color, black to begin with.
             if s.surface == .black {
-                swatches("Background", Style.backs + [Style.shade(s.deep)], style(\.ground), words: "black plain any color")
+                swatches("Background", Style.backs + [Style.shade(s.deep)], style(\.ground), words: "black plain any color", mine: true)
                 if s.ground == Style.backs.count { Setting("Your own background", words: "any color rainbow hue") {
                     Rainbow(value: s.deep) { v in change(\.deep, v) }.frame(width: 190)
                 } }
                 slider("See-through", 0...60, \.through, words: "transparent opacity")
             }
-            swatches("Color", Style.colours + [mine], style(\.accent), words: "accent tint")
+            swatches("Color", Style.colours + [mine], style(\.accent), words: "accent tint", mine: true)
             if own { Setting("Your own color", words: "accent pipette") {
                 Rainbow(value: s.own) { v in var n = modes.style; n.own = v; n.exact = -1; modes.style = n }.frame(width: 190)
                 pill("Pick") { pick() }.help("Any color on the screen")
@@ -424,7 +425,7 @@ extension SettingsView {
             if keeper.desk.on {
                 Setting("Its color", words: "clock tint") {
                     Swatches(list: Desk.tints, value: desk(\.tint))
-                    Chip("Any color", on: keeper.desk.tint >= Desk.tints.count) { Colours.shared.open(keeper.desk.own) { v in keeper.change { $0.own = v } }; keeper.change { $0.tint = Desk.tints.count } }
+                    OwnColor(color: keeper.desk.tint >= Desk.tints.count ? Surface.rgb(keeper.desk.own) : nil) { Colours.shared.open(keeper.desk.own) { v in keeper.change { $0.own = v } }; keeper.change { $0.tint = Desk.tints.count } }
                 }
                 Setting("Its font", words: "clock letters typeface") { Steps(list: ["Its own"] + Letters.names, value: desk(\.font), written: 1) }
                 Setting("Its place", words: "clock position move") {
@@ -658,7 +659,7 @@ extension SettingsView {
     }
     private func choice(_ t: String, _ list: [String], _ v: Binding<Int>, words: String = "") -> Setting { Setting(t, words: words + " " + list.joined(separator: " ")) { Segments(list: list, value: v) } }
     private func steps(_ t: String, _ list: [String], _ v: Binding<Int>, written: Int? = nil, words: String = "") -> Setting { Setting(t, words: words + (written == nil ? "" : " letters typeface")) { Steps(list: list, value: v, written: written) } }
-    private func swatches(_ t: String, _ list: [Color], _ v: Binding<Int>, words: String = "") -> Setting { Setting(t, words: words + " color") { Swatches(list: list, value: v) } }
+    private func swatches(_ t: String, _ list: [Color], _ v: Binding<Int>, words: String = "", mine: Bool = false) -> Setting { Setting(t, words: words + " color") { Swatches(list: list, value: v, mine: mine) } }
     private func slider(_ t: String, _ r: ClosedRange<Int>, _ k: WritableKeyPath<Style, Int>, more: String? = nil, live: Bool = true, words: String = "") -> Setting {
         let now = modes.style[keyPath: k]
         return Setting(t, more, words: words) {
