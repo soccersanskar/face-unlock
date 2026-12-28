@@ -48,6 +48,7 @@ public sealed partial class NotchView
             Knob(g, new SKRect(box.Right - 68, box.Top + 2, box.Right - 2, box.Bottom - 2), "Set", a, new(Do.Window, WinCountSet), CountDay.Text.Trim() != "");
         }) { Words = "countdown day date until" });
         all.Add(new("", under));
+        if (Settings.Widgets.Any(o => o.Kind == "stocks")) all.Add(new("Stocks", StockRows()));
         if (StyledWidget is { } chosen) StyleBlocks(all, chosen);
         all.Add(new("Add widgets", [new("widget find", "Find a widget", "", 92, WidgetFilters) { Words = "widgets search filter find" },
             new("widget cards", "Add widgets", "Click one, or drag it onto your desktop", GalleryRows * GalleryStep, WidgetGallery) { Words = "widgets desktop add " + string.Join(' ', WidgetNames) }], false));
@@ -131,7 +132,7 @@ public sealed partial class NotchView
             StyleRow("widget shape", "Shape", [.. WidgetSizes], w.Size, i => Styling(StyleShape, i)),
             StyleRow("widget zoom", "Size", [.. Zooms.Select(z => z + "%")], Array.IndexOf(Zooms, w.Zoom), i => Styling(StyleZoom, i))
         };
-        if (w.Kind == "rates") rows.Add(StyleRow("widget money", "Currency", [.. Currencies], Array.IndexOf(Currencies, BaseOf(w.More)), i => Styling(StyleBase, i)));
+        if (w.Kind == "stocks") rows.Add(StyleRow("widget chart", "Chart", ["1 day", "1 month"], RangeOf(w.More) == "1M" ? 1 : 0, i => Styling(StyleBase, i)));
         if (WidgetClear(w.Kind)) rows.Add(StyleRow("widget surface", "Surface", ["As all", .. Surfaces.Names], w.Surface is { } s ? s + 1 : 0, i => Styling(StyleSurface, i)));
         if (!WidgetBare(w.Kind) && w.Kind != "photo") rows.Add(Swatches("widget card", "Card color", "No color of its own", w.Colour, StyleCard));
         if (w.Kind != "photo") rows.Add(Swatches("widget ink", "Text color", "White", w.Ink, StyleInk));
@@ -154,11 +155,13 @@ public sealed partial class NotchView
             Knob(g, SKRect.Create(at.Left + WinIn + i * (each + 6), at.Top + 36, each, 28), names[i], a, new(Do.WidgetStyle, which(i)), i == chosen);
     }) { Words = "widgets " + name };
 
+    static bool Own(int colour) => colour >= 0 && !Paints.Any(p => p.Rgb == colour);
+
     /// <summary>Round spots of color, the first one for none.</summary>
-    Entry Swatches(string key, string name, string none, int chosen, int what) => new(key, name, "", 70, (g, at, a) =>
+    Entry Swatches(string key, string name, string none, int chosen, int what) => new(key, name, "", Own(chosen) ? 100 : 70, (g, at, a) =>
     {
         Write(g, name, at.Left + WinIn, at.Top + 22, 14, a, Mid);
-        float room = at.Width - 2 * WinIn, step = Math.Min(34, room / (Paints.Length + 1));
+        float room = at.Width - 2 * WinIn, step = Math.Min(34, room / (Paints.Length + 2));
         for (int i = 0; i <= Paints.Length; i++)
         {
             float x = at.Left + WinIn + 12 + i * step, y = at.Top + 48;
@@ -173,6 +176,25 @@ public sealed partial class NotchView
             Spot(spot, hot.What, hot.Which);
             Stopping($"{hot.What} {hot.Which}", spot, hot, 14);
         }
+        // The last one is any colour: a ring of all of them, and a rainbow to pick from below.
+        {
+            float x = at.Left + WinIn + 12 + (Paints.Length + 1) * step, y = at.Top + 48;
+            var hot = new Hot(Do.WidgetStyle, Styling(what, Paints.Length + 1 + Shades / 2));
+            PushSmall(g, x, y, hot.What, hot.Which);
+            using (var all = Ink(White, a)) { all.Shader = SKShader.CreateSweepGradient(new(x, y), Hues); g.DrawCircle(x, y, 11, all); }
+            if (Own(chosen)) { using var mine = Ink(ColourFrom(chosen), a); g.DrawCircle(x, y, 7, mine); using var ring = Line(White, a, 2); g.DrawCircle(x, y, 14.5f, ring); }
+            g.Restore();
+            var spot = SKRect.Create(x - step / 2, y - 14, step, 28);
+            Spot(spot, hot.What, hot.Which);
+            Stopping($"{hot.What} {hot.Which}", spot, hot, 14);
+        }
+        if (!Own(chosen)) return;
+        var bar = SKRect.Create(at.Left + WinIn, at.Top + 76, room, 7);
+        using (var all = Ink(White, a)) { all.Shader = SKShader.CreateLinearGradient(new(bar.Left, 0), new(bar.Right, 0), Hues, SKShaderTileMode.Clamp); g.DrawRoundRect(bar, 3.5f, 3.5f, all); }
+        ColourFrom(chosen).ToHsv(out float hue, out _, out _);
+        using (var knob = Ink(White, a)) g.DrawCircle(bar.Left + bar.Width * hue / 360, bar.MidY, 8, knob);
+        using (var dot = Ink(ColourFrom(chosen), a)) g.DrawCircle(bar.Left + bar.Width * hue / 360, bar.MidY, 5, dot);
+        for (int i = 0; i < Shades; i++) Spot(SKRect.Create(bar.Left + i * bar.Width / Shades, bar.MidY - 11, bar.Width / Shades, 22), Do.WidgetStyle, Styling(what, Paints.Length + 1 + i));
     }) { Words = "widgets " + name + " " + none };
 
     void LiveWidget(SKCanvas g, Widget w, SKRect room, double a)

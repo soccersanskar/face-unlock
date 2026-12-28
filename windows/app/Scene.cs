@@ -252,7 +252,7 @@ public sealed class Scene : Control
     }
 
     /// <summary>The sign, drawn with what this window draws with.</summary>
-    sealed class Ink(DrawingContext g) : IInk
+    internal sealed class Ink(DrawingContext g) : IInk
     {
         public void Line((double X, double Y)[] points, double width, double bright, double red)
         {

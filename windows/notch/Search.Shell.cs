@@ -173,6 +173,12 @@ sealed unsafe partial class Shell
     {
         if (_find == null) return;
         if (_locked) { EndSearch(); return; }
+        // Windows doesn't always let it come to the front, and then it is never told that a click went elsewhere, and stayed.
+        if (!_findGoes && GetForegroundWindow() != _findHwnd && ((GetAsyncKeyState(1) | GetAsyncKeyState(2)) & 0x8000) != 0 && GetCursorPos(out var at))
+        {
+            int room = (int)(FindRoom * _findScale);
+            if (at.X < _findX + room || at.Y < _findY + room || at.X > _findX + FindWide - room || at.Y > _findY + FindHigh - room) CloseSearch(false);
+        }
         double to = _findGoes ? 0 : 1, passed = Math.Clamp(now - _findLast, 0.001, 0.05);
         _findLast = now;
         if (_findIn != to)

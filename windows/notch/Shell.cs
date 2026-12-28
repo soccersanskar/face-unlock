@@ -550,7 +550,13 @@ sealed partial class Shell(Settings settings)
         if (settings.Alerts && Now >= _alertsAt)
         {
             _alertsAt = Now + 1.4;
-            _alerts ??= new(a => Later(() => { if (a.Icon == "mail" && !MailNew(a.Title, a.Body)) return; if (Show(a, 6)) Chime.Came(settings.Tone); }));
+            _alerts ??= new(a => Later(() =>
+            {
+                if (a.Icon == "mail" && !MailNew(a.Title, a.Body)) return;
+                // A call waits longer for its answer than a message does. A click on it opens Discord, as on any of its notifications.
+                bool call = a.From.Contains("Discord", StringComparison.OrdinalIgnoreCase) && System.Text.RegularExpressions.Regex.IsMatch(a.Title + " " + a.Body, @"\b(incoming call|is calling|started a call)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                if (Show(call ? a with { Icon = "headphones" } : a, call ? 20 : 6)) Chime.Came(settings.Tone);
+            }));
             _alerts.MailCards = settings.MailCards;
             _ = Task.Run(_alerts.Look);
         }

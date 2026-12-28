@@ -8,6 +8,8 @@ public static class Look
     public static readonly SKColor[] Colours = [SKColors.White, new(255, 69, 58), new(255, 149, 40), new(255, 214, 60), new(60, 214, 110), new(70, 150, 255), new(170, 120, 255), new(255, 110, 175)];
     /// <summary>What the notch itself is made of. All dark enough for white text.</summary>
     public static readonly SKColor[] Backs = [SKColors.Black, new(26, 26, 28), new(16, 22, 42), new(42, 12, 18), new(12, 32, 24), new(32, 18, 48)];
+    /// <summary>The dots to choose the background by. The last one stands for any color.</summary>
+    public static readonly SKColor[] BackSwatches = [.. Backs, default];
     public static SKColor Colour(int i) => Colours[Math.Clamp(i, 0, Colours.Length - 1)];
     public static SKColor Back(int i) => Backs[Math.Clamp(i, 0, Backs.Length - 1)];
     /// <summary>The place of someone's own colour, behind the ones that are there.</summary>

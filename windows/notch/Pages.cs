@@ -1017,18 +1017,18 @@ public sealed partial class NotchView
             for (int c = 0; c < colours.Length; c++)
             {
                 float cx = first + c * pitch, r = Lerp(7.2, 8, Hover(Do.Setting, i * 10 + c)) * Given(0, Calm ? 0 : Press(Do.Setting, i * 10 + c));
-                if (c == Look.Own && colours != Look.Backs)
+                if (colours == Look.BackSwatches ? c == Look.Backs.Length : c == Look.Own)
                 {
                     // Their own, in a ring of all colours.
                     using (var all = Line(White, seen, 2.2)) { all.Shader = SKShader.CreateSweepGradient(new(cx, cy), Hues); g.DrawCircle(cx, cy, r - 1.1f, all); }
-                    using (var dot = Ink(OwnOf(row), seen)) g.DrawCircle(cx, cy, r - 3.2f, dot);
+                    using (var dot = Ink(colours == Look.BackSwatches ? Settings.Backing : OwnOf(row), seen)) g.DrawCircle(cx, cy, r - 3.2f, dot);
                     Spot(SKRect.Create(cx - 12, cy - 13, 24, 26), Do.Setting, i * 10 + c);
                     continue;
                 }
                 using (var dot = Ink(colours[c], seen)) g.DrawCircle(cx, cy, r, dot);
                 // No color of its own: struck through, as for the widgets.
                 if (c == 0 && row.Label == "Glass color") using (var line = Line(White, seen * 0.85, 1.5)) g.DrawLine(cx - r * 0.55f, cy + r * 0.55f, cx + r * 0.55f, cy - r * 0.55f, line);
-                if (colours[c] == SKColors.Black || Look.On(colours[c]) == White && colours == Look.Backs) using (var edge = Line(White, seen * 0.35, 1)) g.DrawCircle(cx, cy, r, edge);
+                if (colours[c] == SKColors.Black || Look.On(colours[c]) == White && colours == Look.BackSwatches) using (var edge = Line(White, seen * 0.35, 1)) g.DrawCircle(cx, cy, r, edge);
                 Spot(SKRect.Create(cx - 12, cy - 13, 24, 26), Do.Setting, i * 10 + c);
             }
             return;

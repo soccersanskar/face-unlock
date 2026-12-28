@@ -6,36 +6,46 @@ namespace FaceUnlock.Notch;
 /// <summary>Where widgets can lie: on a grid that leaves 16 points between them, and never on top of each other. All in points.</summary>
 public static class WidgetGrid
 {
-    public const double Gap = 16, Edge = 44, Near = 12;
+    public const double Gap = 16, Edge = 44, Near = 14, Line = 44;
     /// <summary>The grid goes through the place 44 from the corner, so the first of it is this far from the edge.</summary>
     const double First = Edge % Gap;
 
     static bool Over(double x, double y, SKSize s, SKRect o) => x < o.Right + Gap - 0.5 && x + s.Width > o.Left - Gap + 0.5 && y < o.Bottom + Gap - 0.5 && y + s.Height > o.Top - Gap + 0.5;
     static double Inside(double at, double size, double room) => Math.Clamp(at, Math.Min(First, Math.Max(0, (room - size) / 2)), Math.Max(First, room - size - First));
 
-    /// <summary>The places along one side that something of this size goes to: beside or in line with others, and at the edges.</summary>
-    static List<double> Lines(double size, double room, IEnumerable<(double From, double To)> others)
+    /// <summary>
+    /// Where it goes along one side. In line with another one that is near, or 16 beside one that it is side by side with;
+    /// else to the screen's edge when that is near; else on a grid of 16 counted from the nearer edge, so that what is left
+    /// and right of the middle keeps the same distances.
+    /// </summary>
+    static double Along(double at, double size, double room, IEnumerable<(double From, double To, bool Beside)> others)
     {
-        List<double> all = [First, Edge, room - size - Edge, room - size - First];
-        foreach (var (from, to) in others) all.AddRange([from, to - size, to + Gap, from - Gap - size]);
-        return all;
-    }
-
-    static double Along(double at, List<double> lines)
-    {
-        double best = First + Math.Round((at - First) / Gap) * Gap;
-        double to = lines.MinBy(l => Math.Abs(l - at));
-        return Math.Abs(to - at) <= Near ? to : best;
+        List<double> near = [];
+        foreach (var (from, to, beside) in others)
+        {
+            near.AddRange([from, to - size]);
+            if (beside) near.AddRange([to + Gap, from - Gap - size]);
+        }
+        if (near.Count > 0 && near.MinBy(l => Math.Abs(l - at)) is var line && Math.Abs(line - at) <= Line) return line;
+        double[] edges = [First, Edge, room - size - Edge, room - size - First];
+        if (edges.MinBy(l => Math.Abs(l - at)) is var edge && Math.Abs(edge - at) <= Near) return edge;
+        double start = at + size / 2 <= room / 2 ? First : room - size - First;
+        return start + Math.Round((at - start) / Gap) * Gap;
     }
 
     /// <summary>Where something that was let go here comes to lie.</summary>
     public static (double X, double Y) Settle(double x, double y, SKSize s, IReadOnlyCollection<SKRect> others, double wide, double high)
     {
-        var across = Lines(s.Width, wide, others.Select(o => ((double)o.Left, (double)o.Right)));
-        var down = Lines(s.Height, high, others.Select(o => ((double)o.Top, (double)o.Bottom)));
-        double sx = Inside(Along(x, across), s.Width, wide), sy = Inside(Along(y, down), s.Height, high);
+        double sx = Inside(Along(x, s.Width, wide, others.Select(o => ((double)o.Left, (double)o.Right, y < o.Bottom && y + s.Height > o.Top))), s.Width, wide);
+        double sy = Inside(Along(y, s.Height, high, others.Select(o => ((double)o.Top, (double)o.Bottom, sx < o.Right && sx + s.Width > o.Left))), s.Height, high);
         if (!others.Any(o => Over(sx, sy, s, o))) return (sx, sy);
         // Taken, so it goes to the nearest place that is free.
+        List<double> across = [First, Edge, wide - s.Width - Edge, wide - s.Width - First], down = [First, Edge, high - s.Height - Edge, high - s.Height - First];
+        foreach (var o in others)
+        {
+            across.AddRange([o.Left, o.Right - s.Width, o.Right + Gap, o.Left - Gap - s.Width]);
+            down.AddRange([o.Top, o.Bottom - s.Height, o.Bottom + Gap, o.Top - Gap - s.Height]);
+        }
         for (double at = First; at <= wide - s.Width - First; at += Gap) across.Add(at);
         for (double at = First; at <= high - s.Height - First; at += Gap) down.Add(at);
         (double X, double Y, double Far) best = (sx, sy, double.MaxValue);

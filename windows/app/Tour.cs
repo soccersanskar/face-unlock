@@ -4,7 +4,7 @@ namespace FaceUnlock;
 /// <param name="Since">The version it came in. After an update, "See what's new" shows only the stops that are newer than the version before.</param>
 public sealed record Stop(string Since, Spot Spot, string Title, string Detail);
 
-public enum Spot { Lock, OnOff, Faces, Visitors, More }
+public enum Spot { Lock, OnOff, Faces, Visitors, Apps, More }
 
 public static class Tour
 {
@@ -17,6 +17,7 @@ public static class Tour
         new("1.4", Spot.Faces, "Room for five faces", "Add yours with glasses, or someone else who may open this PC."),
         new("1.8", Spot.Visitors, "Who tried to get in", "When your PC turns a stranger down, their picture waits here. It never leaves this PC."),
         new("3.0", Spot.Lock, "Harder to fool", "Photos and screens held close to the camera get in less often. If you're too close yourself, move back a little."),
+        new("4.3", Spot.Apps, "Lock an app", "Pick apps that only open for your face, such as your chats or your mail."),
         new("2.1", Spot.More, "The rest is under More", "Change your password, take this walkthrough again, or see what's new."),
     ];
 

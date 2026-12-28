@@ -4,7 +4,7 @@ import SwiftUI
 /// Tests for the widgets on the desktop, and pictures of all of them. Nothing here needs a mouse or a permission.
 enum WidgetChecks {
     static func run(_ check: (Bool, String) -> Void) {
-        grid(check); screens(check); saving(check); words(check); more(check); windows(check)
+        grid(check); screens(check); saving(check); words(check); more(check); stocks(check); windows(check)
     }
 
     private static func box(_ x: CGFloat, _ y: CGFloat, _ s: WidgetSize = .small) -> CGRect { CGRect(origin: CGPoint(x: x, y: y), size: s.points) }
@@ -17,6 +17,7 @@ enum WidgetChecks {
         check(WidgetGrid.land(box(-50, 9), [], area) == box(0, 0), "and to the edge, but never over it")
         check(WidgetGrid.land(box(1233, 655), [], area) == box(1240, 664), "at the right and below as well")
         check(WidgetGrid.land(box(170, 6), [a], area) == box(176, 0), "beside another one there's a gap of 16")
+        check(WidgetGrid.land(box(206, 34), [a], area) == box(176, 0), "a near miss beside another lines up exactly")
         check(WidgetGrid.land(box(40, 100), [a], area).map { !WidgetGrid.clash($0, a) } == true, "on top of another one there's no room, so it goes beside it")
         check(WidgetGrid.clash(a, box(170, 0)) && !WidgetGrid.clash(a, box(176, 0)), "16 apart is far enough")
         var full: [CGRect] = [], count = 0
@@ -91,11 +92,8 @@ enum WidgetChecks {
         check(WidgetKind.allCases.allSatisfy { $0.sizes.contains(.small) && ($0.sizes.contains(.flat) || $0.sizes.contains(.wide)) }, "every widget has a small and a full size")
         var old = DeskWidget(.clock); old.face = 3
         check(old.sound.face == nil && old.clockFace == .date, "a clock in words gets the usual face")
-        check(WidgetGallery.found("rat cur", .all).contains(.money) && WidgetGallery.found("", .mac).allSatisfy { $0.shelf == .mac } && WidgetGallery.found("zzz", .all).isEmpty, "the library is searched and sorted")
-        let t = Rates.read(Data(#"{"amount":1.0,"base":"EUR","date":"2026-12-24","rates":{"USD":1.25,"GBP":0.8}}"#.utf8))
-        check(t?.rate("EUR", "USD") == 1.25 && t?.rate("USD", "GBP") == 0.64 && t?.rate("USD", "XXX") == nil && Rates.read(Data("no".utf8)) == nil, "currency rates are read and counted over")
-        check(Rates.address.query == "base=EUR" && !Rates.others("USD").contains("USD") && Rates.others("SEK").count == 3, "the same question for everyone")
-        check(WidgetKeeper.needs([.clock, .money]).isEmpty && WidgetKeeper.needs([.network]) == [.net] && WidgetKeeper.needs([.disk]) == [.disk], "only what's shown is measured")
+        check(WidgetGallery.found("tim minutes", .all).contains(.timer) && WidgetGallery.found("", .mac).allSatisfy { $0.shelf == .mac } && WidgetGallery.found("zzz", .all).isEmpty, "the library is searched and sorted")
+        check(WidgetKeeper.needs([.clock, .date]).isEmpty && WidgetKeeper.needs([.network]) == [.net] && WidgetKeeper.needs([.disk]) == [.disk], "only what's shown is measured")
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC") ?? .current
         check(DayGone.part(Date(timeIntervalSince1970: 1_798_243_200), c) == 0 && DayGone.part(Date(timeIntervalSince1970: 1_798_243_200 + 43_200), c) == 0.5, "how much of the day is gone")
         let k = WidgetKeeper(nil)
@@ -103,6 +101,29 @@ enum WidgetChecks {
         check(k.changed && k.surface == .graphite, "changes can be taken back")
         k.back(); check(k.surface == .black, "one at a time")
         k.lay(on: .graphite); k.reset(); check(k.surface == nil && !k.changed, "or all of them")
+    }
+
+    private static func stocks(_ check: (Bool, String) -> Void) {
+        func json(_ s: String) -> Data { Data(s.utf8) }
+        let day = Stocks.readSeries(json(#"{"meta":{"symbol":"AAPL","exchange_timezone":"America/New_York"},"values":[{"datetime":"2026-12-24 09:45:00","close":"110.0"},{"datetime":"2026-12-24 09:30:00","close":"105.0"},{"datetime":"2026-12-23 15:45:00","close":"100.0"}],"status":"ok"}"#), month: false, at: Date())
+        check(day?.points == [105, 110] && day?.price == 110 && day?.before == 100 && day?.day == "2026-12-24" && day?.zone == "America/New_York", "a day of prices is read, oldest first")
+        let month = Stocks.readSeries(json(#"{"values":[{"datetime":"2026-12-24","close":"21"},{"datetime":"2026-12-23","close":"20"},{"datetime":"2026-11-27","close":"18"}]}"#), month: true, at: Date())
+        check(month?.points == [18, 20, 21] && month?.before == 20 && Stocks.readSeries(json("no"), month: true, at: Date()) == nil, "and a month of them")
+        check(Stocks.readQuote(json(#"{"symbol":"AAPL","datetime":"2026-12-24","close":"110","previous_close":"99.5"}"#)) == Stocks.Before(day: "2026-12-24", value: 99.5), "the close of the day before")
+        let found = Stocks.readSearch(json(#"{"data":[{"symbol":"AAPL","instrument_name":"Apple Inc","exchange":"VSE","country":"Austria"},{"symbol":"AAPL","instrument_name":"Apple Inc","exchange":"NASDAQ","country":"United States"}],"status":"ok"}"#))
+        check(found.map(\.id) == ["AAPL", "AAPL:VSE"] && found.first?.name == "Apple Inc", "a search, with those of the United States first")
+        check(Stocks.fault(json(#"{"code":401,"message":"bad key","status":"error"}"#), status: 200) == .key
+              && Stocks.fault(json(#"{"code":429,"message":"You have run out of API credits for the current minute.","status":"error"}"#), status: 429) == .minute
+              && Stocks.fault(json(#"{"code":429,"message":"You have run out of API credits for the day.","status":"error"}"#), status: 429) == .day
+              && Stocks.fault(json(#"{"code":404,"message":"symbol not found","status":"error"}"#), status: 200) == .symbol
+              && Stocks.fault(json(#"{"status":"ok"}"#), status: 200) == nil, "what went wrong is told apart")
+        var w = DeskWidget(.stocks, .flat)
+        w.stocks = (0..<8).map { StockPick(symbol: "S\($0)", name: "", exchange: "NYSE") } + [StockPick(symbol: "no good&apikey=", name: "", exchange: "")]
+        check(w.sound.stocks?.count == Stocks.most, "six stocks at most, and only real symbols")
+        var one = w.sound; one.size = .small
+        check(Stocks.wants([one]).map(\.asked) == ["S0"] && Stocks.wants([w.sound]).count == 6 && Stocks.wants([DeskWidget(.clock)]).isEmpty, "only what's shown is asked for")
+        check(Stocks.every(6) * 800 >= 6 * 86_400 && Stocks.every(30) * Double(Stocks.perDay) >= 30 * 86_400, "a day's credits are enough")
+        check(Stocks.change(5.214) == "+5.21%" && Stocks.change(-0.5) == "\u{2212}0.50%", "a change in words")
     }
 
     private static func windows(_ check: (Bool, String) -> Void) {

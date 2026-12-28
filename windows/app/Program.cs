@@ -24,10 +24,11 @@ static class Program
             case ["--pill", .. var rest]: return PillWindow.Run(anyDesktop: rest.Contains("--here"), calm: rest.Contains("--calm"));
             case ["--guard", ..]: return 0; // version 1.6 started itself this way, and an old copy still may
             case ["--signed-in"]: Win.AfterSignIn(); return 0;
-            case ["--prepare"]: Store.Prepare(); Win.AfterUpdate(); Status.WriteAll(); return 0;
+            case ["--prepare"]: Store.Prepare(); Win.AfterUpdate(); Status.WriteAll(); Win.StartAppLocks(); return 0;
+            case ["--apps"]: return Guard.Run();
             case ["--off"]: Win.TurnOff(); return 0;
             case ["--self-test"]: return SelfTest();
-            case ["--uninstall"]: Win.TurnOff(); Store.DeleteAll(); return 0;
+            case ["--uninstall"]: Win.TurnOff(); Win.RemoveAppLocks(); Store.DeleteAll(); return 0;
 #if !FACEONLY
             // A single switch of the notch's settings window. Windows asked before this program could start.
             case ["--do", var what]: return Do(what);

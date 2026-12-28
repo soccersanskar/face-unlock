@@ -16,7 +16,7 @@ public sealed partial class NotchView
     /// <summary>What the buttons of the page ask the app for, in the order of their numbers. The first is the app as it is.</summary>
     static readonly string[] FaceAsks =
         ["", "--step add", "--step faces", "--step test", "--step password", "--step visitors", "--step log", "--step delete",
-         "--do try", "--do on", "--do off", "--do skipclock", "--do showclock", "--do keep", "--do nokeep", "--step camera"];
+         "--do try", "--do on", "--do off", "--do skipclock", "--do showclock", "--do keep", "--do nokeep", "--step camera", "--step apps"];
     public static string? FaceArgs(int what) => (uint)what < (uint)FaceAsks.Length ? FaceAsks[what] : null;
     static Hot FaceHot(string ask) => new(Do.Window, WinFace + Array.IndexOf(FaceAsks, ask));
     const int MostFaces = 5;
@@ -34,6 +34,10 @@ public sealed partial class NotchView
             Flip("face clock", "Skip the clock screen", "Shows the face unlock sign right away", f.SkipClock, FaceHot(f.SkipClock ? "--do showclock" : "--do skipclock")),
             Link("face test", "Try it here", "The camera looks for you, nothing gets locked", "Try", FaceHot("--step test")),
             Link("face lock", "Lock now and try it", "Your PIN still works", "Lock", FaceHot("--do try"), f.On)
+        ]));
+        all.Add(new("Locked apps",
+        [
+            Link("face apps", "Locked apps", "Choose apps that only open for your face", "Choose", FaceHot("--step apps"))
         ]));
         all.Add(new("Faces and password",
         [

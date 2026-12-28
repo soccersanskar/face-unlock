@@ -161,7 +161,7 @@ extension Setting {
         "⌃⌥ M mutes the microphone": "Mutes it for every app", "⌃⌥ T copies text off the screen": "Reads words from a picture", "⌃⌥ R records the screen": "Press again to stop",
         "⌃⌥ C picks a color": "Copies the color under the pointer", "⌃⌥ A asks Claude": "Opens the question box",
         "Surface": "What the notch is made of", "Gradient": "The colors in the notch", "First color": "One end of your gradient", "Second color": "The other end",
-        "Shape": "For a screen without a notch", "Tint of the glass": "Darker is easier to read", "Color of the glass": "Tints the liquid glass", "Background": "The color behind everything", "See-through": "How much shines through",
+        "Shape": "For a screen without a notch", "Tint of the glass": "Darker is easier to read", "Color of the glass": "Tints the liquid glass", "Background": "The color behind everything", "Your own background": "Any hue, kept dark", "See-through": "How much shines through",
         "Corners": "How round the notch is", "Color": "For what's switched on", "Your own color": "Any hue you like", "Size": "How large the open notch is", "Animations": "How lively it moves",
         "Saved looks": "Use, rename or remove",
         "Font": "The letters in the notch", "Hours": "12 or 24 hour time",
@@ -485,10 +485,12 @@ struct Lines: Layout {
 struct Swatches: View {
     var list: [Color]
     @Binding var value: Int
+    /// The last one is a color of one's own.
+    var mine = false
     var body: some View {
         HStack(spacing: 5) {
             ForEach(list.indices, id: \.self) { i in
-                let on = value == i, own = list.count > Style.colours.count && i == list.count - 1
+                let on = value == i, own = mine && i == list.count - 1
                 Button { value = i } label: {
                     Circle().fill(list[i]).overlay(Circle().strokeBorder(.white.opacity(0.25), lineWidth: 0.8)).frame(width: 21, height: 21)
                         .overlay { if own { Image(systemName: "eyedropper.halffull").font(.system(size: 9.5, weight: .bold)).foregroundStyle(.black) } }
@@ -673,12 +675,27 @@ struct Tones: View {
                         .padding(3).overlay { if value == c { Circle().strokeBorder(.white, lineWidth: 1.6) } }
                 }.buttonStyle(Press()).accessibilityLabel("Color").accessibilityAddTraits(value == c ? .isSelected : [])
             }
-            Chip("Any color", on: value.map { !list.contains($0) } ?? false) { Colours.shared.open(value ?? list.first ?? 0) { set($0) } }
+            // Every row of colors ends with one of one's own.
+            OwnColor(color: value.flatMap { list.contains($0) ? nil : Surface.rgb($0) }) { Colours.shared.open(value ?? list.first ?? 0) { set($0) } }
         }
     }
     static let glass = [0x0A84FF, 0x5E5CE6, 0xBF5AF2, 0xFF375F, 0xFF9F0A, 0x30D158]
     static let dark = [0x000000, 0x1A1A1C, 0x10162A, 0x0C2018, 0x201230]
     static let light = [0xFFFFFF, 0xFFD60A, 0x3CD66E, 0x4696FF, 0xAA78FF, 0xFF6EAF]
+}
+
+/// The dot at the end of a row of colors: any color. A rainbow until one is chosen.
+struct OwnColor: View {
+    var color: Color?, open: () -> Void
+    var body: some View {
+        Button(action: open) {
+            Group {
+                if let color { Circle().fill(color) } else { Circle().fill(AngularGradient(colors: (0...12).map { Style.rainbow(Double($0) / 12) }, center: .center)) }
+            }.overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 0.8)).frame(width: 20, height: 20)
+                .overlay { Image(systemName: "eyedropper.halffull").font(.system(size: 9, weight: .bold)).foregroundStyle(.white).shadow(color: .black.opacity(0.8), radius: 1) }
+                .padding(3).overlay { if color != nil { Circle().strokeBorder(.white, lineWidth: 1.6) } }
+        }.buttonStyle(Press()).help("Any color").accessibilityLabel("Your own color").accessibilityAddTraits(color != nil ? .isSelected : [])
+    }
 }
 
 // MARK: Small pictures to choose from

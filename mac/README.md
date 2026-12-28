@@ -16,9 +16,13 @@ Each edition comes as a disk image. macOS stops the first opening, because Apple
 
 When it starts, the app asks GitHub for a newer version (a switch in the settings turns that off) and offers it in the notch. It checks the file against the sum on the release page, and installs it only if it's signed with the same key as the app itself, newer and of the same edition.
 
+**Locked apps** (the editions with face unlock): chosen apps are covered when they come to the front and open for your face or the password of this Mac. They're added under Face unlock in the settings. It is a privacy lock for someone who sits down at your unlocked Mac, not encryption: someone who knows how can end FaceNotch in Activity Monitor. A website inside a browser can't be locked alone, so lock the browser.
+
 After the setup, a short walkthrough goes through everything that edition has, in the notch itself. After an update, "See what's new" does the same for what came since the version before. Both can be opened again, under About in the settings. The steps are in `Sources/Guide.swift`, each with the version it came in.
 
-The weather goes online only once a town is chosen, and sends nothing but the place. The currency widget asks api.frankfurter.dev for the day's table only while it is on the desktop, with the same request for everyone. Lyrics are off until you switch them on, and then send the names of song and singer to lrclib.net.
+The weather goes online only once a town is chosen, and sends nothing but the place. The stocks widget needs your own free key from twelvedata.com, kept encrypted with a key in the keychain. It asks api.twelvedata.com only while it is on the desktop, sending your key with the symbol of each stock, or with what you type into its search; clicking a stock opens its page at finance.yahoo.com (or a Google search for one listed outside the United States). Lyrics are off until you switch them on, and then send the names of song and singer to lrclib.net.
+
+**Discord calls:** with notifications on (they need Accessibility), Discord's banner for a call that's coming in shows in the notch as a card, and a click opens Discord. It can't be answered from the notch. The call wording is recognized in English only; any other Discord banner shows as an ordinary notification, which opens Discord too.
 
 Voice commands are heard by macOS' own speech recognition, on this Mac only (`requiresOnDeviceRecognition`); where that isn't there, the notch says so. The microphone opens after the mic button or ⌃⌥/ (or ⌃⌥⇧V) and closes after one command. What's understood is in `Sources/SpokenMatch.swift`, which needs nothing of macOS. macOS lets no app switch Focus, so that runs two shortcuts of your own, "FaceNotch Focus On" and "FaceNotch Focus Off".
 

@@ -155,7 +155,7 @@ struct WidgetPlate: View {
         case .rings: RingsWidget(size: z, source: feed.health)
         case .network: NetworkWidget(size: z, source: feed.health)
         case .disk: DiskWidget(size: z, source: feed.health)
-        case .money: MoneyWidget(size: z, base: widget.money ?? Rates.home)
+        case .stocks: StocksWidget(size: z, picks: widget.stocks ?? [], month: widget.month == true)
         case .usage: UsageWidget(size: z, minute: feed.minute)
         }
     }
@@ -712,7 +712,7 @@ struct WidgetHint: View {
         case .rings: HStack(spacing: 5) { Ring(part: 0.3, tint: hue.blue, line: 4).frame(width: 22, height: 22); Ring(part: 0.6, tint: hue.violet, line: 4).frame(width: 22, height: 22) }
         case .network: sign("arrow.up.arrow.down", hue.green)
         case .disk: sign("internaldrive", hue.amber)
-        case .money: sign("banknote", hue.green)
+        case .stocks: sign("chart.line.uptrend.xyaxis", hue.green)
         case .usage: sign("gauge.with.needle", hue.orange)
         }
     }
@@ -1096,7 +1096,7 @@ enum Speeds {
     static func short(_ v: Double) -> String { v >= 1_000_000 ? String(format: v >= 10_000_000 ? "%.0fM" : "%.1fM", v / 1_000_000) : "\(Int(v / 1000))K" }
 }
 
-// MARK: The day, the next event, rings, network, drive, money and plans
+// MARK: The day, the next event, rings, network, drive, stocks and plans
 
 private struct DayGoneWidget: View {
     @Environment(\.hues) var hue
@@ -1247,25 +1247,103 @@ enum DiskWords {
     static func size(_ b: Int64) -> String { b >= 1_000_000_000_000 ? String(format: "%.1f TB", Double(b) / 1e12) : "\(b / 1_000_000_000) GB" }
 }
 
-private struct MoneyWidget: View {
-    @Environment(\.hues) var hue
-    var size: WidgetSize, base: String
-    @ObservedObject private var rates = Rates.shared
-    @Environment(\.pale) private var pale
-    init(size: WidgetSize, base: String) { self.size = size; self.base = base }
-    var body: some View {
-        if let t = rates.table {
-            let others = Rates.others(base)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack { Caption(text: "1 " + base, tint: hue.green); Spacer(minLength: 0); if size != .small { Text(t.day).lettered(11.5).monospacedDigit().foregroundStyle(pale) } }.frame(height: 17)
-                Spacer(minLength: 0)
-                if size == .small { VStack(spacing: 8) { ForEach(others, id: \.self) { c in HStack { Text(c).lettered(13).foregroundStyle(pale); Spacer(minLength: 4); value(t, c, 18) } } } }
-                else { HStack(spacing: 8) { ForEach(others, id: \.self) { c in VStack(alignment: .leading, spacing: 1) { value(t, c, 22); Text(c).lettered(11.5).foregroundStyle(pale) }.frame(maxWidth: .infinity, alignment: .leading) } } }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        } else { Nothing(symbol: "banknote", title: "Currency rates", detail: rates.failed ? "Couldn't get them. Is this Mac online?" : "They load on your desktop") }
+/// A line through the closing prices, and a dashed one where the day before ended.
+private struct PriceLine: Shape {
+    var values: [Double], level: Double?, onlyLevel = false
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let all = values + (level.map { [$0] } ?? [])
+        guard let low = all.min(), let high = all.max() else { return p }
+        func y(_ v: Double) -> CGFloat { high > low ? r.maxY - CGFloat((v - low) / (high - low)) * r.height : r.midY }
+        if onlyLevel {
+            if let level { p.move(to: CGPoint(x: r.minX, y: y(level))); p.addLine(to: CGPoint(x: r.maxX, y: y(level))) }
+        } else if values.count > 1 {
+            for (i, v) in values.enumerated() {
+                let at = CGPoint(x: r.minX + r.width * CGFloat(i) / CGFloat(values.count - 1), y: y(v))
+                if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
+            }
+        }
+        return p
     }
-    private func value(_ t: Rates.Table, _ c: String, _ s: CGFloat) -> some View {
-        Text(t.rate(base, c).map { Rates.words($0) } ?? "\u{2013}").lettered(s, .semibold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
+}
+
+private struct StocksWidget: View {
+    @Environment(\.hues) var hue
+    var size: WidgetSize, picks: [StockPick], month: Bool
+    @ObservedObject private var stocks = Stocks.shared
+    @Environment(\.pale) private var pale
+    /// The flat one has room for three, so more of them are on a second page.
+    @State private var page = 0
+    init(size: WidgetSize, picks: [StockPick], month: Bool) { self.size = size; self.picks = picks; self.month = month }
+    var body: some View {
+        let known = picks.contains { stocks.line($0, month: month) != nil }
+        if picks.isEmpty { Nothing(symbol: "chart.line.uptrend.xyaxis", title: "Stocks", detail: "Pick some in the settings") }
+        else if !stocks.hasKey { Nothing(symbol: "key", title: "Stocks", detail: "Add your free key in the settings") }
+        else if !known, let t = stocks.trouble { Nothing(symbol: t == .offline ? "wifi.slash" : "exclamationmark.circle", title: Stocks.words(t), detail: t == .key ? "Paste it again in the settings" : "It tries again by itself") }
+        else {
+            Group { if size == .small { one(picks[0]) } else { rows } }
+                // Old prices stay, with a word about why they're old.
+                .overlay(alignment: .topTrailing) { if let t = stocks.trouble { Text(Stocks.words(t)).lettered(9.5).foregroundStyle(pale).offset(y: -13) } }
+        }
+    }
+    private var rows: some View {
+        let pages = max(1, (picks.count + 2) / 3), at = min(page, pages - 1)
+        let shown = Array(picks.dropFirst(at * 3).prefix(3))
+        return VStack(spacing: 4) {
+            ForEach(shown) { row($0) }
+            Spacer(minLength: 0)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .bottomTrailing) {
+                if pages > 1 {
+                    Button { page = (at + 1) % pages } label: { Text("\(at + 1) of \(pages)").lettered(9.5, .semibold).foregroundStyle(pale).padding(.horizontal, 8).frame(height: 14).contentShape(Rectangle()) }
+                        .buttonStyle(Press()).offset(y: 15).accessibilityLabel("More stocks")
+                }
+            }
+    }
+    private func tint(_ p: Double?) -> Color { p.map { $0 < 0 ? Surface.rgb(0xFF6B6B) : Surface.rgb(0x46E07A) } ?? pale }
+    private func chart(_ p: StockPick) -> some View {
+        let l = stocks.line(p, month: month), level = month ? nil : stocks.before(p.id, month: false)
+        // The line of a month is green or red by the month, the one of a day by the day.
+        let way = month ? l.flatMap { l in l.points.first.map { l.price - $0 } } : stocks.percent(p.id, month: false)
+        return ZStack {
+            PriceLine(values: l?.points ?? [], level: level, onlyLevel: true).stroke(pale.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            PriceLine(values: l?.points ?? [], level: level).stroke(tint(way), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+        }.padding(.vertical, 1).accessibilityHidden(true)
+    }
+    private func price(_ p: StockPick) -> String { stocks.line(p, month: month).map { Stocks.money($0.price) } ?? "\u{2013}" }
+    private func moved(_ p: StockPick) -> String {
+        if let v = stocks.percent(p.id, month: month) { return Stocks.change(v) }
+        return stocks.missing.contains(p.id) ? Stocks.words(.symbol) : stocks.line(p, month: month) == nil ? "On its way" : ""
+    }
+    private func open<C: View>(_ p: StockPick, @ViewBuilder _ c: () -> C) -> some View {
+        Button { if let u = Stocks.page(p) { NSWorkspace.shared.open(u) } } label: { c().contentShape(Rectangle()) }
+            .buttonStyle(Press(grow: 1.01)).help(p.name.isEmpty ? p.symbol : p.name)
+            .accessibilityLabel("\(p.name.isEmpty ? p.symbol : p.name), \(price(p)), \(moved(p))").accessibilityHint("Opens its page in the browser")
+    }
+    private func one(_ p: StockPick) -> some View {
+        open(p) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 4) { Caption(text: p.symbol); Spacer(minLength: 0); Text(month ? "1 month" : "1 day").lettered(11.5).foregroundStyle(pale).lineLimit(1) }
+                Text(price(p)).lettered(28, .semibold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText()).frame(height: 36)
+                Text(moved(p)).lettered(13, .semibold).monospacedDigit().foregroundStyle(tint(stocks.percent(p.id, month: month))).lineLimit(1).frame(height: 17)
+                chart(p).frame(maxHeight: .infinity).padding(.top, 8)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+    }
+    private func row(_ p: StockPick) -> some View {
+        open(p) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(p.symbol).lettered(13, .semibold).frame(height: 16)
+                    Text(p.name).lettered(9.5).foregroundStyle(pale).frame(height: 12)
+                }.lineLimit(1).frame(width: 92, alignment: .leading)
+                chart(p).frame(maxWidth: .infinity).frame(height: 20)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(price(p)).lettered(13, .semibold).monospacedDigit().contentTransition(.numericText()).frame(height: 16)
+                    Text(moved(p)).lettered(11).monospacedDigit().foregroundStyle(tint(stocks.percent(p.id, month: month))).frame(height: 12)
+                }.lineLimit(1).minimumScaleFactor(0.7).frame(width: 80, alignment: .trailing)
+            }.frame(height: 28)
+        }
     }
 }
 

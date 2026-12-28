@@ -106,7 +106,25 @@ public sealed partial class Settings
     public int Accent { get; set; }             // one of Look.Colours, or Look.Own
     /// <summary>Their own colour, as 0xRRGGBB.</summary>
     public int Own { get; set; } = 0x57CFFF;
-    public int Back { get; set; }               // one of Look.Backs
+    public int Back { get; set; }               // one of Look.Backs, or behind them their own color
+    /// <summary>The shares on the stocks widget, and the key their prices are asked with, closed for this account.</summary>
+    public List<string> Stocks { get; set; } = ["AAPL", "MSFT", "NVDA"];
+    public string StockKey { get; set; } = "";
+    public bool StockAlerts { get; set; }
+    /// <summary>Moving wallpapers normally stand still while a laptop runs on its battery.</summary>
+    public bool WallOnBattery { get; set; }
+    public int BackOwn { get; set; } = 0xB46636; // that color
+    /// <summary>The color of the "Color" surface. Their own is kept dark enough for white text.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SKColor Backing
+    {
+        get
+        {
+            if (Back < Look.Backs.Length) return Look.Back(Back);
+            new SKColor(0xFF000000 | (uint)(BackOwn & 0xFFFFFF)).ToHsv(out float h, out float s, out float v);
+            return SKColor.FromHsv(h, s, Math.Min(v, 66));
+        }
+    }
     public int Shape { get; set; }              // notch, floating island
     public int Corners { get; set; } = 80;      // how round, in percent
     public int Through { get; set; }            // until 3.4: how much of what is behind it shone through, in percent
@@ -136,6 +154,7 @@ public sealed partial class Settings
     public int Tint { get; set; }
     /// <summary>The color of the glass: 0 for clear, or one of Look.Colours.</summary>
     public int GlassColor { get; set; }
+    public int GlassOwn { get; set; } = 0x2DC8C8;
     // ---- 4.0: widgets ----
     public List<Widget> Widgets { get; set; } = [];
     public bool WidgetsLocked { get; set; }
@@ -508,13 +527,20 @@ public sealed partial class Settings
         new("Look", "Color", null, s => s.Accent, (s, v) => s.Accent = v, [.. Look.Colours, default]),
         new("Look", "Your own color", null, s => s.Own, (s, v) => s.Own = v) { Slide = (0, 359), Rainbow = true },
         new("Look", "Shape", ["Notch", "Island"], s => s.Shape, (s, v) => s.Shape = v),
-        new("Look", "Surface", Surfaces.Names, s => s.Surface, (s, v) => s.Surface = v) { Pictured = true },
-        new("Look", "Background", null, s => s.Back, (s, v) => s.Back = v, Look.Backs) { If = s => s.Surface is 0 or 2 },
+        // One past the names is "Black": the Color surface with black behind it, so that it can be found at once.
+        new("Look", "Surface", Surfaces.Names, s => s.Surface, (s, v) =>
+        {
+            if (v == Surfaces.Names.Length) (s.Surface, s.Back) = (0, 0);
+            else { if (v == 0 && s.Surface == 0 && s.Back == 0) s.Back = 2; s.Surface = v; }
+        }) { Pictured = true },
+        new("Look", "Background", null, s => s.Back, (s, v) => s.Back = v, Look.BackSwatches) { If = s => s.Surface is 0 or 2 },
+        new("Look", "Any background color", null, s => s.BackOwn, (s, v) => (s.BackOwn, s.Back) = (v, Look.Backs.Length)) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => s.Surface is 0 or 2 },
         new("Look", "Gradient", Surfaces.Gradients, s => s.Gradient, (s, v) => s.Gradient = v) { Pictured = true, If = s => s.Surface == 4, Order = [Surfaces.WallGradient, 0, 1, 2, 3, 4, 5, Surfaces.OwnGradient] },
         new("Look", "First color", null, s => s.GradientA, (s, v) => s.GradientA = v) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => s.Surface == 4 && s.Gradient == Surfaces.OwnGradient },
         new("Look", "Second color", null, s => s.GradientB, (s, v) => s.GradientB = v) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => s.Surface == 4 && s.Gradient == Surfaces.OwnGradient },
         new("Look", "Tint", null, s => s.Tint, (s, v) => s.Tint = v) { Slide = (0, 100), If = s => Surfaces.IsGlass(s.Surface) },
-        new("Look", "Glass color", null, s => s.GlassColor, (s, v) => s.GlassColor = v, [new(60, 62, 68), .. Look.Colours[1..]]) { If = s => Surfaces.IsGlass(s.Surface) },
+        new("Look", "Glass color", null, s => s.GlassColor, (s, v) => s.GlassColor = v, [new(60, 62, 68), .. Look.Colours[1..], default]) { If = s => Surfaces.IsGlass(s.Surface) },
+        new("Look", "Your glass color", null, s => s.GlassOwn, (s, v) => (s.GlassOwn, s.GlassColor) = (v, Look.Own)) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => Surfaces.IsGlass(s.Surface) && s.GlassColor == Look.Own },
         Slider("Corners", 0, 100, s => s.Corners, (s, v) => s.Corners = v),
         new("Look", "Animations", ["Calm", "Normal", "Lively", "Off"], s => s.Motion, (s, v) => s.Motion = v),
         new("Look", "Desktop clock and wallpapers", null, _ => 0, (_, _) => { }) { Paste = Do.Desktop },
@@ -522,6 +548,7 @@ public sealed partial class Settings
         // These are on the page of the desktop, and not in the settings.
         .. CustomRows,
 
+        Switch("Desktop", "Stock alerts", s => s.StockAlerts, (s, v) => s.StockAlerts = v),
         Switch("Desktop", "Lock widgets", s => s.WidgetsLocked, (s, v) => s.WidgetsLocked = v),
         Switch("Desktop", "Clock on the desktop", s => s.Desk, (s, v) => s.Desk = v),
         new("Desktop", "Its color", null, s => s.DeskColour, (s, v) => s.DeskColour = v, [.. Look.Colours, default, SKColors.Black]),

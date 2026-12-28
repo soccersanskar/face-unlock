@@ -123,6 +123,28 @@ public static class Store
             foreach (var f in Directory.GetFiles(DataDir, "*.fails")) File.Delete(f);
     }
 
+    static string AppsFile(string sid) => Path.Combine(DataDir, sid + ".apps");
+
+    public static AppLockList LoadApps(string sid)
+    {
+        try { return AppLockList.From(File.ReadAllBytes(AppsFile(sid))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(); }
+    }
+
+    /// <summary>The data folder is for administrators only, so no ordinary program can change what is locked.</summary>
+    public static void SaveApps(string sid, AppLockList list)
+    {
+        var temp = AppsFile(sid) + ".new";
+        File.WriteAllBytes(temp, list.ToBytes());
+        File.Move(temp, AppsFile(sid), true);
+    }
+
+    public static DateTime AppsChanged(string sid) => File.GetLastWriteTimeUtc(AppsFile(sid));
+
+    /// <summary>The accounts with at least one locked app.</summary>
+    public static IEnumerable<string> AppUsers() => !Directory.Exists(DataDir) ? [] :
+        Directory.GetFiles(DataDir, "*.apps").Select(f => Path.GetFileNameWithoutExtension(f)!).Where(sid => LoadApps(sid).Apps.Count > 0);
+
     static string TryFile => Path.Combine(DataDir, "try");
 
     /// <summary>Notes that the person locks the PC only to try it, so it should unlock without them looking away first.</summary>
@@ -159,7 +181,7 @@ public static class Store
     public static void DeleteUser(string sid)
     {
         // The ".new" ones are left when a save was cut off, and hold the same password or face.
-        foreach (var f in new[] { PasswordFile(sid), PasswordFile(sid) + ".new", FaceFile(sid), FaceFile(sid) + ".new", FailsFile(sid), TestedFile(sid) }) File.Delete(f);
+        foreach (var f in new[] { PasswordFile(sid), PasswordFile(sid) + ".new", FaceFile(sid), FaceFile(sid) + ".new", FailsFile(sid), TestedFile(sid), AppsFile(sid), AppsFile(sid) + ".new" }) File.Delete(f);
         Visitors.Forget(sid);
         Status.Write(sid);
     }

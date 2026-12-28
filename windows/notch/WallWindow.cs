@@ -19,7 +19,9 @@ public sealed partial class NotchView
         const int across = 3;
         const float tall = 118, gap = 14, top = 48;
         bool alive = _aliveTab && !Seeking;
-        all.Add(new("", [new("walls", "Wallpapers", "", alive ? 34 : top + 3 * (tall + 28) - 6, (g, at, a) =>
+        // As tall as the open section is, so that what follows never lies on its pictures.
+        int rows = Math.Max(1, (Wallpapers.Of(WallKind).Length + across - 1) / across);
+        all.Add(new("", [new("walls", "Wallpapers", "", alive ? 34 : top + rows * (tall + 28) - 6, (g, at, a) =>
         {
             StepKinds(_dt);
             var names = Wallpapers.Kinds;

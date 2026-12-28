@@ -290,7 +290,7 @@ sealed unsafe partial class Shell
         bool moves = moved || bends || d == _carried, shines = LookBehind(d, now, moved) | bends | d.Rough && !moves;
         int looks = _view.WidgetLooks(d.Is, time), surface = _view.WidgetSurface(d.Is);
         var h = new HashCode();
-        h.Add((surface, settings.Gradient, settings.GradientA, settings.GradientB, settings.Tint, settings.Back));
+        h.Add((surface, settings.Gradient, settings.GradientA, settings.GradientB, settings.Tint, settings.Back, settings.BackOwn));
         h.Add(d.Photo);
         h.Add((d.Is.Colour, d.Is.Zoom));
         if (surface == 5) { h.Add(_view.WidgetMusic); h.Add(_wallColour); }
@@ -726,6 +726,11 @@ sealed unsafe partial class Shell
 
     void Do_(WidgetWindow d, Hot hot)
     {
+        if (hot.What == Do.Stock)
+        {
+            if (hot.Which < settings.Stocks.Count) Start("https://www.google.com/search?q=" + Uri.EscapeDataString(settings.Stocks[hot.Which] + " stock"));
+            return;
+        }
         if (hot.What == Do.OwnWall) { ChoosePhoto(d.Is); return; }
         if (hot.What is not (Do.Page or Do.Weather)) { Act(hot, 0); _dirty = true; return; }
         Tuck(false);
@@ -759,7 +764,14 @@ sealed unsafe partial class Shell
         KeepBehind();
         var (vx, vy) = InView(p);
         var (w, h) = _view.Goal;
-        if (_carriedNew && _view.Open && Math.Abs(vx) < w / 2 && vy < h) { d.Goes = true; return; } // let go where it came from
+        // Let go over the settings window or the open notch, where it came from, it goes away again. Undo brings it back.
+        bool over = _win != null && !IsIconic(_winHwnd) && GetWindowRect(_winHwnd, out var at) && p.X >= at.Left && p.X < at.Right && p.Y >= at.Top && p.Y < at.Bottom;
+        if (over || _view.Open && Math.Abs(vx) < w / 2 && vy < h)
+        {
+            d.Goes = true;
+            if (!_carriedNew) { _view.TakeWidget(d.Is.Id); Changed(); }
+            return;
+        }
         nint on = MonitorFromPoint(p, 2);
         if (!_screens.Contains(on)) ReadScreens();
         if (!_screens.Contains(on)) on = _screens[0];

@@ -81,6 +81,8 @@ public sealed partial class NotchView
         new("4.2.1", Page.Settings, "End task from the dock", "Right-click an app in the dock to end it at once.", "Dock instead of the taskbar", OnlyNew: true),
         new("4.2.2", Page.Settings, "Delete for widgets", "Point at a widget or the clock and press Delete. Locked ones stay.", "Clock on the desktop", OnlyNew: true),
         new("4.2.4", Page.Settings, "Your apps, sorted", "The dock's search panel sorts them into sections and takes your glass.", "Dock instead of the taskbar", OnlyNew: true),
+        new("4.3", Page.Settings, "Stocks on your desktop", "A new widget for the shares you pick, with your own free key.", Pane: "Widgets", OnlyNew: true),
+        new("4.3", Page.Settings, "Any color you like", "The Color surface takes any color, and the dock and widgets follow.", "Surface", OnlyNew: true),
         new("2.1", Page.Settings, "See this again", "The walkthrough and what's new are always here.", "Walkthrough"),
     ];
 

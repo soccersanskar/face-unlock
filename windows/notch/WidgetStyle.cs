@@ -31,6 +31,12 @@ public sealed partial class NotchView
     };
     public static int Styling(int what, int value = 0) => what * 100 + value;
 
+    /// <summary>How many shades the rainbow for a colour of their own has.</summary>
+    public const int Shades = 36;
+    static int Shade(int i) { var c = Look.Rainbow(i * 360f / Shades); return c.Red << 16 | c.Green << 8 | c.Blue; }
+    /// <summary>A spot's colour: none, one of the paints, or behind them a shade of their own.</summary>
+    static int Picked_(int value) => value == 0 ? -1 : value <= Paints.Length ? Paints[value - 1].Rgb : Shade(Math.Min(value - Paints.Length - 1, Shades - 1));
+
     /// <summary>What one button among a widget's choices makes of it. Null if it changes nothing.</summary>
     public Widget? Restyled(int which)
     {
@@ -42,10 +48,10 @@ public sealed partial class NotchView
             StyleShape => w with { Size = Math.Clamp(value, 0, WidgetSizes.Length - 1) },
             StyleZoom => w with { Zoom = Zooms[Math.Clamp(value, 0, Zooms.Length - 1)] },
             StyleSurface => w with { Surface = value == 0 ? null : Math.Clamp(value - 1, 0, Surfaces.Names.Length - 1) },
-            StyleCard => w with { Colour = value == 0 ? -1 : Paints[Math.Min(value - 1, Paints.Length - 1)].Rgb },
-            StyleInk => w with { Ink = value == 0 ? -1 : Paints[Math.Min(value - 1, Paints.Length - 1)].Rgb },
+            StyleCard => w with { Colour = Picked_(value) },
+            StyleInk => w with { Ink = Picked_(value) },
             StyleReset => Plain_(w),
-            StyleBase => w with { More = Currencies[Math.Clamp(value, 0, Currencies.Length - 1)] },
+            StyleBase => w with { More = value == 1 ? "1M" : "1D" },
             _ => w
         };
         _fading = true;

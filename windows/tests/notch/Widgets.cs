@@ -231,6 +231,9 @@ static class WidgetTests
 
     static void Grid(Action<string, bool> check)
     {
+        check("stocks: the change is against the day before, and one day's line is that day only", Quote.Read("A", [("2026-12-28 10:00:00", 110), ("2026-12-28 09:45:00", 105), ("2026-12-24 15:45:00", 100)], true) is { Price: 110, Line: [105, 110] } q && Math.Abs(q.Change - 10) < 0.001);
+        check("stocks: nothing from no prices", Quote.Read("A", [], true) == null);
+        check("stocks: what can't be a symbol", NotchView.Symbol(" brk.b ") == "BRK.B" && NotchView.Symbol("a b") == null && NotchView.Symbol("") == null);
         const double wide = 1600, high = 1000;
         SKSize S(int size) => NotchView.WidgetSize(size);
         SKRect R(double x, double y, int size) => WidgetGrid.At(x, y, size);
@@ -307,6 +310,10 @@ static class WidgetTests
         w.WidgetGroup = 0; w.WidgetSeek.Text = "clock"; check("and typing finds by name", w.WidgetsFound.Count == 2);
         w.WindowWheel(100); bench.Settle(); Reach(Do.WidgetPick, 0); bench.Save(Path.Combine(output, "widgets-page-found.png"));
         w.WidgetSeek.Text = "";
+        bench.S.Widgets.Add(new("s", "stocks", 0, 44, 44)); bench.Settle();
+        w.WindowWheel(100); bench.Settle();
+        check("stocks: its choices are on the page once it is there", Reach(Do.StockKey, 0) && Reach(Do.StockPick, 0) && Reach(Do.StockDrop, 0));
+        bench.Save(Path.Combine(output, "widgets-page-stocks.png"));
         check("pages of the notch can be pinned as widgets", NotchView.PinKind(FaceUnlock.Notch.Page.Music) == "music" && NotchView.PinKind(FaceUnlock.Notch.Page.Calendar) == "calendar" && NotchView.PinKind(FaceUnlock.Notch.Page.Mirror) == null);
     }
 
@@ -314,9 +321,12 @@ static class WidgetTests
     {
         var v = Full(art);
         v.Load = (0.37, 0.64); v.Space = (212_000_000_000, 512_000_000_000); v.PcPast.Net = (12_400_000, 830_000);
-        v.RatesKnown["USD"] = new("USD", new DateOnly(2026, 12, 24), [("EUR", 0.9012), ("GBP", 0.7651), ("JPY", 151.3)]);
+        (v.Settings.StockKey, v.Settings.Stocks) = ("kept", ["AAPL", "MSFT", "NVDA"]);
+        v.Quotes[("AAPL", "1D")] = new("AAPL", 271.2, 1.25, [268f, 269f, 268.5f, 270f, 269.6f, 271.2f]);
+        v.Quotes[("MSFT", "1D")] = new("MSFT", 486.4, -0.62, [490f, 489f, 488f, 489.5f, 487f, 486.4f]);
+        v.Quotes[("NVDA", "1D")] = new("NVDA", 189.05, 5.4, [180f, 182f, 185f, 184f, 188f, 189.05f]);
         v.Limits = [new("Claude", 42, null, 18, null), new("Codex", 91, null, null, null)];
-        string[] kinds = ["day", "next", "rings", "network", "disk", "rates", "usage"];
+        string[] kinds = ["day", "next", "rings", "network", "disk", "stocks", "usage"];
         using var s = SKSurface.Create(new SKImageInfo(1180, 7 * 192 + 16));
         s.Canvas.Clear(new SKColor(58, 74, 104));
         for (int row = 0; row < kinds.Length; row++)

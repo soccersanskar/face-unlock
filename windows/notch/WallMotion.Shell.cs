@@ -15,14 +15,21 @@ sealed partial class Shell
     void FollowWalls()
     {
         WallPlan? plan = null;
+        // Only our own switches stop it. Windows' "Animation effects" is off on many PCs where the person still wants a
+        // wallpaper they chose for its movement.
+        bool Still = settings.Motion == 3 || _view.Boost;
+        var why = !settings.WallMoves ? "" : settings.Motion == 3 ? "Animations are off under Look." : _view.Boost ? "Performance mode is on." : MovingWalls.PowerRests(settings.WallOnBattery);
+        if (why == "" && settings.WallMoves && Wallpapers.Find(settings.Wall) is >= 0 and var film && Wallpapers.All[film].Video is { } need && !File.Exists(Path.Combine(WallFolder, need.File)))
+            why = "Its film isn't on this PC yet. Pick the wallpaper again to download it.";
+        if (why != _view.WallResting) (_view.WallResting, _dirty, _winDirty) = (why, true, true);
         if (settings.WallMoves && !_quit)
         {
-            if (settings.Wall == "own" && settings.WallFilm != "") plan = new(settings.WallOwn, -1, settings.WallFilm, _view.Calm || _view.Boost, Speed: settings.MoveSpeed / 100.0);
+            if (settings.Wall == "own" && settings.WallFilm != "") plan = new(settings.WallOwn, -1, settings.WallFilm, Still, Speed: settings.MoveSpeed / 100.0, OnBattery: settings.WallOnBattery);
             else if (Wallpapers.Find(settings.Wall) is >= 0 and var video && Wallpapers.All[video].Video is { } loop)
             {
-                if (Path.Combine(WallFolder, loop.File) is var file && File.Exists(file)) plan = new(Path.Combine(WallFolder, settings.Wall + " "), -1, file, _view.Calm || _view.Boost, Speed: settings.MoveSpeed / 100.0);
+                if (Path.Combine(WallFolder, loop.File) is var file && File.Exists(file)) plan = new(Path.Combine(WallFolder, settings.Wall + " "), -1, file, Still, Speed: settings.MoveSpeed / 100.0, OnBattery: settings.WallOnBattery);
             }
-            else if (Wallpapers.Find(settings.Wall) is >= 0 and var which && Wallpapers.All[which].Moves.Length > 0) plan = new(Path.Combine(WallFolder, settings.Wall + " "), which, "", _view.Calm || _view.Boost, settings.MoveStrength / 100.0, settings.MoveSpeed / 100.0);
+            else if (Wallpapers.Find(settings.Wall) is >= 0 and var which && Wallpapers.All[which].Moves.Length > 0) plan = new(Path.Combine(WallFolder, settings.Wall + " "), which, "", Still, settings.MoveStrength / 100.0, settings.MoveSpeed / 100.0, settings.WallOnBattery);
         }
         if (plan == null && _moving == null) return;
         _moving ??= new MovingWalls(why => Later(() => { if (why != "") Trouble(why); }));
@@ -63,7 +70,7 @@ sealed partial class Shell
 
 /// <summary>What should move: the picture that has to hang there for it, and one of ours or a video.</summary>
 /// <param name="Hangs">What the path of the wallpaper begins with. When someone hangs up another one in Windows, ours stops.</param>
-sealed record WallPlan(string Hangs, int Which, string Film, bool Calm, double Bold = 1, double Speed = 1);
+sealed record WallPlan(string Hangs, int Which, string Film, bool Calm, double Bold = 1, double Speed = 1, bool OnBattery = false);
 
 /// <summary>
 /// The moving wallpaper: a window on each screen, above Windows' own wallpaper and below the icons. It has a thread of its own, because
@@ -286,9 +293,13 @@ sealed unsafe class MovingWalls : IDisposable
     bool MustRest()
     {
         if (_plan is not { Calm: false } || _quit) return true;
-        if (GetSystemPowerStatus(out var power) && (power.Ac == 0 || power.Saver == 1)) return true;
+        if (PowerRests(_plan.OnBattery) != "") return true;
         return GetSystemMetrics(0x1000) != 0; // on another PC's screen
     }
+
+    /// <summary>Why the battery keeps it still, or nothing.</summary>
+    public static string PowerRests(bool onBattery) =>
+        !GetSystemPowerStatus(out var power) ? "" : power.Saver == 1 ? "Windows' battery saver is on." : power.Ac == 0 && !onBattery ? "The laptop runs on its battery. Plug it in, or switch on \"Keep moving on battery\" below." : "";
 
     void Check(double now)
     {

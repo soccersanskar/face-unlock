@@ -22,7 +22,7 @@ public sealed partial class NotchView
         ("General", "", ["Permissions"]),
         ("General", "Start and updates", ["Start with Windows", "Icon by the clock", "Look for new versions"]),
         ("General", "Shortcuts", ["Ctrl+"]),
-        ("Look", "", ["Gradient", "First color", "Second color", "Tint", "Glass color", "Background", "Corners", "Color", "Your own color", "Size", "Animations", "Buttons under the pointer"]),
+        ("Look", "", ["Gradient", "First color", "Second color", "Tint", "Glass color", "Your glass color", "Background", "Any background color", "Corners", "Color", "Your own color", "Size", "Animations", "Buttons under the pointer"]),
         ("Look", "Fonts", ["Font"]),
         ("Look", "The clock", ["Hours", "Seconds", "Closed notch in your color", "Date when closed"]),
         ("Notch", "What it shows", ["When nothing goes on", "Left", "Middle", "Right", "Width", "Only a few things at once"]),
@@ -51,7 +51,7 @@ public sealed partial class NotchView
         ("Widgets", "Behind and around the clock", ["Its shadow", "How solid it is", "Behind the clock"]),
         ("Wallpaper", "", ["Match everything to the wallpaper"]),
         ("Wallpaper", "Adjust", ["Dim the wallpaper", "Blur the wallpaper", "Color strength"]),
-        ("Wallpaper", "Movement", ["How fast it moves"]),
+        ("Wallpaper", "Movement", ["How fast it moves", "Keep moving on battery"]),
         ("Dock", "", ["Dock instead of the taskbar", "Hides Windows' taskbar while it's on. Ctrl+Alt+D brings it back.", "Side", "Size of the dock", "Icons grow under the pointer", "Show the dock", "Screen of the dock"]),
         ("Face unlock", "In the notch", ["Face unlock animation"]),
         ("AI", "Ask Claude", ["Ask Claude in the search box", "Claude API key", "It answers with"]),
@@ -75,7 +75,7 @@ public sealed partial class NotchView
         "Walkthrough" => "Two minutes through everything it can do",
         "Match everything to the wallpaper" => "Color, corners, font and material follow the picture",
         "Dim the wallpaper" => "Easier to read icons", "Blur the wallpaper" => "Calmer behind your windows", "Color strength" => "0 is black and white",
-        "How fast it moves" => "Slower is calmer", "Behind the clock" => "A soft plate, for busy pictures",
+        "How fast it moves" => "Slower is calmer", "Keep moving on battery" => "Uses more power", "Behind the clock" => "A soft plate, for busy pictures",
         "Its shadow" => "So it reads on light pictures", "Second city" => "For the style with two cities", "Buttons under the pointer" => "How they answer you",
         "Shape" => "Grown from the edge, or floating", "Corners" => "From square to round", "Size" => "Of the whole notch", "Animations" => "How lively it moves",
         "Color" => "For switches, lines and highlights", "Background" => "The color behind the notch", "Font" => "For the whole notch",
@@ -121,8 +121,8 @@ public sealed partial class NotchView
     bool Useful(Settings.Row row) => row.Label switch
     {
         "Your own color" => Settings.Accent == Look.Own, "Any other color" => Settings.DeskColour == Look.Own, "Gradient" => Settings.Surface == 4,
-        "First color" or "Second color" => Settings.Surface == 4 && Settings.Gradient == Surfaces.OwnGradient, "Tint" or "Glass color" => Settings.Surface is 2 or 3,
-        "Background" => Settings.Surface is 0 or 2, "Its screen" => ManyScreens,
+        "First color" or "Second color" => Settings.Surface == 4 && Settings.Gradient == Surfaces.OwnGradient, "Tint" or "Glass color" => Settings.Surface is 2 or 3, "Your glass color" => Settings.Surface is 2 or 3 && Settings.GlassColor == Look.Own,
+        "Background" => Settings.Surface is 0 or 2, "Any background color" => Settings.Surface is 0 or 2 && Settings.Back >= Look.Backs.Length, "Its screen" => ManyScreens,
         "Side" => !DockShape.Of(Settings.DockStyle).Left,
         "Show the day" => Settings.DeskStyle == 0, "Second city" => Settings.DeskStyle == 4,
         "Color of the date" or "Size of the date" => Settings.DeskDate,
@@ -171,7 +171,7 @@ public sealed partial class NotchView
     List<Block> BlocksOf(string page)
     {
         var all = new List<Block>();
-        if (page == "Look") all.Add(new("Surface", [new("surfaces", "Surface", "", 86, SurfacePictures) { Row = Settings.Find("Surface"), Words = "Surface glass material " + string.Join(' ', Surfaces.Names) }], false));
+        if (page == "Look") all.Add(new("Surface", [new("surfaces", "Surface", "", 86, SurfacePictures) { Row = Settings.Find("Surface"), Words = "Surface glass material " + string.Join(' ', Surfaces.Names) + " Black" }], false));
         if (page == "Dock") all.Add(new("Design", [new("bars", "Design", "", 196, BarPictures) { Row = Settings.Find("Design"), Words = "Design taskbar dock bar " + string.Join(' ', DockShape.Names) }], false));
         if (page == "Wallpaper") WallBlocks(all);
         if (page == "Look") all.Add(new("Shape", [new("shapes", "Shape", "", 90, ShapePictures) { Row = Settings.Find("Shape"), Words = "Shape notch island" }], false));
@@ -225,6 +225,8 @@ public sealed partial class NotchView
             all.RemoveAt(moving);
             all.Insert(all.FindIndex(b => b.Entries.Any(e => e.Key == "walls")) + 1, block);
         }
+        // A moving wallpaper that stands still says why, on top of its page.
+        if (page == "Wallpaper" && Settings.WallMoves && WallResting != "") all.Insert(0, new("", [Plain("Your wallpaper is still for now", WallResting)]));
         if (page is "Widgets" or "Wallpaper") all.Add(new("Start over", [Link("reset desktop", "Reset desktop", "Removes widgets, the clock and moving wallpaper", "Reset", new(Do.Window, WinResetDesk))]));
         return all;
     }
@@ -565,12 +567,12 @@ public sealed partial class NotchView
         {
             float cx = first + c * pitch, r = Lerp(12, 12.8, Hover(Do.Setting, i * 10 + c)) * Given(0, Calm ? 0 : Press(Do.Setting, i * 10 + c));
             using var dot = Ink(White, a);
-            if (c == Look.Own && colours != Look.Backs)
+            if (colours == Look.BackSwatches ? c == Look.Backs.Length : c == Look.Own)
             {
                 dot.Shader = SKShader.CreateSweepGradient(new(cx, cy), Hues);
                 g.DrawCircle(cx, cy, r, dot);
                 double own = Seen("own spot " + i, now == c);
-                if (own > 0.01) using (var mine = Ink(OwnOf(row), a * own)) g.DrawCircle(cx, cy, r - 4, mine);
+                if (own > 0.01) using (var mine = Ink(colours == Look.BackSwatches ? Settings.Backing : OwnOf(row), a * own)) g.DrawCircle(cx, cy, r - 4, mine);
             }
             else
             {
@@ -733,21 +735,26 @@ public sealed partial class NotchView
         v.Write(g, name, at.MidX - w / 2, at.Bottom + down, 11.5f, a * Lerp(0.69, 1, on), weight, at.Width + 2);
     }
 
+    static readonly Settings BlackLook = new() { Surface = 0, Back = 0 }, ColorLook = new() { Surface = 0, Back = 2 };
+
     void SurfacePictures(SKCanvas g, SKRect at, double a)
     {
         int row = Settings.Find("Surface"), n = Surfaces.Names.Length, now = Settings.Rows[row].Get(Settings);
-        float wide = Math.Min(96, (at.Width - (n - 1) * 8) / n), pitch = (at.Width - wide) / (n - 1);
-        for (int i = 0; i < n; i++)
+        float wide = Math.Min(96, (at.Width - n * 8) / (n + 1)), pitch = (at.Width - wide) / n;
+        bool black = now == 0 && Settings.Back == 0;
+        // Black stands first. It isn't a surface of its own, but the Color one with black behind it.
+        for (int k = 0; k <= n; k++)
         {
-            var box = SKRect.Create(at.Left + i * pitch, at.Top, wide, 64);
+            int i = k == 0 ? n : k - 1;
+            var box = SKRect.Create(at.Left + k * pitch, at.Top, wide, 64);
             int which = row * 10 + i;
-            double on = Seen("surface " + i, now == i, 16);
+            double on = Seen("surface " + i, i == n ? black : now == i && !(i == 0 && black), 16);
             Push(g, box, Do.Setting, which);
             Pasted(g, Hanging_, box, 14, a, Hover(Do.Setting, which));
-            LittleNotch(g, box, Math.Min(70, wide - 16), 34, 11, i, Settings, a, Hanging_);
+            LittleNotch(g, box, Math.Min(70, wide - 16), 34, 11, i % n, i == n ? BlackLook : i == 0 && black ? ColorLook : Settings, a, Hanging_);
             Chosen_(g, box, 14, a * on);
             g.Restore();
-            NameUnder(this, g, Surfaces.Names[i], box, a, on);
+            NameUnder(this, g, i == n ? "Black" : Surfaces.Names[i], box, a, on);
             Spot(SKRect.Create(box.Left - 4, box.Top - 5, wide + 8, 92), Do.Setting, which);
         }
         Stopping("row " + row, SKRect.Inflate(SKRect.Create(at.Left, at.Top, at.Width, 64), 6, 6), default, 18, row);

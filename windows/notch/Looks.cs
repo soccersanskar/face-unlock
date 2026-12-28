@@ -71,9 +71,9 @@ public sealed partial class NotchView
     /// <summary>Settings that are only good for painting this look.</summary>
     Settings PaintOf(Look_ l)
     {
-        if (_lookSettings.TryGetValue(l, out var s)) { (s.WallTones, s.GlassColor) = (Settings.WallTones, l.GlassColor < 0 ? Settings.GlassColor : l.GlassColor); return s; }
+        if (_lookSettings.TryGetValue(l, out var s)) { (s.GlassOwn, s.WallTones, s.GlassColor) = (Settings.GlassOwn, Settings.WallTones, l.GlassColor < 0 ? Settings.GlassColor : l.GlassColor); return s; }
         if (_lookSettings.Count > 60) _lookSettings.Clear();
-        return _lookSettings[l] = new() { Surface = l.Surface, Gradient = l.Gradient, GradientA = l.GradientA, GradientB = l.GradientB, Tint = l.Tint, Back = Math.Max(0, l.Back), WallTones = Settings.WallTones, GlassColor = l.GlassColor < 0 ? Settings.GlassColor : l.GlassColor };
+        return _lookSettings[l] = new() { Surface = l.Surface, Gradient = l.Gradient, GradientA = l.GradientA, GradientB = l.GradientB, Tint = l.Tint, Back = Math.Max(0, l.Back), GlassOwn = Settings.GlassOwn, WallTones = Settings.WallTones, GlassColor = l.GlassColor < 0 ? Settings.GlassColor : l.GlassColor };
     }
 
     /// <summary>A small desktop in this look: its wallpaper, the notch, and where the clock, the widgets and the dock are.</summary>

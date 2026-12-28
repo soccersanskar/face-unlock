@@ -17,7 +17,7 @@ enum Store {
 final class Vault {
     /// The edition with only the notch has its own, so it never has to open the one with the password.
     static let shared = Edition.face ? Vault() : Vault(service: "FaceNotch", folder: Store.folder.appendingPathComponent("notch"))
-    private struct Secrets: Codable { var password: Data?; var faceKey: Data }
+    private struct Secrets: Codable { var password: Data?; var faceKey: Data; var locks: Data? = nil }
     private struct Box: Codable { var enclave: Bool; var key: Data; var partner: Data; var sealed: Data }
 
     enum Problem: LocalizedError {
@@ -84,6 +84,17 @@ final class Vault {
         guard let s = try open(), var p = s.password else { return nil }
         defer { p.resetBytes(in: 0..<p.count) }
         return try body(p)
+    }
+
+    /// Which apps are locked. It lies with the password, so no other app can change it unseen.
+    var locks: Data? {
+        guard let s = try? open() else { return nil }
+        return s.locks
+    }
+    func setLocks(_ d: Data) throws {
+        guard var s = try open() else { throw Problem.damaged }
+        s.locks = d
+        try save(s)
     }
 
     func setFaces(_ list: [Templates]) throws {

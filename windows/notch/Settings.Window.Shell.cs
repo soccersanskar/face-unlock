@@ -389,7 +389,7 @@ sealed unsafe partial class Shell
                 case 0x20 when (l & 0xFFFF) == 1:
                     GetCursorPos(out var p);
                     var over = win.WindowHit((p.X - _winX) / _winScale, (p.Y - _winY) / _winScale);
-                    SetCursor(over.What == Do.None ? _arrow : over.What is Do.Town or Do.MailField || over.What == Do.Window && over.Which is NotchView.WinSeek or NotchView.WinName or NotchView.WinCount or NotchView.WinWidgetSeek or NotchView.WinDockSeek or NotchView.WinPersonSeek && over.What == Do.Window ? _beam : _hand);
+                    SetCursor(over.What == Do.None ? _arrow : over.What is Do.Town or Do.MailField || over.What == Do.Window && over.Which is NotchView.WinSeek or NotchView.WinName or NotchView.WinCount or NotchView.WinWidgetSeek or NotchView.WinStock or NotchView.WinDockSeek or NotchView.WinPersonSeek && over.What == Do.Window ? _beam : _hand);
                     return 1;
                 case 0x200: WindowMoved(win, l); return 0;
                 case 0x2A3: _winInside = false; if (_winDown.What == Do.None) win.Pointer = null; _winDirty = true; return 0;
@@ -548,6 +548,14 @@ sealed unsafe partial class Shell
             case Do.Window: ActWindow(n); break;
             case Do.Slide: Slid(n); if (Settings.Rows[n].Group == "Desktop") _deskFresh = true; break;
             case Do.Pipette: WindowPick(n); break;
+            case Do.StockDrop: _win!.DropStock(n); StocksChanged(); break;
+            case Do.StockPick:
+                if (settings.Stocks.IndexOf(NotchView.PopularStocks[n]) is >= 0 and var had) _win!.DropStock(had); else _win!.AddStock(NotchView.PopularStocks[n]);
+                StocksChanged();
+                break;
+            case Do.StockKey:
+                if (n == 1) { settings.StockKey = ""; StocksChanged(); } else Await(Do.StockKey);
+                break;
             case Do.Tour when n < 100: StepInWindow(n); break;
             case Do.LookPick or Do.LookSave or Do.LookBack: ActLooks(hot, win.LookName.Text); win.LookName.Text = hot.What == Do.LookSave ? "" : win.LookName.Text; break;
             default: Act(hot, 0); if (hot.What == Do.Setting && Settings.Rows[n / 10].Group == "Desktop") _deskFresh = true; break;
@@ -564,6 +572,9 @@ sealed unsafe partial class Shell
     {
         switch (n)
         {
+            case NotchView.WinStockAdd:
+                if (_win!.AddStock(_win.StockName.Text)) StocksChanged();
+                break;
             case NotchView.WinCountSet:
                 var typed = _win!.CountDay.Text;
                 if (_win!.TakeCountDay() == null) break;

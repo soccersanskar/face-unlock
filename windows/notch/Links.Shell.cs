@@ -6,8 +6,8 @@ sealed partial class Shell
     Do _awaits;
     double _awaitTill, _allowTill;
 
-    string PageOf(Do what) => what == Do.Mail ? Mail.Pages(_mailPending).Password : what == Do.Key ? "https://platform.claude.com/settings/keys" : "https://calendar.google.com/calendar/u/0/r/settings";
-    static bool Fits(Do what, string text) => what == Do.Mail ? Mail.AppPassword(text) != null : what == Do.Key ? IsKey(text.Trim()) : Agenda.Address(text) != null;
+    string PageOf(Do what) => what == Do.StockKey ? "https://twelvedata.com/pricing" : what == Do.Mail ? Mail.Pages(_mailPending).Password : what == Do.Key ? "https://platform.claude.com/settings/keys" : "https://calendar.google.com/calendar/u/0/r/settings";
+    static bool Fits(Do what, string text) => what == Do.StockKey ? IsStockKey(text.Trim()) : what == Do.Mail ? Mail.AppPassword(text) != null : what == Do.Key ? IsKey(text.Trim()) : Agenda.Address(text) != null;
 
     /// <summary>First the steps. Asked again while it's already waiting, the browser opens at once.</summary>
     void Connect(Connects what)
@@ -68,7 +68,7 @@ sealed partial class Shell
         bool setup = _view.Page == Page.Welcome || _view.Touring;
         if (!setup) Close();
         Start(PageOf(what));
-        if (!setup) Show(what == Do.Mail ? new("", "Make an app password and copy it", "The notch saves it by itself", "awaited:", null, "copy") : what == Do.Key ? new("", "Create a key and copy it", "The notch saves it by itself", "awaited:", null, "copy") : new("", "Copy the calendar's secret address", "Pick your calendar, then Integrate calendar", "awaited:", null, "calendar"), 14);
+        if (!setup) Show(what == Do.StockKey ? new("", "Make a free account and copy your key", "The notch saves it by itself", "awaited:", null, "copy") : what == Do.Mail ? new("", "Make an app password and copy it", "The notch saves it by itself", "awaited:", null, "copy") : what == Do.Key ? new("", "Create a key and copy it", "The notch saves it by itself", "awaited:", null, "copy") : new("", "Copy the calendar's secret address", "Pick your calendar, then Integrate calendar", "awaited:", null, "calendar"), 14);
         _dirty = true;
     }
 
@@ -87,7 +87,7 @@ sealed partial class Shell
     {
         (_awaits, _view.Awaited) = (Do.None, Do.None);
         _view.DropAlert();
-        if (what == Do.Mail) SetMail(Mail.AppPassword(text) ?? "", text); else if (what == Do.Key) SetKey(text); else SetAgenda(text);
+        if (what == Do.StockKey) SetStockKey(text.Trim()); else if (what == Do.Mail) SetMail(Mail.AppPassword(text) ?? "", text); else if (what == Do.Key) SetKey(text); else SetAgenda(text);
     }
 
     double _allowAt;

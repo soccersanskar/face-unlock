@@ -103,6 +103,7 @@ public sealed partial class Settings
         Range("Wallpaper", "Blur the wallpaper", 0, 40, s => s.WallBlur, (s, v) => s.WallBlur = v),
         Range("Wallpaper", "Color strength", 0, 150, s => s.WallVivid, (s, v) => s.WallVivid = v),
         Range("Wallpaper", "How fast it moves", 40, 160, s => s.MoveSpeed, (s, v) => s.MoveSpeed = v),
+        Switch("Wallpaper", "Keep moving on battery", s => s.WallOnBattery, (s, v) => s.WallOnBattery = v),
         new("Look", "Buttons under the pointer", ["Light up", "Grow", "Grow more"], s => s.Pointing, (s, v) => s.Pointing = v),
     ];
 }

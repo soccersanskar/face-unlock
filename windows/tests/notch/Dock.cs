@@ -310,6 +310,32 @@ static class DockTest
         using (var framed = SKSurface.Create(new SKImageInfo(256, 256))) { framed.Canvas.Clear(SKColors.Black.WithAlpha(0)); using var p = new SKPaint { Color = SKColors.Red }; framed.Canvas.DrawRect(104, 104, 48, 48, p); p.Style = SKPaintStyle.Stroke; p.StrokeWidth = 2; framed.Canvas.DrawRect(1, 1, 254, 254, p); using var icon = framed.Snapshot(); check("also out of a thin frame", DockApps.Trimmed(icon).Width is > 48 and < 60); }
         // What Windows handed over for Fishstrap, Bambu Studio and Cloudflare WARP: a faint frame 5 wide, and the icon in the middle.
         using (var card = SKSurface.Create(new SKImageInfo(256, 256))) { card.Canvas.Clear(SKColors.Black.WithAlpha(0)); using var p = new SKPaint { Color = SKColors.Black.WithAlpha(38), Style = SKPaintStyle.Stroke, StrokeWidth = 5, IsAntialias = true }; card.Canvas.DrawRoundRect(SKRect.Create(2.5f, 2.5f, 251, 251), 6, 6, p); p.Style = SKPaintStyle.Fill; p.Color = SKColors.Red; card.Canvas.DrawRect(104, 104, 48, 48, p); using var icon = card.Snapshot(); check("and out of the frame Windows draws", DockApps.Trimmed(icon).Width is >= 48 and < 60); }
+        // The same frame at the smaller sizes Windows is also asked for, where the icon fills half of it: this stayed framed in 4.2.4.
+        foreach (var (whole, inner) in new[] { (96, 48), (128, 64), (96, 32), (256, 128) })
+            foreach (byte faint in new byte[] { 38, 255 })
+            {
+                using var card = SKSurface.Create(new SKImageInfo(whole, whole));
+                card.Canvas.Clear(SKColors.Black.WithAlpha(0));
+                using var p = new SKPaint { Color = SKColors.White.WithAlpha(faint), Style = SKPaintStyle.Stroke, StrokeWidth = 2 };
+                card.Canvas.DrawRect(1, 1, whole - 2, whole - 2, p);
+                p.Style = SKPaintStyle.Fill; p.Color = SKColors.Red;
+                card.Canvas.DrawRect((whole - inner) / 2, (whole - inner) / 2, inner, inner, p);
+                using var icon = card.Snapshot();
+                int got = DockApps.Trimmed(icon).Width;
+                check($"a frame of {whole} with {inner} inside is cut off ({got}, {faint})", got >= inner && got <= inner * 1.2);
+            }
+        // The frame as Windows 11 really draws it at 96 for Fishstrap and Cloudflare: dark, then a faint light line inside it.
+        using (var real = SKSurface.Create(new SKImageInfo(96, 96)))
+        {
+            real.Canvas.Clear(SKColors.Black.WithAlpha(0));
+            using var p = new SKPaint { Color = new SKColor(100, 100, 100, 48), Style = SKPaintStyle.Stroke, StrokeWidth = 1 };
+            real.Canvas.DrawRect(0.5f, 0.5f, 95, 95, p);
+            p.Color = SKColors.White.WithAlpha(36); real.Canvas.DrawRect(1.5f, 1.5f, 93, 93, p);
+            p.Style = SKPaintStyle.Fill; p.Color = SKColors.Orange; real.Canvas.DrawRect(24, 37, 48, 22, p);
+            using var icon = real.Snapshot();
+            check("the frame Windows really draws is cut off", DockApps.Trimmed(icon).Width is >= 48 and < 58);
+        }
+        using (var ring = SKSurface.Create(new SKImageInfo(256, 256))) { ring.Canvas.Clear(SKColors.Black.WithAlpha(0)); using var p = new SKPaint { Color = SKColors.Red, Style = SKPaintStyle.Stroke, StrokeWidth = 8, IsAntialias = true }; ring.Canvas.DrawCircle(128, 128, 122, p); p.Style = SKPaintStyle.Fill; ring.Canvas.DrawCircle(128, 128, 50, p); using var icon = ring.Snapshot(); check("an icon that is a ring with a dot stays whole", DockApps.Trimmed(icon).Width == 256); }
         return 0;
     }
 }

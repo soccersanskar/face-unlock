@@ -590,7 +590,7 @@ final class Moving: ObservableObject {
     }
     private func put() {
         guard !links.isEmpty else { return }
-        let r = on ? Self.rest(calm: !Animation.flows, low: ProcessInfo.processInfo.isLowPowerModeEnabled, battery: Self.unplugged, saves: kept.saves, away: !away.isEmpty) : nil
+        let r = on ? Self.rest(calm: false, low: ProcessInfo.processInfo.isLowPowerModeEnabled, battery: Self.unplugged, saves: kept.saves, away: !away.isEmpty) : nil
         if r != resting { withAnimation(.small) { resting = r } }
         guard on, r?.gone != true, let still = Wallpaper.shared.shown, let now = moves(still) else { windows.values.forEach { $0.leave() }; windows = [:]; return }
         let all = NSScreen.screens; var left = windows

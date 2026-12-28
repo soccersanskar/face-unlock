@@ -29,6 +29,8 @@ public static class Surfaces
     /// <param name="Moving">Its shape changes right now, so half the dots are enough.</param>
     public sealed record Paint(int Surface, Settings Settings, SKRect Box, float RoundTop, float RoundBottom, bool OpenTop, double Alpha = 1, object? Behind = null, SKColor First = default, SKColor Second = default, bool Moving = false)
     {
+        /// <summary>The first color is the one on its way to a new background color.</summary>
+        public bool Eased { get; init; }
         /// <summary>Where the light on liquid glass comes from. It turns a little while the glass moves.</summary>
         public float Light { get; init; } = Glass.Light;
     }
@@ -62,7 +64,7 @@ public static class Surfaces
         if (alpha == 0 || bounds.Width < 1 || bounds.Height < 1) return;
         if (real == 0)
         {
-            using var ink = new SKPaint { Color = (how.First.Alpha > 0 ? how.First : Look.Back(how.Settings.Back)).WithAlpha(alpha), IsAntialias = true };
+            using var ink = new SKPaint { Color = (how.Eased && how.First.Alpha > 0 ? how.First : how.Settings.Backing).WithAlpha(alpha), IsAntialias = true };
             g.DrawPath(shape, ink);
         }
         else Soft(g, shape, bounds, how, real, alpha);
@@ -73,8 +75,8 @@ public static class Surfaces
     /// <summary>The colour someone chose for their glass, or nothing for clear glass.</summary>
     static SKColorFilter? Coloured(Settings s)
     {
-        if (s.GlassColor is < 1 or >= Look.Own) return null;
-        var c = Look.Colour(s.GlassColor);
+        if (s.GlassColor is < 1 or > Look.Own) return null;
+        var c = s.GlassColor == Look.Own ? new SKColor(0xFF000000 | (uint)(s.GlassOwn & 0xFFFFFF)) : Look.Colour(s.GlassColor);
         // Darker than the colour itself, so that white stays readable on it.
         return SKColorFilter.CreateBlendMode(new SKColor((byte)(c.Red * 0.72f), (byte)(c.Green * 0.72f), (byte)(c.Blue * 0.72f), 105), SKBlendMode.SrcATop);
     }
@@ -246,7 +248,7 @@ public static class Surfaces
         var cut = new Glass.Cut(w, h, flare, Math.Min(how.RoundTop, Math.Min(w, h) / 2), Math.Min(how.RoundBottom, Math.Min(w, h) / 2), how.OpenTop, 0);
         var key = new Key(real, cut, pw, ph, x, y, dots, glass ? how.Box.Left : 0, glass ? how.Box.Top : 0, glass ? (Behind)how.Behind! : null,
             real == 4 && s.Gradient == WallGradient && s.WallTones is [var t0, var t1, var t2] ? (long)t0 << 40 ^ (long)t1 << 20 ^ (uint)t2 :
-            real == 4 && s.Gradient == OwnGradient ? (long)s.GradientA << 32 | (uint)s.GradientB : real == 5 ? Pack(how.First, how.Second) : real == YourWallpaper ? (long)WallpaperTurn << 48 ^ s.WallTones.Sum(t => (long)t) : 0, real == 4 ? s.Gradient : real == 2 ? s.Back : 0, glass ? Math.Clamp(s.Tint, 0, 100) : 0);
+            real == 4 && s.Gradient == OwnGradient ? (long)s.GradientA << 32 | (uint)s.GradientB : real == 5 ? Pack(how.First, how.Second) : real == YourWallpaper ? (long)WallpaperTurn << 48 ^ s.WallTones.Sum(t => (long)t) : 0, real == 4 ? s.Gradient : real == 2 ? s.Back >= Look.Backs.Length ? (long)0x1000000 + s.BackOwn : s.Back : 0, glass ? Math.Clamp(s.Tint, 0, 100) : 0);
         lock (All)
         {
             var kept = Keep(key, pw * ph, () => Made(real, real == 3 ? cut with { Full = Fullness(shape, bounds, cut) } : cut, key, how, pw, ph, dots, new(x, y)));
@@ -306,7 +308,7 @@ public static class Surfaces
         {
             1 => Between(new(0x17, 0x18, 0x1B), new(0x23, 0x25, 0x29), cut.H),
             // Another background colour that was chosen before is in the glass now.
-            2 => Glass.Frosted(back!, at, how.Settings.Back > 0 ? Look.Back(how.Settings.Back) : default, dark),
+            2 => Glass.Frosted(back!, at, how.Settings.Back > 0 ? how.Settings.Backing : default, dark),
             4 when how.Settings.Gradient == OatmealGradient => Oatmeal(cut),
             4 => Lights(cut, Preset(how.Settings)),
             YourWallpaper => OfWallpaper(cut, how.Settings),

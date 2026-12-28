@@ -104,7 +104,7 @@ sealed unsafe class Backdrop : IDisposable
     static bool Meet(Rc a, Rc b) => a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom;
 
     /// <summary>The windows that lie in the strip, from the top one down to the first that fills it.</summary>
-    static List<Pane> Under(nint notch, Rc strip)
+    static List<Pane> Under(nint notch, Rc screen, Rc strip)
     {
         var all = new List<Pane>();
         int n = 0;
@@ -118,6 +118,9 @@ sealed unsafe class Backdrop : IDisposable
             if (layered && (kind & 0x20) != 0) continue;
             GetWindowThreadProcessId(w, out uint process);
             if (layered && process == (uint)Environment.ProcessId) continue; // the notch on another screen, or a widget
+            // Nor one that covers the whole screen without ever being brought to the front, as a graphics card's overlay does.
+            // It can't be seen, but looked at by itself it is black, and the glass turned black with it.
+            if (layered && (kind & 0x08000080) != 0 && whole.Left <= screen.Left && whole.Top <= screen.Top && whole.Right >= screen.Right && whole.Bottom >= screen.Bottom) continue;
             int cloaked = 0;
             if (DwmGetWindowAttribute(w, 14, &cloaked, 4) >= 0 && cloaked != 0) continue; // on another desktop
             // That is the wallpaper. After "show desktop" the other windows are below it and can't be seen, so it ends here.
@@ -151,7 +154,7 @@ sealed unsafe class Backdrop : IDisposable
         soon = false;
         bool wall = _owedWall |= Wallpapered(ask), other, changed = _owed | wall || _last != ask && (_last == null || !_last.Strip.Equals(ask.Strip) || _last.Surface != ask.Surface || _last.Scale != ask.Scale);
         if (ask.Surface is not (2 or 3)) { _last = ask; return false; } // only the colours were wanted
-        List<Pane> panes = Seeing ? Under(ask.Below, ask.Strip) : [];
+        List<Pane> panes = Seeing ? Under(ask.Below, ask.Screen, ask.Strip) : [];
 #if WINDOWS
         panes.RemoveAll(p => _blind.Contains(p.Hwnd));
         foreach (var gone in _sights.Keys.Where(k => !panes.Exists(p => p.Hwnd == k)).ToArray()) { _sights.Remove(gone, out var s); s!.Dispose(); }

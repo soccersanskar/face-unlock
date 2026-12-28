@@ -115,7 +115,7 @@ struct NotchView: View {
         .padding(.top, island ? 5 : 0).offset(x: (l + r) / 2, y: state.up && !state.locked ? -z.height - 40 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.open, value: state.sign).animation(.open, value: state.second).animation(.open, value: state.bubbles.left).animation(.open, value: state.light)
-        .animation(.open, value: state.search.found.count).animation(.open, value: state.reminders.list.count)
+        .animation(.open, value: state.search.found.count).animation(.open, value: state.search.browsing).animation(.open, value: state.reminders.list.count)
         .animation(.open, value: state.page)
         .animation(.open, value: music.track?.playing)
         .animation(.open, value: timer.active)

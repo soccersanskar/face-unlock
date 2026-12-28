@@ -10,8 +10,8 @@ namespace FaceUnlock.Notch;
 public sealed partial class NotchView
 {
     /// <summary>In the order in which they're shown to choose from.</summary>
-    public static readonly string[] WidgetKinds = ["clock", "weather", "battery", "pc", "music", "calendar", "todo", "note", "photo", "timer", "week", "worldclock", "performance", "sun", "countdown", "lyrics", "record", "bigdate", "focus", "day", "next", "rings", "network", "disk", "rates", "usage"];
-    public static readonly string[] WidgetNames = ["Clock", "Weather", "Batteries", "This PC", "Music", "Calendar", "To do", "Note", "Photo", "Timer", "This week", "World clock", "Performance", "Sun", "Countdown", "Lyrics", "Record player", "Big date", "Focus timer", "Day gone", "Next event", "PC rings", "Network", "Disk space", "Currency", "AI usage"];
+    public static readonly string[] WidgetKinds = ["clock", "weather", "battery", "pc", "music", "calendar", "todo", "note", "photo", "timer", "week", "worldclock", "performance", "sun", "countdown", "lyrics", "record", "bigdate", "focus", "day", "next", "rings", "network", "disk", "stocks", "usage"];
+    public static readonly string[] WidgetNames = ["Clock", "Weather", "Batteries", "This PC", "Music", "Calendar", "To do", "Note", "Photo", "Timer", "This week", "World clock", "Performance", "Sun", "Countdown", "Lyrics", "Record player", "Big date", "Focus timer", "Day gone", "Next event", "PC rings", "Network", "Disk space", "Stocks", "AI usage"];
     public static readonly string[] WidgetSizes = ["Small", "Wide", "Flat"];
     public const float WidgetRound = 28;
 
@@ -74,7 +74,7 @@ public sealed partial class NotchView
     {
         var h = new HashCode();
         void Of(params ReadOnlySpan<object?> all) { foreach (var one in all) h.Add(one); }
-        Of(w.Kind, w.Size, w.More, WidgetSurface(w), Settings.GlassColor, Surfaces.WallpaperTurn, Settings.Font, Settings.Hours, w.Zoom, w.Colour, w.Ink);
+        Of(w.Kind, w.Size, w.More, WidgetSurface(w), (Settings.GlassColor, Settings.GlassOwn), Surfaces.WallpaperTurn, Settings.Font, Settings.Hours, w.Zoom, w.Colour, w.Ink);
         switch (w.Kind)
         {
             case "clock": Of(now.Date, now.Hour, now.Minute, Settings.ClockFont, Settings.ClockWeight, Settings.DateFont); break;
@@ -207,7 +207,7 @@ public sealed partial class NotchView
                 case "rings": Rings(); break;
                 case "network": Network(); break;
                 case "disk": Disk(); break;
-                case "rates": Money(); break;
+                case "stocks": Stocks(); break;
                 case "usage": Usage(); break;
                 case "clock": Clock(); break;
                 case "weather": Weather(); break;

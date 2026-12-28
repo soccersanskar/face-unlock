@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "nsDialogs.nsh"
 !include "FileFunc.nsh"
-!define VERSION "4.2.4"
+!define VERSION "4.3"
 ; Where a setup that was fetched is kept until it's installed. Only administrators can write there.
 !define FETCHED "$PROGRAMFILES64\FaceNotch Setup"
 ; Remembers the setup file the person downloaded, so that uninstalling can take it too.

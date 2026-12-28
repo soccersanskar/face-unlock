@@ -73,6 +73,8 @@ public enum Do { None, Previous, Play, Next, Seek, Page, Clip, Pin, Forget, Clea
     LookPick, LookSave, LookBack, Surface, Window,
     // the inbox: its address field and its button
     MailField, Mail,
+    // the stocks widget
+    Stock, StockDrop, StockPick, StockKey,
     // moving wallpapers
     WallMove, WallFilm,
     // permissions

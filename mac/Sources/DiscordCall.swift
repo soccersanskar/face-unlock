@@ -243,6 +243,22 @@ final class DiscordCall: ObservableObject {
         }
     }
 
+    // MARK: A call that's coming in
+
+    /// Who is calling, if this notification says that someone is. Discord has no way for another app to ask, and doesn't
+    /// write down what its banner says, so only a line that is nothing but one of these counts. A message that merely
+    /// talks of calling doesn't. In another language than English it isn't recognized and shows like any notification.
+    static func caller(_ n: Notice) -> String? {
+        guard ["Discord", "Discord PTB", "Discord Canary"].contains(n.app) else { return nil }
+        func plain(_ s: String) -> String { s.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: " .!\u{2026}")) }
+        let title = n.title.trimmingCharacters(in: .whitespacesAndNewlines), text = plain(n.text), who = plain(title)
+        guard !who.isEmpty, !text.isEmpty else { return nil }
+        let rings = ["incoming call", "incoming voice call", "incoming video call"]
+        if rings.contains(who) { return n.text }
+        let says = ["is calling", "is calling you", "started a call", "started a video call"]
+        return rings.contains(text) || says.contains { text == $0 || text == who + " " + $0 } ? title : nil
+    }
+
     // MARK: Pictures of people
 
     /// They're only fetched while someone looks at the page.

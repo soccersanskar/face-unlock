@@ -57,19 +57,19 @@ public sealed partial class NotchView
     double _own, _clockTint;
     SKColor Picked => Settings.Accent == Look.Own ? Settings.OwnColour : Look.Colour(Settings.Accent);
     SKColor Accent => _placed ? _accent.Now : Picked;
-    SKColor Backing => _placed ? _backing.Now : Look.Back(Settings.Back);
+    SKColor Backing => _placed ? _backing.Now : Settings.Backing;
     SKColor ClockColour => Mix(White, Accent, _clockTint);
 
     void StepLook(double dt)
     {
         if (!_placed)
         {
-            (_accent, _backing) = (new(Picked), new(Look.Back(Settings.Back)));
+            (_accent, _backing) = (new(Picked), new(Settings.Backing));
             (_own, _clockTint) = (Settings.Accent != 0 ? 1 : 0, Settings.ClockColour ? 1 : 0);
             return;
         }
         _accent.Step(Picked, x => Fade(x, 1, dt, 14));
-        _backing.Step(Look.Back(Settings.Back), x => Fade(x, 1, dt, 10));
+        _backing.Step(Settings.Backing, x => Fade(x, 1, dt, 10));
         _own = Fade(_own, Settings.Accent != 0 ? 1 : 0, dt, 12);
         _clockTint = Fade(_clockTint, Settings.ClockColour ? 1 : 0, dt, 12);
     }

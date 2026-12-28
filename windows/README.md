@@ -33,6 +33,7 @@ It also puts a **notch** at the top of the screen, with music, a copy bar and mo
 - **It unlocks whenever you're near and looking that way, even if you didn't mean to.** Lock the PC as you turn away, not before.
 - It knows you from the angles you showed it during setup. You never have to turn your head to unlock. In a dark room or with a poor webcam it may look for a second or two.
 - It learns as you use it. When a look hardly matched, because of new glasses or other light, it keeps a few numbers from it, never the picture.
+- **Locked apps:** choose apps that only open for your face, under **Locked apps** in the FaceNotch window. A cover lies over the app until the camera has seen you, or you type your Windows password. It asks again after a minute away (you can change that) and after the PC was locked. It is a privacy lock for someone who sits down at your unlocked PC, not encryption: someone who knows how can end FaceNotch in Task Manager, and a website inside a browser can only be locked by locking the browser. Your Windows account has to be an administrator.
 - Up to five faces can open the account. Add them under **Faces** in the app, or add yourself again with glasses. The *Face unlock* page in the notch's settings has these too. Everyone in that list gets into your whole account.
 - With several accounts set up on one PC, it watches for the one that signed in last. The others can still pick the lock icon.
 

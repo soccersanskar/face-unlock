@@ -341,6 +341,54 @@ public static class Win
         finally { File.Delete(file); }
     }
 
+    static string AppTask(string sid) => "FaceNotch locked apps " + sid;
+
+    /// <summary>Starts the watcher for locked apps now and at every sign-in of this account, or takes that away.
+    /// It runs as that person, on their desktop, with their administrator rights, so it can read the saved face.</summary>
+    public static void AppLock(Account a, bool on)
+    {
+        if (!on)
+        {
+            Schtasks("/delete", "/tn", AppTask(a.Sid), "/f"); // the watcher leaves by itself once its list is empty
+            return;
+        }
+        var exe = System.Security.SecurityElement.Escape(Path.Combine(Store.AppDir, "FaceUnlock.exe"));
+        var xml = $"""
+            <?xml version="1.0" encoding="UTF-16"?>
+            <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+              <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{a.Sid}</UserId></LogonTrigger></Triggers>
+              <Principals><Principal id="A"><UserId>{a.Sid}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+              <Settings>
+                <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+                <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+                <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+                <Priority>5</Priority>
+              </Settings>
+              <Actions Context="A"><Exec><Command>"{exe}"</Command><Arguments>--apps</Arguments></Exec></Actions>
+            </Task>
+            """;
+        var file = Path.Combine(Store.DataDir, "apps-task.xml");
+        File.WriteAllText(file, xml, System.Text.Encoding.Unicode);
+        try
+        {
+            if (Schtasks("/create", "/tn", AppTask(a.Sid), "/xml", file, "/f") != 0)
+                throw new InvalidOperationException("Windows would not create the scheduled task that locked apps need.");
+        }
+        finally { File.Delete(file); }
+        Schtasks("/run", "/tn", AppTask(a.Sid));
+    }
+
+    /// <summary>After an install, which closed the watchers.</summary>
+    public static void StartAppLocks()
+    {
+        foreach (var sid in Store.AppUsers()) Schtasks("/run", "/tn", AppTask(sid));
+    }
+
+    public static void RemoveAppLocks()
+    {
+        foreach (var sid in Store.AppUsers()) Schtasks("/delete", "/tn", AppTask(sid), "/f");
+    }
+
     static int Schtasks(params string[] args)
     {
         var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "schtasks.exe")) { CreateNoWindow = true, UseShellExecute = false };

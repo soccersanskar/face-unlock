@@ -632,7 +632,11 @@ final class NotchState: ObservableObject {
             go(.ask)
         case .app, .file:
             search.count(f)
-            if NSWorkspace.shared.open(URL(fileURLWithPath: f.open)) { later() } else { did("Couldn't open it", bad: true) }
+            // Without waiting for it: a slow app or a file on a server would hold the notch still, open.
+            NSWorkspace.shared.open(URL(fileURLWithPath: f.open), configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, wrong in
+                if wrong != nil { DispatchQueue.main.async { self?.did("Couldn't open it", bad: true) } }
+            }
+            later()
         }
     }
     private func put(_ s: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(s, forType: .string) }
@@ -815,10 +819,22 @@ final class NotchController {
             if e.type != .leftMouseDown { self.moved(e); return e }
             // Several notifications have buttons of their own.
             if e.window === self.panel, !self.state.isOpen, !self.state.pile.isEmpty { return e }
+            // A click in this app's own windows isn't heard of by the monitor above, and search stayed open over them.
+            // The dock has a button that opens and closes it, so a click there is left to that.
+            if self.state.isOpen, self.state.page == .search, let w = e.window, w !== self.panel, w is DeskPanel || w.styleMask.contains(.titled) { self.moved(e); return e }
             // Closed, it only gets a click when it's set to open by one.
             if e.window === self.panel, !self.state.isOpen { if !self.follow() { self.open() }; return nil }
             return e
         }) { monitors.append(m) }
+        // Another app in front takes the keyboard with it, so nothing could be typed into search and Esc did nothing.
+        watchers.append(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification).sink { [weak self] n in
+            let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            DispatchQueue.main.async {
+                guard let self, app?.processIdentifier != getpid(), self.state.isOpen, self.state.page == .search, !self.state.pinned, self.state.guide == nil,
+                      Date().timeIntervalSince(self.openedAt) > 0.5 else { return }
+                self.close()
+            }
+        })
         state.battery.onPlug = { [weak self] p in if self?.state.style.powerPop == true { self?.state.show(Pop(symbol: "bolt.fill", left: "Charging", right: "\(p.percent)%", tint: .green)) } }
         state.battery.onLow = { [weak self] p in if self?.state.style.powerPop == true { self?.state.show(Pop(symbol: "battery.25percent", left: "Low battery", right: "\(p.percent)%", tint: .orange), for: 4) } }
         state.timer.onDone = { [weak self] in
@@ -855,6 +871,7 @@ final class NotchController {
         _ = MenuWatch.shared; state.lead = { [weak self] p in self?.lead(p) }
         state.music.start(); state.battery.start(); state.copies.start(); state.controls.refresh()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.warm([.home, .controls, .weather, .calendar, .copies, .music, .more]) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if let s = self?.state, s.has(.search) { s.search.gather() } }
     }
     /// The first time a page is drawn takes several times as long as every time after. So each is drawn once where nobody sees it, one after the other.
     private func warm(_ l: [Page]) {
@@ -900,6 +917,12 @@ final class NotchController {
         w.onNotice = { [weak self] n in
             guard let s = self?.state, s.style.alerts, !n.app.hasPrefix("FaceNotch") else { return false }
             let from = NSWorkspace.shared.runningApplications.first { $0.localizedName == n.app }?.bundleURL?.path ?? (n.app.isEmpty ? nil : NSWorkspace.shared.fullPath(forApplication: n.app))
+            if let who = DiscordCall.caller(n) {
+                let icon = from.map { NSWorkspace.shared.icon(forFile: $0) }
+                let p = Pop(symbol: "phone.fill", left: s.style.alertText ? who : "Discord", right: "Incoming call", kind: .card, picture: icon, app: from ?? "", pressing: true, from: "Discord", light: Color(red: 0.43, green: 0.49, blue: 1), notice: n)
+                s.show(p, for: 30)
+                return s.pop == p
+            }
             if let m = Mail.of(n, bundle: from.flatMap { Bundle(path: $0)?.bundleIdentifier }) {
                 return s.mail(m.service, from: m.from, subject: m.subject, inbox: false, app: from ?? "", link: m.link, notice: n)
             }
@@ -915,6 +938,7 @@ final class NotchController {
         }
         MailAccounts.shared.start()
         Agenda.shared.ticked = { [weak self] in self?.tellAhead() }
+        Stocks.shared.moved = { [weak self] title, words, up in self?.tellStock(title, words, up) ?? false }
         state.reminders.hidden = { [weak self] in self?.state.locked == true || Typist.isLocked }
         state.reminders.due = { [weak self] r in
             Chime.ring()
@@ -962,6 +986,13 @@ final class NotchController {
             let there = Weather.shared.spot?.name.components(separatedBy: ",").first ?? ""
             s.show(Pop(symbol: t.symbol, left: "\(t.name) \(Ahead.left(a.at, now))", right: "At \(Words.time(a.at, look))" + (there.isEmpty ? "" : " in \(there)"), tint: .orange, kind: .card, page: .weather), for: 7)
         }
+    }
+    /// A large move of a stock. False while nobody could see it, so it's said later.
+    private func tellStock(_ title: String, _ words: String, _ up: Bool) -> Bool {
+        let s = state
+        guard !(s.isOpen || s.locked || s.hidden || s.pop?.kind == .card || s.style.focus && s.timer.active || Typist.isLocked || CGDisplayIsAsleep(CGMainDisplayID()) != 0 || Prefs.hideFull && NSApp.currentSystemPresentationOptions.contains(.fullScreen)) else { return false }
+        s.show(Pop(symbol: up ? "arrow.up.right" : "arrow.down.right", left: title, right: words, tint: up ? .green : .red, kind: .card), for: 8)
+        return true
     }
     /// A heads-up that can't work says why, once. It's said again only if it was put right and then broke again.
     private func tellBlocked() {

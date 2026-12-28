@@ -11,6 +11,28 @@ using OpenCvSharp;
 int bad = 0;
 void Check(bool ok, string what) { Console.WriteLine((ok ? "ok   " : "FAIL ") + what); if (!ok) bad++; }
 
+// --- locked apps ---
+{
+    double at = 0;
+    var locks = new AppGate(() => at);
+    var list = new AppLockList { Apps = [new("chat.exe", "Chat")] };
+    Check(locks.Front("chat.exe", list) && locks.Front("CHAT.EXE", list), "a locked app asks until it was passed");
+    locks.Unlocked("chat.exe");
+    Check(!locks.Front("chat.exe", list) && !locks.Front("notes.exe", list), "not while it stays in front, nor for other apps");
+    at = 59; Check(!locks.Front("chat.exe", list), "back within the minute: open");
+    locks.Front("notes.exe", list); at = 119; Check(locks.Front("chat.exe", list), "away for a minute: asks again");
+    locks.Unlocked("chat.exe"); at = 10_000; Check(!locks.Front("chat.exe", list), "time in front doesn't count as away");
+    list.Away = AppLockList.Never;
+    locks.Front("notes.exe", list); at = 100_000; Check(!locks.Front("chat.exe", list), "only once closed: stays open");
+    locks.Closed("chat.exe"); Check(locks.Front("chat.exe", list), "closed: asks again");
+    locks.Unlocked("chat.exe"); locks.ForgetAll(); Check(locks.Front("chat.exe", list), "after the PC was locked it asks again");
+    list.Away = 0; locks.Unlocked("chat.exe"); locks.Front("notes.exe", list);
+    Check(locks.Front("chat.exe", list), "every time");
+    var back = AppLockList.From(list.ToBytes());
+    Check(back.Apps.Count == 1 && back.Has("Chat.exe") && back.Away == 0, "the list is saved and read back");
+    Check(AppLockList.From([1, 2, 3]).Apps.Count == 0 && AppLockList.From("{\"Apps\":null}"u8.ToArray()).Apps.Count == 0, "a broken file locks nothing and doesn't crash");
+}
+
 // --- logic, with made-up faces ---
 float[] me = Unit(1), stranger = Unit(2);
 var t = new Templates { YawFront = 0.02, WidthFront = 1 };

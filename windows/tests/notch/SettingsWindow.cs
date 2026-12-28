@@ -117,6 +117,17 @@ static class SettingsWindow
             Check("animated: and back to the stills", b.V.WindowHots.Any(h => h.Hot.What == Do.Wall));
         }
 
+        // However many pictures a section has, what follows starts below them.
+        using (var b = new Bench())
+        {
+            b.V.GoWindow("Wallpaper");
+            b.Settle();
+            int most = Enumerable.Range(0, Wallpapers.Kinds.Length).Where(k => !Wallpapers.Of(k).Any(i => Wallpapers.All[i].Video != null)).MaxBy(k => Wallpapers.Of(k).Length);
+            b.V.WindowTake(new(Do.WallKind, most));
+            b.Settle();
+            for (int i = 0; i < 6; i++) { b.V.WindowWheel(-2); b.Settle(); b.Save(Path.Combine(output, $"wallpaper scrolled {i}.png")); }
+        }
+
         // Face unlock once it's set up: everything is on the page, and each button asks the app for one known thing.
         if (Edition.Face)
             foreach (var (name, state) in new (string, FaceState?)[] { ("new", null), ("on", new(true, true, false, 2, 3, 1, true)), ("off", new(true, false, true, 5, 0, 0, false)) })
@@ -142,9 +153,11 @@ static class SettingsWindow
                 var want = name switch
                 {
                     "new" => new[] { "" },
-                    "on" => ["--do off", "--do skipclock", "--step camera", "--step test", "--do try", "--step faces", "--step add", "--step password", "--do nokeep", "--step visitors", "--step log", "--step delete"],
-                    _ => ["--do on", "--do showclock", "--step camera", "--step test", "--step faces", "--step password", "--do keep", "--step visitors", "--step log", "--step delete"]
+                    "on" => ["--do off", "--do skipclock", "--step test", "--do try", "--step faces", "--step add", "--step password", "--do nokeep", "--step visitors", "--step log", "--step delete", "--step camera", "--step apps"],
+                    _ => ["--do on", "--do showclock", "--step test", "--step faces", "--step password", "--do keep", "--step visitors", "--step log", "--step delete", "--step camera", "--step apps"]
                 };
+                // A press has to reach the notch, not be taken by the window itself as another page.
+                Check("face buttons reach the app", Enumerable.Range(0, 20).Where(n => NotchView.FaceArgs(n) != null).All(n => !b.V.WindowTake(new(Do.Window, NotchView.WinFace + n))), name);
                 Check("face page asks", asked.SetEquals(want), name + ": " + string.Join(", ", asked.Order()));
                 foreach (var (text, needs, room) in b.V.Texts.Distinct()) if (needs > room + 0.5) Check("fits", false, $"face {name}: \"{text}\" needs {needs:0}, has {room:0}");
             }
@@ -186,7 +199,7 @@ static class SettingsWindow
                     Everything(b.S, i);
                     var at = b.V.WindowHots.First(h => h.Hot == hot).Area;
                     b.Press(at.MidX, at.MidY);
-                    Check("sets", row.Get(b.S) == hot.Which % 10, $"{row.Label} to {hot.Which % 10}, is {row.Get(b.S)}");
+                    Check("sets", row.Label == "Surface" && hot.Which % 10 == Surfaces.Names.Length ? b.S is { Surface: 0, Back: 0 } : row.Get(b.S) == hot.Which % 10, $"{row.Label} to {hot.Which % 10}, is {row.Get(b.S)}");
                 }
             else if (row.Slide is { } slide)
             {
@@ -289,6 +302,8 @@ static class SettingsWindow
             for (int m = 1; m < 3; m++) { b.V.WindowTake(new(Do.Window, NotchView.WinShow + m)); int n = b.Settle(); Check("the preview rests", n < 200, m + " " + n); b.Save(Path.Combine(output, $"preview {m}.png")); }
             b.V.WindowTake(new(Do.Window, NotchView.WinShow));
             for (int s = 0; s < Surfaces.Names.Length; s++) { (b.S.Surface, b.S.Gradient) = (s, Surfaces.OwnGradient); b.Settle(); b.Save(Path.Combine(output, $"surface {s}.png")); }
+            // A color of their own for the "Color" surface: the sidebar takes it too.
+            (b.S.Surface, b.S.Back, b.S.BackOwn) = (0, Look.Backs.Length, 0x30B060); b.Settle(); b.Save(Path.Combine(output, "surface own color.png"));
             b.V.WindowStop(NotchView.Stops[^1], 3, 9);
             b.V.WindowSay("Windows didn't take the wallpaper", true);
             b.V.StepWindow(0.02); b.Draw();

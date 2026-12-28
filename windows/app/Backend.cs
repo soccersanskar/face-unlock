@@ -56,6 +56,14 @@ public abstract class Backend
     public virtual void SetUpNotch() { }
     /// <summary>Starts the uninstaller, which closes this program. False when there is none.</summary>
     public virtual bool Uninstall() => false;
+    /// <summary>The apps that ask for a face. Saving also starts or stops the program that watches for them.</summary>
+    public virtual AppLockList Apps { get; set; } = new();
+    /// <summary>Why apps can't be locked for this account, or null when they can.</summary>
+    public virtual string? NoAppLock => null;
+    /// <summary>The apps with a window right now, to pick from.</summary>
+    public virtual IReadOnlyList<LockedApp> RunningApps => [];
+    /// <summary>Null when Windows accepts the password, otherwise what went wrong.</summary>
+    public virtual string? CheckPassword(string password) => "Not available here.";
     public abstract string LockLog { get; }
     public abstract string ModelDir { get; }
 }
@@ -111,13 +119,29 @@ public sealed class WindowsBackend : Backend
         get => Win.IsOn;
         set { if (value) Win.TurnOn(); else Win.TurnOff(); }
     }
-    public override void DeleteEverything() { Win.TurnOff(); Store.DeleteUser(Sid); }
+    public override void DeleteEverything() { Win.TurnOff(); Win.AppLock(_user!, false); Store.DeleteUser(Sid); }
     public override List<Visitor> Visitors => _user == null ? [] : FaceUnlock.Visitors.All(Sid);
     public override int NewVisitors { get { if (_user == null) return 0; var seen = FaceUnlock.Visitors.Seen(Sid); return Visitors.Count(v => v.When > seen); } }
     public override void VisitorsSeen() => FaceUnlock.Visitors.MarkSeen(Sid);
     public override byte[]? VisitorPicture(Visitor v) => FaceUnlock.Visitors.Picture(Sid, v.Id);
     public override void DeleteVisitor(Visitor? v) { if (v == null) FaceUnlock.Visitors.DeleteAll(Sid); else FaceUnlock.Visitors.Delete(Sid, v.Id); }
     public override bool KeepVisitors { get => FaceUnlock.Visitors.On(Sid); set => FaceUnlock.Visitors.Set(Sid, value); }
+    public override AppLockList Apps
+    {
+        get => _user == null ? new() : Store.LoadApps(Sid);
+        set { Store.SaveApps(Sid, value); Win.AppLock(_user!, value.Apps.Count > 0); }
+    }
+    public override string? NoAppLock
+    {
+        get
+        {
+            using var me = System.Security.Principal.WindowsIdentity.GetCurrent();
+            // The watcher reads the saved face, which only an administrator may.
+            return _user != null && me.User?.Value == _user.Sid ? null : "Locking apps needs your own Windows account to be an administrator.";
+        }
+    }
+    public override IReadOnlyList<LockedApp> RunningApps => Desktop.RunningApps();
+    public override string? CheckPassword(string password) => password == "" ? "Type your Windows password first." : Win.CheckPassword(_user!, password);
     public override string LockLog => Store.ReadLog();
     public override bool CameraAllowed => Allowing.Camera(_user?.Sid);
     public override void OpenCameraSettings() => Allowing.OpenCamera();

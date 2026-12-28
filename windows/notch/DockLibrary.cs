@@ -21,7 +21,7 @@ public sealed partial class NotchView
 
     int _libFilter;
     DockView? _libDock;
-    (int, int, int, int, int, bool, int, int) _libLooks;
+    (int, int, int, int, int, bool, int, int, int) _libLooks;
     SKRect _libAt;
     bool _libThere;
     readonly Dictionary<string, DockItem> _libChoice = [];
@@ -86,7 +86,7 @@ public sealed partial class NotchView
         var tall = DockShape.Of(Settings.DockStyle).SideOf(Settings.DockSide) == 0 ? 168 : 380;
         // Set only when something is different, or it would never rest.
         if (d.Settings != Settings) d.Settings = Settings;
-        var looks = (Settings.DockSide, Settings.DockStyle, Settings.Surface, Settings.Gradient, Settings.Tint, Settings.DockGrows, Settings.GlassColor, Surfaces.WallpaperTurn);
+        var looks = (Settings.DockSide, Settings.DockStyle, Settings.Surface, Settings.Gradient, Settings.Tint, Settings.DockGrows, Settings.GlassColor, Settings.GlassOwn, Surfaces.WallpaperTurn);
         if (looks != _libLooks) { _libLooks = looks; d.Again(); }
         (d.Calm, d.Clock, d.Power) = (Calm, Clock, Power);
         d.Screen = new((WinR - WinL) / TryScale, tall / TryScale);

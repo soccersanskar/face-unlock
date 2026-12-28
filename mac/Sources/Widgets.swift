@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// What a widget on the desktop can show.
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
-    case clock, date, week, weather, sun, world, music, record, lyrics, calendar, reminders, days, timer, note, batteries, graphs, mac, photo, daygone, next, rings, network, disk, money, usage
+    case clock, date, week, weather, sun, world, music, record, lyrics, calendar, reminders, days, timer, note, batteries, graphs, mac, photo, daygone, next, rings, network, disk, stocks, usage
     var id: String { rawValue }
     var name: String {
         switch self {
@@ -32,7 +32,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .rings: return "Processor and memory"
         case .network: return "Network speed"
         case .disk: return "Disk space"
-        case .money: return "Currency rates"
+        case .stocks: return "Stocks"
         case .usage: return "Claude and Codex"
         }
     }
@@ -43,7 +43,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .calendar, .next, .reminders, .note: return .plans
         case .mac, .rings, .network, .disk, .graphs, .batteries: return .mac
         case .music, .record, .lyrics, .photo: return .media
-        case .weather, .sun, .money, .usage: return .info
+        case .weather, .sun, .stocks, .usage: return .info
         }
     }
     /// Those that this edition has.
@@ -74,7 +74,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .rings: return "Two rings, how busy it is"
         case .network: return "What comes in and goes out"
         case .disk: return "How much room is left"
-        case .money: return "Daily rates, no account"
+        case .stocks: return "Prices you pick, with your own key"
         case .usage: return "How much of your plan is used"
         }
     }
@@ -84,7 +84,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .clock, .photo: return [.small, .wide]
         case .weather: return [.wide, .small]
         case .calendar: return [.small, .wide, .flat]
-        case .batteries, .music, .mac, .timer, .daygone, .next, .rings, .network, .disk, .money, .usage: return [.small, .flat]
+        case .batteries, .music, .mac, .timer, .daygone, .next, .rings, .network, .disk, .stocks, .usage: return [.small, .flat]
         case .note: return [.small, .wide, .flat]
         case .reminders: return [.flat, .wide, .small]
         case .date: return [.wide, .small]
@@ -158,10 +158,10 @@ struct DeskWidget: Codable, Equatable, Identifiable {
     var zones: [String]?
     /// What a countdown is for, and when.
     var title: String?, day: Date?
+    /// The stocks of a stocks widget, whether its chart is a month and not a day, and whether it tells about large moves.
+    var stocks: [StockPick]?, month: Bool?, tell: Bool?
     /// Which face a clock has. Nil is time and date.
     var face: Int?
-    /// What the currency rates are counted from. Nil is the one of this Mac's region.
-    var money: String?
     /// A color of its own behind it and for its words, as 0xRRGGBB. Nil is the surface and white.
     var back: Int?, ink: Int?
     /// Switched off, it keeps its place but isn't on the desktop.
@@ -201,7 +201,10 @@ struct DeskWidget: Codable, Equatable, Identifiable {
         if let z = zones { w.zones = Array(z.filter { TimeZone(identifier: $0) != nil }.prefix(3)) }
         if let t = title { w.title = String(t.prefix(40)) }
         if let n = face, ClockFace(rawValue: n) == nil { w.face = nil }
-        if let c = money, !Rates.codes.contains(c) { w.money = nil }
+        if let l = stocks {
+            var seen: Set<String> = []
+            w.stocks = Array(l.compactMap(\.sound).filter { seen.insert($0.id).inserted }.prefix(Stocks.most))
+        }
         if let n = font, !Letters.names.indices.contains(n) { w.font = nil }
         if let v = wide { w.wide = v.isFinite ? Double(bounded(CGSize(width: v, height: 0)).width) : nil }
         if let v = tall { w.tall = v.isFinite ? Double(bounded(CGSize(width: 0, height: v)).height) : nil }
@@ -215,8 +218,10 @@ struct WidgetSeat: Equatable { var screen: String, rect: CGRect }
 /// The places on the desktop, 16 points apart. All sizes and the gap are a multiple of that, so everything lines up.
 enum WidgetGrid {
     static let step: CGFloat = 16, gap: CGFloat = 16
-    /// So near to a neighbor's edge it goes there instead of to the next step.
+    /// So near to the screen's edge it goes there instead of to the next step.
     private static let pull: CGFloat = 14
+    /// And so near to a neighbor it lines up with it, or goes exactly the gap beside it, so that nothing sits almost right.
+    private static let sense: CGFloat = 44
 
     static func keep(_ r: CGRect, _ area: CGSize) -> CGRect {
         CGRect(x: max(0, min(area.width - r.width, r.minX)), y: max(0, min(area.height - r.height, r.minY)), width: r.width, height: r.height)
@@ -224,19 +229,23 @@ enum WidgetGrid {
     /// Whether two are nearer than the gap.
     static func clash(_ a: CGRect, _ b: CGRect) -> Bool { let g = gap - 0.5; return a.insetBy(dx: -g, dy: -g).intersects(b) }
 
-    /// One direction of it: along a neighbor, or a step counted from the nearer edge.
-    private static func snap(_ v: CGFloat, _ long: CGFloat, _ room: CGFloat, _ others: [(CGFloat, CGFloat)]) -> CGFloat {
-        var spots: [CGFloat] = [0, room - long]
-        for (a, b) in others { spots += [a, b - long, b + gap, a - gap - long] }
-        if let near = spots.min(by: { abs($0 - v) < abs($1 - v) }), abs(near - v) <= pull { return near }
+    /// One direction of it: in line with another, the gap beside one that's next to it, or a step counted from the nearer edge.
+    /// `others` says where each one begins and ends this way, and whether it's next to the one that's held.
+    private static func snap(_ v: CGFloat, _ long: CGFloat, _ room: CGFloat, _ others: [(CGFloat, CGFloat, Bool)]) -> CGFloat {
+        var spots: [CGFloat] = []
+        for (a, b, beside) in others { spots += [a, b - long]; if beside { spots += [b + gap, a - gap - long] } }
         let last = room - long
+        if let near = spots.filter({ $0 >= 0 && $0 <= last }).min(by: { abs($0 - v) < abs($1 - v) }), abs(near - v) <= sense { return near }
+        if v <= pull { return 0 }
+        if last - v <= pull { return last }
         if v > last / 2 { return last - ((last - v) / step).rounded() * step }
         return (v / step).rounded() * step
     }
     /// Where something that's held there would go, or nil if there's no room left.
     static func land(_ r: CGRect, _ others: [CGRect], _ area: CGSize) -> CGRect? {
-        let k = keep(r, area)
-        let x = snap(k.minX, r.width, area.width, others.map { ($0.minX, $0.maxX) }), y = snap(k.minY, r.height, area.height, others.map { ($0.minY, $0.maxY) })
+        let k = keep(r, area), reach = gap + sense
+        let x = snap(k.minX, r.width, area.width, others.map { ($0.minX, $0.maxX, $0.minY < k.maxY + reach && $0.maxY > k.minY - reach) })
+        let y = snap(k.minY, r.height, area.height, others.map { ($0.minY, $0.maxY, $0.minX < k.maxX + reach && $0.maxX > k.minX - reach) })
         return free(CGRect(x: x, y: y, width: r.width, height: r.height), others, area)
     }
     /// The nearest place that isn't taken. It always touches the edge of a neighbor or of the screen, or it's free as it is.
@@ -748,8 +757,8 @@ final class WidgetKeeper: ObservableObject {
     /// Only what someone can see costs anything.
     private func watch() {
         let there = Set(list.filter { panels[$0.id]?.spot.seen == true }.map(\.kind))
-        // The rates are only asked for while their widget is on the desktop, never for a picture in the settings.
-        Rates.shared.follow(there.contains(.money))
+        // Prices are only asked for while their widget can be seen, or is to tell about large moves. Never for a picture in the settings.
+        Stocks.shared.follow(Stocks.wants(list.filter { w in panels[w.id].map { $0.spot.seen || w.tell == true } ?? false }))
         let kinds = there.union(peeks ? [.mac, .graphs, .rings, .network, .disk] : [])
         feed?.health.follow(Self.needs(kinds))
         let sings = kinds.contains(.lyrics)
@@ -824,6 +833,10 @@ final class WidgetKeeper: ObservableObject {
         if up || !Self.pressed { return land() }
         let m = NSEvent.mouseLocation
         t.panel.setFrameOrigin(CGPoint(x: m.x - t.grip.x, y: m.y - t.grip.y))
+        // Over the settings window it gets pale: let go there and it's off the desktop.
+        let back = overSettings(t, m)
+        t.panel.alphaValue = back ? 0.5 : 1
+        if back { t.to = nil; shade?.leave(); return }
         guard !t.home.contains(m), let s = screens.first(where: { NSMouseInRect(m, $0.screen.frame, false) }) else { t.to = nil; shade?.leave(); return }
         let a = area(s.screen), f = t.panel.frame
         guard let r = WidgetGrid.land(CGRect(x: f.minX - a.minX, y: a.maxY - f.maxY, width: f.width, height: f.height), taken(s.id, but: t.widget.id), a.size) else { t.to = nil; shade?.leave(); return }
@@ -833,8 +846,10 @@ final class WidgetKeeper: ObservableObject {
     }
     private func land() {
         guard let t = trip else { return }
-        let to = t.to
+        let to = t.to, back = overSettings(t, NSEvent.mouseLocation)
         letGo(t)
+        t.panel.alphaValue = 1
+        if back { if t.fresh { t.panel.leave() } else { put(); remove(t.widget.id) }; return }
         guard let to else { if t.fresh { t.panel.leave() } else { put() }; return }
         var w = list.first { $0.id == t.widget.id } ?? t.widget
         w.screen = to.screen; w.sit(to.rect, to.area)
@@ -843,12 +858,18 @@ final class WidgetKeeper: ObservableObject {
         save(); put()
         if t.fresh { DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) { [weak self, weak p = t.panel] in if self?.trip?.panel !== p { p?.lift(false) } } }
     }
+    /// Whether the settings window is what lies under the pointer, leaving the one being carried aside.
+    private func overSettings(_ t: Trip, _ m: NSPoint) -> Bool {
+        guard let w = SettingsWindow.shared.window, w.isVisible, w.frame.contains(m) else { return false }
+        // Not through another app's window. One of ours in front, such as the shadow where it would land, doesn't count.
+        return NSApp.window(withWindowNumber: NSWindow.windowNumber(at: m, belowWindowWithWindowNumber: t.panel.windowNumber)) != nil
+    }
     private func letGo(_ t: Trip) {
         trip = nil; hands.forEach { NSEvent.removeMonitor($0) }; hands = []
         shade?.leave(); t.panel.held(false)
     }
     /// Something else came in between, so it goes back to where it was.
-    private func stopTrip() { if let t = trip { letGo(t); if t.fresh { t.panel.leave() } } }
+    private func stopTrip() { if let t = trip { letGo(t); t.panel.alphaValue = 1; if t.fresh { t.panel.leave() } } }
 }
 
 /// What a widget's window shows, and whether anyone can see it.

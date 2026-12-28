@@ -25,11 +25,14 @@ struct Lesson: Equatable {
             Lesson(title: "Discord, easier to find", words: "It has a row under Controls, and opens from there too.", symbol: "headphones", page: .controls, aim: "discord", since: "3.4"),
             Lesson(title: "Search", words: "Type an app, a file or a sum.", symbol: "magnifyingglass", page: .search, aim: "box"),
         ]
+        l.append(Lesson(title: "Discord calls show here", words: "With notifications on, click the card to open Discord.", symbol: "phone.fill", part: .pops, row: "Only in the notch", since: "4.3"))
+        l.append(Lesson(title: "All your apps, sorted", words: "Before you type, every app is there below, under headings.", symbol: "square.grid.2x2", page: .search, aim: "apps", since: "4.3"))
         if Edition.ai { l.append(Lesson(title: "Ask Claude", words: "Type a question in the same box. It needs an API key.", symbol: "sparkle", page: .search, aim: "box")) }
         l += [
             Lesson(title: "The tray", words: "What you copied, your files and a note, together in one tab.", symbol: "tray", page: .copies, aim: "parts", since: "3.0"),
             Lesson(title: "Send to your phone", words: "Drop files on the notch, choose Phone and scan the code.", symbol: "iphone", page: .shelf, aim: "files", since: "3.0"),
-            Lesson(title: "Widgets for your desktop", words: "Click one, or drag it out. On the desktop, click a widget and press Delete to remove it.", symbol: "square.grid.2x2", part: .widgets, row: "Add a widget", since: "4.1"),
+            Lesson(title: "Widgets for your desktop", words: "Click one, or drag it out. On the desktop, drag a widget back onto Settings, or click it and press Delete, to remove it.", symbol: "square.grid.2x2", part: .widgets, row: "Add a widget", since: "4.1"),
+            Lesson(title: "Stocks on your desktop", words: "A widget for the prices you pick. It needs a free key of your own.", symbol: "chart.line.uptrend.xyaxis", part: .widgets, row: "Add a widget", since: "4.3"),
             Lesson(title: "A clock on your desktop", words: "Four styles, with your weather and music. Click it and press Delete to remove it.", symbol: "clock", part: .widgets, row: "Clock on the desktop", since: "4.0"),
             Lesson(title: "New wallpapers", words: "Pick a kind and click a picture. The notch can take its colors.", symbol: "photo", part: .wallpaper, since: "3.4"),
             Lesson(title: "Animated wallpapers", words: "Videos, in the first sections. Point to preview, click to use.", symbol: "sparkles", part: .wallpaper, row: "Animated", since: "4.1"),
@@ -62,6 +65,7 @@ struct Lesson: Equatable {
             Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", part: .general, row: "Look for new versions", since: "2.4"),
         ]
         l.append(Lesson(title: "Say it", words: "Press the mic and say \u{201C}pause the music\u{201D} or \u{201C}set a timer for 5 minutes\u{201D}.", symbol: "mic", part: .notch, row: "Voice commands", since: "4.2"))
+        if Edition.face { l.append(Lesson(title: "Lock an app", words: "Pick apps that only open for your face, such as your chats or your mail.", symbol: "lock.rectangle", part: .face, row: "Locked apps", since: "4.3")) }
         l.append(Lesson(title: "Tell us what you think", words: "Write an idea or a bug right there. You don't need an account.", symbol: "bubble.left", part: .about, row: "Suggestions and bugs", since: "4.0"))
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens. Faces, password and a test are on this page.", symbol: "lock.fill", part: .face, row: "Lock now and try it")) }
         if Edition.face { l.append(Lesson(title: "A new face scan", words: "Adding a face fills a ring as you turn your head.", symbol: "lock.fill", part: .face, row: "Faces", since: "4.1")) }
@@ -77,6 +81,7 @@ struct Lesson: Equatable {
         Lesson(title: "After a restart", words: "macOS always asks for your password the first time. From then on, your face is enough.", symbol: "power"),
         Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", since: "2.4"),
         Lesson(title: "A new face scan", words: "Adding a face fills a ring as you turn your head.", symbol: "lock.fill", since: "4.1"),
+        Lesson(title: "Lock an app", words: "Pick apps that only open for your face, such as your chats or your mail.", symbol: "lock.rectangle", since: "4.3"),
         Lesson(title: "See this again", words: "Walkthrough and What's new are at the bottom of this window.", symbol: "arrow.counterclockwise", since: "2.1"),
     ]
     /// Only what came after a version.

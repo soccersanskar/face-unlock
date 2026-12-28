@@ -18,7 +18,7 @@ namespace FaceUnlock;
 public enum Opens { App, Update, Updated, News }
 
 /// <summary>One thing that the notch's settings window asks for. The window then shows just that, and closes after it.</summary>
-public enum Step { None, Add, Faces, Test, Password, Visitors, Log, Delete, Camera }
+public enum Step { None, Add, Faces, Test, Password, Visitors, Log, Delete, Camera, Apps }
 
 /// <summary>One window for everything: a black panel that drops from the top of the screen and changes size from screen to screen, with the words and buttons at the bottom.</summary>
 public sealed partial class SetupWindow : Window
@@ -107,7 +107,8 @@ public sealed partial class SetupWindow : Window
     {
         switch (step)
         {
-            case Step.Add: if (_backend.Faces.Count < Store.MaxFaces) _ = Enrol(_backend.Faces.Count); else Faces(); break;
+            case Step.Add: if (_backend.Faces.Count < Store.MaxFaces) Proven(() => _ = Enrol(_backend.Faces.Count), Close); else Faces(); break;
+            case Step.Apps: LockedApps(); break;
             case Step.Faces: Faces(); break;
             case Step.Test: _ = Test(home: true); break;
             case Step.Password: Password(); break;
@@ -279,20 +280,20 @@ public sealed partial class SetupWindow : Window
         Match(_backend.IsOn);
         var (title, detail) = Words(_backend.IsOn);
         Control[] notch = _backend.HasNotch ? [_parts.Row("Set up the notch", SetUpNotch)] : [];
-        Press here = _parts.Row("Try it here", () => _ = Test(home: true)), faces = _parts.Row("Faces", Faces), who = _parts.Row("Who tried to get in", () => Try(() => TriedToGetIn())), more = _parts.Row("More", More);
+        Press apps = _parts.Row("Locked apps", LockedApps), here = _parts.Row("Try it here", () => _ = Test(home: true)), faces = _parts.Row("Faces", Faces), who = _parts.Row("Who tried to get in", () => Try(() => TriedToGetIn())), more = _parts.Row("More", More);
         if (tour != null)
         {
-            var spots = new Dictionary<Spot, Control> { [Spot.Lock] = main, [Spot.OnOff] = onOff, [Spot.Faces] = faces, [Spot.Visitors] = who, [Spot.More] = more };
+            var spots = new Dictionary<Spot, Control> { [Spot.Lock] = main, [Spot.OnOff] = onOff, [Spot.Faces] = faces, [Spot.Visitors] = who, [Spot.Apps] = apps, [Spot.More] = more };
             // There's nothing to try while it's off.
-            Walk(_backend.IsOn ? tour : [.. tour.Where(s => s.Spot != Spot.Lock)], spots, [main, onOff, here, faces, who, .. notch, more],
-                new Panel { Children = { main } }, Parts.Group(onOff), Parts.Group([here, faces, who, .. notch, more]));
+            Walk(_backend.IsOn ? tour : [.. tour.Where(s => s.Spot != Spot.Lock)], spots, [main, onOff, here, apps, faces, who, .. notch, more],
+                new Panel { Children = { main } }, Parts.Group(onOff), Parts.Group([here, apps, faces, who, .. notch, more]));
             return;
         }
         Screen(title, detail,
             offer,
             main,
             Parts.Group(onOff),
-            Parts.Group([here, faces, who, .. notch, more]),
+            Parts.Group([here, apps, faces, who, .. notch, more]),
             Parts.Pair(_parts.Quiet("Copy lock screen log", () => Try(CopyLockLog)), _parts.Quiet("Delete my data", ConfirmDelete)));
     }
 
@@ -527,7 +528,9 @@ public sealed partial class SetupWindow : Window
 
     static string NameOf(List<Templates> faces, int i) => faces[i].Name != "" ? faces[i].Name : $"Face {i + 1}";
 
-    void Faces()
+    void Faces() => Proven(FaceList, Home);
+
+    void FaceList()
     {
         SeeHome();
         var faces = _backend.Faces;
@@ -572,7 +575,9 @@ public sealed partial class SetupWindow : Window
         _scene.Look = new(0, 0.9);
     }
 
-    void ConfirmDelete()
+    void ConfirmDelete() => Proven(AskDelete, Home);
+
+    void AskDelete()
     {
         SeeHome();
         Screen("Delete everything?", "This turns face unlock off and removes your saved face and password from this PC.",

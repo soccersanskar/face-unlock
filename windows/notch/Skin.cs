@@ -58,7 +58,7 @@ public sealed partial class NotchView
     {
         var at = SKRect.Create(_underAt.X + x - wide / 2, _underAt.Y + (float)Lift, wide, shape.Bounds.Height);
         bool moves = Reshaping || x != 0 && (!_drop1.Out.Still(1) && _drop1.Out.X > 0 || !_drop2.Out.Still(1) && _drop2.Out.X > 0);
-        void One(Skin s, double a) => Surfaces.Fill(g, shape, new(s.Surface, Settings, at, round, round, _island < 0.35, a, Beneath, s.Surface == 0 ? Backing : _coverOne.Now, _coverTwo.Now, moves) { Light = Ray });
+        void One(Skin s, double a) => Surfaces.Fill(g, shape, new(s.Surface, Settings, at, round, round, _island < 0.35, a, Beneath, s.Surface == 0 ? Backing : _coverOne.Now, _coverTwo.Now, moves) { Light = Ray, Eased = true });
         if (_skinIn < 1) One(_skinWas, alpha);
         One(_skin, alpha * _skinIn);
     }
@@ -164,7 +164,7 @@ public sealed partial class NotchView
     /// <summary>A surface, or a gradient, no larger than a button.</summary>
     void Little(SKCanvas g, SKRect at, int surface, int gradient, double a)
     {
-        (_littles.Gradient, _littles.GradientA, _littles.GradientB, _littles.WallTones, _littles.GlassColor) = (gradient, Settings.GradientA, Settings.GradientB, Settings.WallTones, Settings.GlassColor);
+        (_littles.Gradient, _littles.GradientA, _littles.GradientB, _littles.WallTones, _littles.GlassColor, _littles.GlassOwn) = (gradient, Settings.GradientA, Settings.GradientB, Settings.WallTones, Settings.GlassColor, Settings.GlassOwn);
         using var shape = new SKPath();
         // From a little further away, so that what makes the glasses different fits in.
         const float away = 2.2f;

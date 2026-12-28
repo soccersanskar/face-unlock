@@ -170,7 +170,7 @@ final class Setup: ObservableObject {
         if wants, let a = ahead {
             switch a {
             case .allow: allow(Camera.allowed ? .accessibility : .camera)
-            case .face: go(.face); learn()
+            case .face: owner { [self] in go(.face); learn() }
             default: go(a)
             }
             return
@@ -221,7 +221,24 @@ final class Setup: ObservableObject {
 
     // MARK: Learning a face
 
-    func addFace() { single = true; added = nil; if Camera.allowed { go(.face); learn() } else { allow(.camera) } }
+    func addFace() { owner { [self] in single = true; added = nil; if Camera.allowed { go(.face); learn() } else { allow(.camera) } } }
+    /// While an app is locked, the faces and the data only change for whoever shows that it's theirs.
+    private func owner(_ then: @escaping () -> Void) {
+        #if NOTCHONLY
+        then()
+        #else
+        // Not any more when the page has been left while it asked.
+        let me = turnNumber
+        AppLock.shared.owner { [weak self] in if self?.turnNumber == me { then() } }
+        #endif
+    }
+    var needsCheck: Bool {
+        #if NOTCHONLY
+        return false
+        #else
+        return AppLock.shared.needsCheck
+        #endif
+    }
 
     /// Shows the camera in the mirror, and how the face sits in it.
     private func begin(_ me: Int, _ frame: @escaping (Observation) -> Void) {
@@ -343,7 +360,7 @@ final class Setup: ObservableObject {
 
     /// Forgets what the first setup learned, and learns it anew.
     func again() {
-        turnNumber += 1; camera.stop(); try? Vault.shared.setFaces([]); faces = []; go(.face); learn()
+        owner { [self] in turnNumber += 1; camera.stop(); try? Vault.shared.setFaces([]); faces = []; go(.face); learn() }
     }
     func skipTest() { turnNumber += 1; camera.stop(); next() }
     var leaves: Bool { Prefs.setUp || inside }
@@ -366,17 +383,21 @@ final class Setup: ObservableObject {
         }
     }
 
-    func remove(_ f: Templates) { try? Vault.shared.setFaces(Vault.shared.faces.filter { $0.id != f.id }); faces = Vault.shared.faces; paint(); changed(); say("Face removed", false) }
+    func remove(_ f: Templates) { owner { [self] in try? Vault.shared.setFaces(Vault.shared.faces.filter { $0.id != f.id }); faces = Vault.shared.faces; paint(); changed(); say("Face removed", false) } }
     func rename(_ f: Templates, _ n: String) {
-        var l = Vault.shared.faces
-        if let i = l.firstIndex(where: { $0.id == f.id }) { l[i].name = n; try? Vault.shared.setFaces(l); faces = l; say("Name saved", false) }
+        owner { [self] in
+            var l = Vault.shared.faces
+            if let i = l.firstIndex(where: { $0.id == f.id }) { l[i].name = n; try? Vault.shared.setFaces(l); faces = l; say("Name saved", false) }
+        }
     }
-    func deleteAll() {
+    /// Everything goes, the list of locked apps too, which is kept with the password.
+    func deleteAll(done: @escaping () -> Void = {}) { owner { [self] in wipe(); done() } }
+    private func wipe() {
         // A face that is being learned must not be saved after everything was deleted.
         turnNumber += 1; camera.stop()
         if Edition.notch { WallMatch.shared.set(false); Sender.shared.stop(); Moving.shared.forget(); Wallpaper.shared.putBack() }
         // The calendar is kept with the same key, so it has to go too.
-        Agenda.shared.forget(); DiscordCall.shared.forget(); MailAccounts.shared.forget()
+        Agenda.shared.forget(); DiscordCall.shared.forget(); MailAccounts.shared.forget(); Stocks.shared.removeKey()
         if !Edition.face { Vault.shared.deleteAll(); AskState.shared.removeKey(); say("API key deleted", false); objectWillChange.send(); return }
         Vault.shared.deleteAll(); Visitors.shared.deleteAll(); AskState.shared.removeKey(); faces = []; Prefs.fails = 0
         // With a notch it stays set up, or the settings would only open the first setup from now on.
@@ -782,6 +803,9 @@ struct MainPage: View, Rows {
                     NewsPage(lessons: Lesson.fresh([], after: Prefs.since), show: { s.tour(Lesson.fresh([], after: Prefs.since)) }, later: { withAnimation(.close) { s.updated = false } }).frame(height: NewsPage.height - 30).padding(16).frame(width: 388).modifier(Slab()).padding(.top, 44).padding(.bottom, -20).transition(.opacity.combined(with: .move(edge: .top)))
                 }
                 if Edition.face { faceUnlock } else { head("FaceNotch", "Point at the notch to open it.", awake: true) }
+                #if !NOTCHONLY
+                if Edition.face { LockedAppsCard() }
+                #endif
                 group {
                     if Edition.notch { row("Settings of the notch", "chevron.right") { s.settings() }; line }
                     toggle("Open when I sign in", nil, $login) { on in
@@ -850,7 +874,9 @@ struct FaceRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "lock.fill").font(.system(size: 14))
-            TextField("Name", text: $name).textFieldStyle(.plain).onAppear { name = f.name }.onSubmit { s.rename(f, name) }
+            TextField("Name", text: $name).textFieldStyle(.plain).onAppear { name = f.name }.onChange(of: f.name) { _, n in name = n }
+                // Until it's allowed, the field shows the name that's kept.
+                .onSubmit { let waits = s.needsCheck; s.rename(f, name); if waits { name = f.name } }
             Spacer()
             Button { s.remove(f) } label: { Image(systemName: "trash").font(.system(size: 12)).foregroundStyle(Color.dim).frame(width: 26, height: 26) }.buttonStyle(Press()).help("Remove this face")
         }.frame(height: 46)

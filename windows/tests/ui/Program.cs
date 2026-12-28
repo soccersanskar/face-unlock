@@ -70,6 +70,42 @@ if (old)
     Console.WriteLine(fine ? "ok" : "FAIL");
     return fine ? 0 : 1;
 }
+if (args.Contains("--apps")) // locking apps: the list, and that it can't be changed or got around without proof. Needs no clip
+{
+    bool fine = true;
+    void See(string words) => fine = Until(words, 8) && fine;
+    void Wait(int turns = 60) { for (int i = 0; i < turns; i++) Turn(); }
+    void Good(bool right, string what) { if (!right) { fine = false; Console.WriteLine("FAIL " + what); } }
+    void Shot(string name) { Wait(120); window.CaptureRenderedFrame()?.Save(Path.Combine(output, name + ".png")); }
+    void Reopen(Step step = Step.None)
+    {
+        window.Close();
+        window = new SetupWindow(backend, Opens.App, step, step == Step.None ? null : new PixelPoint(600, 500));
+        window.Show();
+    }
+    CameraLoop.TestSource = _ => null;
+    backend.Faces = [Other()]; backend.Tested = true; backend.SavePassword("right"); backend.IsOn = true;
+    Reopen(); See("Face unlock is on"); Shot("apps-1-home");
+    Press("Locked apps"); See("These only open for your face"); Shot("apps-2-list");
+    Press("Discord"); Wait(); Good(backend.Apps.Has("discord.exe"), "locked");
+    Press("Ask again: After 1 minute away"); See("Every time"); Shot("apps-3-again");
+    Press("After 5 minutes away"); See("Ask again: After 5 minutes away"); Good(backend.Apps.Away == 300, "saved");
+    foreach (var way in new[] { "Locked apps", "Faces" })
+    {
+        Reopen(); See("Face unlock is on"); Press(way);
+        See("The camera isn't available"); Shot("apps-4-proof");
+        Press("Use password"); See("Your Windows password"); Wait();
+        Type("wrong"); Press("Continue"); See("didn't accept");
+        Type("right"); Press("Continue"); See(way == "Faces" ? "Everyone here" : "These only open");
+    }
+    Reopen(); See("Face unlock is on"); Press("Delete my data"); See("The camera isn't available"); Press("Cancel"); See("Face unlock is on");
+    Reopen(Step.Apps); See("The camera isn't available");
+    Wait();
+    Press("Use password"); Wait(); Type("right"); Press("Continue"); See("These only open");
+    Press("Discord"); Wait(); Good(backend.Apps.Apps.Count == 0, "unlocked");
+    Console.WriteLine(fine ? "ok" : "FAIL");
+    return fine ? 0 : 1;
+}
 if (args.Contains("--steps")) // each step that the notch's settings window asks for: it opens on it, and closes after it
 {
     window.Close();
@@ -460,5 +496,9 @@ sealed class Fake(string models, bool only = false) : Backend
     public override void DeleteVisitor(Visitor? v) { if (v == null) Tried.Clear(); else Tried.Remove(v); }
     public override bool KeepVisitors { get; set; } = true;
     public override string LockLog => "test";
+    AppLockList _apps = new();
+    public override AppLockList Apps { get => AppLockList.From(_apps.ToBytes()); set => _apps = AppLockList.From(value.ToBytes()); }
+    public override IReadOnlyList<LockedApp> RunningApps => [new("discord.exe", "Discord"), new("outlook.exe", "Outlook"), new("photos.exe", "Photos"), new("steam.exe", "Steam")];
+    public override string? CheckPassword(string p) => p == "right" ? null : "Windows didn't accept that password. Check Caps Lock and try again.";
     public override string ModelDir => models;
 }

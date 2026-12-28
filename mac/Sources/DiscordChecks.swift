@@ -103,6 +103,9 @@ private final class PretendDiscord {
 /// The connection to Discord, with everything that can go wrong. The same checks as on Windows.
 enum DiscordChecks {
     static func run(_ check: (Bool, String) -> Void) {
+        func who(_ title: String, _ text: String, _ app: String = "Discord") -> String? { DiscordCall.caller(Notice(app: app, title: title, text: text, more: [text])) }
+        check(who("Sam", "Incoming call\u{2026}") == "Sam" && who("Sam", "Sam is calling you.") == "Sam" && who("Sam", "started a call") == "Sam" && who("Incoming Call", "Sam", "Discord Canary") == "Sam", "a call that's coming in is known by its banner")
+        check(who("Sam", "mom is calling") == nil && who("Sam", "I missed your incoming call") == nil && who("Sam", "You missed a call from Sam") == nil && who("Sam", "hi") == nil && who("Sam", "Incoming call", "Mail") == nil && who("", "") == nil, "a message about calling, or another app, isn't one")
         var c = CallSense(); func look(_ r: Bool, _ p: Bool) -> Bool { c.look(records: r, plays: p) }
         check(!look(false, true) && look(true, true), "a call begins with the microphone, not with a sound"); check(look(false, true) && look(false, true) && look(false, true), "muted, it's still on")
         check(look(false, false) && look(true, false), "changing the channel doesn't end it"); check(look(false, false) && !look(false, false) && !look(false, true), "it's over when nothing is heard any more")

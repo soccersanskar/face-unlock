@@ -3,23 +3,13 @@ using SkiaSharp;
 
 namespace FaceUnlock.Notch;
 
-/// <summary>What the rates widget shows: how much of each other currency one of the first is, and on which day that was.</summary>
-public sealed record Rates(string Base, DateOnly Day, List<(string Code, double One)> Others);
-
-/// <summary>More widgets: the day gone by, the next event, the PC's rings, its network and disk, currency rates, and what Claude and Codex have used.</summary>
+/// <summary>More widgets: the day gone by, the next event, the PC's rings, its network and disk, stocks, and what Claude and Codex have used.</summary>
 public sealed partial class NotchView
 {
-    public static readonly string[] Currencies = ["USD", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "INR", "CNY", "BRL"];
-    static readonly string[] Quoted = ["USD", "EUR", "GBP", "JPY"];
-    /// <summary>The currency a rates widget counts in.</summary>
-    public static string BaseOf(string more) => Currencies.Contains(more) ? more : "USD";
-    /// <summary>The three it is compared with.</summary>
-    public static string[] QuotesOf(string from) => [.. Quoted.Where(c => c != from).Take(3)];
-
-    /// <summary>By the currency they count in. Filled only while such a widget is on the desktop.</summary>
-    public Dictionary<string, Rates> RatesKnown { get; } = [];
     /// <summary>Bytes free and altogether on the drive Windows is on.</summary>
     public (long Free, long Total)? Space { get; set; }
+    /// <summary>Why the moving wallpaper doesn't move, or nothing.</summary>
+    public string WallResting { get; set; } = "";
 
     Meeting? NextEvent(DateTime now) => WidgetDays(now).FirstOrDefault();
 
@@ -32,7 +22,12 @@ public sealed partial class NotchView
             case "rings": return HashCode.Combine((int)Math.Round(Load.Cpu * 100), (int)Math.Round(Load.Memory * 100));
             case "network": return PcPast.Net is { } net ? HashCode.Combine(Speed(net.Down), Speed(net.Up)) : 0;
             case "disk": return Space is { } s ? HashCode.Combine(s.Free / 1_000_000_000, s.Total) : 0;
-            case "rates": return HashCode.Combine(RatesKnown.GetValueOrDefault(BaseOf(w.More)));
+            case "stocks":
+            {
+                var h = HashCode.Combine(Settings.StockKey == "", StockTrouble);
+                foreach (var one in Settings.Stocks) h = HashCode.Combine(h, one, Quotes.GetValueOrDefault((one, RangeOf(w.More))));
+                return h;
+            }
             case "usage": { var h = new HashCode(); foreach (var l in Limits) h.Add(l); return h.ToHashCode(); }
             default: return null;
         }
@@ -146,24 +141,6 @@ public sealed partial class NotchView
             Number("disk", Gigabytes(s.Free), Side - 1, H / 2 + (Small ? 8 : Flat ? 5 : 12), Small ? 34 : 44);
             Words("free of " + Gigabytes(s.Total), Side, H / 2 + (Small ? 30 : Flat ? 24 : 36), 12.5f, _dim, Plain, W - 2 * Side);
             Bar(Side, H - 26, W - 2 * Side, used, used > 0.9 ? Low_ : Blue);
-        }
-
-        void Money()
-        {
-            var from = BaseOf(w.More);
-            var known = v.RatesKnown.GetValueOrDefault(from);
-            Head("1 " + from);
-            if (known != null && !Small) Right(known.Day.ToString("d MMM", Culture), W - Side, Base(16, 17, 13), 12, _dim);
-            var codes = QuotesOf(from);
-            float top = 44, pitch = (H - top - 14) / codes.Length;
-            for (int i = 0; i < codes.Length; i++)
-            {
-                double one = known?.Others.FirstOrDefault(o => o.Code == codes[i]).One ?? 0;
-                float y = Base(top + i * pitch, pitch, 15);
-                Words(codes[i], Side, y, 13, _dim, Semi);
-                var text = one > 0 ? one.ToString(one >= 100 ? "0.0" : "0.000", Culture) : "–";
-                RightNumber("rate " + i, text, W - Side, y, 17);
-            }
         }
 
         void Usage()
