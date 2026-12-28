@@ -361,6 +361,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.2.4",
+        "version": "4.2.4",
+        "title": "Whole app icons, sorted dock search and settings fixes",
+        "notes": "FaceNotch 4.2.4 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- App icons that showed cut off or tiny are whole now.\n- The dock's search panel sorts your apps into sections, takes your glass, and shows Steam games again.\n- Fixed: switches and buttons on the Face unlock page of the settings.\n- The new logo replaces the old one on the taskbar and shortcuts after installing.\n- Liquid glass glows softly inside the lit edge.\n- Small letters are a bit crisper, and the CPU and RAM numbers in the dock are bigger.\n\n**Not tried yet:** on a real PC."
+      },
+      {
         "tag": "v4.2.3",
         "version": "4.2.3",
         "title": "Sharper small text and bigger CPU and RAM numbers",
