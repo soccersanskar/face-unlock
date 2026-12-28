@@ -136,6 +136,9 @@ static class SettingsWindow
                     b.Settle();
                 }
                 b.Save(Path.Combine(output, $"face {name} end.png"));
+                // Pressed, each is left for the app to do: the window itself goes nowhere and changes nothing.
+                for (int f = 0; NotchView.FaceArgs(f) != null; f++)
+                    Check("face buttons are the app's to do", !b.V.WindowTake(new(Do.Window, NotchView.WinFace + f)), $"{name}: {NotchView.FaceArgs(f)}");
                 var want = name switch
                 {
                     "new" => new[] { "" },
