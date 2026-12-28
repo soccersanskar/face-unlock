@@ -497,31 +497,25 @@ private struct MusicWidget: View {
     private func cover(_ t: Track, _ side: CGFloat, _ corner: CGFloat) -> some View {
         Button { music.openPlayer() } label: { Cover(image: music.cover, size: side, corner: corner).scaleEffect(t.playing ? 1 : 0.88).brightness(t.playing ? 0 : -0.15).animation(.small, value: t.playing) }.buttonStyle(Press()).help("Open the app it plays in")
     }
-    /// Shuffle and repeat are there for players that have them, and are full white while they're on.
-    private func buttons(_ t: Track, _ tight: Bool) -> some View {
-        HStack(spacing: tight ? 0 : 6) {
-            if music.shuffles { side("shuffle", (t.shuffle ?? 1) > 1, (t.shuffle ?? 1) > 1 ? "Shuffle is on" : "Shuffle", tight) { music.mix() } }
-            Player.button("backward.end.fill", 16, tight ? 26 : 30) { music.previous() }.accessibilityLabel("Previous song")
-            Player.button(t.playing ? "pause.fill" : "play.fill", 22, tight ? 30 : 32) { music.toggle() }.accessibilityLabel(t.playing ? "Pause" : "Play")
-            Player.button("forward.end.fill", 16, tight ? 26 : 30) { music.next() }.accessibilityLabel("Next song")
-            if music.repeats { side(t.again == 2 ? "repeat.1" : "repeat", (t.again ?? 1) > 1, t.again == 2 ? "Repeats this song" : t.again == 3 ? "Repeats all" : "Repeat", tight) { music.again() } }
-        }.frame(height: 34)
-    }
-    private func side(_ symbol: String, _ on: Bool, _ words: String, _ tight: Bool, _ go: @escaping () -> Void) -> some View {
-        Player.button(symbol, 12, tight ? 21 : 28) { withAnimation(.small) { go() } }.opacity(on ? 1 : 0.45).help(words).accessibilityLabel(words)
+    private func buttons(_ t: Track) -> some View {
+        HStack(spacing: 8) {
+            Player.button("backward.end.fill", 16, 30) { music.previous() }.accessibilityLabel("Previous song")
+            Player.button(t.playing ? "pause.fill" : "play.fill", 22, 32) { music.toggle() }.accessibilityLabel(t.playing ? "Pause" : "Play")
+            Player.button("forward.end.fill", 16, 30) { music.next() }.accessibilityLabel("Next song")
+        }.frame(height: 32)
     }
     private func small(_ t: Track) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             cover(t, 60, 14)
             Spacer(minLength: 0)
             words(t)
-            buttons(t, true).frame(maxWidth: .infinity).padding(.top, 6).padding(.bottom, -4)
+            buttons(t).frame(maxWidth: .infinity).padding(.top, 6).padding(.bottom, -4)
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
     private func flat(_ t: Track) -> some View {
         HStack(spacing: 16) {
             cover(t, 92, 18)
-            VStack(alignment: .leading, spacing: 0) { words(t); Spacer(minLength: 0); buttons(t, false).padding(.leading, -7) }.padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 0) { words(t); Spacer(minLength: 0); buttons(t).padding(.leading, -7) }.padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
