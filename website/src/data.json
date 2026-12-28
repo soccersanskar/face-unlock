@@ -591,6 +591,12 @@
     ],
     "mac": [
       {
+        "tag": "mac-v4.2.4",
+        "version": "4.2.4",
+        "title": "Search finds more apps, locked widgets stay",
+        "notes": "- Search finds apps kept in deeper folders\n- A locked widget can't be hidden\n\nThis is a **beta**. It works, but expect small things to change.\n\n**Changed**\n- Search also finds apps two folders deep, and macOS tools such as Screen Sharing.\n- While widgets are locked, one can't be switched off the desktop in Settings.\n\n**Not tried yet:** on a real Mac."
+      },
+      {
         "tag": "mac-v4.2.3",
         "version": "4.2.3",
         "title": "Sharp widget graph lines when resized",
