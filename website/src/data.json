@@ -591,6 +591,12 @@
     ],
     "mac": [
       {
+        "tag": "mac-v4.2.3",
+        "version": "4.2.3",
+        "title": "Sharp widget graph lines when resized",
+        "notes": "- Graph lines stay sharp in resized widgets\n\nThis is a **beta**. It works, but expect small things to change.\n\n**Changed**\n- The graphs in the Processor, Graphics and Memory widget no longer turn blocky when you make the widget larger.\n\n**Not tried yet:** on a real Mac."
+      },
+      {
         "tag": "mac-v4.2.2",
         "version": "4.2.2",
         "title": "Clearer glass, locked widgets and the FN logo",
