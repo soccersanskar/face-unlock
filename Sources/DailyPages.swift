@@ -78,7 +78,12 @@ struct SearchPage: View {
         ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if !search.found.isEmpty { rows.id("often") }
+                    if !search.found.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Often opened").font(Letters.face(11.5, .semibold)).foregroundStyle(Color.dim).padding(.leading, 13).accessibilityAddTraits(.isHeader)
+                            rows
+                        }.id("often")
+                    }
                     LazyVStack(alignment: .leading, spacing: 14) {
                         ForEach(search.shelves) { s in
                             VStack(alignment: .leading, spacing: 6) {

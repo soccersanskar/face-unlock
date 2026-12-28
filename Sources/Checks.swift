@@ -518,12 +518,12 @@ enum SelfTest {
         let apps = Finder.apps(); check(apps.contains { $0.name == "Calculator" } && apps.contains { $0.name == "Safari" }, "finds \(apps.count) apps")
         func under(_ kind: String?, _ id: String? = nil, _ path: String = "/Applications/X.app") -> String { Finder.section(kind.map { "public.app-category." + $0 }, id, path) }
         let kinds = ["productivity", "puzzle-games", "games", "developer-tools", "video", "photography", "social-networking", "travel"]
-        let headings: [String] = ["Work", "Games", "Games", "Tools", "Media", "Creative", "Internet", "Other"]
+        let headings: [String] = ["Work", "Games", "Games", "Code", "Music and video", "Create", "Chat", "More"]
         check(kinds.map { under($0) } == headings, "sorts apps by the kind their makers gave them")
         let named: [String] = [under(nil, "com.google.Chrome"), under("productivity", "com.apple.Safari"), under(nil, nil, "/System/Applications/Utilities/X.app"), under(nil)]
-        check(named == ["Internet", "Internet", "Tools", "Other"], "and knows a few by name")
+        check(named == ["Internet", "Internet", "Tools", "More"], "and knows a few by name")
         let shelved = Finder.shelve([Found(kind: .app, name: "Zed", more: "App", open: "/z"), Found(kind: .app, name: "Arc", more: "App", open: "/a"), Found(kind: .app, name: "Chess", more: "App", open: "/c")]) { $0.name == "Chess" ? "Games" : "Tools" }
-        check(shelved.map(\.title) == ["Games", "Tools"] && shelved.last?.apps.map(\.name) == ["Arc", "Zed"], "headings in their order, apps by name, none empty")
+        check(shelved.map(\.title) == ["Tools", "More"] && shelved.first?.apps.map(\.name) == ["Arc", "Zed"], "headings in their order, apps by name, a lone one under More")
 
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Berlin")!
         let now = c.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 15, minute: 5))!
@@ -972,7 +972,7 @@ enum Shots {
         shot("85b-search-apps") {
             func under(_ t: String, _ l: [(String, String)]) -> Shelved { Shelved(title: t, apps: l.map { app($0.0, $0.1) }) }
             let calc = "/System/Applications/Calculator.app", notes = "/System/Applications/Notes.app", mail = "/System/Applications/Mail.app", music = "/System/Applications/Music.app", maps = "/System/Applications/Maps.app", photos = "/System/Applications/Photos.app", chess = "/System/Applications/Chess.app"
-            s.search.pretend("", [], [under("Internet", [("Browser", maps), ("Chat", mail)]), under("Work", [("Calendar Pro", notes), ("Ledger", calc), ("Outline", notes), ("Planner", notes), ("Sheets", calc), ("A much longer app name", notes)]), under("Creative", [("Darkroom", photos)]), under("Media", [("Player", music)]), under("Games", [("Chess", chess)])])
+            s.search.pretend("", [], [under("Internet", [("Browser", maps), ("Chat", mail)]), under("Work", [("Calendar Pro", notes), ("Ledger", calc), ("Outline", notes), ("Planner", notes), ("Sheets", calc), ("A much longer app name", notes)]), under("Create", [("Darkroom", photos)]), under("Music and video", [("Player", music)]), under("Games", [("Chess", chess)])])
         }
         s.search.pretend("", [])
         shot("86-calendar") { s.page = .calendar }

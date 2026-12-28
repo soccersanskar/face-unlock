@@ -107,16 +107,18 @@ enum Finder {
 
     // MARK: Sections
 
-    static let sections = ["Internet", "Work", "Creative", "Media", "Games", "Tools", "Other"]
+    static let sections = ["Games", "Internet", "Chat", "Music and video", "Create", "Code", "Work", "Tools", "More"]
     /// Well-known apps whose makers name no kind, or one that isn't where people look for them.
     private static let known: [String: String] = {
         let lists: [String: String] = [
-            "Internet": "com.apple.Safari com.google.Chrome org.mozilla.firefox com.microsoft.edgemac com.brave.Browser company.thebrowser.Browser com.operasoftware.Opera com.vivaldi.Vivaldi com.apple.mail com.apple.MobileSMS com.apple.FaceTime com.hnc.Discord com.tinyspeck.slackmacgap net.whatsapp.WhatsApp ru.keepcoder.Telegram org.telegram.desktop org.whispersystems.signal-desktop us.zoom.xos com.microsoft.teams2",
+            "Internet": "com.apple.Safari com.google.Chrome org.mozilla.firefox com.microsoft.edgemac com.brave.Browser company.thebrowser.Browser com.operasoftware.Opera com.vivaldi.Vivaldi com.apple.mail",
+            "Chat": "com.apple.MobileSMS com.apple.FaceTime com.hnc.Discord com.tinyspeck.slackmacgap net.whatsapp.WhatsApp ru.keepcoder.Telegram org.telegram.desktop org.whispersystems.signal-desktop us.zoom.xos com.microsoft.teams2",
             "Work": "com.microsoft.Word com.microsoft.Excel com.microsoft.Powerpoint com.microsoft.Outlook notion.id md.obsidian",
-            "Creative": "com.apple.FinalCut org.blenderfoundation.blender com.figma.Desktop com.obsproject.obs-studio com.roblox.RobloxStudio",
-            "Media": "com.spotify.client org.videolan.vlc",
+            "Create": "com.apple.FinalCut org.blenderfoundation.blender com.figma.Desktop com.obsproject.obs-studio com.roblox.RobloxStudio",
+            "Music and video": "com.spotify.client org.videolan.vlc",
             "Games": "com.valvesoftware.steam com.roblox.RobloxPlayer com.epicgames.EpicGamesLauncher",
-            "Tools": "com.apple.finder com.apple.systempreferences com.apple.Terminal com.googlecode.iterm2 com.microsoft.VSCode"]
+            "Code": "com.apple.dt.Xcode com.apple.Terminal com.googlecode.iterm2 com.microsoft.VSCode",
+            "Tools": "com.apple.finder com.apple.systempreferences"]
         var all: [String: String] = [:]
         for (title, ids) in lists { for id in ids.split(separator: " ") { all[String(id)] = title } }
         return all
@@ -127,51 +129,21 @@ enum Finder {
         let kind = (category ?? "").replacingOccurrences(of: "public.app-category.", with: "")
         if kind == "games" || kind.hasSuffix("-games") { return "Games" }
         switch kind {
-        case "social-networking": return "Internet"
+        case "social-networking": return "Chat"
         case "business", "productivity", "finance", "education", "reference", "medical": return "Work"
-        case "graphics-design", "photography": return "Creative"
-        case "music", "video", "entertainment", "news", "books": return "Media"
-        case "utilities", "developer-tools": return "Tools"
-        default: return path.contains("/Utilities/") ? "Tools" : "Other"
+        case "graphics-design", "photography": return "Create"
+        case "music", "video", "entertainment", "news", "books": return "Music and video"
+        case "developer-tools": return "Code"
+        case "utilities": return "Tools"
+        default: return path.contains("/Utilities/") ? "Tools" : "More"
         }
     }
-    /// The apps by heading, each in the order of their names. Headings without any are left out.
+    /// The apps by heading, each in the order of their names. A heading with a single app goes into More.
     static func shelve(_ apps: [Found], _ section: (Found) -> String) -> [Shelved] {
-        let by = Dictionary(grouping: apps, by: section)
+        var by = Dictionary(grouping: apps, by: section)
+        for t in sections where t != "More" { if let l = by[t], l.count == 1 { by[t] = nil; by["More", default: []] += l } }
         return sections.compactMap { t in by[t].map { Shelved(title: t, apps: $0.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) } }
     }
-
-    /// Files by name, from Spotlight. It waits for the answer, so never on the main thread.
-    static func files(_ typed: String) -> [Found] {
-        guard let question = query(typed), let q = MDQueryCreate(kCFAllocatorDefault, question as CFString, nil, [kMDItemContentModificationDate as Any] as CFArray) else { return [] }
-        MDQuerySetSearchScope(q, [kMDQueryScopeHome as Any] as CFArray, 0)
-        MDQuerySetSortOptionFlagsForAttribute(q, kMDItemContentModificationDate, UInt32(kMDQueryReverseSortOrderFlag.rawValue))
-        MDQuerySetMaxCount(q, 60)
-        guard MDQueryExecute(q, CFOptionFlags(kMDQuerySynchronous.rawValue)) else { return [] }
-        var all: [Found] = []
-        for i in 0..<MDQueryGetResultCount(q) {
-            guard let raw = MDQueryGetResultAtIndex(q, i), let path = MDItemCopyAttribute(Unmanaged<MDItem>.fromOpaque(raw).takeUnretainedValue(), kMDItemPath) as? String else { continue }
-            if path.hasSuffix(".app") || path.hasPrefix(NSHomeDirectory() + "/Library/") || path.contains("/node_modules/") || path.contains("/.") { continue }
-            all.append(file(path))
-            if all.count == 20 { break }
-        }
-        return all
-    }
-    static func file(_ path: String) -> Found {
-        let u = URL(fileURLWithPath: path)
-        return Found(kind: .file, name: u.lastPathComponent, more: u.deletingLastPathComponent().lastPathComponent, open: path)
-    }
-}
-
-/// The box to open an app or a file in, to do a sum, or to ask Claude.
-final class Search: ObservableObject {
-    @Published var typed = "" { didSet { if typed != oldValue { look() } } }
-    @Published private(set) var found: [Found] = []
-    /// The one that Return opens.
-    @Published var chosen = 0
-    static let most = 5
-    private var apps: [Found] = [], files: [Found] = [], turn = 0, read = Date.distantPast, still = false
-    private let queue = DispatchQueue(label: "search", qos: .userInitiated)
     /// All apps by heading, for when nothing is typed, and their pictures.
     @Published private(set) var shelves: [Shelved] = []
     private(set) var pictures: [String: NSImage] = [:]
@@ -206,7 +178,7 @@ final class Search: ObservableObject {
                 kept[a.open] = (section, Self.picture(a.open))
             }
         }
-        let s = Finder.shelve(apps) { kept[$0.open]?.section ?? "Other" }
+        let s = Finder.shelve(apps) { kept[$0.open]?.section ?? "More" }
         let p = Dictionary(apps.compactMap { a in kept[a.open].map { (a.open, $0.picture) } }, uniquingKeysWith: { first, _ in first })
         DispatchQueue.main.async { if !self.still { self.pictures = p; self.shelves = s } }
     }
