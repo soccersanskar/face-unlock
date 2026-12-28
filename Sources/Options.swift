@@ -497,7 +497,7 @@ extension SettingsView {
             if let v = SettingsWindow.extra[.wallpaper] { Setting("Moving wallpapers", words: (SettingsWindow.words[.wallpaper] ?? []).joined(separator: " ")) { v() } }
         })
         l.append(SettingGroup("") {
-            toggle("Rest on battery and in full screen", "Behind a full screen it always rests", kept({ moving.saves }, { moving.saves = $0 }), words: "power pause moving animated")
+            toggle("Rest on battery and in full screen", moving.resting.flatMap { $0 == .away ? nil : $0.words } ?? "Behind a full screen it always rests", kept({ moving.saves }, { moving.saves = $0 }), words: "power pause moving animated")
         })
         return l
     }
