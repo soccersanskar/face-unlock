@@ -9,7 +9,7 @@
 | Windows | Mac |
 | :---: | :---: |
 | **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.2.4/FaceNotch-Mac.dmg)** |
-| Version 4.2.3. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.2.4. macOS 14 or newer, Apple silicon |
+| Version 4.2.4. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.2.4. macOS 14 or newer, Apple silicon |
 
 One download for each. Setup first asks which version you want:
 
@@ -37,7 +37,7 @@ Voice and email haven't been tried on a real computer, and neither has most of 4
 
 **New in 4.2.3:** sharper small text and bigger CPU and RAM numbers in the Windows dock, and sharp widget graphs when resized on Mac. Notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2.3) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2.3).
 
-**New in 4.2.4 (Mac):** search finds apps in deeper folders, and a locked widget can't be hidden. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2.4)
+**New in 4.2.4:** on Windows, app icons show whole and the dock's search is sorted into sections; on Mac, search finds apps in deeper folders. Notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2.4) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2.4).
 
 ## What it asks you for
 
