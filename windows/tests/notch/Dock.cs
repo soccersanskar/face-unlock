@@ -308,6 +308,8 @@ static class DockTest
         check("nonsense does no harm", DockApps.Kept([1, 2, 3]).Count == 0 && DockApps.Kept([]).Count == 0);
         using (var small = SKSurface.Create(new SKImageInfo(256, 256))) { small.Canvas.Clear(SKColors.Black.WithAlpha(0)); using var p = new SKPaint { Color = SKColors.Red }; small.Canvas.DrawRect(104, 104, 48, 48, p); using var icon = small.Snapshot(); check("a small icon is cut out", DockApps.Trimmed(icon).Width is > 48 and < 60 && DockApps.Trimmed(Folder).Width == 256); }
         using (var framed = SKSurface.Create(new SKImageInfo(256, 256))) { framed.Canvas.Clear(SKColors.Black.WithAlpha(0)); using var p = new SKPaint { Color = SKColors.Red }; framed.Canvas.DrawRect(104, 104, 48, 48, p); p.Style = SKPaintStyle.Stroke; p.StrokeWidth = 2; framed.Canvas.DrawRect(1, 1, 254, 254, p); using var icon = framed.Snapshot(); check("also out of a thin frame", DockApps.Trimmed(icon).Width is > 48 and < 60); }
+        // What Windows handed over for Fishstrap, Bambu Studio and Cloudflare WARP: a faint frame 5 wide, and the icon in the middle.
+        using (var card = SKSurface.Create(new SKImageInfo(256, 256))) { card.Canvas.Clear(SKColors.Black.WithAlpha(0)); using var p = new SKPaint { Color = SKColors.Black.WithAlpha(38), Style = SKPaintStyle.Stroke, StrokeWidth = 5, IsAntialias = true }; card.Canvas.DrawRoundRect(SKRect.Create(2.5f, 2.5f, 251, 251), 6, 6, p); p.Style = SKPaintStyle.Fill; p.Color = SKColors.Red; card.Canvas.DrawRect(104, 104, 48, 48, p); using var icon = card.Snapshot(); check("and out of the frame Windows draws", DockApps.Trimmed(icon).Width is >= 48 and < 60); }
         return 0;
     }
 }

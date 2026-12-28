@@ -106,7 +106,7 @@ public static class Finder
         void Add(string name, string open)
         {
             // Links to websites and the ways to remove a program aren't apps.
-            if (name.Contains("uninstall", StringComparison.OrdinalIgnoreCase) || open.Contains("://") || open.EndsWith(".url", StringComparison.OrdinalIgnoreCase)) return;
+            if (name.Contains("uninstall", StringComparison.OrdinalIgnoreCase) || open.Contains("http://", StringComparison.OrdinalIgnoreCase) || open.Contains("https://", StringComparison.OrdinalIgnoreCase) || open.EndsWith(".url", StringComparison.OrdinalIgnoreCase)) return;
             found.TryAdd(name, new("app", name, "App", open));
         }
     }

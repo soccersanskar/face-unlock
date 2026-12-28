@@ -591,7 +591,7 @@ sealed unsafe partial class Shell
                 Changed();
                 break;
             case NotchView.WinApp: Start(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "FaceUnlock.exe"))); break;
-            case >= NotchView.WinFace and < NotchView.WinDrop: OpenFace(n - NotchView.WinFace); break;
+            case >= NotchView.WinFace and < NotchView.WinFace + 20: OpenFace(n - NotchView.WinFace); break;
             case NotchView.WinArrange: Tuck(false); Open(Page.Quick, 8); (_view.ControlsPart, _view.Arranging) = (0, true); break;
             case NotchView.WinMore: ShowSettings(page: "Looks"); Close(); break;
             case NotchView.WinPersonAdd: if (_win!.TakePerson()) settings.Save(); break;

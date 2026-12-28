@@ -266,7 +266,7 @@ public sealed partial class NotchView
     public bool OnWidgetsPage => _winPage == "Widgets";
 
     // Do.Window: what only this window has.
-    public const int WinClose = 1, WinDown = 2, WinBack = 3, WinClear = 4, WinSeek = 5, WinName = 6, WinIdea = 7, WinIssue = 8, WinUninstall = 9, WinFeedback = 13, WinCount = 14, WinCountSet = 15, WinWidgetSeek = 16, WinResetDesk = 17, WinShow = 10, WinLook = 20, WinApp = 21, WinArrange = 22, WinDesk = 23, WinMore = 24, WinFace = 25, WinAlive = 26, WinVoice = 27, WinRemoveAll = 28, WinDrop = 40, WinUndo = 30, WinReset = 31, WinDone = 32, WinPages = 100, WinRow = 1000;
+    public const int WinClose = 1, WinDown = 2, WinBack = 3, WinClear = 4, WinSeek = 5, WinName = 6, WinIdea = 7, WinIssue = 8, WinUninstall = 9, WinFeedback = 13, WinCount = 14, WinCountSet = 15, WinWidgetSeek = 16, WinResetDesk = 17, WinShow = 10, WinLook = 20, WinApp = 21, WinArrange = 22, WinDesk = 23, WinMore = 24, WinFace = 900, WinAlive = 26, WinVoice = 27, WinRemoveAll = 28, WinDrop = 40, WinUndo = 30, WinReset = 31, WinDone = 32, WinPages = 100, WinRow = 1000;
 
     /// <summary>Does what only changes the window itself. False when it's for the notch.</summary>
     public bool WindowTake(Hot hot)

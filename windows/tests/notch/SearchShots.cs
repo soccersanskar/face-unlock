@@ -43,11 +43,14 @@ static class SearchShots
         Shot("search-start.png");
         Check("often opened and then every app", v.Items.Count == 6 + names.Length);
         Check("the first app is under the search box", v.HitTest(60, 140) is { What: PanelDo.Item, Which: 0 });
-        v.Move(0, 1); Check("down from the often opened goes to all apps", v.Chosen == 6);
-        v.Move(1, 0); v.Move(0, 1); Check("down keeps the column", v.Chosen == 13);
-        for (int i = 0; i < 6; i++) v.Move(0, 1);
+        v.Move(0, 1); Check("down from the often opened goes to the first section", v.Chosen == 6);
+        Check("apps are sorted into sections", v.Parts.Count > 2 && v.Parts.Sum(p => p.Count) == names.Length && v.Parts[0].Name == "Games");
+        v.Move(1, 0); v.Move(0, 1); Check("down keeps the column", v.Chosen == 7 + Math.Min(6, v.Parts[0].Count) || v.Parts[0].Count < 3);
+        Check("games, browsers and tools are told apart", Searching.Section("Fishstrap", "") == "Games" && Searching.Section("Google Chrome", "") == "Internet" && Searching.Section("Bambu Studio", "") == "Create"
+            && Searching.Section("Portal 2", @"shell:AppsFolder\steam://rungameid/620") == "Games" && Searching.Section("Barcode Maker", "") == "More");
+        for (int i = 0; i < 16; i++) v.Move(0, 1);
         Shot("search-scrolled.png", 0);
-        Check("the last row can be reached", v.Scroll > 0 && v.Chosen >= 6 + names.Length - 6);
+        Check("the last row can be reached", v.Scroll > 0 && v.Chosen >= 6 + names.Length - v.Parts[^1].Count);
         Check("shut down asks twice", v.Ask(PanelDo.Off) && !v.Ask(PanelDo.Off));
         Check("sleep asks once", !v.Ask(PanelDo.Sleep));
         v.Ask(PanelDo.Off); v.Point(600, 570); Shot("search-off.png");

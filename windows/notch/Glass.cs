@@ -489,6 +489,13 @@ static unsafe class Glass
                     // On something as bright as paper only a darker edge tells where the glass is.
                     if (gain < 0.5f && inside < 9) { float deep = 1 - inside / 9, low = c.Open ? Math.Clamp(y / MathF.Min(48, c.H * 0.6f), 0, 1) : 1; held *= 1 - 0.34f * MathF.Min(1, (0.5f - gain) * 4.5f) * deep * deep * low; }
                     v *= held;
+                    // Apple's glass also glows softly just inside the rim where the light catches it.
+                    if (inside < 10)
+                    {
+                        float reach = MathF.Abs(lx) * c.W / 2 + MathF.Abs(ly) * c.H / 2, along = MathF.Min(MathF.Abs(x * lx + (y - c.H / 2) * ly) / reach, 1);
+                        float deep = 1 - inside / 10, e = rim * deep * deep * 0.14f * along * along * (c.Open ? Math.Clamp(y / MathF.Min(48, c.H * 0.6f), 0, 1) : 1);
+                        v += (Vector128.Create(246f, 244, 244, 0) - v) * e;
+                    }
                     if (alone && inside < 1.6f)
                     {
                         float reach = MathF.Abs(lx) * c.W / 2 + MathF.Abs(ly) * c.H / 2, along = MathF.Min(MathF.Abs(x * lx + (y - c.H / 2) * ly) / reach, 1);

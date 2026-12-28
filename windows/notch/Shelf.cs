@@ -103,6 +103,31 @@ static class ShelfIcons
     /// <summary>The picture Explorer shows for a file: a preview for photos, an icon for the rest.</summary>
     public static SKImage? Load(string path, int side = 96)
     {
+        bool app = path.StartsWith("shell:AppsFolder", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase);
+        if (!app) return Raw(path, side);
+        // An app without a large icon comes back small, in a thin frame. So it is cut to what is drawn, wherever it is shown,
+        // and asked for again at the usual smaller sizes, where Windows may hand over more of it.
+        SKImage? cut = null;
+        foreach (int ask in new[] { 256, 128, 96 })
+        {
+            if (Raw(path, ask) is not { } got) continue;
+            var drawn = DockApps.Trimmed(got);
+            if (drawn != got) got.Dispose();
+            if (cut == null || drawn.Width > cut.Width) { cut?.Dispose(); cut = drawn; }
+            else drawn.Dispose();
+            if (cut.Width >= 96) break;
+        }
+        if (cut == null) return null;
+        if (cut.Width <= side) return cut;
+        using var small = SKSurface.Create(new SKImageInfo(side, side, SKColorType.Bgra8888, SKAlphaType.Premul));
+        small.Canvas.Clear(SKColors.Black.WithAlpha(0));
+        small.Canvas.DrawImage(cut, SKRect.Create(side, side), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        cut.Dispose();
+        return small.Snapshot();
+    }
+
+    static SKImage? Raw(string path, int side)
+    {
         try
         {
             if (Item(path, typeof(IShellItemImageFactory).GUID) is not IShellItemImageFactory factory) return null;

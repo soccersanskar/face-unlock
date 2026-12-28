@@ -3,7 +3,7 @@ Unicode true
 !include "x64.nsh"
 !include "nsDialogs.nsh"
 !include "FileFunc.nsh"
-!define VERSION "4.2.3"
+!define VERSION "4.2.4"
 ; Where a setup that was fetched is kept until it's installed. Only administrators can write there.
 !define FETCHED "$PROGRAMFILES64\FaceNotch Setup"
 ; Remembers the setup file the person downloaded, so that uninstalling can take it too.
@@ -271,7 +271,9 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKLM "${UNINST}" "DisplayName" "${TITLE}"
   WriteRegStr HKLM "${UNINST}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKLM "${UNINST}" "DisplayIcon" "${MAIN}"
+  ; Windows keeps the icon it first saw for a file. A file of a new name is one it hasn't seen.
+  File "/oname=FaceNotch-fn.ico" "..\app\app.ico"
+  WriteRegStr HKLM "${UNINST}" "DisplayIcon" "$INSTDIR\FaceNotch-fn.ico"
   WriteRegStr HKLM "${UNINST}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 !ifndef NOTCHONLY
 !ifndef FACEONLY
@@ -331,16 +333,19 @@ Section
   Delete "$SMPROGRAMS\Face Unlock.lnk"
 !ifdef NOTCHONLY
   Delete "$SMPROGRAMS\FaceNotch - Open the notch.lnk"
-  CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}" "--show"
+  CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}" "--show" "$INSTDIR\FaceNotch-fn.ico"
 !else ifdef FACEONLY
   Delete "$SMPROGRAMS\FaceNotch - Open the notch.lnk"
-  CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}"
+  CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}" "" "$INSTDIR\FaceNotch-fn.ico"
 !else
-  CreateShortcut "$SMPROGRAMS\FaceNotch - Open the notch.lnk" "$INSTDIR\Notch\FaceUnlockNotch.exe" "--show"
+  CreateShortcut "$SMPROGRAMS\FaceNotch - Open the notch.lnk" "$INSTDIR\Notch\FaceUnlockNotch.exe" "--show" "$INSTDIR\FaceNotch-fn.ico"
   ; The app opens this one through Explorer, so that the page with the permissions belongs to the person and not to the administrator.
-  CreateShortcut "$INSTDIR\Notch\Permissions.lnk" "$INSTDIR\Notch\FaceUnlockNotch.exe" "--permissions"
-  CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}"
+  CreateShortcut "$INSTDIR\Notch\Permissions.lnk" "$INSTDIR\Notch\FaceUnlockNotch.exe" "--permissions" "$INSTDIR\FaceNotch-fn.ico"
+  CreateShortcut "$SMPROGRAMS\FaceNotch.lnk" "${MAIN}" "" "$INSTDIR\FaceNotch-fn.ico"
 !endif
+  ; Has the desktop, the Start menu and the taskbar look at their icons again.
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  nsExec::Exec '"$SYSDIR\ie4uinit.exe" -show'
   ${If} ${Silent}
     !ifdef FACEONLY
       Exec '"$INSTDIR\FaceUnlock.exe" --updated' ; says so, and ends

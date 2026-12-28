@@ -41,7 +41,19 @@ public sealed partial class NotchView
         public float Scroll => _scroll;
         readonly List<(SKRect Area, PanelHit Hit)> _spots = [];
 
-        public void Apps(List<Found> often, List<Found> all) { (_often, _all) = (often, all); Chosen = Math.Clamp(Chosen, 0, Math.Max(0, Items.Count - 1)); }
+        /// <summary>The headings of the grid, each with how many apps are under it.</summary>
+        List<(string Name, int Count)> _parts = [];
+        public IReadOnlyList<(string Name, int Count)> Parts => _parts;
+
+        /// <summary>Each grid: where it begins among the items and how many it has.</summary>
+        IEnumerable<(string Name, int From, int Count)> Grids()
+        {
+            if (_often.Count > 0) yield return ("Often opened", 0, _often.Count);
+            int from = _often.Count;
+            foreach (var (name, count) in _parts) { yield return (name, from, count); from += count; }
+        }
+
+        public void Apps(List<Found> often, List<Found> all) { _often = often; (_all, _parts) = Searching.Sorted(all); Chosen = Math.Clamp(Chosen, 0, Math.Max(0, Items.Count - 1)); }
 
         /// <summary>What fits what was typed, best first, each kind together.</summary>
         public void Results(List<Found> hits) { _hits = hits; Chosen = 0; _scroll = 0; }
@@ -94,10 +106,9 @@ public sealed partial class NotchView
         /// <summary>The tile under or over one, across the two grids.</summary>
         int Below(int at, int down)
         {
-            int top = _often.Count, n = top + _all.Count;
             var rows = new List<(int From, int Count)>();
-            for (int i = 0; i < top; i += Across) rows.Add((i, Math.Min(Across, top - i)));
-            for (int i = top; i < n; i += Across) rows.Add((i, Math.Min(Across, n - i)));
+            foreach (var (_, from, count) in Grids())
+                for (int i = 0; i < count; i += Across) rows.Add((from + i, Math.Min(Across, count - i)));
             int row = rows.FindIndex(r => at >= r.From && at < r.From + r.Count);
             if (row < 0) return 0;
             var to = rows[Math.Clamp(row + down, 0, rows.Count - 1)];
@@ -117,9 +128,13 @@ public sealed partial class NotchView
         {
             if (!Searching_)
             {
-                if (i < _often.Count) return (BodyTop + HeadH + i / Across * CellH, CellH);
-                float start = BodyTop + (_often.Count > 0 ? HeadH + Rows(_often.Count) * CellH + 6 : 0);
-                return (start + HeadH + (i - _often.Count) / Across * CellH, CellH);
+                float top = BodyTop;
+                foreach (var (_, from, count) in Grids())
+                {
+                    if (i < from + count) return (top + HeadH + (i - from) / Across * CellH, CellH);
+                    top += HeadH + Rows(count) * CellH + 6;
+                }
+                return (top, CellH);
             }
             float y = BodyTop;
             for (int k = 0; k <= i; k++)
@@ -187,25 +202,29 @@ public sealed partial class NotchView
         {
             float y = BodyTop - _scroll;
             if (_often.Count == 0 && _all.Count == 0) { Text.Draw(g, Listed ? "No apps found. Type to search." : "Looking for your apps", Side + 8, y + 24, 13, White, 0.5); return y + 40; }
-            if (_often.Count > 0) { Head(g, "Often opened", y); y = Tiles(g, seen, _often, 0, y + HeadH) + 6; }
-            if (_all.Count > 0) { Head(g, "All apps", y); y = Tiles(g, seen, _all, _often.Count, y + HeadH); }
-            return y;
+            foreach (var (name, from, count) in Grids())
+            {
+                Head(g, name, y);
+                y = Tiles(g, seen, from, count, y + HeadH) + 6;
+            }
+            return y - 6;
         }
 
-        float Tiles(SKCanvas g, SKRect seen, List<Found> all, int first, float top)
+        float Tiles(SKCanvas g, SKRect seen, int first, int count, float top)
         {
-            for (int i = 0; i < all.Count; i++)
+            var items = Items;
+            for (int i = 0; i < count; i++)
             {
                 var at = SKRect.Create(Side + i % Across * CellW, top + i / Across * CellH, CellW, CellH);
                 if (at.Bottom < seen.Top || at.Top > seen.Bottom) continue;
-                var f = all[i];
+                var f = items[first + i];
                 if (first + i == Chosen) { var lit = at; lit.Inflate(-3, -3); Tile(g, lit, 14, 1, 0.13); }
                 Face(g, f, at.MidX, at.Top + 36, 40);
                 float wide = Math.Min(Text.Width(f.Name, 11.5f, SKFontStyleWeight.Normal), CellW - 12);
                 Text.Draw(g, f.Name, at.MidX - wide / 2, at.Top + 74, 11.5f, White, 0.92, room: CellW - 12);
                 Spot_(at, seen, PanelDo.Item, first + i);
             }
-            return top + Rows(all.Count) * CellH;
+            return top + Rows(count) * CellH;
         }
 
         float List(SKCanvas g, SKRect seen)

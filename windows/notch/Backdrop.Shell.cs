@@ -161,7 +161,7 @@ sealed unsafe partial class Shell
                 var screen = _findScreen;
                 int room = (int)(FindRoom * _findScale);
                 var strip = new Rc { Left = Math.Max(screen.Left, _findX + room), Top = Math.Max(screen.Top, _findY + room), Right = Math.Min(screen.Right, _findX + FindWide - room), Bottom = Math.Min(screen.Bottom, _findY + FindHigh - room) };
-                Look(panel, new(_findHwnd, screen, _findScale, strip, 2, !_view.Power.PluggedIn), false, b =>
+                Look(panel, new(_findHwnd, screen, _findScale, strip, settings.Surface, !_view.Power.PluggedIn), false, b =>
                 {
                     _findBehind?.Dispose();
                     (_findBehind, _findBehindAt) = (b, b == null ? default : new((float)((b.At.X - _findX) / _findScale - FindRoom), (float)((b.At.Y - _findY) / _findScale - FindRoom)));

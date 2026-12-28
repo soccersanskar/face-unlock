@@ -131,7 +131,7 @@ static class SettingsWindow
                 for (int k = 0; k < 2; k++)
                 {
                     foreach (var h in b.V.WindowHots)
-                        if (h.Hot.What == Do.Window && h.Hot.Which is >= NotchView.WinFace and < NotchView.WinDrop) asked.Add(NotchView.FaceArgs(h.Hot.Which - NotchView.WinFace)!);
+                        if (h.Hot.What == Do.Window && h.Hot.Which is >= NotchView.WinFace and < NotchView.WinFace + 20) asked.Add(NotchView.FaceArgs(h.Hot.Which - NotchView.WinFace)!);
                     b.V.WindowWheel(-100);
                     b.Settle();
                 }
@@ -139,8 +139,8 @@ static class SettingsWindow
                 var want = name switch
                 {
                     "new" => new[] { "" },
-                    "on" => ["--do off", "--do skipclock", "--step test", "--do try", "--step faces", "--step add", "--step password", "--do nokeep", "--step visitors", "--step log", "--step delete"],
-                    _ => ["--do on", "--do showclock", "--step test", "--step faces", "--step password", "--do keep", "--step visitors", "--step log", "--step delete"]
+                    "on" => ["--do off", "--do skipclock", "--step camera", "--step test", "--do try", "--step faces", "--step add", "--step password", "--do nokeep", "--step visitors", "--step log", "--step delete"],
+                    _ => ["--do on", "--do showclock", "--step camera", "--step test", "--step faces", "--step password", "--do keep", "--step visitors", "--step log", "--step delete"]
                 };
                 Check("face page asks", asked.SetEquals(want), name + ": " + string.Join(", ", asked.Order()));
                 foreach (var (text, needs, room) in b.V.Texts.Distinct()) if (needs > room + 0.5) Check("fits", false, $"face {name}: \"{text}\" needs {needs:0}, has {room:0}");

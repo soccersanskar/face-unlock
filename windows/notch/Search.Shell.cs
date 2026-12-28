@@ -212,14 +212,15 @@ sealed unsafe partial class Shell
         using (var shape = new SKPath())
         {
             shape.AddRoundRect(plate, NotchView.SearchPanel.Round, NotchView.SearchPanel.Round);
-            // Text has to be easy to read on something this large, so clear glass is frosted here.
-            int surface = settings.Surface == 3 ? 2 : settings.Surface;
+            int surface = settings.Surface;
             var box = plate;
             box.Offset(-_findBehindAt.X, -_findBehindAt.Y);
             var (one, two) = _view.SurfaceColours;
             // It covers the shadow that lies below it.
             using (var clear = new SKPaint { BlendMode = SKBlendMode.Clear, IsAntialias = true }) g.DrawPath(shape, clear);
             Surfaces.Fill(g, shape, new(surface, settings, box, NotchView.SearchPanel.Round, NotchView.SearchPanel.Round, false, 1, _findBehind, one, two, false));
+            // Clear glass under something this large gets a little smoke, so that the names stay easy to read.
+            if (Surfaces.Real(surface, _findBehind) == 3) { using var smoke = new SKPaint { Color = SKColors.Black.WithAlpha(72), IsAntialias = true }; g.DrawPath(shape, smoke); }
             double shade = Text.Shade;
             Text.Shade = Surfaces.TextShade(Surfaces.Real(surface, _findBehind));
             g.Save();
