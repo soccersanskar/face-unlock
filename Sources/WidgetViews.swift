@@ -155,7 +155,6 @@ struct WidgetPlate: View {
         case .rings: RingsWidget(size: z, source: feed.health)
         case .network: NetworkWidget(size: z, source: feed.health)
         case .disk: DiskWidget(size: z, source: feed.health)
-        case .money: MoneyWidget(size: z, base: widget.money ?? Rates.home)
         case .usage: UsageWidget(size: z, minute: feed.minute)
         }
     }
@@ -712,7 +711,6 @@ struct WidgetHint: View {
         case .rings: HStack(spacing: 5) { Ring(part: 0.3, tint: hue.blue, line: 4).frame(width: 22, height: 22); Ring(part: 0.6, tint: hue.violet, line: 4).frame(width: 22, height: 22) }
         case .network: sign("arrow.up.arrow.down", hue.green)
         case .disk: sign("internaldrive", hue.amber)
-        case .money: sign("banknote", hue.green)
         case .usage: sign("gauge.with.needle", hue.orange)
         }
     }
@@ -1096,7 +1094,7 @@ enum Speeds {
     static func short(_ v: Double) -> String { v >= 1_000_000 ? String(format: v >= 10_000_000 ? "%.0fM" : "%.1fM", v / 1_000_000) : "\(Int(v / 1000))K" }
 }
 
-// MARK: The day, the next event, rings, network, drive, money and plans
+// MARK: The day, the next event, rings, network, drive and plans
 
 private struct DayGoneWidget: View {
     @Environment(\.hues) var hue
@@ -1245,28 +1243,6 @@ private struct DiskWidget: View {
 enum DiskWords {
     /// Whole gigabytes, as short as it can be said.
     static func size(_ b: Int64) -> String { b >= 1_000_000_000_000 ? String(format: "%.1f TB", Double(b) / 1e12) : "\(b / 1_000_000_000) GB" }
-}
-
-private struct MoneyWidget: View {
-    @Environment(\.hues) var hue
-    var size: WidgetSize, base: String
-    @ObservedObject private var rates = Rates.shared
-    @Environment(\.pale) private var pale
-    init(size: WidgetSize, base: String) { self.size = size; self.base = base }
-    var body: some View {
-        if let t = rates.table {
-            let others = Rates.others(base)
-            VStack(alignment: .leading, spacing: 0) {
-                HStack { Caption(text: "1 " + base, tint: hue.green); Spacer(minLength: 0); if size != .small { Text(t.day).lettered(11.5).monospacedDigit().foregroundStyle(pale) } }.frame(height: 17)
-                Spacer(minLength: 0)
-                if size == .small { VStack(spacing: 8) { ForEach(others, id: \.self) { c in HStack { Text(c).lettered(13).foregroundStyle(pale); Spacer(minLength: 4); value(t, c, 18) } } } }
-                else { HStack(spacing: 8) { ForEach(others, id: \.self) { c in VStack(alignment: .leading, spacing: 1) { value(t, c, 22); Text(c).lettered(11.5).foregroundStyle(pale) }.frame(maxWidth: .infinity, alignment: .leading) } } }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        } else { Nothing(symbol: "banknote", title: "Currency rates", detail: rates.failed ? "Couldn't get them. Is this Mac online?" : "They load on your desktop") }
-    }
-    private func value(_ t: Rates.Table, _ c: String, _ s: CGFloat) -> some View {
-        Text(t.rate(base, c).map { Rates.words($0) } ?? "\u{2013}").lettered(s, .semibold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).contentTransition(.numericText())
-    }
 }
 
 private struct UsageWidget: View {

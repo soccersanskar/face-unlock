@@ -222,11 +222,6 @@ private struct WidgetChoices: View {
                     Steps(list: ClockFace.allCases.map(\.name), value: Binding(get: { ClockFace.allCases.firstIndex(of: w.clockFace) ?? 0 }, set: { n in keeper.change(w.id) { $0.face = n == 0 ? nil : ClockFace.allCases[n].rawValue } }))
                 }
             }
-            if w.kind == .money {
-                line; row("Counted from") {
-                    Menu(w.money ?? Rates.home) { ForEach(Rates.codes, id: \.self) { c in Button(c) { keeper.change(w.id) { $0.money = c } } } }.fixedSize()
-                }
-            }
             if w.kind == .world || (w.kind == .clock && w.clockFace == .cities) {
                 line; row("Towns") {
                     let now = w.kind == .clock ? Array((w.zones ?? ClockFace.towns).prefix(2)) : w.zones ?? Towns.first

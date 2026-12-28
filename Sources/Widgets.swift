@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// What a widget on the desktop can show.
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
-    case clock, date, week, weather, sun, world, music, record, lyrics, calendar, reminders, days, timer, note, batteries, graphs, mac, photo, daygone, next, rings, network, disk, money, usage
+    case clock, date, week, weather, sun, world, music, record, lyrics, calendar, reminders, days, timer, note, batteries, graphs, mac, photo, daygone, next, rings, network, disk, usage
     var id: String { rawValue }
     var name: String {
         switch self {
@@ -32,7 +32,6 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .rings: return "Processor and memory"
         case .network: return "Network speed"
         case .disk: return "Disk space"
-        case .money: return "Currency rates"
         case .usage: return "Claude and Codex"
         }
     }
@@ -43,7 +42,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .calendar, .next, .reminders, .note: return .plans
         case .mac, .rings, .network, .disk, .graphs, .batteries: return .mac
         case .music, .record, .lyrics, .photo: return .media
-        case .weather, .sun, .money, .usage: return .info
+        case .weather, .sun, .usage: return .info
         }
     }
     /// Those that this edition has.
@@ -74,7 +73,6 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .rings: return "Two rings, how busy it is"
         case .network: return "What comes in and goes out"
         case .disk: return "How much room is left"
-        case .money: return "Daily rates, no account"
         case .usage: return "How much of your plan is used"
         }
     }
@@ -84,7 +82,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .clock, .photo: return [.small, .wide]
         case .weather: return [.wide, .small]
         case .calendar: return [.small, .wide, .flat]
-        case .batteries, .music, .mac, .timer, .daygone, .next, .rings, .network, .disk, .money, .usage: return [.small, .flat]
+        case .batteries, .music, .mac, .timer, .daygone, .next, .rings, .network, .disk, .usage: return [.small, .flat]
         case .note: return [.small, .wide, .flat]
         case .reminders: return [.flat, .wide, .small]
         case .date: return [.wide, .small]
@@ -160,8 +158,6 @@ struct DeskWidget: Codable, Equatable, Identifiable {
     var title: String?, day: Date?
     /// Which face a clock has. Nil is time and date.
     var face: Int?
-    /// What the currency rates are counted from. Nil is the one of this Mac's region.
-    var money: String?
     /// A color of its own behind it and for its words, as 0xRRGGBB. Nil is the surface and white.
     var back: Int?, ink: Int?
     /// Switched off, it keeps its place but isn't on the desktop.
@@ -201,7 +197,6 @@ struct DeskWidget: Codable, Equatable, Identifiable {
         if let z = zones { w.zones = Array(z.filter { TimeZone(identifier: $0) != nil }.prefix(3)) }
         if let t = title { w.title = String(t.prefix(40)) }
         if let n = face, ClockFace(rawValue: n) == nil { w.face = nil }
-        if let c = money, !Rates.codes.contains(c) { w.money = nil }
         if let n = font, !Letters.names.indices.contains(n) { w.font = nil }
         if let v = wide { w.wide = v.isFinite ? Double(bounded(CGSize(width: v, height: 0)).width) : nil }
         if let v = tall { w.tall = v.isFinite ? Double(bounded(CGSize(width: 0, height: v)).height) : nil }
@@ -748,8 +743,6 @@ final class WidgetKeeper: ObservableObject {
     /// Only what someone can see costs anything.
     private func watch() {
         let there = Set(list.filter { panels[$0.id]?.spot.seen == true }.map(\.kind))
-        // The rates are only asked for while their widget is on the desktop, never for a picture in the settings.
-        Rates.shared.follow(there.contains(.money))
         let kinds = there.union(peeks ? [.mac, .graphs, .rings, .network, .disk] : [])
         feed?.health.follow(Self.needs(kinds))
         let sings = kinds.contains(.lyrics)

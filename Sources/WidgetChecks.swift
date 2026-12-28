@@ -91,11 +91,8 @@ enum WidgetChecks {
         check(WidgetKind.allCases.allSatisfy { $0.sizes.contains(.small) && ($0.sizes.contains(.flat) || $0.sizes.contains(.wide)) }, "every widget has a small and a full size")
         var old = DeskWidget(.clock); old.face = 3
         check(old.sound.face == nil && old.clockFace == .date, "a clock in words gets the usual face")
-        check(WidgetGallery.found("rat cur", .all).contains(.money) && WidgetGallery.found("", .mac).allSatisfy { $0.shelf == .mac } && WidgetGallery.found("zzz", .all).isEmpty, "the library is searched and sorted")
-        let t = Rates.read(Data(#"{"amount":1.0,"base":"EUR","date":"2026-12-24","rates":{"USD":1.25,"GBP":0.8}}"#.utf8))
-        check(t?.rate("EUR", "USD") == 1.25 && t?.rate("USD", "GBP") == 0.64 && t?.rate("USD", "XXX") == nil && Rates.read(Data("no".utf8)) == nil, "currency rates are read and counted over")
-        check(Rates.address.query == "base=EUR" && !Rates.others("USD").contains("USD") && Rates.others("SEK").count == 3, "the same question for everyone")
-        check(WidgetKeeper.needs([.clock, .money]).isEmpty && WidgetKeeper.needs([.network]) == [.net] && WidgetKeeper.needs([.disk]) == [.disk], "only what's shown is measured")
+        check(WidgetGallery.found("tim minutes", .all).contains(.timer) && WidgetGallery.found("", .mac).allSatisfy { $0.shelf == .mac } && WidgetGallery.found("zzz", .all).isEmpty, "the library is searched and sorted")
+        check(WidgetKeeper.needs([.clock, .date]).isEmpty && WidgetKeeper.needs([.network]) == [.net] && WidgetKeeper.needs([.disk]) == [.disk], "only what's shown is measured")
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC") ?? .current
         check(DayGone.part(Date(timeIntervalSince1970: 1_798_243_200), c) == 0 && DayGone.part(Date(timeIntervalSince1970: 1_798_243_200 + 43_200), c) == 0.5, "how much of the day is gone")
         let k = WidgetKeeper(nil)
