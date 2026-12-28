@@ -916,6 +916,7 @@ final class NotchController {
         }
         MailAccounts.shared.start()
         Agenda.shared.ticked = { [weak self] in self?.tellAhead() }
+        Stocks.shared.moved = { [weak self] title, words, up in self?.tellStock(title, words, up) ?? false }
         state.reminders.hidden = { [weak self] in self?.state.locked == true || Typist.isLocked }
         state.reminders.due = { [weak self] r in
             Chime.ring()
@@ -963,6 +964,13 @@ final class NotchController {
             let there = Weather.shared.spot?.name.components(separatedBy: ",").first ?? ""
             s.show(Pop(symbol: t.symbol, left: "\(t.name) \(Ahead.left(a.at, now))", right: "At \(Words.time(a.at, look))" + (there.isEmpty ? "" : " in \(there)"), tint: .orange, kind: .card, page: .weather), for: 7)
         }
+    }
+    /// A large move of a stock. False while nobody could see it, so it's said later.
+    private func tellStock(_ title: String, _ words: String, _ up: Bool) -> Bool {
+        let s = state
+        guard !(s.isOpen || s.locked || s.hidden || s.pop?.kind == .card || s.style.focus && s.timer.active || Typist.isLocked || CGDisplayIsAsleep(CGMainDisplayID()) != 0 || Prefs.hideFull && NSApp.currentSystemPresentationOptions.contains(.fullScreen)) else { return false }
+        s.show(Pop(symbol: up ? "arrow.up.right" : "arrow.down.right", left: title, right: words, tint: up ? .green : .red, kind: .card), for: 8)
+        return true
     }
     /// A heads-up that can't work says why, once. It's said again only if it was put right and then broke again.
     private func tellBlocked() {

@@ -238,6 +238,7 @@ private struct WidgetChoices: View {
                 }
                 line; row("When") { DatePicker("", selection: Binding(get: { w.day ?? Countdowns.newYear(Date()) }, set: { d in keeper.change(w.id) { $0.day = d } }), displayedComponents: .date).labelsHidden().datePickerStyle(.field) }
             }
+            if w.kind == .stocks { line; StockChoices(w: w) }
             if w.kind == .photo { line; row("Picture") { Chip(w.photo == nil ? "Choose" : "Choose another") { keeper.pick(w.id) } } }
         }.padding(.horizontal, 18).background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Surface.rgb(0x1E1E23)))
     }
@@ -247,6 +248,90 @@ private struct WidgetChoices: View {
     private func span(_ k: KeyPath<CGSize, CGFloat>) -> (CGFloat, CGFloat) { (w.bounded(.zero)[keyPath: k], w.bounded(CGSize(width: 9999, height: 9999))[keyPath: k]) }
     private func part(_ v: CGFloat, _ k: KeyPath<CGSize, CGFloat>) -> Double { let s = span(k); return Double((v - s.0) / max(1, s.1 - s.0)) }
     private func at(_ x: Double, _ k: KeyPath<CGSize, CGFloat>) -> CGFloat { let s = span(k); return (s.0 + CGFloat(x) * (s.1 - s.0)).rounded() }
+}
+
+/// The key, the stocks and the chart of a stocks widget.
+private struct StockChoices: View {
+    var w: DeskWidget
+    @ObservedObject private var keeper = WidgetKeeper.shared
+    @ObservedObject private var stocks = Stocks.shared
+    @State private var key = ""
+    @State private var typed = ""
+    @State private var found: [StockPick] = []
+    @State private var note: String?
+    @State private var looking = false
+    private var line: some View { Rectangle().fill(.white.opacity(0.07)).frame(height: 1) }
+    private var picks: [StockPick] { w.stocks ?? [] }
+    private func row<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 8) { Text(t).font(.system(size: 13.5, weight: .medium)); Spacer(minLength: 0); c() }.frame(minHeight: 48) }
+    private func box<C: View>(_ c: () -> C) -> some View { c().textFieldStyle(.plain).font(.system(size: 13)).padding(.horizontal, 11).frame(width: 220, height: 30).background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.09))) }
+    private func small(_ t: String) -> some View { Text(t).font(.system(size: 11.5)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { keys; line; adding; picked; line; choices }
+    }
+    @ViewBuilder private var keys: some View {
+        row("Your key") {
+            if stocks.hasKey { small("Saved, encrypted"); Chip("Remove key") { stocks.removeKey(); found = []; note = nil } }
+            else { box { SecureField("", text: $key, prompt: Text("Twelve Data API key").foregroundColor(.white.opacity(0.4))).onSubmit(save) }; Chip("Save", go: save) }
+        }
+        if !stocks.hasKey { Link("Get a free key", destination: URL(string: "https://twelvedata.com/pricing")!).font(.system(size: 12, weight: .semibold)).padding(.bottom, 10) }
+        else if stocks.trouble == .key { small("That key didn't work. Remove it and paste it again.").padding(.bottom, 10) }
+        else if let t = stocks.trouble { small(Stocks.words(t) + ". It tries again by itself.").padding(.bottom, 10) }
+    }
+    @ViewBuilder private var adding: some View {
+        row("Add a stock") {
+            if picks.count >= Stocks.most { small("\(Stocks.most) is the most") }
+            else { box { TextField("", text: $typed, prompt: Text("Name or symbol, then Return").foregroundColor(.white.opacity(0.4))).onSubmit(search).accessibilityLabel("Search stocks") }; Chip("Search", go: search) }
+        }
+        if let note { small(note).padding(.bottom, 8) }
+        ForEach(found) { p in
+            if picks.count < Stocks.most, !picks.contains(where: { $0.id == p.id }) {
+                listed(p) { Chip("Add", "plus") { set(picks + [p]); found = []; typed = ""; note = nil } }
+            }
+        }
+    }
+    @ViewBuilder private var picked: some View {
+        if !picks.isEmpty {
+            line
+            ForEach(Array(picks.enumerated()), id: \.element.id) { i, p in
+                listed(p) {
+                    Chip("", "arrow.up") { move(i, -1) }.disabled(i == 0).opacity(i == 0 ? 0.35 : 1).accessibilityLabel("Move up")
+                    Chip("", "arrow.down") { move(i, 1) }.disabled(i == picks.count - 1).opacity(i == picks.count - 1 ? 0.35 : 1).accessibilityLabel("Move down")
+                    Chip("", "xmark") { set(picks.filter { $0.id != p.id }) }.accessibilityLabel("Remove " + p.symbol)
+                }
+            }
+            small(w.size == .small ? "The small widget shows the first one." : "Three at a time. With more, click the number at the bottom.").padding(.vertical, 8)
+        }
+    }
+    @ViewBuilder private var choices: some View {
+        row("Chart") { Segments(list: ["1 day", "1 month"], value: Binding(get: { w.month == true ? 1 : 0 }, set: { v in keeper.change(w.id) { $0.month = v == 1 ? true : nil } })) }
+        line
+        row("Tell me when one moves 5% in a day") {
+            Toggle("Tell me when one moves 5% in a day", isOn: Binding(get: { w.tell == true }, set: { v in keeper.change(w.id) { $0.tell = v ? true : nil } })).toggleStyle(GreenSwitch()).labelsHidden()
+        }
+        small("Data by Twelve Data").padding(.bottom, 12)
+    }
+    private func listed<C: View>(_ p: StockPick, @ViewBuilder _ c: () -> C) -> some View {
+        HStack(spacing: 8) {
+            Text(p.symbol).font(.system(size: 13, weight: .semibold))
+            Text(p.far == true ? p.name + " \u{00B7} " + p.exchange : p.name).font(.system(size: 12)).foregroundStyle(Color.dim).lineLimit(1)
+            Spacer(minLength: 0); c()
+        }.frame(minHeight: 36)
+    }
+    private func save() {
+        do { try stocks.save(key); key = ""; note = nil }
+        catch { SettingsWindow.shared.model.say(error.localizedDescription, bad: true) }
+    }
+    private func search() {
+        guard !looking else { return }
+        looking = true; note = nil
+        stocks.search(typed) { l, wrong in looking = false; found = l; note = wrong }
+    }
+    private func set(_ l: [StockPick]) { keeper.change(w.id) { $0.stocks = l.isEmpty ? nil : l } }
+    private func move(_ i: Int, _ by: Int) {
+        var l = picks
+        guard l.indices.contains(i), l.indices.contains(i + by) else { return }
+        l.swapAt(i, i + by); set(l)
+    }
 }
 
 /// What the settings show for face unlock, and the setup when it's running there.

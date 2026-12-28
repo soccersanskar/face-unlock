@@ -397,7 +397,7 @@ final class Setup: ObservableObject {
         turnNumber += 1; camera.stop()
         if Edition.notch { WallMatch.shared.set(false); Sender.shared.stop(); Moving.shared.forget(); Wallpaper.shared.putBack() }
         // The calendar is kept with the same key, so it has to go too.
-        Agenda.shared.forget(); DiscordCall.shared.forget(); MailAccounts.shared.forget()
+        Agenda.shared.forget(); DiscordCall.shared.forget(); MailAccounts.shared.forget(); Stocks.shared.removeKey()
         if !Edition.face { Vault.shared.deleteAll(); AskState.shared.removeKey(); say("API key deleted", false); objectWillChange.send(); return }
         Vault.shared.deleteAll(); Visitors.shared.deleteAll(); AskState.shared.removeKey(); faces = []; Prefs.fails = 0
         // With a notch it stays set up, or the settings would only open the first setup from now on.
