@@ -53,18 +53,53 @@ struct Box: View {
 struct SearchPage: View {
     @ObservedObject var search: Search
     var open: (Found) -> Void
-    static func height(_ s: Search) -> CGFloat { 30 + 38 + 10 + CGFloat(max(1, s.found.count)) * 40 }
+    /// With all apps below, it has one height and scrolls. With the walkthrough under it, it still fits on the screen.
+    static func height(_ s: Search) -> CGFloat { 30 + 38 + 10 + (s.browsing ? shelf : CGFloat(max(1, s.found.count)) * 40) }
+    private static let shelf: CGFloat = 290
     var body: some View {
         VStack(spacing: 10) {
             Box(text: $search.typed, prompt: Edition.ai && Prefs.quickAsk ? "Open something, or ask Claude" : "Open an app or a file", symbol: "magnifyingglass") { if search.found.indices.contains(search.chosen) { open(search.found[search.chosen]) } }
-            if search.found.isEmpty {
+            if search.browsing {
+                everything.transition(.blurReplace)
+            } else if search.found.isEmpty {
                 Text(search.typed.isEmpty ? "Apps, files and sums. What you open often shows up here." : "Nothing found").font(Letters.face(12.5)).foregroundStyle(Color.dim).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).padding(.leading, 13).transition(.blurReplace)
             } else {
-                VStack(spacing: 0) { ForEach(Array(search.found.enumerated()), id: \.element.id) { row($0.offset, $0.element).transition(.blurReplace) } }
-                    .background(alignment: .top) { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.13)).frame(height: 38).offset(y: CGFloat(search.chosen) * 40 + 1) }
-                    .animation(.small, value: search.chosen).animation(.small, value: search.found.map(\.id)).transition(.blurReplace)
+                rows.transition(.blurReplace)
             }
         }
+    }
+    private var rows: some View {
+        VStack(spacing: 0) { ForEach(Array(search.found.enumerated()), id: \.element.id) { row($0.offset, $0.element).transition(.blurReplace) } }
+            .background(alignment: .top) { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.13)).frame(height: 38).offset(y: CGFloat(search.chosen) * 40 + 1) }
+            .animation(.small, value: search.chosen).animation(.small, value: search.found.map(\.id))
+    }
+    /// What is opened often, and below it every app under its heading.
+    private var everything: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    if !search.found.isEmpty { rows.id("often") }
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        ForEach(search.shelves) { s in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(s.title).font(Letters.face(11.5, .semibold)).foregroundStyle(Color.dim).padding(.leading, 13).accessibilityAddTraits(.isHeader)
+                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 5), spacing: 6) { ForEach(s.apps) { cell($0) } }
+                            }
+                        }
+                    }
+                }.padding(.horizontal, 8).padding(.bottom, 4)
+            }.scrollIndicators(.never)
+                .onChange(of: search.stepped) { _, _ in withAnimation(.small) { scroll.scrollTo("often", anchor: .top) } }
+        // A little wider than the box, so a row that grows under the pointer isn't cut off.
+        }.padding(.horizontal, -8).frame(height: Self.shelf).aim("apps")
+    }
+    private func cell(_ f: Found) -> some View {
+        Button { open(f) } label: {
+            VStack(spacing: 5) {
+                Group { if let i = search.pictures[f.open] { Image(nsImage: i).resizable().interpolation(.high) } else { Color.clear } }.frame(width: 40, height: 40)
+                Text(f.name).font(Letters.face(11)).lineLimit(1).truncationMode(.tail)
+            }.padding(.horizontal, 3).frame(maxWidth: .infinity).frame(height: 68).contentShape(Rectangle())
+        }.buttonStyle(Press()).help(f.name)
     }
     private func row(_ i: Int, _ f: Found) -> some View {
         Button { open(f) } label: {

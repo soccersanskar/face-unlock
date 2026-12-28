@@ -25,6 +25,7 @@ struct Lesson: Equatable {
             Lesson(title: "Discord, easier to find", words: "It has a row under Controls, and opens from there too.", symbol: "headphones", page: .controls, aim: "discord", since: "3.4"),
             Lesson(title: "Search", words: "Type an app, a file or a sum.", symbol: "magnifyingglass", page: .search, aim: "box"),
         ]
+        l.append(Lesson(title: "All your apps, sorted", words: "Before you type, every app is there below, under headings.", symbol: "square.grid.2x2", page: .search, aim: "apps", since: "4.3"))
         if Edition.ai { l.append(Lesson(title: "Ask Claude", words: "Type a question in the same box. It needs an API key.", symbol: "sparkle", page: .search, aim: "box")) }
         l += [
             Lesson(title: "The tray", words: "What you copied, your files and a note, together in one tab.", symbol: "tray", page: .copies, aim: "parts", since: "3.0"),

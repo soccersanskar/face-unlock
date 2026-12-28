@@ -855,6 +855,7 @@ final class NotchController {
         _ = MenuWatch.shared; state.lead = { [weak self] p in self?.lead(p) }
         state.music.start(); state.battery.start(); state.copies.start(); state.controls.refresh()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.warm([.home, .controls, .weather, .calendar, .copies, .music, .more]) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in if let s = self?.state, s.has(.search) { s.search.gather() } }
     }
     /// The first time a page is drawn takes several times as long as every time after. So each is drawn once where nobody sees it, one after the other.
     private func warm(_ l: [Page]) {

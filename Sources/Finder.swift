@@ -11,6 +11,12 @@ struct Found: Identifiable, Equatable {
     var open: String
 }
 
+/// The apps under one heading of the search page.
+struct Shelved: Identifiable, Equatable {
+    var id: String { title }
+    var title: String, apps: [Found]
+}
+
 /// Finds apps and files by a few letters of their name.
 enum Finder {
     /// How well a name fits what was typed. 0 is not at all.
@@ -99,6 +105,42 @@ enum Finder {
         return Array(found.values)
     }
 
+    // MARK: Sections
+
+    static let sections = ["Internet", "Work", "Creative", "Media", "Games", "Tools", "Other"]
+    /// Well-known apps whose makers name no kind, or one that isn't where people look for them.
+    private static let known: [String: String] = {
+        let lists: [String: String] = [
+            "Internet": "com.apple.Safari com.google.Chrome org.mozilla.firefox com.microsoft.edgemac com.brave.Browser company.thebrowser.Browser com.operasoftware.Opera com.vivaldi.Vivaldi com.apple.mail com.apple.MobileSMS com.apple.FaceTime com.hnc.Discord com.tinyspeck.slackmacgap net.whatsapp.WhatsApp ru.keepcoder.Telegram org.telegram.desktop org.whispersystems.signal-desktop us.zoom.xos com.microsoft.teams2",
+            "Work": "com.microsoft.Word com.microsoft.Excel com.microsoft.Powerpoint com.microsoft.Outlook notion.id md.obsidian",
+            "Creative": "com.apple.FinalCut org.blenderfoundation.blender com.figma.Desktop com.obsproject.obs-studio com.roblox.RobloxStudio",
+            "Media": "com.spotify.client org.videolan.vlc",
+            "Games": "com.valvesoftware.steam com.roblox.RobloxPlayer com.epicgames.EpicGamesLauncher",
+            "Tools": "com.apple.finder com.apple.systempreferences com.apple.Terminal com.googlecode.iterm2 com.microsoft.VSCode"]
+        var all: [String: String] = [:]
+        for (title, ids) in lists { for id in ids.split(separator: " ") { all[String(id)] = title } }
+        return all
+    }()
+    /// The heading an app goes under, from the kind its maker gave it (LSApplicationCategoryType) and its bundle id.
+    static func section(_ category: String?, _ bundle: String?, _ path: String) -> String {
+        if let b = bundle, let s = known[b] { return s }
+        let kind = (category ?? "").replacingOccurrences(of: "public.app-category.", with: "")
+        if kind == "games" || kind.hasSuffix("-games") { return "Games" }
+        switch kind {
+        case "social-networking": return "Internet"
+        case "business", "productivity", "finance", "education", "reference", "medical": return "Work"
+        case "graphics-design", "photography": return "Creative"
+        case "music", "video", "entertainment", "news", "books": return "Media"
+        case "utilities", "developer-tools": return "Tools"
+        default: return path.contains("/Utilities/") ? "Tools" : "Other"
+        }
+    }
+    /// The apps by heading, each in the order of their names. Headings without any are left out.
+    static func shelve(_ apps: [Found], _ section: (Found) -> String) -> [Shelved] {
+        let by = Dictionary(grouping: apps, by: section)
+        return sections.compactMap { t in by[t].map { Shelved(title: t, apps: $0.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }) } }
+    }
+
     /// Files by name, from Spotlight. It waits for the answer, so never on the main thread.
     static func files(_ typed: String) -> [Found] {
         guard let question = query(typed), let q = MDQueryCreate(kCFAllocatorDefault, question as CFString, nil, [kMDItemContentModificationDate as Any] as CFArray) else { return [] }
@@ -130,14 +172,50 @@ final class Search: ObservableObject {
     static let most = 5
     private var apps: [Found] = [], files: [Found] = [], turn = 0, read = Date.distantPast, still = false
     private let queue = DispatchQueue(label: "search", qos: .userInitiated)
+    /// All apps by heading, for when nothing is typed, and their pictures.
+    @Published private(set) var shelves: [Shelved] = []
+    private(set) var pictures: [String: NSImage] = [:]
+    /// Goes up with every arrow key, so the page can bring the chosen row into sight.
+    @Published private(set) var stepped = 0
+    var browsing: Bool { !shelves.isEmpty && typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// What was read from each app before. Only used on its own queue, apart from the one files are searched on.
+    private var kept: [String: (section: String, picture: NSImage)] = [:]
+    private let reader = DispatchQueue(label: "search.apps", qos: .userInitiated)
     private var used: [String: Int] { get { UserDefaults.standard.dictionary(forKey: "used") as? [String: Int] ?? [:] } set { UserDefaults.standard.set(newValue, forKey: "used") } }
 
     func begin() {
         if still { return }
         typed = ""; files = []; look()
-        if Date().timeIntervalSince(read) < 60 { return }
+        gather()
+    }
+    /// Reads the apps, at most once a minute. Also done ahead of time, so the page doesn't grow after it opened.
+    func gather() {
+        if still || Date().timeIntervalSince(read) < 60 { return }
         read = Date()
-        queue.async { let a = Finder.apps(); DispatchQueue.main.async { self.apps = a; self.put() } }
+        queue.async {
+            let a = Finder.apps()
+            DispatchQueue.main.async { if !self.still { self.apps = a; self.put() } }
+            self.reader.async { self.shelve(a) }
+        }
+    }
+    private func shelve(_ apps: [Found]) {
+        for a in apps where kept[a.open] == nil {
+            autoreleasepool {
+                let info = NSDictionary(contentsOfFile: a.open + "/Contents/Info.plist")
+                let section = Finder.section(info?["LSApplicationCategoryType"] as? String, info?["CFBundleIdentifier"] as? String, a.open)
+                kept[a.open] = (section, Self.picture(a.open))
+            }
+        }
+        let s = Finder.shelve(apps) { kept[$0.open]?.section ?? "Other" }
+        let p = Dictionary(apps.compactMap { a in kept[a.open].map { (a.open, $0.picture) } }, uniquingKeysWith: { first, _ in first })
+        DispatchQueue.main.async { if !self.still { self.pictures = p; self.shelves = s } }
+    }
+    /// An app's icon, drawn once and large enough to stay sharp when the notch is made larger.
+    private static func picture(_ path: String) -> NSImage {
+        let icon = NSWorkspace.shared.icon(forFile: path)
+        var box = CGRect(x: 0, y: 0, width: 128, height: 128)
+        guard let drawn = icon.cgImage(forProposedRect: &box, context: nil, hints: nil) else { return icon }
+        return NSImage(cgImage: drawn, size: NSSize(width: 64, height: 64))
     }
 
     private func look() {
@@ -167,8 +245,12 @@ final class Search: ObservableObject {
         if l != found { found = l }
         chosen = min(chosen, max(0, l.count - 1))
     }
-    func move(_ by: Int) { if !found.isEmpty { chosen = max(0, min(found.count - 1, chosen + by)) } }
+    func move(_ by: Int) { if !found.isEmpty { chosen = max(0, min(found.count - 1, chosen + by)); stepped += 1 } }
     func count(_ f: Found) { var u = used; u[f.open, default: 0] += 1; if u.count > 200 { u = u.filter { $0.value > 1 } }; used = u }
     /// For pictures of the screens.
-    func pretend(_ t: String, _ l: [Found]) { still = true; typed = t; found = l; chosen = 0 }
+    func pretend(_ t: String, _ l: [Found], _ s: [Shelved] = []) {
+        still = true; typed = t; found = l; chosen = 0
+        pictures = Dictionary(s.flatMap(\.apps).map { ($0.open, Self.picture($0.open)) }, uniquingKeysWith: { first, _ in first })
+        shelves = s
+    }
 }

@@ -516,6 +516,14 @@ enum SelfTest {
         check(Finder.sum("12", us) == nil && Finder.sum("1/0", us) == nil && Finder.sum("2024-", us) == nil && Finder.sum("a+b", us) == nil, "and leaves what isn't one")
         check(Finder.fit("Safari", "saf") > Finder.fit("Disk Safe", "saf") && Finder.fit("Notes", "xyz") == 0, "the best name first")
         let apps = Finder.apps(); check(apps.contains { $0.name == "Calculator" } && apps.contains { $0.name == "Safari" }, "finds \(apps.count) apps")
+        func under(_ kind: String?, _ id: String? = nil, _ path: String = "/Applications/X.app") -> String { Finder.section(kind.map { "public.app-category." + $0 }, id, path) }
+        let kinds = ["productivity", "puzzle-games", "games", "developer-tools", "video", "photography", "social-networking", "travel"]
+        let headings: [String] = ["Work", "Games", "Games", "Tools", "Media", "Creative", "Internet", "Other"]
+        check(kinds.map { under($0) } == headings, "sorts apps by the kind their makers gave them")
+        let named: [String] = [under(nil, "com.google.Chrome"), under("productivity", "com.apple.Safari"), under(nil, nil, "/System/Applications/Utilities/X.app"), under(nil)]
+        check(named == ["Internet", "Internet", "Tools", "Other"], "and knows a few by name")
+        let shelved = Finder.shelve([Found(kind: .app, name: "Zed", more: "App", open: "/z"), Found(kind: .app, name: "Arc", more: "App", open: "/a"), Found(kind: .app, name: "Chess", more: "App", open: "/c")]) { $0.name == "Chess" ? "Games" : "Tools" }
+        check(shelved.map(\.title) == ["Games", "Tools"] && shelved.last?.apps.map(\.name) == ["Arc", "Zed"], "headings in their order, apps by name, none empty")
 
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Europe/Berlin")!
         let now = c.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 15, minute: 5))!
@@ -961,6 +969,11 @@ enum Shots {
         shot("83-search-empty") { s.search.pretend("", []); s.page = .search }
         shot("84-search") { s.search.pretend("no", [app("Notes", "/System/Applications/Notes.app"), app("Notification Test", "/System/Applications/Utilities/Terminal.app"), Finder.file("/etc/hosts"), Found(kind: .ask, name: "no", more: "Ask Claude", open: "ask")]) }
         shot("85-search-sum") { s.search.pretend("12*(3+4.5)", [Found(kind: .sum, name: "90", more: "Copy", open: "90")]) }
+        shot("85b-search-apps") {
+            func under(_ t: String, _ l: [(String, String)]) -> Shelved { Shelved(title: t, apps: l.map { app($0.0, $0.1) }) }
+            let calc = "/System/Applications/Calculator.app", notes = "/System/Applications/Notes.app", mail = "/System/Applications/Mail.app", music = "/System/Applications/Music.app", maps = "/System/Applications/Maps.app", photos = "/System/Applications/Photos.app", chess = "/System/Applications/Chess.app"
+            s.search.pretend("", [], [under("Internet", [("Browser", maps), ("Chat", mail)]), under("Work", [("Calendar Pro", notes), ("Ledger", calc), ("Outline", notes), ("Planner", notes), ("Sheets", calc), ("A much longer app name", notes)]), under("Creative", [("Darkroom", photos)]), under("Media", [("Player", music)]), under("Games", [("Chess", chess)])])
+        }
         s.search.pretend("", [])
         shot("86-calendar") { s.page = .calendar }
         print(NSApp.keyWindow == nil ? "ok     leaving the search gives the keyboard back" : "FAIL   the notch keeps the keyboard")
