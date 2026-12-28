@@ -35,6 +35,8 @@ struct Box: View {
     @Binding var text: String
     var prompt: String, symbol: String, enter: () -> Void
     var take = true
+    /// When this changes, the box takes the cursor again.
+    var again = 0
     @FocusState private var here: Bool
     var body: some View {
         HStack(spacing: 10) {
@@ -45,6 +47,8 @@ struct Box: View {
         .animation(.small, value: text.isEmpty).animation(.easeOut(duration: 0.16), value: here)
         .padding(.horizontal, 13).frame(height: 38).background(Capsule().fill(.white.opacity(here ? 0.15 : 0.1))).contentShape(Capsule()).onTapGesture { here = true }.aim("box")
         .onAppear { if take { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { here = true } } }
+        // Opened again before it was gone, it doesn't appear anew, and the cursor would stay away.
+        .onChange(of: again) { _, _ in here = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { here = true } }
     }
 }
 
@@ -58,7 +62,7 @@ struct SearchPage: View {
     private static let shelf: CGFloat = 290
     var body: some View {
         VStack(spacing: 10) {
-            Box(text: $search.typed, prompt: Edition.ai && Prefs.quickAsk ? "Open something, or ask Claude" : "Open an app or a file", symbol: "magnifyingglass") { if search.found.indices.contains(search.chosen) { open(search.found[search.chosen]) } }
+            Box(text: $search.typed, prompt: Edition.ai && Prefs.quickAsk ? "Open something, or ask Claude" : "Open an app or a file", symbol: "magnifyingglass", enter: { if search.found.indices.contains(search.chosen) { open(search.found[search.chosen]) } }, again: search.begun)
             if search.browsing {
                 everything.transition(.blurReplace)
             } else if search.found.isEmpty {
@@ -111,7 +115,7 @@ struct SearchPage: View {
             HStack(spacing: 11) {
                 Group {
                     switch f.kind {
-                    case .app, .file: Image(nsImage: NSWorkspace.shared.icon(forFile: f.open)).resizable()
+                    case .app, .file: Image(nsImage: search.pictures[f.open] ?? NSWorkspace.shared.icon(forFile: f.open)).resizable()
                     case .sum: Image(systemName: "equal").font(.system(size: 14, weight: .semibold))
                     case .ask: Glyph(name: "sparkle", size: 14)
                     }

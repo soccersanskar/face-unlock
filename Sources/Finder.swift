@@ -176,6 +176,13 @@ final class Search: ObservableObject {
     static let most = 5
     private var apps: [Found] = [], files: [Found] = [], turn = 0, read = Date.distantPast, still = false
     private let queue = DispatchQueue(label: "search", qos: .userInitiated)
+    /// The newest thing typed, for the queue that asks Spotlight: what was typed over is no longer asked for.
+    private let gate = NSLock()
+    private var newest = 0
+    private func set(newest n: Int) { gate.lock(); newest = n; gate.unlock() }
+    private func current(_ n: Int) -> Bool { gate.lock(); defer { gate.unlock() }; return n == newest }
+    /// Goes up each time the page is opened, so the box takes the cursor again, also when it was never gone.
+    @Published private(set) var begun = 0
     /// All apps by heading, for when nothing is typed, and their pictures.
     @Published private(set) var shelves: [Shelved] = []
     private(set) var pictures: [String: NSImage] = [:]
@@ -190,16 +197,18 @@ final class Search: ObservableObject {
     func begin() {
         if still { return }
         typed = ""; files = []; look()
+        begun += 1
         gather()
     }
     /// Reads the apps, at most once a minute. Also done ahead of time, so the page doesn't grow after it opened.
     func gather() {
         if still || Date().timeIntervalSince(read) < 60 { return }
         read = Date()
-        queue.async {
+        // Not behind a question to Spotlight, which can take long while it's indexing.
+        reader.async {
             let a = Finder.apps()
             DispatchQueue.main.async { if !self.still { self.apps = a; self.put() } }
-            self.reader.async { self.shelve(a) }
+            self.shelve(a)
         }
     }
     private func shelve(_ apps: [Found]) {
@@ -225,12 +234,17 @@ final class Search: ObservableObject {
     private func look() {
         if still { return }
         turn += 1; chosen = 0; files = []
+        set(newest: turn)
         put()
         let mine = turn, t = typed
         // The disk is only asked once the typing pauses.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
             guard mine == self.turn, !t.isEmpty else { return }
-            self.queue.async { let f = Finder.files(t); DispatchQueue.main.async { if mine == self.turn { self.files = f; self.put() } } }
+            self.queue.async {
+                guard self.current(mine) else { return }
+                let f = Finder.files(t)
+                DispatchQueue.main.async { if mine == self.turn { self.files = f; self.put() } }
+            }
         }
     }
     private func put() {

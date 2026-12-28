@@ -632,7 +632,11 @@ final class NotchState: ObservableObject {
             go(.ask)
         case .app, .file:
             search.count(f)
-            if NSWorkspace.shared.open(URL(fileURLWithPath: f.open)) { later() } else { did("Couldn't open it", bad: true) }
+            // Without waiting for it: a slow app or a file on a server would hold the notch still, open.
+            NSWorkspace.shared.open(URL(fileURLWithPath: f.open), configuration: NSWorkspace.OpenConfiguration()) { [weak self] _, wrong in
+                if wrong != nil { DispatchQueue.main.async { self?.did("Couldn't open it", bad: true) } }
+            }
+            later()
         }
     }
     private func put(_ s: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(s, forType: .string) }
@@ -815,10 +819,22 @@ final class NotchController {
             if e.type != .leftMouseDown { self.moved(e); return e }
             // Several notifications have buttons of their own.
             if e.window === self.panel, !self.state.isOpen, !self.state.pile.isEmpty { return e }
+            // A click in this app's own windows isn't heard of by the monitor above, and search stayed open over them.
+            // The dock has a button that opens and closes it, so a click there is left to that.
+            if self.state.isOpen, self.state.page == .search, let w = e.window, w !== self.panel, w is DeskPanel || w.styleMask.contains(.titled) { self.moved(e); return e }
             // Closed, it only gets a click when it's set to open by one.
             if e.window === self.panel, !self.state.isOpen { if !self.follow() { self.open() }; return nil }
             return e
         }) { monitors.append(m) }
+        // Another app in front takes the keyboard with it, so nothing could be typed into search and Esc did nothing.
+        watchers.append(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification).sink { [weak self] n in
+            let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            DispatchQueue.main.async {
+                guard let self, app?.processIdentifier != getpid(), self.state.isOpen, self.state.page == .search, !self.state.pinned, self.state.guide == nil,
+                      Date().timeIntervalSince(self.openedAt) > 0.5 else { return }
+                self.close()
+            }
+        })
         state.battery.onPlug = { [weak self] p in if self?.state.style.powerPop == true { self?.state.show(Pop(symbol: "bolt.fill", left: "Charging", right: "\(p.percent)%", tint: .green)) } }
         state.battery.onLow = { [weak self] p in if self?.state.style.powerPop == true { self?.state.show(Pop(symbol: "battery.25percent", left: "Low battery", right: "\(p.percent)%", tint: .orange), for: 4) } }
         state.timer.onDone = { [weak self] in
@@ -901,6 +917,12 @@ final class NotchController {
         w.onNotice = { [weak self] n in
             guard let s = self?.state, s.style.alerts, !n.app.hasPrefix("FaceNotch") else { return false }
             let from = NSWorkspace.shared.runningApplications.first { $0.localizedName == n.app }?.bundleURL?.path ?? (n.app.isEmpty ? nil : NSWorkspace.shared.fullPath(forApplication: n.app))
+            if let who = DiscordCall.caller(n) {
+                let icon = from.map { NSWorkspace.shared.icon(forFile: $0) }
+                let p = Pop(symbol: "phone.fill", left: s.style.alertText ? who : "Discord", right: "Incoming call", kind: .card, picture: icon, app: from ?? "", pressing: true, from: "Discord", light: Color(red: 0.43, green: 0.49, blue: 1), notice: n)
+                s.show(p, for: 30)
+                return s.pop == p
+            }
             if let m = Mail.of(n, bundle: from.flatMap { Bundle(path: $0)?.bundleIdentifier }) {
                 return s.mail(m.service, from: m.from, subject: m.subject, inbox: false, app: from ?? "", link: m.link, notice: n)
             }
