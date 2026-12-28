@@ -60,3 +60,6 @@
 ## Animated and Gaming (for 4.1)
 
 12 second loops and their first frames, made for FaceNotch, free to use under CC0 1.0. No files, characters, textures or names from any game were used. The block scenes are our own pictures in a block style. Black hole and Light falls are drawn by our own programs. The others are stills made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN and moved by our own programs. Night drive, Liquid color and Block world stay here for earlier test builds.
+
+## Added for the version after 4.3
+Stills by FLUX.2 [klein] 4B (Apache 2.0), enlarged with Real-ESRGAN (BSD 3-Clause); loops moved by our own program with Depth Anything V2 Small (Apache 2.0); gradients by our own code. No one else's files or characters. CC0 1.0.
