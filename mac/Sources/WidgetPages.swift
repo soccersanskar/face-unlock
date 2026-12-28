@@ -196,7 +196,7 @@ private struct WidgetChoices: View {
                 line; row("Size") { Segments(list: w.kind.sizes.map(\.name), value: Binding(get: { w.kind.sizes.firstIndex(of: w.size) ?? 0 }, set: { i in resize(w.kind.sizes[i]) })) }
             }
             line; row("On the desktop") {
-                Toggle("On the desktop", isOn: Binding(get: { w.off != true }, set: { v in keeper.change(w.id) { $0.off = v ? nil : true } })).toggleStyle(GreenSwitch()).labelsHidden()
+                Toggle("On the desktop", isOn: Binding(get: { w.off != true }, set: { v in keeper.change(w.id) { $0.off = v ? nil : true } })).toggleStyle(GreenSwitch()).labelsHidden().disabled(keeper.locked && w.off != true).help(keeper.locked && w.off != true ? "Unlock to remove" : "")
             }
             if !w.kind.bare {
                 line; row("Surface") {

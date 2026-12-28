@@ -84,14 +84,17 @@ enum Finder {
             let name = files.displayName(atPath: path).replacingOccurrences(of: ".app", with: "")
             if found[name] == nil { found[name] = Found(kind: .app, name: name, more: "App", open: path) }
         }
-        for folder in ["/Applications", NSHomeDirectory() + "/Applications", "/System/Applications", "/System/Applications/Utilities"] {
+        // Some makers put theirs in a folder of their own, or one deeper. Nothing inside an app is looked at.
+        func look(_ folder: String, _ deeper: Int) {
             for n in (try? files.contentsOfDirectory(atPath: folder)) ?? [] where !n.hasPrefix(".") {
                 let p = folder + "/" + n
-                if n.hasSuffix(".app") { add(p); continue }
-                // Some makers put theirs in a folder of their own.
-                if !folder.hasPrefix("/System") { for m in (try? files.contentsOfDirectory(atPath: p)) ?? [] where m.hasSuffix(".app") { add(p + "/" + m) } }
+                if n.hasSuffix(".app") { add(p) } else if deeper > 0 { look(p, deeper - 1) }
             }
         }
+        for folder in ["/Applications", NSHomeDirectory() + "/Applications", "/System/Applications"] { look(folder, 2) }
+        // Screen Sharing and its kind live here. Safari is apart from the others on newer Macs.
+        look("/System/Library/CoreServices/Applications", 0)
+        if files.fileExists(atPath: "/Applications/Safari.app") { add("/Applications/Safari.app") }
         add("/System/Library/CoreServices/Finder.app")
         return Array(found.values)
     }
