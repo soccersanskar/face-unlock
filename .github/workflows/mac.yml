@@ -48,7 +48,7 @@ jobs:
     # On two machines, because the waiting line for one of them can be long.
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - run: x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$x" ] || echo "DEVELOPER_DIR=$x" >> "$GITHUB_ENV"
