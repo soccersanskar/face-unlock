@@ -497,6 +497,12 @@ extension SettingsView {
         l.append(SettingGroup("Your own video", bare: true, tab: tabs.count - 1) {
             if let v = SettingsWindow.extra[.wallpaper] { Setting("Moving wallpapers", words: (SettingsWindow.words[.wallpaper] ?? []).joined(separator: " ")) { v() } }
         })
+        // Only a link: their terms are for one's own use, so nothing of theirs comes with the app.
+        l.append(SettingGroup("") {
+            Setting("Need wallpapers?", "Get some at DesktopHut, then add them under Yours", words: "more download get new desktophut website") {
+                pill("Open website") { if let u = URL(string: "https://www.desktophut.com/") { NSWorkspace.shared.open(u) } }
+            }
+        })
         l.append(SettingGroup("") {
             toggle("Rest on battery and in full screen", moving.resting.flatMap { $0 == .away ? nil : $0.words } ?? "Behind a full screen it always rests", kept({ moving.saves }, { moving.saves = $0 }), words: "power pause moving animated")
         })
