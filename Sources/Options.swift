@@ -499,8 +499,8 @@ extension SettingsView {
         })
         // Only a link: their terms are for one's own use, so nothing of theirs comes with the app.
         l.append(SettingGroup("") {
-            Setting("Need wallpapers?", "Get some at DesktopHut, then add them under Yours", words: "more download get new desktophut website") {
-                pill("Open website") { if let u = URL(string: "https://www.desktophut.com/") { NSWorkspace.shared.open(u) } }
+            Setting("Need wallpapers?", "Opens DesktopHut. Save one, then add it here as your own", words: "more download get new desktophut website") {
+                pill("Open") { if let u = URL(string: "https://www.desktophut.com/") { NSWorkspace.shared.open(u) } }
             }
         })
         l.append(SettingGroup("") {
