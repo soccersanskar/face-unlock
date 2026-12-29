@@ -24,7 +24,10 @@ struct DockBook: Codable, Equatable {
     /// Icons grow under the pointer, and the dock's edge rises with them.
     var grows = true
     /// Makes room while a window reaches over its place.
-    var clears = true
+    var clears = false
+    /// Up to 4.3 it made room unless told otherwise, and seemed to be gone. Whoever had it that way is moved to always
+    /// there, once. A dock without this was saved by such a version.
+    var eased = true
     /// Apple's Dock doesn't even come out when the pointer touches the edge. For that it has to restart once.
     var firm = false
     /// What's kept in it, as paths. Nil until it was on for the first time, then it begins with what's in Apple's Dock.
@@ -46,6 +49,7 @@ extension DockBook {
         try get(.on, &on); try get(.design, &design); try get(.side, &side); try get(.hides, &hides); try get(.screen, &screen); try get(.size, &size)
         try get(.names, &names); try get(.previews, &previews); try get(.badges, &badges); try get(.song, &song); try get(.signs, &signs); try get(.time, &time); try get(.firm, &firm)
         try get(.bell, &bell); try get(.search, &search); try get(.grows, &grows); try get(.clears, &clears)
+        if !c.contains(.eased) { clears = false }
         try get(.spacing, &spacing); try get(.arranged, &arranged); try get(.finderAt, &finderAt); try get(.trashFirst, &trashFirst); tint = try c.decodeIfPresent(Int.self, forKey: .tint)
         spacing = max(50, min(220, spacing)); finderAt = max(0, finderAt)
         try get(.rings, &rings); try get(.net, &net); try get(.disk, &disk); try get(.bigClock, &bigClock)
