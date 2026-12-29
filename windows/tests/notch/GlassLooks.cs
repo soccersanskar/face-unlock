@@ -67,7 +67,7 @@ static class GlassLooks
             }
             case "sidebar":
             {
-                var v = NotchView.ForSettings(new() { Surface = surface, Made = 7, Wall = "anime-lantern-lake" });
+                var v = NotchView.ForSettings(new() { Surface = surface, Made = 7, Wall = "calm-lantern-pagoda" });
                 (v.WindowTall, v.Clock, v.SideBehind, v.SideAt, v.Calm) = (680, At, behind, new(60, 40), true);
                 v.Walls = _walls ??= [.. Enumerable.Range(0, Wallpapers.All.Length).Select(i => Wallpapers.Preview(i, 288, 180))];
                 g.Translate(60, 40);
@@ -94,7 +94,7 @@ static class GlassLooks
     public static void All(string output, string? large, SKImage art, Action<string, bool> check)
     {
         CultureInfo.CurrentCulture = new("en-US");
-        var walls = new[] { ("clouds", "anime-above-the-clouds"), ("snow", "calm-bonsai"), ("temple", "calm-evening-temple"), ("lake", "anime-lantern-lake") }.Select(w => (w.Item1, Wall(w.Item2, large))).ToArray();
+        var walls = new[] { ("clouds", "anime-dragon-rider"), ("snow", "calm-bonsai"), ("temple", "calm-evening-temple"), ("lake", "calm-lantern-pagoda") }.Select(w => (w.Item1, Wall(w.Item2, large))).ToArray();
         foreach (var (thing, part) in Things)
         {
             // Frosted at the left, liquid beside it, the wallpapers down.

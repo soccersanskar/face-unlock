@@ -80,7 +80,7 @@ static class GlassShots
     public static int All(string output, string? large)
     {
         CultureInfo.CurrentCulture = new("en-US");
-        (string Name, SKImage Picture)[] walls = [("clouds", Wall("anime-above-the-clouds", large)), ("snow", Wall("calm-bonsai", large)), ("temple", Wall("calm-evening-temple", large)), ("white", Plain(SKColors.White)), ("page", Writing())];
+        (string Name, SKImage Picture)[] walls = [("clouds", Wall("anime-dragon-rider", large)), ("snow", Wall("calm-bonsai", large)), ("temple", Wall("calm-evening-temple", large)), ("white", Plain(SKColors.White)), ("page", Writing())];
         (string Name, float High, Action<NotchView> Do)[] states =
         [
             ("closed", 70, v => { v.Settings.Split = true; v.Timer.Start(v.Clock.ToUniversalTime()); }),

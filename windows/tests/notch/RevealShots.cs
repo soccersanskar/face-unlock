@@ -12,8 +12,8 @@ static class RevealShots
         void Check(string what, bool ok) { Console.WriteLine($"{(ok ? "ok  " : "FAIL")} {what}"); if (!ok) failed++; }
         const int w = 1920, h = 1080;
         SKImage Read(string id) => Wallpapers.Read(Path.Combine(Wallpapers.Folder, id + ".webp"), w, h) ?? throw new IOException(id);
-        using var old = Read("anime-full-moon");
-        using var next = Read("anime-lantern-lake");
+        using var old = Read("anime-rooftop");
+        using var next = Read("calm-lantern-pagoda");
         using var over = SKSurface.Create(new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul));
         using var desktop = SKSurface.Create(new SKImageInfo(w, h));
         var from = new SKPoint(1500, 140);

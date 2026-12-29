@@ -73,7 +73,7 @@ static class SettingsWindow
         using (var b = new Bench(2))
         {
             (b.S.Surface, b.S.Tint, b.S.Accent) = (3, 52, 7);
-            b.V.Backdrop = Wallpapers.Read(Path.Combine(Wallpapers.Folder, "anime-lantern-lake.webp"), 480, 300);
+            b.V.Backdrop = Wallpapers.Read(Path.Combine(Wallpapers.Folder, "calm-lantern-pagoda.webp"), 480, 300);
             b.V.GoWindow("Look");
             b.Settle();
             b.Save(Path.Combine(output, "design-look.png"));

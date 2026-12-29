@@ -53,7 +53,7 @@ static class DockTest
     public static int Run(string output, Action<string, bool> check, SKImage art)
     {
         SKImage? wall = null;
-        foreach (var f in new[] { "anime-lantern-lake.webp" }) if (File.Exists(Path.Combine(Wallpapers.Folder, f))) wall = SKImage.FromEncodedData(Path.Combine(Wallpapers.Folder, f));
+        foreach (var f in new[] { "calm-lantern-pagoda.webp" }) if (File.Exists(Path.Combine(Wallpapers.Folder, f))) wall = SKImage.FromEncodedData(Path.Combine(Wallpapers.Folder, f));
         float W = 1600, H = 1000;
         DockView view = null!;
         DockView Fresh(List<DockApp>? apps = null, int side = 0, int size = 100, bool hides = false, bool song = true, float w = 1600, float h = 1000)

@@ -93,7 +93,7 @@ static class WidgetTests
     {
         string Folder(string name) => Path.Combine(output, name + ".png");
         SKImage Wall(string id) => Wallpapers.Preview(Wallpapers.Find(id), 1600, 1000)!;
-        var walls = new[] { "anime-lantern-lake", "calm-sakura", Wallpapers.All.FirstOrDefault(w => w.Id.Contains("snow"))?.Id ?? "calm-fuji" };
+        var walls = new[] { "calm-lantern-pagoda", "calm-sakura", Wallpapers.All.FirstOrDefault(w => w.Id.Contains("snow"))?.Id ?? "calm-fuji" };
         if (args.Contains("draw") || !args.Contains("checks"))
         {
             for (int n = 0; n < 3; n++) for (int size = 0; size < 3; size++) { using var wall = Wall(walls[n]); Sheet(n == 1 ? Long(art) : Full(art), wall, art, size, Folder($"widgets-{n}-{NotchView.WidgetSizes[size]}"), n > 0); }

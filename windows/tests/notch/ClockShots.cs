@@ -12,7 +12,7 @@ static class ClockShots
         int n = DeskClock.Styles.Length;
         using var on = SKSurface.Create(new SKImageInfo(n * 380, variants.Length * 320));
         var g = on.Canvas;
-        using var wall = Wallpapers.Preview(Wallpapers.Find("anime-lantern-lake"), 960, 600);
+        using var wall = Wallpapers.Preview(Wallpapers.Find("calm-lantern-pagoda"), 960, 600);
         g.DrawImage(wall, SKRect.Create(0, 0, n * 380, variants.Length * 320), new SKSamplingOptions(SKFilterMode.Linear));
         int bad = 0;
         for (int v = 0; v < variants.Length; v++)

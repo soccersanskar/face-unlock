@@ -101,7 +101,7 @@ static class WallPage
         Check("picture, video and the switch can be pressed", Where(Do.OwnWall) != null && Where(Do.WallFilm) != null && (Where(Do.Setting, Settings.Find("Wallpapers that move") * 10) ?? Where(Do.Setting, Settings.Find("Wallpapers that move") * 10 + 1)) != null);
         view.OwnWall = view.Walls[3]; (s.Wall, s.WallFilm, s.WallMoves, s.WallBefore) = ("own", "a.mp4", true, "x"); Step(1); Shot("film");
         view.WallKind = 0; Step(1.5); Shot("pictures");
-        int which = Wallpapers.Find("anime-lantern-lake");
+        int which = Wallpapers.Find("calm-lantern-pagoda");
         view.Pointer = Where(Do.WallLook, which); Step(1.5); Shot("alive");
         Check("a pointed at one moves", view.Moving); Step(27); Check("but not forever", !view.Moving);
         // From kind to kind.
@@ -130,7 +130,7 @@ static class WallPage
         view.Calm = true; view.WallLook = nine[0]; Step(0.5); view.WallHold(0); view.WallDrag(-90); view.WallDrop(); Step(0.5); Shot("calm"); Check("without animations too", !view.Moving); view.WallLook = -1; view.Calm = false; Step(0.5);
         for (int k = 0; k < Wallpapers.Kinds.Length; k++) { view.WallKind = k; Step(0.8); Shot("kind-" + k); }
         view.WallKind = 3; Step(1);
-        view.Pointer = null; Step(1); view.Pointer = Where(Do.WallLook, Wallpapers.Find("anime-fireflies")); Step(1); view.Calm = true; Step(0.5); Check("and not without animations", !view.Moving);
+        view.Pointer = null; Step(1); view.Pointer = Where(Do.WallLook, Wallpapers.Find("anime-express")); Step(1); view.Calm = true; Step(0.5); Check("and not without animations", !view.Moving);
         Check("the walkthrough has room for it", NotchView.Stops.Where(x => x.Page == Page.Desktop && x.Part == 2).All(x => Text.Width(x.Text, 12.5f, SKFontStyleWeight.Normal) <= 396));
         Console.WriteLine(failed == 0 ? "all ok" : failed + " failed");
     }

@@ -46,7 +46,7 @@ public sealed record MakerDesign
 {
     /// <summary>wall (one that comes along), own (their picture) or gradient.</summary>
     public string Back { get; init; } = "wall";
-    public string Wall { get; init; } = "anime-lantern-lake";
+    public string Wall { get; init; } = "calm-lantern-pagoda";
     public string File { get; init; } = "";
     public int ColorA { get; init; } = 0x3A2C8F;
     public int ColorB { get; init; } = 0xFF7A8A;

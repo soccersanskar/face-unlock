@@ -16,3 +16,7 @@ The other 39 are unchanged: see wallpapers-3.4/SOURCES.md and wallpapers-4.0/SOU
 - The others: a still made with FLUX.2 [klein] 4B (Apache 2.0, texts in work/prompts.py), enlarged with Real-ESRGAN (BSD 3-Clause), moved by our own programs (work/anim.py, gaming.py, anime.py). Wormhole's astronaut is from our Astronaut picture.
 
 walls.json: "file" is the still (first frame), "video" the loop. previews/ has the 480x300 still and short loop for tiles. Videos go to branch "wallpapers" as a new commit.
+
+## New round after 4.3
+
+Art: stills by FLUX.2 [klein] 4B (Apache 2.0, texts in work/prompts.py), enlarged with Real-ESRGAN (BSD 3-Clause); loops moved by our program (work/v2.py) with Depth Anything V2 Small (Apache 2.0); gradients by work/grad.py. No one's files or characters were used. CC0 1.0.

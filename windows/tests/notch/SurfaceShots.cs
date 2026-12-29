@@ -7,7 +7,7 @@ static class SurfaceShots
     public static void All(string output, SKImage art, Action<string, bool> check)
     {
         SKImage Wall(string id) => Wallpapers.Read(Path.Combine(Wallpapers.Folder, id + ".webp"), 2000, 1240)!;
-        string[] walls = ["anime-lantern-lake", "anime-above-the-clouds", "space-northern-lights"];
+        string[] walls = ["calm-lantern-pagoda", "anime-dragon-rider", "space-northern-lights"];
         (string Name, Settings How)[] columns = [("liquid", new() { Surface = 3 }), ("blue", new() { Surface = 3, GlassColor = 5 }), ("wallpaper", new() { Surface = 6 }), ("oatmeal", new() { Surface = 4, Gradient = 5 })];
         foreach (bool open in new[] { false, true })
         {
@@ -60,7 +60,7 @@ static class SurfaceShots
         check("oatmeal is charcoal above, taupe below it and oatmeal at the bottom", top.Red < 75 && body.Red > top.Red + 25 && low.Red > 175 && low.Red > low.Blue + 15);
         check("and text on it stays readable", body.Red < 125);
 
-        var look = ReadyLooks.All.First(l => l.Name == "Lantern lake");
+        var look = ReadyLooks.All.First(l => l.Name == "Lantern pagoda");
         // The smallest screen that is common: 1280 points wide. The open notch is in the middle of it.
         float left = 640 - (float)NotchView.OpenWidth / 2;
         bool clear = look.Widgets.All(a => { var z = NotchView.WidgetSize(a.Size); return a.X + z.Width < left && look.Widgets.All(b => b == a || !SKRect.Create((float)a.X, (float)a.Y, z.Width, z.Height).IntersectsWith(SKRect.Create((float)b.X, (float)b.Y, NotchView.WidgetSize(b.Size).Width, NotchView.WidgetSize(b.Size).Height))); });

@@ -646,7 +646,7 @@ public sealed partial class NotchView
 
     // ---- pictures ----
 
-    static readonly Lazy<SKImage?> SpareWall = new(() => { try { return Wallpapers.Find("anime-lantern-lake") is >= 0 and var i ? Wallpapers.Preview(i, 480, 300) : null; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } });
+    static readonly Lazy<SKImage?> SpareWall = new(() => { try { return Wallpapers.Find("calm-lantern-pagoda") is >= 0 and var i ? Wallpapers.Preview(i, 480, 300) : null; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } });
     SKImage? Hanging_ => Backdrop ?? (Settings.Wall == "own" ? OwnWall : Settings.Wall != "" ? Small(Wallpapers.Find(Settings.Wall)) ?? OldLook : null) ?? SpareWall.Value;
 
     readonly Dictionary<(SKImage, int, int, float, bool), (SKImage Made, int Frame)> _pasted = [];

@@ -10,8 +10,8 @@ public static class ReadyLooks
     public static readonly Look_[] All =
     [
         new("Pure black", 0, 0, 0x5B3DF5, 0xFF5FA2, 0, false, 0, 0, 100, 1, [], false, "calm-fuji", false) { Accent = 0, Back = 0, Font = 0, ClockFont = 0, Corners = 80, Clock = new() },
-        new("Lantern lake", 3, 0, 0x5B3DF5, 0xFF5FA2, 30, true, 1, 0, 100, 6, [W("weather", "weather", 0, 24, 40), W("music", "music", 1, 24, 232)], true, "anime-lantern-lake", true) { Accent = 2, Back = 0, Font = 1, ClockFont = 0, Corners = 100, Clock = new() },
-        new("Above the clouds", 2, 0, 0x5B3DF5, 0xFF5FA2, 20, true, 0, 0, 110, 1, [], false, "anime-above-the-clouds", false) { Accent = 7, Back = 0, Font = 8, ClockFont = 0, Corners = 100, Clock = new() },
+        new("Lantern pagoda", 3, 0, 0x5B3DF5, 0xFF5FA2, 30, true, 1, 0, 100, 6, [W("weather", "weather", 0, 24, 40), W("music", "music", 1, 24, 232)], true, "calm-lantern-pagoda", true) { Accent = 2, Back = 0, Font = 1, ClockFont = 0, Corners = 100, Clock = new() },
+        new("Above the clouds", 2, 0, 0x5B3DF5, 0xFF5FA2, 20, true, 0, 0, 110, 1, [], false, "anime-dragon-rider", false) { Accent = 7, Back = 0, Font = 8, ClockFont = 0, Corners = 100, Clock = new() },
         new("Night drive", 1, 0, 0x5B3DF5, 0xFF5FA2, 0, false, 1, 0, 100, 1, [W("music", "music", 1, 24, 40)], true, "cars-tunnel", false) { Accent = 5, Back = 0, Font = 5, ClockFont = 0, Corners = 36, Clock = new() },
         new("Northern lights", 4, 2, 0x5B3DF5, 0xFF5FA2, 0, true, 2, 0, 100, 5, [], true, "space-northern-lights", true) { Accent = 4, Back = 0, Font = 2, ClockFont = 0, Corners = 80, Clock = new() },
     ];
