@@ -447,6 +447,11 @@ final class DockKeeper: ObservableObject {
         cover?.invalidate(); cover = nil
         guardian.show()
     }
+    /// One that should be there and isn't comes back.
+    func heal() {
+        guard started, book.on else { return }
+        if docks.isEmpty { lay() } else if !book.hides { docks.values.forEach { if !$0.covered { $0.rest() } } }
+    }
     private func away() { DockPeek.shared.close(now: true); DockPlayer.shared.close(); docks.values.forEach { $0.leave(now: true) }; docks = [:] }
     private func lay() {
         guard started, book.on else { return }

@@ -812,6 +812,8 @@ final class NotchController {
                 DispatchQueue.main.async { if let self, self.state.isOpen, self.state.page == .mirror { self.close() } }
             })
         }
+        let guardian = Timer(timeInterval: 3, repeats: true) { [weak self] _ in self?.heal() }
+        guardian.tolerance = 1; RunLoop.main.add(guardian, forMode: .common)
         // Following the mouse needs no permission, unlike the keyboard.
         if let m = NSEvent.addGlobalMonitorForEvents(matching: moves.union(.leftMouseDown), handler: { [weak self] e in self?.moved(e) }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: moves.union(.leftMouseDown), handler: { [weak self] e in
@@ -1465,6 +1467,18 @@ final class NotchController {
         withAnimation(.close) { state.isOpen = false; state.guide = nil; state.named = nil; state.agents.reading = nil; state.dropping = false; state.mark = nil; state.pinned = false; state.songsOpen = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if let s = self?.state, !s.isOpen { s.page = s.landing } }
         Memory.rest { [weak self] in self?.state.isOpen == true }
+    }
+
+    /// The notch and the dock must never stay away by mistake. A word from macOS that the screen is unlocked can get
+    /// lost or come too early, and then the notch stayed up with the lock screen and the dock stayed out of the way.
+    private func heal() {
+        guard !Typist.isLocked, Typist.isOnScreen, CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return }
+        if state.locked || lifted { Log.add("Brought the notch back after the lock screen"); show(.off) }
+        if !state.hidden, !travels, !lifted {
+            if state.up { withAnimation(.open) { state.up = false } }
+            if !panel.isVisible || panel.alphaValue < 1 { panel.alphaValue = 1; panel.orderFrontRegardless(); put() }
+        }
+        DockKeeper.shared.heal()
     }
 
     /// What the unlocker sees becomes what the face at the lock screen does.
