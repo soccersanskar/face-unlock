@@ -86,11 +86,13 @@ extension Style {
     /// Any hue for behind everything, never so bright that white words get lost.
     static func shade(_ hue: Double) -> Color { Color(hue: max(0, min(1, hue)), saturation: 0.66, brightness: 0.66) }
     var solidBlack: Bool { surface == .black && ground == 0 && through == 0 }
-    /// A tile of the settings: black, and then the surfaces in their order.
+    /// Which tile of the settings is the chosen one.
+    var tile: Int { solidBlack ? 0 : (Surface.offered.firstIndex(of: surface) ?? 0) + 1 }
+    /// A tile of the settings: black, and then the surfaces in the order they're offered.
     mutating func pick(_ tile: Int) {
         if tile == 0 { (surface, ground, through) = (.black, 0, 0); return }
         let black = solidBlack
-        surface = Surface(rawValue: tile - 1) ?? .black
+        surface = Surface.offered.indices.contains(tile - 1) ? Surface.offered[tile - 1] : .black
         // "Color" has to look like one, so black gives way to one's own.
         if surface == .black, black { ground = Self.backs.count }
     }

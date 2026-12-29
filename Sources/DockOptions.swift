@@ -56,7 +56,7 @@ struct DockOptions: View {
         if DockLook.all[book.design].ground {
             group {
                 row("Surface", "What it lies on.") {
-                    Steps(list: ["Like the notch"] + Surface.allCases.map(\.name), value: Binding(get: { keeper.book.surface.map { $0.rawValue + 1 } ?? 0 }, set: { v in keeper.change { $0.surface = Surface(rawValue: v - 1); $0.color = nil } }))
+                    Steps(list: ["Like the notch"] + Surface.offered.map(\.name), value: Binding(get: { keeper.book.surface.flatMap { Surface.offered.firstIndex(of: $0) }.map { $0 + 1 } ?? 0 }, set: { v in keeper.change { $0.surface = v > 0 && v <= Surface.offered.count ? Surface.offered[v - 1] : nil; $0.color = nil } }))
                 }; line
                 row("Color", "One of your own, in place of the surface.") { Tones(none: "None", list: Tones.dark, value: book.color) { c in keeper.change { $0.color = c } } }
             }

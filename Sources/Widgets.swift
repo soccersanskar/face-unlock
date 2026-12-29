@@ -564,6 +564,11 @@ final class WidgetKeeper: ObservableObject {
         on(c, NSWindow.didChangeOcclusionStateNotification) { k, e in if let p = e.object as? WidgetPanel { p.look(); k.watch() } }
         for n in [Notification.Name.NSSystemClockDidChange, .NSSystemTimeZoneDidChange, NSLocale.currentLocaleDidChangeNotification] { on(c, n) { k, _ in k.tick() } }
         on(w, NSWorkspace.didWakeNotification) { k, _ in k.tick() }
+        // A drag that's cut off never hears the button come up, and a new one would hang over everything.
+        for n in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            on(w, n) { k, _ in k.stopTrip(); DeskKeeper.shared.move(false) }
+        }
+        on(DistributedNotificationCenter.default(), .init("com.apple.screenIsLocked")) { k, _ in k.stopTrip(); DeskKeeper.shared.move(false) }
         // Another desktop may have another wallpaper, and the glass gets as dark as that needs.
         on(w, NSWorkspace.activeSpaceDidChangeNotification) { k, _ in if !k.panels.isEmpty { Backdrop.shared.look() } }
         put()

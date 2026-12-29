@@ -823,7 +823,7 @@ final class NotchController {
             // The dock has a button that opens and closes it, so a click there is left to that.
             if self.state.isOpen, self.state.page == .search, let w = e.window, w !== self.panel, w is DeskPanel || w.styleMask.contains(.titled) { self.moved(e); return e }
             // Closed, it only gets a click when it's set to open by one.
-            if e.window === self.panel, !self.state.isOpen { if !self.follow() { self.open() }; return nil }
+            if e.window === self.panel, !self.state.isOpen { if !self.follow() { self.toMusic(); self.open() }; return nil }
             return e
         }) { monitors.append(m) }
         // Another app in front takes the keyboard with it, so nothing could be typed into search and Esc did nothing.
@@ -1044,7 +1044,7 @@ final class NotchController {
     /// Opens on the page that listens, from wherever it was.
     func listenPage() {
         if state.hidden { hide(false) }
-        if !state.isOpen { open() }
+        if !state.isOpen { toMusic(); open() }
         hold(); state.guide = nil; state.go(.listen)
     }
     /// Stays like after its keys, until the pointer has been there or a click lands elsewhere.
@@ -1412,12 +1412,16 @@ final class NotchController {
         if inside {
             if state.page == .update, Updates.shared.part != nil { offered = Date().addingTimeInterval(12) }
             if !state.isOpen, waits { panel.ignoresMouseEvents = false; since = Date(); return }
-            if !state.isOpen, !state.hush, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : Self.rest), NSEvent.pressedMouseButtons == 0 { open() }
+            if !state.isOpen, !state.hush, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : Self.rest), NSEvent.pressedMouseButtons == 0 { toMusic(); open() }
         } else if state.isOpen {
             if Date().timeIntervalSince(since) > 0.3, Date().timeIntervalSince(openedAt) > 0.5, !holds, !state.pinned, NSEvent.pressedMouseButtons == 0 { close() }
         } else { poll?.invalidate(); poll = nil; panel.ignoresMouseEvents = true }
     }
 
+    /// While a song plays, opening it by hand shows the music, so it can be paused or skipped right away.
+    func toMusic() {
+        if state.music.track?.playing == true, state.tabs.contains(.music), !DiscordCall.shared.inCall { state.page = .music }
+    }
     /// - Parameter chosen: The page was picked already, so what pops up or lies under the pointer doesn't lead elsewhere.
     func open(chosen: Bool = false) {
         guard !state.isOpen, !state.locked else { return }

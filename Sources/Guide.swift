@@ -50,7 +50,7 @@ struct Lesson: Equatable {
             Lesson(title: "Claude Code and Codex", words: "See what they're doing, and answer their requests here.", symbol: "sparkle", page: .claude),
             Lesson(title: "An orange dot", words: "In the closed notch, while an app uses your microphone or camera.", symbol: "circle.fill", since: "2.0"),
             Lesson(title: "Make it yours", words: "Colors, shape, fonts and the clock. Save a look you like.", symbol: "paintpalette", part: .look),
-            Lesson(title: "Seven surfaces", words: "Black, graphite, frosted, liquid glass, gradients, your music or your wallpaper.", symbol: "circle.lefthalf.filled", part: .look, row: "Surface", since: "4.0"),
+            Lesson(title: "Eight surfaces", words: "Black, graphite, frosted, liquid or clear glass, gradients, your music or your wallpaper.", symbol: "circle.lefthalf.filled", part: .look, row: "Surface", since: "4.0"),
             Lesson(title: "A window for the settings", words: "Everything in one place, with a search at the top.", symbol: "gearshape", part: .general, since: "4.0"),
             Lesson(title: "A dock of our own", words: "Eight designs. Switch it on and Apple's Dock hides until you switch it off.", symbol: "dock.rectangle", part: .dock, since: "4.0"),
             Lesson(title: "More for the dock", words: "Ready-made styles, a side bar, a large clock and your Mac's numbers.", symbol: "dock.arrow.down.rectangle", part: .dock, since: "4.1"),
@@ -65,6 +65,7 @@ struct Lesson: Equatable {
             Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", part: .general, row: "Look for new versions", since: "2.4"),
         ]
         l.append(Lesson(title: "Say it", words: "Press the mic and say \u{201C}pause the music\u{201D} or \u{201C}set a timer for 5 minutes\u{201D}.", symbol: "mic", part: .notch, row: "Voice commands", since: "4.2"))
+        l.append(Lesson(title: "Clear glass", words: "Glass with no shade in it, so what's behind stays as it is.", symbol: "square.dashed", part: .look, row: "Surface", since: "4.3.1"))
         if Edition.face { l.append(Lesson(title: "Lock an app", words: "Pick apps that only open for your face, such as your chats or your mail.", symbol: "lock.rectangle", part: .face, row: "Locked apps", since: "4.3")) }
         l.append(Lesson(title: "Tell us what you think", words: "Write an idea or a bug right there. You don't need an account.", symbol: "bubble.left", part: .about, row: "Suggestions and bugs", since: "4.0"))
         if Edition.face { l.append(Lesson(title: "Your face opens this Mac", words: "Lock it, look at the camera, and it opens. Faces, password and a test are on this page.", symbol: "lock.fill", part: .face, row: "Lock now and try it")) }

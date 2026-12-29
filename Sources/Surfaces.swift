@@ -4,10 +4,12 @@ import SwiftUI
 
 /// What the notch, the widgets, the dock and the side of the settings are made of. Windows has the same numbers.
 enum Surface: Int, Codable, CaseIterable, Identifiable {
-    case black, graphite, frosted, liquid, gradient, music, paper
+    case black, graphite, frosted, liquid, gradient, music, paper, clear
+    /// The order they're offered in. Clear came later and keeps its number, and stands beside the other glasses.
+    static let offered: [Surface] = [.black, .graphite, .frosted, .liquid, .clear, .gradient, .music, .paper]
     var id: Int { rawValue }
-    var name: String { ["Black", "Graphite", "Frosted glass", "Liquid glass", "Gradient", "Colors of your music", "Your wallpaper"][rawValue] }
-    var isGlass: Bool { self == .frosted || self == .liquid }
+    var name: String { ["Black", "Graphite", "Frosted glass", "Liquid glass", "Gradient", "Colors of your music", "Your wallpaper", "Clear glass"][rawValue] }
+    var isGlass: Bool { self == .frosted || self == .liquid || self == .clear }
     /// What's drawn. Whoever wants no transparency gets graphite.
     var drawn: Surface { isGlass && (Alive.flat || NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency) ? .graphite : self }
 
@@ -148,6 +150,7 @@ struct Ground: View {
             case .graphite: fall(Surface.rgb(0x17181B), Surface.rgb(0x232529))
             case .frosted: glass(false).overlay { fall(Color(red: 0.19, green: 0.2, blue: 0.235).opacity(depth(0.66)), Color(red: 0.23, green: 0.24, blue: 0.28).opacity(depth(0.6))) }
             case .liquid: glass(true).overlay { liquidLight }
+            case .clear: clearGlass
             case .gradient:
                 if Surface.gradients.indices.contains(style.gradient), Surface.gradients[style.gradient].name == "Oatmeal" { oatmeal } else { lit(style.lights, Surface.recipe.lights, Surface.recipe.ground) }
             // Softer lights, so that white words can be read on a bright picture too.
@@ -160,13 +163,21 @@ struct Ground: View {
     /// macOS can't draw it (before macOS 26, or a window that isn't the active one).
     private var liquidLight: some View {
         let dark = Color(red: 0.04, green: 0.04, blue: 0.063), more = Double(style.shade) / 100 * 0.45
-        let top = min(Self.real ? 0.24 : 0.42, backdrop.tint(Self.real ? 0.12 : 0.28)) + more
+        let top = min(Self.real ? 0.12 : 0.42, backdrop.tint(Self.real ? 0.04 : 0.28)) + more
         return ZStack {
             fall(dark.opacity(top), dark.opacity(top * 0.45))
             if style.glassTint >= 0 { Surface.rgb(style.glassTint).opacity(0.28) }
             LinearGradient(stops: [.init(color: .white.opacity(0.16), location: 0), .init(color: .white.opacity(0.02), location: 0.38), .init(color: .clear, location: 0.7), .init(color: .white.opacity(0.13), location: 1)], startPoint: .topLeading, endPoint: .bottomTrailing)
             fall(.clear, .white.opacity(0.08))
         }.allowsHitTesting(false)
+    }
+    /// Nothing but the glass itself: no shade and no milk, only a color of one's own if one was picked. Before
+    /// macOS 26 there's no glass that doesn't blur, so it's the desktop as it is, inside the rim.
+    private var clearGlass: some View {
+        ZStack {
+            if Self.real { glass(true) } else { Color.white.opacity(0.03) }
+            if style.glassTint >= 0 { Surface.rgb(style.glassTint).opacity(0.18) }
+        }
     }
     private func depth(_ least: Double) -> Double { min(0.94, backdrop.tint(least) + Double(style.shade) / 100 * 0.3) }
     /// Reaches above the edge of the screen when it hangs there, so that only the lower corners are round.
@@ -209,7 +220,7 @@ private struct Pane: NSViewRepresentable {
                 liquid = l; inner?.removeFromSuperview(); rounded = -1
                 let v: NSView
                 #if compiler(>=6.2)
-                if #available(macOS 26, *), l { let g = NSGlassEffectView(); g.style = .regular; g.contentView = NSView(); v = g } else { v = Self.blur(l) }
+                if #available(macOS 26, *), l { let g = NSGlassEffectView(); g.style = .clear; g.contentView = NSView(); v = g } else { v = Self.blur(l) }
                 #else
                 v = Self.blur(l)
                 #endif
@@ -252,11 +263,21 @@ extension Surface {
     /// How light the rim is at its lower edge.
     var rim: Double { drawn.isGlass ? NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 0.6 : 0.42 : drawn == .graphite ? 0.14 : drawn == .black ? 0.1 : 0.22 }
 }
+/// A thin shade under the words and symbols, where nothing else darkens what's behind them.
+struct Legible: ViewModifier {
+    var on: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if on { content.shadow(color: .black.opacity(0.6), radius: 2, y: 1) } else { content }
+    }
+}
 extension View {
     /// A tile, a widget or the dock on one of the six grounds, with its rim and its shadow.
     func ground(_ s: Surface, corner: CGFloat, song: (Color, Color)? = nil, shadow: Bool = true) -> some View {
         let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
-        return background { Ground(surface: s, corner: corner, song: song).clipShape(shape).shadow(color: .black.opacity(shadow ? 0.5 : 0), radius: shadow ? 18 : 0, y: shadow ? 8 : 0) }
+        // Words on clear glass carry their own shade, and a shadow behind it would show through it.
+        let dark = shadow && s.drawn != .clear
+        return modifier(Legible(on: s.drawn == .clear))
+            .background { Ground(surface: s, corner: corner, song: song).clipShape(shape).shadow(color: .black.opacity(dark ? 0.5 : 0), radius: dark ? 18 : 0, y: dark ? 8 : 0) }
             .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(s.drawn.isGlass ? 0.12 : 0), .white.opacity(s.rim)], startPoint: .top, endPoint: .bottom), lineWidth: 1).allowsHitTesting(false) }
     }
 }

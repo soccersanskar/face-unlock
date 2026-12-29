@@ -35,6 +35,12 @@ final class Unlocker {
                 for wait in [0.03, 0.06, 0.1, 0.15, 0.2, 0.3, 0.4, 0.7, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self.didWake() } }
             }
         }
+        // Another account has the screen: the camera is theirs, and nothing of this one gets typed.
+        w.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main) { [weak self] _ in self?.stopWatching(.resting) }
+        w.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.tries = 0
+            for wait in [0.1, 0.6, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { self?.didWake() } }
+        }
         // The first look is the slow one, so the models are ready before it's needed.
         DispatchQueue.global(qos: .utility).async { _ = Camera.sharedEngine() }
         if Typist.isLocked { didLock() }
@@ -188,7 +194,7 @@ final class Unlocker {
     }
 
     private func open(_ who: Templates?, _ seen: [[Float]]) {
-        guard Typist.isLocked, !typing else { return }
+        guard Typist.isLocked, Typist.isOnScreen, !typing else { stopWatching(.resting); return }
         watching = false; typing = true; tries += 1; cancel += 1
         let turn = cancel
         camera.stop()
@@ -201,8 +207,9 @@ final class Unlocker {
                 if let who, r == .typed { self.learn(who, seen) }
                 // Still locked after a while means the lock screen didn't take it.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                    guard self.cancel == turn, self.locked, Typist.isLocked else { return }
+                    guard self.locked, Typist.isLocked else { return }
                     self.typing = false
+                    guard self.cancel == turn, Typist.isOnScreen else { return }
                     Log.add("Still locked after typing")
                     if self.tries < 2 { self.look = .resting; self.watch() } else { self.look = .paused("Password didn't work. Type it yourself") }
                 }

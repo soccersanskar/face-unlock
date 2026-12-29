@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import SystemConfiguration
 
 /// Types the password into the lock screen. macOS has no way for an app to approve an unlock, so this is how every
 /// app of this kind does it. Sending the keys to the lock screen's own process, asking before every key whether the
@@ -30,10 +31,13 @@ enum Typist {
         guard let d = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
         return d["CGSSessionScreenIsLocked"] as? Bool ?? false
     }
-    /// False while another account is using the screen.
+    /// False while another account, or the login window where one is picked, has the screen. A password must never
+    /// reach somebody else's field, so anything that isn't clearly this account counts as no.
     static var isOnScreen: Bool {
-        guard let d = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
-        return d["kCGSSessionOnConsoleKey"] as? Bool ?? true
+        guard let d = CGSessionCopyCurrentDictionary() as? [String: Any], d["kCGSSessionOnConsoleKey"] as? Bool ?? true else { return false }
+        var uid: uid_t = 0
+        guard SCDynamicStoreCopyConsoleUser(nil, &uid, nil) != nil else { return false }
+        return uid == getuid()
     }
 
     /// Blocks for about a tenth of a second.
@@ -55,7 +59,7 @@ enum Typist {
                 down.keyboardSetUnicodeString(stringLength: text.count, unicodeString: text)
                 up.keyboardSetUnicodeString(stringLength: text.count, unicodeString: text)
             }
-            guard isLocked else { return .notLocked }
+            guard isLocked, isOnScreen else { return .notLocked }
             down.postToPid(window)
             usleep(8000)
             up.postToPid(window)
