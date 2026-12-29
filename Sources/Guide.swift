@@ -65,7 +65,7 @@ struct Lesson: Equatable {
             Lesson(title: "New versions find you", words: "It looks for one every few hours and after you unlock. You choose when.", symbol: "arrow.down.circle", part: .general, row: "Look for new versions", since: "2.4"),
         ]
         l.append(Lesson(title: "Say it", words: "Press the mic and say \u{201C}pause the music\u{201D} or \u{201C}set a timer for 5 minutes\u{201D}.", symbol: "mic", part: .notch, row: "Voice commands", since: "4.2"))
-        l.append(Lesson(title: "Clear glass", words: "Glass with no shade in it, so what's behind stays as it is.", symbol: "square.dashed", part: .look, row: "Surface", since: "4.3.1"))
+        l.append(Lesson(title: "Clear glass", words: "See right through it: no fog and no shade.", symbol: "square.dashed", part: .look, row: "Surface", since: "4.3.1"))
         l.append(Lesson(title: "Need wallpapers?", words: "A button under Wallpaper opens DesktopHut.", symbol: "photo.on.rectangle", part: .wallpaper, row: "Need wallpapers?", since: "4.3.1"))
         if Edition.face { l.append(Lesson(title: "Lock an app", words: "Pick apps that only open for your face, such as your chats or your mail.", symbol: "lock.rectangle", part: .face, row: "Locked apps", since: "4.3")) }
         l.append(Lesson(title: "Tell us what you think", words: "Write an idea or a bug right there. You don't need an account.", symbol: "bubble.left", part: .about, row: "Suggestions and bugs", since: "4.0"))

@@ -171,11 +171,11 @@ struct Ground: View {
             fall(.clear, .white.opacity(0.08))
         }.allowsHitTesting(false)
     }
-    /// Nothing but the glass itself: no shade and no milk, only a color of one's own if one was picked. Before
-    /// macOS 26 there's no glass that doesn't blur, so it's the desktop as it is, inside the rim.
+    /// Nothing blurs or darkens what's behind: even macOS' clearest glass still frosts it. A faint sheen says there's a
+    /// pane, and is enough to take the clicks. A color of one's own is laid on if one was picked.
     private var clearGlass: some View {
         ZStack {
-            if Self.real { glass(true) } else { Color.white.opacity(0.03) }
+            LinearGradient(colors: [.white.opacity(0.1), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)
             if style.glassTint >= 0 { Surface.rgb(style.glassTint).opacity(0.18) }
         }
     }
