@@ -1,6 +1,6 @@
 # The wallpapers
 
-66 pictures in seven sections, twelve of them videos. The list is walls.json, the small pictures lie beside it, and a .move.webp says where a picture has water and which way things flow.
+69 pictures in seven sections, sixteen of them videos. The list is walls.json, the small pictures lie beside it, and a .move.webp says where a picture has water and which way things flow.
 
 ## Photos
 
@@ -26,15 +26,6 @@ The other pictures were made for FaceNotch and are free to use under CC0 1.0 as 
 
 - Sakura (calm-sakura): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
 - Bonsai (calm-bonsai): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Lantern lake (anime-lantern-lake): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Petals (anime-petals): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Full moon (anime-full-moon): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Rain street (anime-rain-street): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Fireflies (anime-fireflies): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Above the clouds (anime-above-the-clouds): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Last train (anime-last-train): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Snow town (anime-snow-town): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Late night (anime-late-night): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
 - Black hole (space-black-hole): calculated by our own program
 - Blue hole (space-blue-hole): calculated by our own program
 - Tunnel (cars-tunnel): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
@@ -42,23 +33,12 @@ The other pictures were made for FaceNotch and are free to use under CC0 1.0 as 
 - Mushrooms (nature-mushrooms): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
 - Dew (nature-dew): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
 - Lagoon (gradients-lagoon): calculated by our own program
-- Horizon (gradients-horizon): calculated by our own program
 - Aurora (gradients-aurora): calculated by our own program
 - Violet (gradients-violet): calculated by our own program
 - Ember (gradients-ember): calculated by our own program
 - Dawn (gradients-dawn): calculated by our own program
 - Peach (gradients-peach): calculated by our own program
-- Sorbet (gradients-sorbet): calculated by our own program
 - Graphite (gradients-graphite): calculated by our own program
-- Moonlight (anime-moonlight): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Stargazer (anime-stargazer): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Butterflies (anime-butterflies): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Snowfall (anime-snowfall): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Headphones (anime-headphones): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Red moon (anime-red-moon): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Kimono (anime-kimono): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Seaside (anime-seaside): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
-- Neon city (anime-neon-city): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
 - Red sun (calm-red-sun): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
 - Astronaut (space-astronaut): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
 - Ringed planet (space-ringed-planet): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
@@ -72,3 +52,32 @@ The other pictures were made for FaceNotch and are free to use under CC0 1.0 as 
 
 - Black hole, Light falls: drawn entirely by our own programs.
 - The others: a still made with FLUX.2 [klein] 4B (Apache 2.0), enlarged with Real-ESRGAN (BSD 3-Clause), moved by our own programs. Wormhole's astronaut is from our Astronaut picture.
+- Golden rooftop (anime-rooftop): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Clear umbrella (anime-umbrella): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Sorceress (anime-sorceress): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Ember knight (anime-ember-knight): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Old guardian (anime-guardian): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Night rider (anime-rider): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Fox mask (anime-fox-mask): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Sea express (anime-express): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Dragon rider (anime-dragon-rider): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Fireplace (calm-fireplace): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Rain cafe (calm-rain-cafe): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Lantern pagoda (calm-lantern-pagoda): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Tea house (calm-tea-house): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Attic night (calm-attic): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Orbit sunrise (space-orbit-sunrise): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Spiral galaxy (space-spiral-galaxy): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Ring watcher (space-ring-watcher): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN
+- Jade (gradients-jade): drawn by our own program
+- Rose (gradients-rose): drawn by our own program
+- Red moon blade (animated-red-moon): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN, moved by our own program with Depth Anything V2 Small (Apache 2.0)
+- Violet flame (animated-violet-flame): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN, moved by our own program with Depth Anything V2 Small (Apache 2.0)
+- Rainy study (animated-rainy-study): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN, moved by our own program with Depth Anything V2 Small (Apache 2.0)
+- Spirit wolf (animated-spirit-wolf): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN, moved by our own program with Depth Anything V2 Small (Apache 2.0)
+- Mirror sky (animated-mirror-sky): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN, moved by our own program with Depth Anything V2 Small (Apache 2.0)
+- Comet night (animated-comet): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN, moved by our own program with Depth Anything V2 Small (Apache 2.0)
+- Night race (gaming-night-race): an original race car without team names or logos, drawn and moved by our own program
+- Wet race (gaming-wet-race): an original race car without team names or logos, drawn and moved by our own program
+- Open world (gaming-open-world): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN, moved by our own program with Depth Anything V2 Small (Apache 2.0)
+- Red planet (gaming-red-planet): made with FLUX.2 [klein] 4B, enlarged with Real-ESRGAN, moved by our own program with Depth Anything V2 Small (Apache 2.0)

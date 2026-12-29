@@ -13,7 +13,7 @@ enum MovingChecks {
         check(rest(false, false, false, true, true) == .away && Moving.Rest.away.gone == false && Moving.Rest.battery.gone, "behind the lock screen it only stands still")
 
         let all = MovingScene.all
-        check(all.count == 12 && Set(all.map(\.id)).count == all.count && all.allSatisfy { $0.picture?.video != nil } && all.allSatisfy { $0.picture != nil && !$0.name.isEmpty }, "every moving scene has its picture")
+        check(all.count == 16 && Set(all.map(\.id)).count == all.count && all.allSatisfy { $0.picture?.video != nil } && all.allSatisfy { $0.picture != nil && !$0.name.isEmpty }, "every moving scene has its picture")
         check(all.allSatisfy { s in s.moves.allSatisfy { Movement.kinds.contains($0.kind) } }, "and only moves in ways that are known here")
         check(all.allSatisfy { s in !s.moves.contains { $0.kind == "water" || $0.kind == "flow" } || s.picture?.map() != nil }, "water and flow have their maps")
         check(Water.works, "the graphics chip can bend a picture")
@@ -25,7 +25,7 @@ enum MovingChecks {
         check(Moving.place(0, 2) == 2 && Moving.place(1, 2) == 0 && Moving.place(2, 2) == 1 && Moving.place(3, 2) == 0, "every screen has its button")
 
         func read(_ s: String) -> Moving.Kept? { try? JSONDecoder().decode(Moving.Kept.self, from: Data(s.utf8)) }
-        check(read("{}") == Moving.Kept() && read(#"{"choice":{"on":true,"scene":"animated-wormhole"},"saves":false}"#).map { $0.choice.on && $0.choice.scene == "animated-wormhole" && !$0.saves && $0.films.isEmpty } == true, "older settings open")
+        check(read("{}") == Moving.Kept() && read(#"{"choice":{"on":true,"scene":"animated-comet"},"saves":false}"#).map { $0.choice.on && $0.choice.scene == "animated-comet" && !$0.saves && $0.films.isEmpty } == true, "older settings open")
         var k = Moving.Kept(); k.choice = .init(on: true, film: "a"); k.films = [Film(id: "a", name: "Sea", file: "a.mp4", mark: nil)]; k.screen = 2; k.still = "Own-1.jpg"
         check((try? JSONEncoder().encode(k)).flatMap { try? JSONDecoder().decode(Moving.Kept.self, from: $0) } == k, "and what's kept comes back")
         check(k.films[0].url == nil && Film(id: "b", name: "", file: "/bin/ls", mark: nil).url?.path == "/bin/ls", "a video that's gone is noticed")
@@ -117,7 +117,7 @@ enum MovingChecks {
             let v = MovingPicks { _, _ in }.frame(width: 428).padding(16).background(Color.black).foregroundStyle(.white).environment(\.colorScheme, .dark)
             save(MainActor.assumeIsolated { let r = ImageRenderer(content: v); r.scale = 2; return r.cgImage }, "moving-page-" + name)
         }
-        page("off", .init()); page("on", .init(on: true, scene: "animated-black-hole")); page("battery", .init(on: true, scene: "animated-wormhole"), .battery); page("screens", .init(on: true, scene: "gaming-dragon"), screens: 2)
+        page("off", .init()); page("on", .init(on: true, scene: "animated-black-hole")); page("battery", .init(on: true, scene: "animated-comet"), .battery); page("screens", .init(on: true, scene: "gaming-night-race"), screens: 2)
         moving.pretend(was, rest: rest); DeskKeeper.shared.pretend(screens: max(1, NSScreen.screens.count)) { _ in }
     }
 }
