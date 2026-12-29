@@ -88,6 +88,9 @@
         ],
         [
           "Email cards: who wrote and the subject"
+        ],
+        [
+          "Locked apps that open for your face"
         ]
       ]
     },
@@ -133,10 +136,13 @@
           "The clock on one screen or on all of them"
         ],
         [
-          "66 wallpapers in seven kinds"
+          "69 wallpapers in seven kinds"
         ],
         [
           "Your own picture as wallpaper"
+        ],
+        [
+          "Stocks widget, with your own free key"
         ]
       ]
     },
@@ -360,6 +366,12 @@
   ],
   "versions": {
     "windows": [
+      {
+        "tag": "v4.3",
+        "version": "4.3",
+        "title": "Locked apps and a stocks widget",
+        "notes": "FaceNotch 4.3 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- Locked apps: pick apps that only open for your face or your Windows password.\n- A stocks widget with your own free Twelve Data key, in place of the currency widget.\n- The Color surface takes any color, and widgets snap into an even grid.\n\n**Changed**\n- Locked apps is a privacy lock, not encryption. Your Windows account has to be an administrator.\n- Your own color for the glass and for widget cards and text, and a \"Black\" surface.\n- Drag a widget back onto the settings window or the open notch to remove it.\n- An incoming Discord call shows longer on the notch, and a click opens Discord.\n- Fixed: liquid glass could turn solid black under a graphics card overlay.\n- Fixed: some app icons sat tiny in a square frame, and the search panel could stay open.\n- Fixed: the wallpaper page's controls overlapped, and moving wallpapers stood still with animations off. New switch \"Keep moving on battery\".\n- Fixed: the buttons on the notch's Face unlock settings page.\n- New wallpapers: the Anime set is all new, and there are two moving race car ones.\n\n**Not tried yet:** on a real PC."
+      },
       {
         "tag": "v4.2.4",
         "version": "4.2.4",
@@ -596,6 +608,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v4.3",
+        "version": "4.3",
+        "title": "Locked apps and a stocks widget",
+        "notes": "- Locked apps: choose apps that need your face to open (a privacy screen, not encryption)\n- A stocks widget with your own free Twelve Data key, and widgets now snap into even rows\n- Search shows all your apps sorted into sections, and no longer gets stuck open\n\nThis is a **beta**, built by one person.\n\n**Changed**\n\n- Drag a widget back onto Settings to remove it\n- Solid Black is its own surface, and every row of colors ends with your own\n- An incoming Discord call shows on the notch (not yet tried with a real call, English only)\n- Moving wallpapers keep moving when Reduce motion is on\n- The currency rates widget is gone\n- New wallpapers, among them two animated race cars\n\n**Not tried yet:** app lock, stocks with a real key, widget snapping and the Discord call, on a real Mac."
+      },
       {
         "tag": "mac-v4.2.4",
         "version": "4.2.4",
