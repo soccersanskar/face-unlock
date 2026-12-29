@@ -8,8 +8,8 @@
 
 | Windows | Mac |
 | :---: | :---: |
-| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.2.4/FaceNotch-Mac.dmg)** |
-| Version 4.2.4. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.2.4. macOS 14 or newer, Apple silicon |
+| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.3/FaceNotch-Mac.dmg)** |
+| Version 4.3. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.3. macOS 14 or newer, Apple silicon |
 
 One download for each. Setup first asks which version you want:
 
@@ -21,23 +21,15 @@ One download for each. Setup first asks which version you want:
 
 Installing one replaces the other. Your saved faces and password stay when you switch, except when you switch to *Only notch* or *Only notch, no AI features*, which remove them.
 
-## New in 4.2
+## New in 4.3
 
-- **Voice commands:** press the mic in the open notch, or **Ctrl+Alt+/** on Windows and **Control+Option+/** on a Mac, then say what you want: music, volume, timers, calendar, weather, Wi-Fi, copied things and more. Heard on your computer, only when you ask. English only.
-- **Email cards** in the notch: who wrote and the subject. You can also add a Gmail, iCloud or Yahoo inbox with an app password.
-- **Tidier Settings** in ten tabs
-- Widgets and the desktop clock are easy to take off, and *Reset desktop* puts everything back
-- Fixes for the camera staying on, the dock, moving wallpapers and more
+- **Locked apps:** pick apps that only open for your face, or on Windows your Windows password. It's a privacy lock, not encryption. On Windows your account has to be an administrator.
+- **Stocks widget** with your own free [Twelve Data](https://twelvedata.com) key. The currency rates widget is gone.
+- **Your own colors** for surfaces, and widgets snap into even rows.
+- **New wallpapers**, including two moving race cars.
+- Search shows your apps sorted into sections and no longer gets stuck open.
 
-Voice and email haven't been tried on a real computer, and neither has most of 4.2. What's untested is listed in the notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2).
-
-**New in 4.2.1:** only the notch shows the volume, the dock's menu can end an app again, and the voice shortcut is shorter. Notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2.1) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2.1).
-
-**New in 4.2.2:** clearer liquid glass, locked widgets can't be deleted by mistake, and a new FN logo. Notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2.2) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2.2).
-
-**New in 4.2.3:** sharper small text and bigger CPU and RAM numbers in the Windows dock, and sharp widget graphs when resized on Mac. Notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2.3) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2.3).
-
-**New in 4.2.4:** on Windows, app icons show whole and the dock's search is sorted into sections; on Mac, search finds apps in deeper folders. Notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.2.4) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.2.4).
+The new parts haven't been tried on a real PC or Mac. What's untested, and everything that changed, is in the notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.3) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.3). Older versions are on the [releases page](https://github.com/soccersanskar/face-unlock/releases).
 
 ## What it asks you for
 
@@ -102,6 +94,8 @@ Setup says why before each permission, and each one can be skipped. If your comp
 | Search, calendar, notes, reminders, lyrics | ✓ | ✓ |
 | Voice commands (English) | ✓ | ✓ |
 | Email cards | ✓ | ✓ |
+| Locked apps (not in *Only notch*) | ✓ | ✓ |
+| Stocks widget, with your own Twelve Data key | ✓ | ✓ |
 | Sign in with Google for the calendar | ✓ | ✓ |
 | Claude Code status and requests, Claude limits, Codex, Ask Claude (not in the two *no AI features* downloads) | ✓ | ✓ |
 
