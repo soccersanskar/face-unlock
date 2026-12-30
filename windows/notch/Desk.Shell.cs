@@ -223,6 +223,34 @@ sealed unsafe partial class Shell
         foreach (nint w in ours) { SetWindowPos(w, above, 0, 0, 0, 0, KeepPlace); above = w; }
     }
 
+    double _strayAt;
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(nint hwnd);
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(nint hwnd, int what, out int value, int size);
+
+    /// <summary>
+    /// Windows doesn't tell of every change of what is in front, and one that is missed left a widget lying over an app. So it
+    /// is looked at now and then: no app's window may be below any of ours, unless the desktop itself is in front.
+    /// </summary>
+    void KeepOnDesktop(double now)
+    {
+        if (now < _strayAt) return;
+        _strayAt = now + 0.7;
+        if (_desks.Count == 0 && _widgets.Count == 0 || MovingDesk || _carried != null) return;
+        nint front = GetForegroundWindow();
+        if (front != 0 && ClassOf(front) is "Progman" or "WorkerW") { KeepBehind(front); return; }
+        var ours = OnDesktop.ToHashSet();
+        foreach (nint one in ours)
+            for (nint n = GetWindow(one, 2); n != 0; n = GetWindow(n, 2))
+            {
+                // Tools and windows that are never active, as overlays are, may lie anywhere.
+                if (ours.Contains(n) || !IsWindowVisible(n) || IsIconic(n) || (GetWindowLongW(n, -20) & 0x08000080) != 0 || ClassOf(n) is "Progman" or "WorkerW") continue;
+                if (DwmGetWindowAttribute(n, 14, out int cloaked, 4) >= 0 && cloaked != 0) continue;
+                (_desktopUp, _reorder) = (false, true);
+                KeepBehind(front);
+                return;
+            }
+    }
+
     void PaintDesk(DeskWindow d)
     {
         if (d.New is not { } shown) return;

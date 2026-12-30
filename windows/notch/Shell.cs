@@ -141,6 +141,7 @@ sealed partial class Shell(Settings settings)
             TellTwins();
             Grab.Step();
             Desks(now);
+            KeepOnDesktop(now);
             Windows(now);
             SearchTick(now);
             SafeDocks(now);
@@ -326,9 +327,16 @@ sealed partial class Shell(Settings settings)
         if (r.Left > on.Left || r.Top > on.Top || r.Right < on.Right) return default;
         // The desktop itself, the Start menu and Task View fill the screen too.
         if (ClassOf(w) is "#32769" or "Progman" or "WorkerW" or "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame") return default;
-        bool title = (GetWindowLongW(w, -16) & 0xC00000) == 0xC00000;
+        // Our own windows never count, nor does a see-through overlay that can't be clicked or typed in.
+        ThreadOf(w, out uint whose);
+        if (whose == Environment.ProcessId || (GetWindowLongW(w, -20) & 0x08000020) != 0) return default;
+        int style = GetWindowLongW(w, -16);
+        bool title = (style & 0xC00000) == 0xC00000;
         bool exact = r.Left == on.Left && r.Top == on.Top && r.Right == on.Right && r.Bottom == on.Bottom;
-        return (r.Bottom >= on.Bottom && (!title || exact), IsZoomed(w));
+        // Without the taskbar a maximised window reaches the bottom too. One that can still be resized is not full screen,
+        // also when it has no title bar of Windows' own.
+        bool zoomed = IsZoomed(w), maximised = zoomed && !exact && (style & 0x40000) != 0;
+        return (r.Bottom >= on.Bottom && (!title || exact) && !maximised, zoomed);
     }
 
     double _startAt = -1;
@@ -908,7 +916,9 @@ sealed partial class Shell(Settings settings)
     /// <summary>A recording is stopped on Tools.</summary>
     Page RecordingPage { get { _view.ControlsPart = 1; return Page.Quick; } }
 
-    Page StartPage => _view.InCall ? Page.Home : _view.Tape != Taping.No && settings.Quick ? RecordingPage : _view.Voicing && settings.ToolsPage ? Page.Voice : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Discord or Page.Desktop or Page.Guide or Page.Talk ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, 9 => Page.Music, _ => Page.Home };
+    Page StartPage => _view.InCall ? Page.Home : _view.Tape != Taping.No && settings.Quick ? RecordingPage : _view.Voicing && settings.ToolsPage ? Page.Voice
+        // While a song plays it opens on the music, where it can be stopped and skipped.
+        : _view.Track is { Playing: true } && settings is { Music: true, MusicPage: true } ? Page.Music : settings.OpensOn switch { 1 => _view.Page is Page.Welcome or Page.Settings or Page.Mirror or Page.Discord or Page.Desktop or Page.Guide or Page.Talk ? Page.Home : _view.Page, 2 => Page.Copy, 3 => Page.Shelf, 4 => Page.Timer, 5 => Page.Calendar, 6 => Page.Note, 7 => Page.Find, 8 => Page.Weather, 9 => Page.Music, _ => Page.Home };
 
     void Open(Page? page = null, double hold = 0)
     {

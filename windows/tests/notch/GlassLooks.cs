@@ -117,13 +117,13 @@ static class GlassLooks
 
     // ---- can they be mixed up ----
 
-    static SKBitmap Plate(int surface, Behind behind, SKRect at, float dots, bool moving = false)
+    static SKBitmap Plate(int surface, Behind behind, SKRect at, float dots, bool moving = false, int tint = 0)
     {
         var b = new SKBitmap(new SKImageInfo((int)(at.Width * S), (int)(at.Height * S), SKColorType.Bgra8888, SKAlphaType.Premul));
         using var g = new SKCanvas(b);
         g.Clear(SKColors.Black.WithAlpha(0)); g.Scale(S);
         using var shape = NotchView.WidgetShape(at.Width, at.Height);
-        Surfaces.Fill(g, shape, new(surface, new() { Surface = surface }, at, 28, 28, false, 1, behind, Moving: moving));
+        Surfaces.Fill(g, shape, new(surface, new() { Surface = surface, Tint = tint }, at, 28, 28, false, 1, behind, Moving: moving));
         return b;
     }
     static double Light(SKColor c) => 0.2126 * c.Red + 0.7152 * c.Green + 0.0722 * c.Blue;
@@ -144,10 +144,12 @@ static class GlassLooks
             using var behind = new Behind(wall, S).Ready(3);
             var at = SKRect.Create(300, 200, 336, 160);
             using var frosted = Plate(2, behind, at, S); using var liquid = Plate(3, behind, at, S);
+            // The edge is measured with the tint, where the glass is darkened: clear glass is as bright inside as what is behind.
+            using var tinted = Plate(3, behind, at, S, tint: 100);
             double apart = 0, rimF = 0, rimL = 0; int n = 0;
             for (int y = 20; y < at.Height * S - 20; y += 5) for (int x = 20; x < at.Width * S - 20; x += 5) { var (p, q) = (frosted.GetPixel(x, y), liquid.GetPixel(x, y)); apart += (Math.Abs(p.Red - q.Red) + Math.Abs(p.Green - q.Green) + Math.Abs(p.Blue - q.Blue)) / 3.0; n++; }
             // The line on the edge beside what is just inside it, at the upper left.
-            for (int i = 0; i < 40; i++) { int x = 80 + i * 4; rimF += Light(frosted.GetPixel(x, 0)) - Light(frosted.GetPixel(x, 8)); rimL += Light(liquid.GetPixel(x, 0)) - Light(liquid.GetPixel(x, 8)); }
+            for (int i = 0; i < 40; i++) { int x = 80 + i * 4; rimF += Light(frosted.GetPixel(x, 0)) - Light(frosted.GetPixel(x, 8)); rimL += Light(tinted.GetPixel(x, 0)) - Light(tinted.GetPixel(x, 8)); }
             var middle = SKRect.Create(24, 24, at.Width - 48, at.Height - 48);
             double df = Detail(frosted, middle), dl = Detail(liquid, middle);
             Console.WriteLine($"  {name,-7} apart {apart / n:0.0} of 255   detail seen through: frosted {df:0.00}, liquid {dl:0.00} ({dl / Math.Max(df, 0.01):0.0} times)   edge: frosted {rimF / 40:0}, liquid {rimL / 40:0}");

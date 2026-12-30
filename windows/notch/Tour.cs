@@ -83,6 +83,8 @@ public sealed partial class NotchView
         new("4.2.4", Page.Settings, "Your apps, sorted", "The dock's search panel sorts them into sections and takes your glass.", "Dock instead of the taskbar", OnlyNew: true),
         new("4.3", Page.Settings, "Stocks on your desktop", "A new widget for the shares you pick, with your own free key.", Pane: "Widgets", OnlyNew: true),
         new("4.3", Page.Settings, "Any color you like", "The Color surface takes any color, and the dock and widgets follow.", "Surface", OnlyNew: true),
+        new("4.3.1", Page.Settings, "Need wallpapers?", "A button under Wallpaper opens DesktopHut.", Pane: "Wallpaper", OnlyNew: true),
+        new("4.3.1", Page.Settings, "Clear glass", "Glass with no tint and no fog, beside a solid Black.", "Surface", OnlyNew: true),
         new("2.1", Page.Settings, "See this again", "The walkthrough and what's new are always here.", "Walkthrough"),
     ];
 

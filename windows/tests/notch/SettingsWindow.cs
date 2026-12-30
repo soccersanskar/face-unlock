@@ -199,7 +199,7 @@ static class SettingsWindow
                     Everything(b.S, i);
                     var at = b.V.WindowHots.First(h => h.Hot == hot).Area;
                     b.Press(at.MidX, at.MidY);
-                    Check("sets", row.Label == "Surface" && hot.Which % 10 == Surfaces.Names.Length ? b.S is { Surface: 0, Back: 0 } : row.Get(b.S) == hot.Which % 10, $"{row.Label} to {hot.Which % 10}, is {row.Get(b.S)}");
+                    Check("sets", row.Label == "Surface" && hot.Which % 10 == Surfaces.Names.Length ? b.S is { Surface: 0, Back: 0 } : row.Label == "Surface" && hot.Which % 10 == Surfaces.Names.Length + 1 ? b.S is { Surface: 3, Tint: 0, GlassColor: 0 } : row.Get(b.S) == hot.Which % 10, $"{row.Label} to {hot.Which % 10}, is {row.Get(b.S)}");
                 }
             else if (row.Slide is { } slide)
             {

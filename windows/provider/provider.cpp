@@ -18,6 +18,8 @@
 #define SECURITY_WIN32
 #include <security.h>
 #include <ntsecapi.h>
+#include <sddl.h>
+#include <wtsapi32.h>
 #include <stdio.h>
 #include <atomic>
 #include <mutex>
@@ -34,6 +36,7 @@ static const ULONGLONG kMatchValidMs = 15000;
 static const DWORD kMaxLoads = 5;
 static const ULONGLONG kLiftFreshMs = 1500; // a lift this recent needn't be repeated at the match
 static const ULONGLONG kSpaceAfterMs = 900; // not sooner, because it types a space into a password box
+static const DWORD kClickFreshMs = 2000; // input this recent means a person chose something else
 // The waits between asking the sign-in screen again after a match: quick at first, then slower.
 static const DWORD kAskAgainMs[] = {200, 250, 250, 250, 250, 250, 700, 700, 700, 700};
 
@@ -186,7 +189,52 @@ static HRESULT NegotiatePackage(ULONG* id)
     return st < 0 ? HRESULT_FROM_NT(st) : S_OK;
 }
 
-struct Owner { virtual void Matched() = 0; };
+// Who this screen's own session belongs to: the person who locked it. Empty on a fresh sign-in screen,
+// such as after starting the PC, signing out or "Switch user".
+static std::wstring SessionUser()
+{
+    std::wstring sid;
+    DWORD session = 0, cb = 0;
+    HANDLE token = nullptr;
+    if (!ProcessIdToSessionId(GetCurrentProcessId(), &session) || !WTSQueryUserToken(session, &token)) return sid;
+    BYTE buf[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+    LPWSTR text = nullptr;
+    if (GetTokenInformation(token, TokenUser, buf, sizeof buf, &cb)
+        && ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf)->User.Sid, &text)) { sid = text; LocalFree(text); }
+    CloseHandle(token);
+    return sid;
+}
+
+// Whether somebody is signed in elsewhere on this PC, in a session that isn't this screen's.
+static bool SignedInElsewhere()
+{
+    DWORD mine = 0, n = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &mine);
+    PWTS_SESSION_INFOW list = nullptr;
+    if (!WTSEnumerateSessionsW(WTS_CURRENT_SERVER_HANDLE, 0, 1, &list, &n)) return false;
+    bool found = false;
+    for (DWORD i = 0; i < n && !found; i++)
+    {
+        LPWSTR name = nullptr;
+        DWORD cb = 0;
+        if (list[i].SessionId != mine && WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, list[i].SessionId, WTSUserName, &name, &cb))
+        {
+            found = name && *name;
+            WTSFreeMemory(name);
+        }
+    }
+    WTSFreeMemory(list);
+    return found;
+}
+
+static bool JustPressed()
+{
+    LASTINPUTINFO last = {sizeof last, 0};
+    return GetLastInputInfo(&last) && GetTickCount() - last.dwTime < kClickFreshMs;
+}
+
+class Credential;
+struct Owner { virtual void Matched() = 0; virtual void Picked(Credential* who) = 0; };
 
 class Credential final : public ICredentialProviderCredential2
 {
@@ -201,6 +249,8 @@ class Credential final : public ICredentialProviderCredential2
     unsigned _scan = 0;
     ULONGLONG _matchedAt = 0, _liftedAt = 0; // _liftedAt is when this scan lifted the clock picture early
     bool _off = false, _auto = false, _running = false;
+    bool _shared = false; // the screen offers more than one account
+    bool _hold = false;   // don't watch until it's picked by hand
 
     ~Credential() { StopScan(); ::Release(_events); --g_refs; }
 
@@ -427,6 +477,22 @@ public:
 
     const std::wstring& Sid() const { return _sid; }
 
+    void Share(bool shared, bool hold)
+    {
+        std::lock_guard<std::mutex> g(_lock);
+        _shared = shared;
+        _hold = hold;
+        if (hold) _status = L"Choose Scan again to use your face";
+    }
+
+    // Another account was picked: stop watching, and drop a match nobody used.
+    void Quit()
+    {
+        StopScan();
+        std::lock_guard<std::mutex> g(_lock);
+        _matchedAt = 0;
+    }
+
     void Detach()
     {
         StopScan();
@@ -474,7 +540,17 @@ public:
     IFACEMETHODIMP SetSelected(BOOL* autoLogon) override
     {
         *autoLogon = Ready();
-        bool running;
+        Owner* owner;
+        bool running, hold;
+        {
+            std::lock_guard<std::mutex> g(_lock);
+            owner = _owner;
+            hold = _hold;
+            _hold = false; // the screen selects this one by itself the first time only
+        }
+        // One camera and one account at a time: never leave a scan running for somebody else.
+        if (owner) owner->Picked(this);
+        if (hold && !*autoLogon) { Log(L"waiting to be picked, another account is signed in"); return S_OK; }
         {
             // Already watching: say that someone is here, which wakes the camera if it was resting.
             std::lock_guard<std::mutex> g(_lock);
@@ -491,7 +567,11 @@ public:
         // Someone choosing the PIN may still be recognised first, like with Windows Hello.
         bool stay;
         { std::lock_guard<std::mutex> g(_lock); stay = _auto; }
-        if (!stay) StopScan();
+        // With several accounts, a click away may mean another person's account. Their tile may have no
+        // face unlock, so this is the only sign of it, and watching on would sign the wrong account in.
+        bool left;
+        { std::lock_guard<std::mutex> g(_lock); left = _shared && !Usable() && JustPressed(); }
+        if (!stay || left) StopScan();
         return S_OK;
     }
 
@@ -605,6 +685,9 @@ class Provider final : public ICredentialProvider, public ICredentialProviderSet
     ICredentialProviderEvents* _events = nullptr;
     UINT_PTR _context = 0;
     bool _counted = false, _asked = false;
+    std::wstring _mine;          // whose screen it is, when the session has an owner
+    DWORD _accounts = 0;         // accounts on the screen, with or without face unlock
+    bool _switching = false;     // a fresh sign-in screen while somebody else is signed in ("Switch user")
 
     ~Provider()
     {
@@ -618,17 +701,31 @@ class Provider final : public ICredentialProvider, public ICredentialProviderSet
         for (auto* c : _creds) { c->Detach(); c->Release(); }
         _creds.clear();
     }
-    // Only one account can use the camera at a time: the one that used this PC last.
-    void AutoStart() { if (!_creds.empty()) _creds[Usual()]->AutoStart(); }
+    // Only one account can use the camera at a time: the one that locked this screen, or else the one that
+    // used this PC last. With several accounts, a face is never looked for on behalf of anyone else.
+    void AutoStart()
+    {
+        const DWORD i = Usual();
+        if (i != CREDENTIAL_PROVIDER_NO_DEFAULT && !_switching) _creds[i]->AutoStart();
+    }
     DWORD Usual()
     {
         if (_creds.empty()) return CREDENTIAL_PROVIDER_NO_DEFAULT;
-        wchar_t last[200] = {};
-        DWORD cb = sizeof last;
-        RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Authentication\\LogonUI",
-                     L"LastLoggedOnUserSID", RRF_RT_REG_SZ, nullptr, last, &cb);
-        for (DWORD i = 0; i < _creds.size(); i++) if (_creds[i]->Sid() == last) return i;
-        return 0;
+        std::wstring want = _mine;
+        if (want.empty())
+        {
+            wchar_t last[200] = {};
+            DWORD cb = sizeof last;
+            RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Authentication\\LogonUI",
+                         L"LastLoggedOnUserSID", RRF_RT_REG_SZ, nullptr, last, &cb);
+            want = last;
+        }
+        for (DWORD i = 0; i < _creds.size(); i++) if (_creds[i]->Sid() == want) return i;
+        return _accounts > 1 ? CREDENTIAL_PROVIDER_NO_DEFAULT : 0;
+    }
+    void Picked(Credential* who) override
+    {
+        for (auto* c : _creds) if (c != who) c->Quit();
     }
     void Matched() override
     {
@@ -680,6 +777,9 @@ public:
         Clear();
         DWORD n = 0;
         if (!users || FAILED(users->GetCount(&n))) return S_OK;
+        _accounts = n;
+        _mine = SessionUser();
+        _switching = n > 1 && _mine.empty() && SignedInElsewhere();
         for (DWORD i = 0; i < n; i++)
         {
             ICredentialProviderUser* u = nullptr;
@@ -700,6 +800,8 @@ public:
             CoTaskMemFree(name);
             u->Release();
         }
+        const DWORD usual = Usual();
+        for (DWORD i = 0; i < _creds.size(); i++) _creds[i]->Share(n > 1, _switching && i == usual);
         // The screen may hand over the accounts again without asking for the options afresh.
         if (_asked) AutoStart();
         return S_OK;

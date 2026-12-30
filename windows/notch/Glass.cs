@@ -60,8 +60,9 @@ public sealed unsafe class Behind : IDisposable
     }
 
     /// <summary>How far what is seen through liquid glass is out of focus, in points. Shapes and colours come through, writing
-    /// doesn't: less than this, and the words behind fought with those on the glass.</summary>
-    const float Haze = 6f;
+    /// doesn't: less than this, and the words behind fight with those on the glass; more, and it looks fogged, which was asked away.</summary>
+    const float Haze = 2f;
+    internal SKBitmap Plain => _plain;
     internal SKBitmap Sharp
     {
         get
@@ -183,12 +184,14 @@ static unsafe class Glass
     // Nothing may get brighter than the cap, and small lights come close to it softly.
     const float Free = Cap * 0.74f, Near = Cap - Free;
     /// <summary>What to multiply a colour with, so that it isn't too bright. The strength of its light is squared.</summary>
-    static float Hold(float squared)
+    static float Hold(float squared, float from = Free, float near = Near)
     {
-        if (squared <= Free * Free) return 1;
-        float m = MathF.Sqrt(squared), u = (m - Free) / Near;
-        return (Free + Near * u / MathF.Sqrt(1 + u * u)) / m;
+        if (squared <= from * from) return 1;
+        float m = MathF.Sqrt(squared), u = (m - from) / near;
+        return (from + near * u / MathF.Sqrt(1 + u * u)) / m;
     }
+    /// <summary>The brightest liquid glass gets with no tint: nearly what is behind it. The tint takes it down to the cap.</summary>
+    const float Clearest = 232;
     /// <summary>Yellow that is made darker turns to olive for the eye. This much of it goes from green, and half as much to red, so that it stays gold. More where it can be seen clearly; leaves stay green.</summary>
     const float Gold = 0.34f, Golden = 0.8f;
     /// <summary>Close to how much light a colour gives, squared. Unlike the plain sum it doesn't take a full red for a dark one.</summary>
@@ -395,6 +398,10 @@ static unsafe class Glass
     public static SKImage Liquid(Cut[] all, float melt, int w, int h, float dots, SKPoint at0, Behind back, SKPoint at, float dark, bool alone, float light = Light, float rim = 1)
     {
         float per = 1 / dots, kept = back.Dots;
+        // With little tint it is clear: what is behind keeps its own light. More tint darkens it, up to what white writing is sure to show on.
+        float open = Math.Clamp((dark - 0.3f) / 0.7f, 0, 1);
+        open *= open;
+        float cap = Cap + (Clearest - Cap) * open, start = cap * 0.74f, rest = cap - start;
         for (int i = 0; i < all.Length; i++) all[i] = all[i].Prepared();
         // How much darker it has to be, depending on how bright the area is. That changes slowly.
         const float cell = 8;
@@ -410,13 +417,15 @@ static unsafe class Glass
                 back.Pick(back.Soft, at.X + left + i * cell, at.Y + up + j * cell, out float r, out float g, out float b);
                 float area = MathF.Sqrt(Strength(r, g, b));
                 const float low = Area * 0.5f;
-                float gain = gains[j * cols + i] = area <= low ? 1 : (low + low * (1 - MathF.Exp((low - area) / low))) / area;
+                float gain = area <= low ? 1 : (low + low * (1 - MathF.Exp((low - area) / low))) / area;
+                gain = gains[j * cols + i] = gain + (1 - gain) * open;
                 float grey = Lift + (0.2126f * r + 0.7152f * g + 0.0722f * b) * gain * (1 - Colourful);
                 int k = (j * cols + i) * 4;
                 (mild[k], mild[k + 1], mild[k + 2]) = (MathF.Max(b * gain * Colourful + grey, 0), MathF.Max(g * gain * Colourful + grey, 0), MathF.Max(r * gain * Colourful + grey, 0));
             }
 
-        var sharp = back.Sharp;
+        // With no tint at all it is the clear one: nothing is out of focus, what is behind only bends at the edge.
+        var sharp = dark >= 1 ? back.Plain : back.Sharp;
         uint* src = (uint*)sharp.GetPixels();
         int sw = sharp.Width, sh = sharp.Height, ss = sharp.RowBytes / 4;
         var made = Paper(w, h, alone ? SKAlphaType.Premul : SKAlphaType.Opaque);
@@ -473,7 +482,7 @@ static unsafe class Glass
                     v *= gain;
                     v = Vector128.Max(v * Colourful + Vector128.Create(Lift + Vector128.Dot(v, weigh) * (1 - Colourful)), zero);
                     // At the very edge, where there is never any text, it may shine more.
-                    float free = 1 + 0.7f * Math.Clamp(1 - inside / 8, 0, 1), squared = Vector128.Dot(v * v, weigh), held = Hold(squared / (free * free));
+                    float free = 1 + 0.7f * Math.Clamp(1 - inside / 8, 0, 1), squared = Vector128.Dot(v * v, weigh), held = Hold(squared / (free * free), start, rest);
                     if (held < 1)
                     {
                         float gx = Math.Clamp((x - left) / cell, 0, cols - 1.001f); int k = (int)gx * 4;
@@ -556,7 +565,7 @@ static unsafe class Glass
                 mb[i] = p0[0] * f0 + p0[4] * f1 + p1[0] * f2 + p1[4] * f3; mg[i] = p0[1] * f0 + p0[5] * f1 + p1[1] * f2 + p1[5] * f3; mr[i] = p0[2] * f0 + p0[6] * f1 + p1[2] * f2 + p1[6] * f3;
             }
             // And now what the glass makes of it.
-            Vector<float> wb = new(0.0722f), wg = new(0.7152f), wr = new(0.2126f), full = new(Colourful), lift = new(Lift), less = new(1 - Colourful), from = new(Free), near = new(Near), unit = Vector<float>.One, zero = default, most = new(255f), tint = new(dark), amber = new(Golden), half = new(0.5f), loud = new(noise * (2f / 255)), quiet = new(0.5f - noise);
+            Vector<float> wb = new(0.0722f), wg = new(0.7152f), wr = new(0.2126f), full = new(Colourful), lift = new(Lift), less = new(1 - Colourful), from = new(start), near = new(rest), unit = Vector<float>.One, zero = default, most = new(255f), tint = new(dark), amber = new(Golden), half = new(0.5f), loud = new(noise * (2f / 255)), quiet = new(0.5f - noise);
             var solid = new Vector<uint>(0xFF000000);
             Span<uint> steps = stackalloc uint[V];
             for (int m = 0; m < V; m++) steps[m] = (uint)(i0 + m) * 374761393u;

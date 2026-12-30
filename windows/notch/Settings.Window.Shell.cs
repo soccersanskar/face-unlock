@@ -596,6 +596,7 @@ sealed unsafe partial class Shell
             case NotchView.WinIssue: Start("https://github.com/soccersanskar/face-unlock/issues/new?body=" + Uri.EscapeDataString("\n\n---\n" + VersionAndSystem)); break;
             case NotchView.WinUninstall: UninstallAsked(); break;
             case NotchView.WinResetDesk: ResetDesktopAsked(); break;
+            case NotchView.WinWalls: Start("https://www.desktophut.com/"); break;
             case NotchView.WinRemoveAll:
                 if (settings.WidgetsLocked) { Did("Widgets are locked", Row("Lock widgets")); break; }
                 foreach (var id in settings.Widgets.Select(w => w.Id).ToArray()) _view.TakeWidget(id);

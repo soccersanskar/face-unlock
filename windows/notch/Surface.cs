@@ -5,6 +5,8 @@ namespace FaceUnlock.Notch;
 /// <summary>What things are made of. The notch, the widgets, the dock and the settings all ask here.</summary>
 public static class Surfaces
 {
+    /// <summary>The tint liquid glass gets when it is chosen over the clear one.</summary>
+    public const int Tinted = 45;
     public static readonly string[] Names = ["Color", "Graphite", "Frosted", "Liquid glass", "Gradient", "Your music", "Your wallpaper"];
     public const int YourWallpaper = 6;
 
@@ -49,7 +51,7 @@ public static class Surfaces
     /// <summary>How strong second lines have to be on it: 0.62, or 0.82 on glass.</summary>
     public static double SecondLine(int surface, int gradient = -1) => surface is 2 or 3 || surface == 4 && gradient == OatmealGradient ? 0.82 : Contrast ? 0.8 : 0.62;
     /// <summary>How dark the soft shadow of the text on it is. Only liquid glass is clear enough to need one.</summary>
-    public static double TextShade(int surface) => surface == 3 ? 0.4 : 0;
+    public static double TextShade(int surface) => surface == 3 ? 0.75 : 0;
     /// <summary>Where the light comes from while nothing moves.</summary>
     public const float Daylight = Glass.Light;
     /// <summary>What moves like a drop. Everything else keeps the calm movement.</summary>

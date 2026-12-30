@@ -171,7 +171,7 @@ public sealed partial class NotchView
     List<Block> BlocksOf(string page)
     {
         var all = new List<Block>();
-        if (page == "Look") all.Add(new("Surface", [new("surfaces", "Surface", "", 86, SurfacePictures) { Row = Settings.Find("Surface"), Words = "Surface glass material " + string.Join(' ', Surfaces.Names) + " Black" }], false));
+        if (page == "Look") all.Add(new("Surface", [new("surfaces", "Surface", "", 182, SurfacePictures) { Row = Settings.Find("Surface"), Words = "Surface glass material " + string.Join(' ', Surfaces.Names) + " Black Clear" }], false));
         if (page == "Dock") all.Add(new("Design", [new("bars", "Design", "", 196, BarPictures) { Row = Settings.Find("Design"), Words = "Design taskbar dock bar " + string.Join(' ', DockShape.Names) }], false));
         if (page == "Wallpaper") WallBlocks(all);
         if (page == "Look") all.Add(new("Shape", [new("shapes", "Shape", "", 90, ShapePictures) { Row = Settings.Find("Shape"), Words = "Shape notch island" }], false));
@@ -735,29 +735,33 @@ public sealed partial class NotchView
         v.Write(g, name, at.MidX - w / 2, at.Bottom + down, 11.5f, a * Lerp(0.69, 1, on), weight, at.Width + 2);
     }
 
-    static readonly Settings BlackLook = new() { Surface = 0, Back = 0 }, ColorLook = new() { Surface = 0, Back = 2 };
+    static readonly Settings BlackLook = new() { Surface = 0, Back = 0 }, ColorLook = new() { Surface = 0, Back = 2 }, ClearLook = new() { Surface = 3 }, TintedLook = new() { Surface = 3, Tint = Surfaces.Tinted };
 
     void SurfacePictures(SKCanvas g, SKRect at, double a)
     {
         int row = Settings.Find("Surface"), n = Surfaces.Names.Length, now = Settings.Rows[row].Get(Settings);
-        float wide = Math.Min(96, (at.Width - n * 8) / (n + 1)), pitch = (at.Width - wide) / n;
-        bool black = now == 0 && Settings.Back == 0;
-        // Black stands first. It isn't a surface of its own, but the Color one with black behind it.
-        for (int k = 0; k <= n; k++)
+        bool black = now == 0 && Settings.Back == 0, clear = now == 3 && Settings is { Tint: 0, GlassColor: 0 };
+        // Black and Clear aren't surfaces of their own, but two of them set one way, each with a tile so that it's found.
+        int[] order = [n, 0, 1, 2, n + 1, 3, 4, 5, 6];
+        const int across = 5;
+        float wide = (at.Width - (across - 1) * 8) / across;
+        for (int k = 0; k < order.Length; k++)
         {
-            int i = k == 0 ? n : k - 1;
-            var box = SKRect.Create(at.Left + k * pitch, at.Top, wide, 64);
+            int i = order[k];
+            var box = SKRect.Create(at.Left + k % across * (wide + 8), at.Top + k / across * 96, wide, 64);
             int which = row * 10 + i;
-            double on = Seen("surface " + i, i == n ? black : now == i && !(i == 0 && black), 16);
+            bool chosen = i == n ? black : i == n + 1 ? clear : now == i && !(i == 0 && black) && !(i == 3 && clear);
+            double on = Seen("surface " + i, chosen, 16);
             Push(g, box, Do.Setting, which);
             Pasted(g, Hanging_, box, 14, a, Hover(Do.Setting, which));
-            LittleNotch(g, box, Math.Min(70, wide - 16), 34, 11, i % n, i == n ? BlackLook : i == 0 && black ? ColorLook : Settings, a, Hanging_);
+            var look = i == n ? BlackLook : i == n + 1 ? ClearLook : i == 0 && black ? ColorLook : i == 3 && clear ? TintedLook : Settings;
+            LittleNotch(g, box, Math.Min(70, wide - 16), 34, 11, i == n ? 0 : i == n + 1 ? 3 : i, look, a, Hanging_);
             Chosen_(g, box, 14, a * on);
             g.Restore();
-            NameUnder(this, g, i == n ? "Black" : Surfaces.Names[i], box, a, on);
+            NameUnder(this, g, i == n ? "Black" : i == n + 1 ? "Clear" : Surfaces.Names[i], box, a, on);
             Spot(SKRect.Create(box.Left - 4, box.Top - 5, wide + 8, 92), Do.Setting, which);
         }
-        Stopping("row " + row, SKRect.Inflate(SKRect.Create(at.Left, at.Top, at.Width, 64), 6, 6), default, 18, row);
+        Stopping("row " + row, SKRect.Inflate(SKRect.Create(at.Left, at.Top, at.Width, 160), 6, 6), default, 18, row);
     }
 
     /// <summary>A small desktop with each taskbar.</summary>
@@ -948,6 +952,7 @@ public sealed partial class NotchView
             Knob(g, SKRect.Create(end - 82, at.MidY - 14, 82, 28), "Pick", a, new(Do.OwnWall));
         }) { Words = "wallpaper background" } };
         own.Add(Link("old wall", "Your old wallpaper", "The one from before the notch changed it", "Put back", new(Do.OldWall), Settings.WallBefore != ""));
+        own.Add(Link("more walls", "Need wallpapers?", "Opens DesktopHut. Save one, then add it here as your own", "Open", new(Do.Window, WinWalls)));
         all.Add(new("", own));
         KindBlock(all);
         if (_aliveTab || Seeking) AliveBlocks(all);

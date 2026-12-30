@@ -1,0 +1,6 @@
+LIBRARY wtsapi32
+EXPORTS
+  WTSQueryUserToken
+  WTSEnumerateSessionsW
+  WTSQuerySessionInformationW
+  WTSFreeMemory

@@ -120,7 +120,7 @@ sealed unsafe class Backdrop : IDisposable
             if (layered && process == (uint)Environment.ProcessId) continue; // the notch on another screen, or a widget
             // Nor one that covers the whole screen without ever being brought to the front, as a graphics card's overlay does.
             // It can't be seen, but looked at by itself it is black, and the glass turned black with it.
-            if (layered && (kind & 0x08000080) != 0 && whole.Left <= screen.Left && whole.Top <= screen.Top && whole.Right >= screen.Right && whole.Bottom >= screen.Bottom) continue;
+            if (layered && (kind & 0x08000080) != 0 && whole.Left <= screen.Left + 2 && whole.Top <= screen.Top + 2 && whole.Right >= screen.Right - 2 && whole.Bottom >= screen.Bottom - 2) continue;
             int cloaked = 0;
             if (DwmGetWindowAttribute(w, 14, &cloaked, 4) >= 0 && cloaked != 0) continue; // on another desktop
             // That is the wallpaper. After "show desktop" the other windows are below it and can't be seen, so it ends here.
