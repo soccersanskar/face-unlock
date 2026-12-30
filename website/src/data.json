@@ -367,6 +367,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.3.3",
+        "version": "4.3.3",
+        "title": "Fixes a missing notch and dock after updating",
+        "notes": "FaceNotch 4.3.3 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- Fixed: updating could leave the notch and dock missing, when an app opened from the dock was still running.\n- If 4.3.2 left your notch missing, download this setup and run it over what you have.\n\n**Not tried yet:** on a real PC."
+      },
+      {
         "tag": "v4.3.2",
         "version": "4.3.2",
         "title": "Clear glass as a color, Oatmeal and a politer dock",
