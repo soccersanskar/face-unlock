@@ -262,3 +262,5 @@ h3 .beta{margin-left:10px;padding:0 10px;border-radius:9px;font-size:14px;line-h
 @media(max-width:760px){.asks{grid-template-columns:minmax(0,1fr)}}
 .g-screen .g-exact{width:min(640px,100%);clip-path:none}.g-screen .g-small{width:min(470px,94%);clip-path:none}
 .g-dots{flex-wrap:wrap;row-gap:0}.g-dots li{flex:1 0 24px}
+
+.fp-capture:not(.near),.fp-color:not(.near){background-image:none!important}

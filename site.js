@@ -4,6 +4,12 @@ const $ = s => document.querySelector(s);
 const main = $('#main'), guide = $('#guide'), heroes = [...document.querySelectorAll('[data-hero]')];
 let started = '';
 
+// Background pictures further down the page wait until they're near.
+if ('IntersectionObserver' in window) {
+  const near = new IntersectionObserver(seen => seen.forEach(e => { if (e.isIntersecting) { e.target.classList.add('near'); near.unobserve(e.target); } }), { rootMargin: '900px' });
+  for (const el of document.querySelectorAll('.fp-capture, .fp-color')) near.observe(el);
+} else for (const el of document.querySelectorAll('.fp-capture, .fp-color')) el.classList.add('near');
+
 const phone = /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1);
 const mine = phone ? '' : /mac/i.test(navigator.platform) ? 'mac' : /win/i.test(navigator.platform) ? 'windows' : '';
 const box = mine && $(`[data-system=${mine}]`);
