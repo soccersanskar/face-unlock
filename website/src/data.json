@@ -367,6 +367,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.3.2",
+        "version": "4.3.2",
+        "title": "Clear glass as a color, Oatmeal and a politer dock",
+        "notes": "FaceNotch 4.3.2 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- Clear glass is now picked under Glass color: the first dot, shown with liquid glass.\n- The Oatmeal gradient is back to its three colors, #3A3732, #A89A8C and #E6D8C8.\n- The dock comes up over full-screen apps when you rest the pointer at the edge (not over games).\n- A dock that hides now keeps a thin edge free, so a maximised app does not fill the whole screen.\n\n**Not tried yet:** on a real PC."
+      },
+      {
         "tag": "v4.3.1",
         "version": "4.3.1",
         "title": "Clear glass, Music on opening and account fixes",
@@ -614,6 +620,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v4.3.2",
+        "version": "4.3.2",
+        "title": "Clear glass as a color, Oatmeal and a politer dock",
+        "notes": "- Clear is now a color of the liquid glass.\n- The Oatmeal gradient is its three colors again.\n- The dock and the open notch stay out of other apps' way.\n\nThis is a **beta**, built by one person.\n\n**Changed**\n- Clear moved from Surface to \"Color of the glass\".\n- Clicks beside the open notch reach the app behind it.\n- With \"Always show\", the dock makes way for an app that fills the screen. Point at the bottom edge to bring it back.\n\n**Not tried yet:** on a real Mac."
+      },
       {
         "tag": "mac-v4.3.1",
         "version": "4.3.1",
