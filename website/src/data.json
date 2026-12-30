@@ -609,6 +609,12 @@
     ],
     "mac": [
       {
+        "tag": "mac-v4.3.1",
+        "version": "4.3.1",
+        "title": "Clearer glass, Music on opening and a safer unlock",
+        "notes": "- A Clear glass you see right through, and liquid glass with much less fog.\n- Opening the notch shows Music while a song plays.\n- Face unlock only types when your own account has the screen.\n\nThis is a **beta**, built by one person.\n\n**Changed**\n- A \"Need wallpapers?\" row on the Wallpaper page opens DesktopHut.\n- The clock and widgets go back under your windows if a drag is interrupted.\n- The dock stays on screen by default. Smart hide can be chosen again.\n- The notch and dock can't stay away after the lock screen.\n\n**Not tried yet:** Clear and liquid glass, two user accounts and the notch and dock disappearing fix, on a real Mac."
+      },
+      {
         "tag": "mac-v4.3",
         "version": "4.3",
         "title": "Locked apps and a stocks widget",
