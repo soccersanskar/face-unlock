@@ -99,7 +99,7 @@ struct NotchView: View {
             if !own, !state.isOpen, !card { hem(shape, z).padding(.horizontal, -apart / 2).transition(.opacity) }
             content.frame(width: z.width, height: z.height, alignment: .top)
                 .clipShape(shape.inset(by: top))
-                .modifier(Legible(on: state.style.surface == .clear))
+                .modifier(Legible(on: state.style.surface == .clear || state.style.surface == .gradient && state.style.oatmeal))
             if let p = state.pop, p.kind == .card, !state.isOpen, !state.locked { CardEdge(shape: shape, tint: state.light(p)).id(state.cards).padding(.horizontal, -apart / 2).transition(.opacity) }
             if let l = state.line { Line(line: l).padding(.horizontal, NotchState.edge).frame(width: z.width, height: z.height - 2.5, alignment: .bottom).transition(.opacity) }
         }

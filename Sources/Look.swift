@@ -87,7 +87,7 @@ extension Style {
     static func shade(_ hue: Double) -> Color { Color(hue: max(0, min(1, hue)), saturation: 0.66, brightness: 0.66) }
     var solidBlack: Bool { surface == .black && ground == 0 && through == 0 }
     /// Which tile of the settings is the chosen one.
-    var tile: Int { solidBlack ? 0 : (Surface.offered.firstIndex(of: surface) ?? 0) + 1 }
+    var tile: Int { solidBlack ? 0 : (Surface.offered.firstIndex(of: surface == .clear ? .liquid : surface) ?? 0) + 1 }
     /// A tile of the settings: black, and then the surfaces in the order they're offered.
     mutating func pick(_ tile: Int) {
         if tile == 0 { (surface, ground, through) = (.black, 0, 0); return }

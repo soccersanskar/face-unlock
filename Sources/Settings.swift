@@ -667,10 +667,14 @@ struct DeskStage: View {
 
 /// A color of one's own: none, a few ready ones, or any other.
 struct Tones: View {
-    var none: String, list: [Int], value: Int?, set: (Int?) -> Void
+    var none: String, list: [Int], value: Int?
+    /// Only the liquid glass has this one: see right through it.
+    var clear: (on: Bool, pick: () -> Void)? = nil
+    var set: (Int?) -> Void
     var body: some View {
         HStack(spacing: 5) {
-            Chip(none, on: value == nil) { set(nil) }
+            if let clear { Chip("Clear", on: clear.on, go: clear.pick) }
+            Chip(none, on: value == nil && clear?.on != true) { set(nil) }
             ForEach(list, id: \.self) { c in
                 Button { set(c) } label: {
                     Circle().fill(Surface.rgb(c)).overlay(Circle().strokeBorder(.white.opacity(0.3), lineWidth: 0.8)).frame(width: 20, height: 20)
