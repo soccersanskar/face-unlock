@@ -1409,8 +1409,8 @@ final class NotchController {
     /// Only runs while the mouse is at the notch.
     private func tick() {
         check()
-        // Kept open, it mustn't take the clicks around it while the pointer is elsewhere.
-        if state.isOpen, state.pinned, panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
+        // Open, its window is as wide as the screen. Beside the notch itself every click has to reach the app behind it.
+        if state.isOpen, NSEvent.pressedMouseButtons == 0, panel.ignoresMouseEvents == inside { panel.ignoresMouseEvents = !inside }
         if inside {
             if state.page == .update, Updates.shared.part != nil { offered = Date().addingTimeInterval(12) }
             if !state.isOpen, waits { panel.ignoresMouseEvents = false; since = Date(); return }
