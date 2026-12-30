@@ -325,7 +325,7 @@ struct ControlsPage: View {
         switch i + 3 - Self.lead(c) {
         case 0:
             let w = c.wifi == true
-            wire(w ? "wifi" : "wifi.slash", "Wi-Fi", w ? "On" : "Off", w, toggle: { if c.toggleWifi() { state.did(c.wifi == true ? "Wi-Fi is on" : "Wi-Fi is off") } else { state.did("macOS didn't allow it", bad: true) } }) {
+            wire(w ? "wifi" : "wifi.slash", "Wi-Fi", w ? "On" : "Off", w, toggle: { c.toggleWifi { ok in if ok { state.did(c.wifi == true ? "Wi-Fi is on" : "Wi-Fi is off") } else { state.did("macOS didn't allow it", bad: true) } } }) {
                 if let u = URL(string: "x-apple.systempreferences:com.apple.wifi-settings-extension") { NSWorkspace.shared.open(u) }
             }
         case 1:
