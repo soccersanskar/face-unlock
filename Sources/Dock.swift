@@ -480,7 +480,7 @@ final class DockKeeper: ObservableObject {
     /// macOS tells nobody when a window is moved or made larger, so it's looked at once a second, and only while that matters.
     private func watch() {
         // Set to stay, it still makes way for an app that fills the screen: it would lie over that app's own buttons.
-        guard !book.hides else { cover?.invalidate(); cover = nil; docks.values.forEach { $0.covered = false }; return }
+        guard !book.hides else { cover?.invalidate(); cover = nil; docks.values.forEach { $0.covered = false; $0.filled = false }; return }
         if cover == nil {
             let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.uncover() }
             t.tolerance = 0.3; RunLoop.main.add(t, forMode: .common); cover = t
@@ -495,9 +495,10 @@ final class DockKeeper: ObservableObject {
             return (d, flip(d.on.frame), flip(d.ground), d.on.visibleFrame.size)
         }
         DispatchQueue.global(qos: .utility).async {
-            let l = NotchController.windows(), over = all.map { d in smart ? DockKeeper.under(l, d.2) : NotchController.fills(l, d.1, d.3) }
+            let l = NotchController.windows(), full = all.map { d in NotchController.fills(l, d.1, d.3) }
+            let over = all.indices.map { i in smart ? DockKeeper.under(l, all[i].2) : full[i] }
             // A late answer mustn't hide it after it was set to stay.
-            DispatchQueue.main.async { guard self.cover != nil else { return }; for (a, o) in zip(all, over) { a.0.covered = o } }
+            DispatchQueue.main.async { guard self.cover != nil else { return }; for (i, a) in all.enumerated() { a.0.filled = full[i]; a.0.covered = over[i] } }
         }
     }
 

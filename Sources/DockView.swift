@@ -39,6 +39,9 @@ final class DockScreen {
     /// A window reaches over its place.
     var covered = false { didSet { if covered != oldValue, !gone { rest() } } }
     private var shy: Bool { keeper.book.hides || covered }
+    /// An app fills the whole screen. Then the pointer has to rest at the edge a little longer, as it may only be reaching
+    /// for something of that app.
+    var filled = false
     /// The part of the screen it takes.
     var ground: CGRect { band(0, m.edge + m.tall * k, hand.row.total) }
 
@@ -167,7 +170,7 @@ final class DockScreen {
                 // A drag that lost its end mustn't keep it away.
                 self.hand.held = nil; self.show(true); self.move()
             }
-            coming = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: w)
+            coming = w; DispatchQueue.main.asyncAfter(deadline: .now() + (filled ? 0.5 : 0.12), execute: w)
             return
         }
         let p = place, came = hand.at == nil
