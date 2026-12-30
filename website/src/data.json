@@ -367,6 +367,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.3.4",
+        "version": "4.3.4",
+        "title": "Setup stays open when you pick a camera",
+        "notes": "FaceNotch 4.3.4 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- Fixed: the setup window could close by itself when you picked a camera.\n- Face setup: an error now shows or is noted, without closing the window.\n- The face unlock and locked apps switches move as soon as you click.\n- The dock's tray menu opens faster, and the wallpaper page loads less at once.\n\n**Not tried yet:** on a real PC."
+      },
+      {
         "tag": "v4.3.3",
         "version": "4.3.3",
         "title": "Fixes a missing notch and dock after updating",
