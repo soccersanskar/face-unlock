@@ -8,8 +8,8 @@
 
 | Windows | Mac |
 | :---: | :---: |
-| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.3/FaceNotch-Mac.dmg)** |
-| Version 4.3. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.3. macOS 14 or newer, Apple silicon |
+| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.3.1/FaceNotch-Mac.dmg)** |
+| Version 4.3. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.3.1. macOS 14 or newer, Apple silicon |
 
 One download for each. Setup first asks which version you want:
 
@@ -30,6 +30,8 @@ Installing one replaces the other. Your saved faces and password stay when you s
 - Search shows your apps sorted into sections and no longer gets stuck open.
 
 The new parts haven't been tried on a real PC or Mac. What's untested, and everything that changed, is in the notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.3) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.3). Older versions are on the [releases page](https://github.com/soccersanskar/face-unlock/releases).
+
+**New in 4.3.1 (Mac):** a clearer glass, Music shows when you open the notch while a song plays, and face unlock only types when your own account has the screen. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.3.1)
 
 ## What it asks you for
 
