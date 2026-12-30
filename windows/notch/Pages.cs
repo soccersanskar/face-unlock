@@ -1011,13 +1011,14 @@ public sealed partial class NotchView
         if (row.Slide is { } slide) { Sliding(g, i, row, slide, cy, seen); if (idle) _hot.RemoveAt(_hot.Count - 1); return; }
         if (row.Swatches is { } colours)
         {
-            float pitch = 24, first = R - 13 - (colours.Length - 1) * pitch;
+            int skip = row.Label == "Glass color" && Settings.Surface != 3 ? 1 : 0; // Clear is only for liquid glass
+            float pitch = 24, first = R - 13 - (colours.Length - 1 - skip) * pitch;
             double sits = Spring("swatch " + i, now, Pilled).X;
-            using (var ring = Line(White, seen, 1.7)) g.DrawCircle(first + (float)sits * pitch, cy, 10.4f, ring);
-            for (int c = 0; c < colours.Length; c++)
+            using (var ring = Line(White, seen, 1.7)) g.DrawCircle(first + (float)(sits - skip) * pitch, cy, 10.4f, ring);
+            for (int c = skip; c < colours.Length; c++)
             {
-                float cx = first + c * pitch, r = Lerp(7.2, 8, Hover(Do.Setting, i * 10 + c)) * Given(0, Calm ? 0 : Press(Do.Setting, i * 10 + c));
-                if (colours == Look.BackSwatches ? c == Look.Backs.Length : c == Look.Own)
+                float cx = first + (c - skip) * pitch, r = Lerp(7.2, 8, Hover(Do.Setting, i * 10 + c)) * Given(0, Calm ? 0 : Press(Do.Setting, i * 10 + c));
+                if (c == colours.Length - 1)
                 {
                     // Their own, in a ring of all colours.
                     using (var all = Line(White, seen, 2.2)) { all.Shader = SKShader.CreateSweepGradient(new(cx, cy), Hues); g.DrawCircle(cx, cy, r - 1.1f, all); }
@@ -1025,9 +1026,10 @@ public sealed partial class NotchView
                     Spot(SKRect.Create(cx - 12, cy - 13, 24, 26), Do.Setting, i * 10 + c);
                     continue;
                 }
-                using (var dot = Ink(colours[c], seen)) g.DrawCircle(cx, cy, r, dot);
+                if (c == 0 && row.Label == "Glass color") ClearDot(g, cx, cy, r, seen);
+                else using (var dot = Ink(colours[c], seen)) g.DrawCircle(cx, cy, r, dot);
                 // No color of its own: struck through, as for the widgets.
-                if (c == 0 && row.Label == "Glass color") using (var line = Line(White, seen * 0.85, 1.5)) g.DrawLine(cx - r * 0.55f, cy + r * 0.55f, cx + r * 0.55f, cy - r * 0.55f, line);
+                if (c == 1 && row.Label == "Glass color") using (var line = Line(White, seen * 0.85, 1.5)) g.DrawLine(cx - r * 0.55f, cy + r * 0.55f, cx + r * 0.55f, cy - r * 0.55f, line);
                 if (colours[c] == SKColors.Black || Look.On(colours[c]) == White && colours == Look.BackSwatches) using (var edge = Line(White, seen * 0.35, 1)) g.DrawCircle(cx, cy, r, edge);
                 Spot(SKRect.Create(cx - 12, cy - 13, 24, 26), Do.Setting, i * 10 + c);
             }

@@ -187,7 +187,7 @@ static class SettingsWindow
                 continue;
             }
             var hots = b.V.WindowHots.Where(h => row.Slide != null ? h.Hot == new Hot(Do.Slide, i) : row.Typed ? h.Hot.What is Do.Town or Do.Locate : row.Paste != Do.None ? h.Hot.What == row.Paste : h.Hot.What == Do.Setting && h.Hot.Which / 10 == i).ToList();
-            Check("can be pressed", hots.Count >= (row.Choices?.Length ?? row.Swatches?.Length ?? 1), $"{row.Label} has {hots.Count}");
+            Check("can be pressed", hots.Count >= (row.Choices?.Length ?? row.Swatches?.Length ?? 1) - (row.Label == "Glass color" && b.S.Surface != 3 ? 1 : 0), $"{row.Label} has {hots.Count}");
             foreach (var (area, hot) in hots)
             {
                 Check("is where it says", b.V.WindowHit(area.MidX, area.MidY) == hot || row.Typed, row.Label);
@@ -199,7 +199,7 @@ static class SettingsWindow
                     Everything(b.S, i);
                     var at = b.V.WindowHots.First(h => h.Hot == hot).Area;
                     b.Press(at.MidX, at.MidY);
-                    Check("sets", row.Label == "Surface" && hot.Which % 10 == Surfaces.Names.Length ? b.S is { Surface: 0, Back: 0 } : row.Label == "Surface" && hot.Which % 10 == Surfaces.Names.Length + 1 ? b.S is { Surface: 3, Tint: 0, GlassColor: 0 } : row.Get(b.S) == hot.Which % 10, $"{row.Label} to {hot.Which % 10}, is {row.Get(b.S)}");
+                    Check("sets", row.Label == "Surface" && hot.Which % 10 == Surfaces.Names.Length ? b.S is { Surface: 0, Back: 0 } : row.Get(b.S) == hot.Which % 10, $"{row.Label} to {hot.Which % 10}, is {row.Get(b.S)}");
                 }
             else if (row.Slide is { } slide)
             {

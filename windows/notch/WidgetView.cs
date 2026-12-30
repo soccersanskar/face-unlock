@@ -173,7 +173,7 @@ public sealed partial class NotchView
         g.Save();
         g.ClipPath(shape, SKClipOperation.Intersect, true);
         double shade = Text.Shade;
-        Text.Shade = w.Kind == "photo" || WidgetBare(w.Kind) || Surfaces.Plain ? 0 : Surfaces.TextShade(WidgetSurface(w));
+        Text.Shade = w.Kind == "photo" || WidgetBare(w.Kind) || Surfaces.Plain ? 0 : Surfaces.TextShade(WidgetSurface(w), Settings.Gradient);
         touch?.Draws();
         if (w.Ink >= 0 && w.Kind != "photo")
         {

@@ -181,7 +181,8 @@ sealed unsafe partial class Shell
             if (d.RimSince >= 0)
             {
                 // Passing over the edge does nothing.
-                if (now - d.RimSince > 0.12) { d.RimSince = -1; v.Wake(); } else _dockUntil = Math.Min(_dockUntil, 0.125 - (now - d.RimSince));
+                double rest = d.Full ? 0.45 : 0.12; // longer over a full screen app, where the edge is its own
+                if (now - d.RimSince > rest) { d.RimSince = -1; v.Wake(); } else _dockUntil = Math.Min(_dockUntil, rest + 0.005 - (now - d.RimSince));
             }
             v.Step(dt, passed);
             if (v.Moving) { _dockMoves = true; d.Paint(); }
@@ -218,19 +219,28 @@ sealed unsafe partial class Shell
                 if (!asked.Equals(d.Asked))
                 {
                     (d.Asked, d.Screen, d.Scale) = (asked, r, scale);
-                    if (floats) { Bar.NoRoom(d.Hwnd); d.Ready = true; } else Bar.Room(d.Hwnd, r, DockSide, thick);
+                    // Even a dock that hides keeps two dots. A maximised window that covers the whole screen is taken for a
+                    // full screen one, by Windows and by the app itself, and some then drop their own close button.
+                    Bar.Room(d.Hwnd, r, DockSide, floats ? 2 : thick);
+                    if (floats) d.Ready = true;
                     if (d.Room.Right == 0 || floats) d.Room = r;
                     v.Again();
                 }
                 // Something else may have an edge of its own, such as the taskbar when it couldn't be hidden.
-                if (floats && WorkArea(d.Monitor) is { Right: > 0 } work) d.Room = DockSide switch { 1 => r with { Left = work.Left }, 2 => r with { Right = work.Right }, _ => r with { Bottom = work.Bottom } };
+                if (floats && WorkArea(d.Monitor) is { Right: > 0 } work) d.Room = DockSide switch
+                { // our own two dots don't count
+                    1 => r with { Left = work.Left - r.Left > 4 ? work.Left : r.Left },
+                    2 => r with { Right = r.Right - work.Right > 4 ? work.Right : r.Right },
+                    _ => r with { Bottom = r.Bottom - work.Bottom > 4 ? work.Bottom : r.Bottom },
+                };
                 v.Settings = Same(v) ? v.Settings : settings;
                 v.Screen = new((float)((d.Room.Right - d.Room.Left) / d.Scale), (float)((d.Room.Bottom - d.Room.Top) / d.Scale));
                 d.Full = Covered(front, d.Screen).Full;
-                v.Yields = settings.DockYields && !settings.DockHides && LiesOver(d);
+                // Over a full screen app it waits out of sight and comes when the edge is pointed at. Not over a game.
+                v.Yields = d.Full && !Playing() || settings.DockYields && !settings.DockHides && LiesOver(d);
                 (v.HasOwn, v.Net, v.Online, v.BinFull) = (_barAway, _net.Kind, _net.Online, _binFull);
             }
-            v.Gone = d.Goes || d.Full || _peeking || _seen == null || !(d.Ready && _barKnown || now - d.MadeAt > 4);
+            v.Gone = d.Goes || d.Full && Playing() || _peeking || _seen == null || !(d.Ready && _barKnown || now - d.MadeAt > 4);
             Rim(d);
         }
         if (_roomsAgain > 0 && now > _roomsAgain) { _roomsAgain = -1; foreach (var d in _docks) d.Asked = null; }
@@ -304,6 +314,10 @@ sealed unsafe partial class Shell
                 if (!o.Minimised && IsWindow(o.Hwnd) && !IsIconic(o.Hwnd) && GetWindowRect(o.Hwnd, out var r) && r.Left < right && r.Right > left && r.Top < bottom && r.Bottom > top) return true;
         return false;
     }
+
+    /// <summary>A game or a slide show that has the screen to itself. Windows keeps its own taskbar away then too.</summary>
+    static bool Playing() => Notifying(out int state) == 0 && state is 3 or 4;
+    [DllImport("shell32.dll", EntryPoint = "SHQueryUserNotificationState")] static extern int Notifying(out int state);
 
     /// <summary>The thin edge that the pointer has to touch while the dock is hidden.</summary>
     void Rim(DockPane d)

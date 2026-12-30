@@ -89,7 +89,7 @@ public sealed partial class NotchView
 
     /// <summary>How strong second lines are on it now.</summary>
     double SecondLine => Lerp(Surfaces.SecondLine(_skinWas.Surface, _skinWas.Gradient), Surfaces.SecondLine(_skin.Surface, _skin.Gradient), _skinIn);
-    double TextShade => Lerp(Surfaces.TextShade(_skinWas.Surface), Surfaces.TextShade(_skin.Surface), _skinIn);
+    double TextShade => Lerp(Surfaces.TextShade(_skinWas.Surface, _skinWas.Gradient), Surfaces.TextShade(_skin.Surface, _skin.Gradient), _skinIn);
 
     // ---- small pictures of it ----
 

@@ -51,7 +51,7 @@ public static class Surfaces
     /// <summary>How strong second lines have to be on it: 0.62, or 0.82 on glass.</summary>
     public static double SecondLine(int surface, int gradient = -1) => surface is 2 or 3 || surface == 4 && gradient == OatmealGradient ? 0.82 : Contrast ? 0.8 : 0.62;
     /// <summary>How dark the soft shadow of the text on it is. Only liquid glass is clear enough to need one.</summary>
-    public static double TextShade(int surface) => surface == 3 ? 0.75 : 0;
+    public static double TextShade(int surface, int gradient = -1) => surface == 3 ? 0.75 : surface == 4 && gradient == OatmealGradient ? 0.7 : 0;
     /// <summary>Where the light comes from while nothing moves.</summary>
     public const float Daylight = Glass.Light;
     /// <summary>What moves like a drop. Everything else keeps the calm movement.</summary>
@@ -380,25 +380,18 @@ public static class Surfaces
     const int OatmealGradient = 5;
 
     /// <summary>
-    /// Charcoal above, warming into taupe, with a band of oatmeal along the bottom. Where text can be, it stays dark enough
-    /// for white. A small swatch has no text, and shows the three colours as they are.
+    /// The three colours that were asked for, exactly, and nothing laid over them: charcoal #3a3732 at the upper left, taupe
+    /// #a89a8c in the middle, oatmeal #e6d8c8 at the lower right. The same as on the Mac.
     /// </summary>
     static Glass.Colour Oatmeal(Glass.Cut cut)
     {
-        float w = cut.W, h = cut.H, rim = Math.Min(13, h * 0.2f);
-        bool swatch = w < 60;
+        float w = cut.W, h = cut.H;
         (float R, float G, float B) charcoal = (0x3A, 0x37, 0x32), taupe = (0xA8, 0x9A, 0x8C), oat = (0xE6, 0xD8, 0xC8);
-        // As far towards taupe as white text still reads well on it.
-        (float R, float G, float B) deep = (0x59, 0x51, 0x49);
         return (float x, float y, out float r, out float g, out float b) =>
         {
-            float u = Math.Clamp(x / w + 0.5f, 0, 1), v = Math.Clamp(y / h, 0, 1);
-            static float Smooth(float k) { k = Math.Clamp(k, 0, 1); return k * k * (3 - 2 * k); }
-            float warm = Smooth(swatch ? (v + u * 0.35f - 0.15f) * 1.5f : (v - 0.04f) * 1.2f + (u - 0.5f) * 0.3f);
-            var to = swatch ? taupe : deep;
-            r = charcoal.R + (to.R - charcoal.R) * warm; g = charcoal.G + (to.G - charcoal.G) * warm; b = charcoal.B + (to.B - charcoal.B) * warm;
-            float light = swatch ? Smooth((v + u * 0.35f - 0.75f) * 2) : Smooth((y - h) / rim + 1) * 0.96f;
-            r += (oat.R - r) * light; g += (oat.G - g) * light; b += (oat.B - b) * light;
+            float along = (Math.Clamp(x / w + 0.5f, 0, 1) + Math.Clamp(y / h, 0, 1)) / 2;
+            var (from, to, k) = along < 0.5f ? (charcoal, taupe, along * 2) : (taupe, oat, along * 2 - 1);
+            r = from.R + (to.R - from.R) * k; g = from.G + (to.G - from.G) * k; b = from.B + (to.B - from.B) * k;
         };
     }
 

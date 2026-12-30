@@ -216,7 +216,7 @@ static class GlassShots
                     using var s = SKSurface.Create(new SKImageInfo((int)(Wide * S), (int)(High * S)));
                     s.Canvas.DrawImage(wall, 0, 0); s.Canvas.Translate(Wide / 2 * S, 0); s.Canvas.Scale(S);
                     using var shape = new SKPath(); shape.AddRoundRect(new SKRoundRect(SKRect.Create(-w / 2, -60, w, high + 60), r)); using var cut = new SKPath(); cut.AddRect(SKRect.Create(-w / 2, 0, w, high)); using var body = shape.Op(cut, SKPathOp.Intersect);
-                    foreach (int g in k == 4 ? new[] { 0, 1, 2, 3, 4, 5, 6 } : [0])
+                    foreach (int g in k == 4 ? new[] { 0, 1, 2, 3, 4, 6 } : [0]) // not oatmeal: exactly the colours asked for, light at the lower right
                     {
                         // Writing is sure to be readable on glass with its full tint. With less it is clearer, as was asked for.
                         var set = new Settings { Surface = k, Tint = Surfaces.IsGlass(k) ? 100 : 0, Gradient = g, GradientA = 0xFFFFFF, GradientB = 0xFFFF00 };

@@ -903,7 +903,7 @@ public sealed partial class NotchView
             _hand.Frame++;
             (_hand.Moving, _hand.Calm) = (false, Calm);
             double shade = Text.Shade;
-            Text.Shade = Surfaces.TextShade(Surfaces.Real(Settings.Surface, Behind));
+            Text.Shade = Surfaces.TextShade(Surfaces.Real(Settings.Surface, Behind), Settings.Gradient);
             foreach (var (from, to) in _plates) Plate(g, Box(from, to, Edge, Edge + Tall), Math.Min(_shape.Round, Tall / 2), 1, of: (from, to));
             (from_, to_) = (_from, _to);
             if (_shape.Status) Right(g);

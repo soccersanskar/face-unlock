@@ -529,17 +529,15 @@ public sealed partial class Settings
         new("Look", "Color", null, s => s.Accent, (s, v) => s.Accent = v, [.. Look.Colours, default]),
         new("Look", "Your own color", null, s => s.Own, (s, v) => s.Own = v) { Slide = (0, 359), Rainbow = true },
         new("Look", "Shape", ["Notch", "Island"], s => s.Shape, (s, v) => s.Shape = v),
-        // One past the names is "Black": the Color surface with black behind it, so that it can be found at once. The next
-        // is "Clear": liquid glass with no tint and no color.
+        // One past the names is "Black": the Color surface with black behind it, so that it can be found at once.
         new("Look", "Surface", Surfaces.Names, s => s.Surface, (s, v) =>
         {
             if (v == Surfaces.Names.Length) (s.Surface, s.Back) = (0, 0);
-            else if (v == Surfaces.Names.Length + 1) (s.Surface, s.Tint, s.GlassColor) = (3, 0, 0);
             else
             {
                 if (v == 0 && s.Surface == 0 && s.Back == 0) s.Back = 2;
-                // Or it would be the clear one still.
-                if (v == 3 && s is { Tint: 0, GlassColor: 0 }) s.Tint = Surfaces.Tinted;
+                // Coming to liquid glass it isn't the clear one. That is picked under Glass color.
+                if (v == 3 && s is { Surface: not 3, Tint: 0, GlassColor: 0 }) s.Tint = Surfaces.Tinted;
                 s.Surface = v;
             }
         }) { Pictured = true },
@@ -549,7 +547,17 @@ public sealed partial class Settings
         new("Look", "First color", null, s => s.GradientA, (s, v) => s.GradientA = v) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => s.Surface == 4 && s.Gradient == Surfaces.OwnGradient },
         new("Look", "Second color", null, s => s.GradientB, (s, v) => s.GradientB = v) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => s.Surface == 4 && s.Gradient == Surfaces.OwnGradient },
         new("Look", "Tint", null, s => s.Tint, (s, v) => s.Tint = v) { Slide = (0, 100), If = s => Surfaces.IsGlass(s.Surface) },
-        new("Look", "Glass color", null, s => s.GlassColor, (s, v) => s.GlassColor = v, [new(60, 62, 68), .. Look.Colours[1..], default]) { If = s => Surfaces.IsGlass(s.Surface) },
+        // The first dot is Clear, liquid glass with no tint and no color, and only liquid glass has it. The others are one
+        // more than the color they stand for.
+        new("Look", "Glass color", null, s => s is { Surface: 3, Tint: 0, GlassColor: 0 } ? 0 : s.GlassColor + 1, (s, v) =>
+        {
+            if (v == 0) (s.Surface, s.Tint, s.GlassColor) = (3, 0, 0);
+            else
+            {
+                s.GlassColor = Math.Max(0, v - 1);
+                if (s is { Surface: 3, Tint: 0 }) s.Tint = Surfaces.Tinted;
+            }
+        }, [new(150, 190, 220), new(60, 62, 68), .. Look.Colours[1..], default]) { If = s => Surfaces.IsGlass(s.Surface) },
         new("Look", "Your glass color", null, s => s.GlassOwn, (s, v) => (s.GlassOwn, s.GlassColor) = (v, Look.Own)) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => Surfaces.IsGlass(s.Surface) && s.GlassColor == Look.Own },
         Slider("Corners", 0, 100, s => s.Corners, (s, v) => s.Corners = v),
         new("Look", "Animations", ["Calm", "Normal", "Lively", "Off"], s => s.Motion, (s, v) => s.Motion = v),
