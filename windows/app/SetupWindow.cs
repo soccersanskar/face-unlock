@@ -79,7 +79,13 @@ public sealed partial class SetupWindow : Window
         Activated += (_, _) => _scene.Resting = false;
         Deactivated += (_, _) => _scene.Resting = true;
         Opened += (_, _) => { WatchLock(); Start(); };
-        Closing += (_, _) => { _stop.Cancel(); _backend.StartNotch(); };
+        Closing += (_, _) =>
+        {
+            _stop.Cancel();
+            // A change still on its way to Windows is let through first.
+            try { _writes.Wait(5000); } catch (AggregateException) { }
+            _backend.StartNotch();
+        };
     }
 
     // ---- moving between screens ----
@@ -264,16 +270,17 @@ public sealed partial class SetupWindow : Window
         (string, string) Words(bool on) => on
             ? ("Face unlock is on", visitors == 0 ? "Just look at the camera when your PC is locked." : visitors == 1 ? "Someone else tried to get in." : $"Someone else tried to get in {visitors} times.")
             : ("Face unlock is off", "Your face and password are saved and ready.");
-        bool Flip(bool on)
+        async Task<bool> Flip(bool on)
         {
-            Try(() => _backend.IsOn = on);
-            bool now = _backend.IsOn;
-            if (now != on) return now;
-            Match(on);
-            var (a, b) = Words(on);
-            Say(a, b);
+            // The screen says so at once. Windows takes a moment to hear of it.
+            void Show(bool to) { Match(to); var (a, b) = Words(to); Say(a, b); }
+            Show(on);
             if (on) _scene.Hop();
-            return on;
+            bool failed = !await Write(() => _backend.IsOn = on);
+            bool now = _backend.IsOn;
+            if (now != on && !failed) Show(now);
+            else if (now != on) Match(now);
+            return now;
         }
         turnOn.Click += (_, _) => onOff.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         onOff = _parts.Switch("Unlock with my face", null, _backend.IsOn, Flip);
@@ -592,6 +599,19 @@ public sealed partial class SetupWindow : Window
             _parts.Quiet("Keep it", More));
     }
 
+    // Changes that wait for Windows, made off the screen's thread and one after another.
+    Task _writes = Task.CompletedTask;
+
+    /// <summary>Returns false, and says why, if it didn't work.</summary>
+    async Task<bool> Write(Action change)
+    {
+        var before = _writes;
+        var mine = Task.Run(async () => { await before.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing); change(); });
+        _writes = mine;
+        try { await mine; return true; }
+        catch (Exception e) { _scene.Shake(); Say("That didn't work", e.Message, problem: true); return false; }
+    }
+
     void Try(Action a)
     {
         try { a(); }
@@ -602,6 +622,9 @@ public sealed partial class SetupWindow : Window
 
     [DllImport("wtsapi32.dll")] static extern bool WTSRegisterSessionNotification(nint window, int which);
     int _watching; // runs of the camera that haven't ended yet
+    // One run has a camera at a time. Windows' camera code ends the whole program when a second one opens
+    // or closes while the first is still doing so.
+    static readonly SemaphoreSlim OneCamera = new(1, 1);
 
     /// <summary>The camera doesn't stay on behind a locked or sleeping PC, and the lock screen can have it.</summary>
     void WatchLock()
@@ -637,26 +660,36 @@ public sealed partial class SetupWindow : Window
         {
             return await Task.Run(() =>
             {
-                using var engine = new FaceEngine(_backend.ModelDir);
-                VideoCapture? cap = null;
-                for (int i = 0; i < Ways.Length && cap == null && !stop.IsCancellationRequested; i++)
+                if (!OneCamera.Wait(TimeSpan.FromSeconds(20), stop.Token))
+                    throw new InvalidOperationException("The camera before this one didn't let go. Close this window and open it again.");
+                try
                 {
-                    _camera = (first + i) % Ways.Length;
-                    cap = CameraLoop.Open(Ways[_camera]);
-                }
-                if (cap == null) throw new InvalidOperationException("no camera");
-                using (cap)
-                {
-                    // The picked one didn't start, so this is not it.
-                    if (_cameraName != null && !Is(_camera, _cameraName))
+                    using var engine = new FaceEngine(_backend.ModelDir);
+                    VideoCapture? cap = null;
+                    int way = first;
+                    for (int i = 0; i < Ways.Length && cap == null && !stop.IsCancellationRequested; i++)
                     {
-                        _cameraName = null;
-                        Dispatcher.UIThread.Post(() => { if (!stop.IsCancellationRequested) Tell("That camera didn't start, so this is another one.", problem: true); });
+                        way = (first + i) % Ways.Length;
+                        cap = CameraLoop.Open(Ways[way]);
                     }
-                    lock (_log) _log.Add($"camera {Ways[_camera]} {cap.FrameWidth}x{cap.FrameHeight}");
-                    if (CameraLoop.Run(cap, engine, onFrame, stop.Token)) return !stop.IsCancellationRequested;
-                    throw new InvalidOperationException("It stopped sending pictures. Check that it's still plugged in.");
+                    if (cap == null) throw new InvalidOperationException("no camera");
+                    using (cap)
+                    {
+                        // Given up on while it was opening: what's picked now is not for this run to change.
+                        if (stop.IsCancellationRequested) return false;
+                        _camera = way;
+                        // The picked one didn't start, so this is not it.
+                        if (_cameraName != null && !Is(way, _cameraName))
+                        {
+                            _cameraName = null;
+                            Dispatcher.UIThread.Post(() => { if (!stop.IsCancellationRequested) Tell("That camera didn't start, so this is another one.", problem: true); });
+                        }
+                        lock (_log) _log.Add($"camera {Ways[way]} {cap.FrameWidth}x{cap.FrameHeight}");
+                        if (CameraLoop.Run(cap, engine, onFrame, stop.Token)) return !stop.IsCancellationRequested;
+                        throw new InvalidOperationException("It stopped sending pictures. Check that it's still plugged in.");
+                    }
                 }
+                finally { OneCamera.Release(); }
             });
         }
         catch (Exception e)
@@ -686,8 +719,18 @@ public sealed partial class SetupWindow : Window
     {
         if (Interlocked.CompareExchange(ref _busyFrames, 1, 0) != 0) return;
         var bgra = new Mat();
-        Cv2.Flip(frame, bgra, FlipMode.Y);
-        Cv2.CvtColor(bgra, bgra, ColorConversionCodes.BGR2BGRA);
+        try
+        {
+            Cv2.Flip(frame, bgra, FlipMode.Y);
+            Cv2.CvtColor(bgra, bgra, ColorConversionCodes.BGR2BGRA);
+        }
+        catch (Exception e) when (e is OpenCVException or OpenCvSharpException)
+        {
+            // A picture in a form it can't turn round is left out, and the next one is tried.
+            bgra.Dispose();
+            Interlocked.Exchange(ref _busyFrames, 0);
+            return;
+        }
         Dispatcher.UIThread.Post(() =>
         {
             try
@@ -705,7 +748,8 @@ public sealed partial class SetupWindow : Window
         }, DispatcherPriority.Render);
     }
 
-    static bool Is(int way, string name) => Cameras.Names() is var names && Ways[way].Index < names.Count && names[Ways[way].Index] == name;
+    // Media Foundation counts the cameras its own way, so a name from DirectShow's list says nothing about its numbers.
+    static bool Is(int way, string name) => Ways[way].Backend == "DSHOW" && Cameras.Names() is var names && Ways[way].Index < names.Count && names[Ways[way].Index] == name;
 
     /// <summary>Every camera by name, with what it sees behind the list. Picking one shows it at once.</summary>
     /// <param name="then">What "Continue" does.</param>
@@ -740,6 +784,7 @@ public sealed partial class SetupWindow : Window
         {
             int way = Array.FindIndex(Ways, c => c.Index == i);
             if (way < 0 || i == at) return;
+            _stop.Cancel();
             (_camera, _cameraName) = (way, names[i]);
             _ = PickCamera(then, back);
         }
@@ -971,6 +1016,7 @@ public sealed partial class SetupWindow : Window
     {
         string text;
         lock (_log) text = "FaceNotch 4.0 Beta\n" + string.Join("\n", _log);
-        if (Clipboard is { } c) { await c.SetTextAsync(text); Tell("Copied. Only numbers, no pictures."); }
+        try { if (Clipboard is { } c) { await c.SetTextAsync(text); Tell("Copied. Only numbers, no pictures."); } }
+        catch (Exception e) { Tell("Couldn't copy: " + e.Message, problem: true); }
     }
 }

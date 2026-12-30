@@ -27,7 +27,7 @@ public static class CameraLoop
             }
             cap.Dispose();
         }
-        catch (Exception e) when (e is OpenCVException or OpenCvSharpException) { }
+        catch (Exception) { }
         return null;
     }
 

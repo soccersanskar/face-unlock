@@ -4,7 +4,7 @@ Unicode true
 !include "nsDialogs.nsh"
 !include "FileFunc.nsh"
 Var Stuck
-!define VERSION "4.3.3"
+!define VERSION "4.3.4"
 ; Where a setup that was fetched is kept until it's installed. Only administrators can write there.
 !define FETCHED "$PROGRAMFILES64\FaceNotch Setup"
 ; Remembers the setup file the person downloaded, so that uninstalling can take it too.

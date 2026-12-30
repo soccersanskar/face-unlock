@@ -17,8 +17,11 @@ sealed partial class Shell
     static List<TrayApp> TrayApps()
     {
         var found = new Dictionary<string, TrayApp>(StringComparer.OrdinalIgnoreCase);
+        // Asked once: asking by name looks through every process, for each of the dozens of names.
+        var processes = Process.GetProcesses();
         try
         {
+            var byName = processes.ToLookup(p => p.ProcessName, StringComparer.OrdinalIgnoreCase);
             using var all = Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings");
             foreach (var id in all?.GetSubKeyNames() ?? [])
             {
@@ -28,13 +31,12 @@ sealed partial class Shell
                 // Windows' own have their place in the dock, and so do we.
                 if (file == "" || file.StartsWith("FaceUnlock", StringComparison.OrdinalIgnoreCase) || file.Equals("explorer", StringComparison.OrdinalIgnoreCase) || found.ContainsKey(file)) continue;
                 // Only those that run now have an icon there.
-                var running = Process.GetProcessesByName(file);
+                var running = byName[file].ToArray();
                 if (running.Length == 0) continue;
                 string exe = "", name = "";
                 nint window = 0;
                 foreach (var p in running)
-                    using (p)
-                        try
+                    try
                         {
                             if (window == 0) window = p.MainWindowHandle;
                             if (exe == "") { exe = p.MainModule?.FileName ?? ""; name = p.MainModule?.FileVersionInfo.FileDescription?.Trim() ?? ""; }
@@ -47,6 +49,7 @@ sealed partial class Shell
             }
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { Crash.Note(e); }
+        finally { foreach (var p in processes) p.Dispose(); }
         return [.. found.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)];
     }
 

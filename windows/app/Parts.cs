@@ -278,6 +278,30 @@ sealed class Parts(Stage stage)
         return row;
     }
 
+    /// <summary>A switch for a change that takes Windows a moment: the knob moves at once, and goes back if the
+    /// change didn't stick. It can't be flipped again until then.</summary>
+    /// <param name="flip">Changes the setting, and says what it is afterwards.</param>
+    public Press Switch(string text, string? detail, bool on, Func<bool, Task<bool>> flip)
+    {
+        var knob = new Knob();
+        knob.Set(on, false);
+        Press row = null!;
+        bool busy = false;
+        void Set(bool to) { knob.Set(to, true); AutomationProperties.SetName(row, $"{text}, {(to ? "on" : "off")}"); }
+        row = Line(text, detail, knob, Flip, detail == null ? 48 : 58);
+        AutomationProperties.SetName(row, $"{text}, {(on ? "on" : "off")}");
+        async void Flip()
+        {
+            if (busy) return;
+            busy = true;
+            bool to = !knob.On;
+            Set(to);
+            try { bool now = await flip(to); if (now != knob.On) Set(now); }
+            finally { busy = false; }
+        }
+        return row;
+    }
+
     Press Line(string text, string? detail, Control end, Action click, double height)
     {
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 1 };

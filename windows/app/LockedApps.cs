@@ -78,9 +78,9 @@ public sealed partial class SetupWindow
         var list = _backend.Apps;
         var all = list.Apps.Concat(_backend.RunningApps.Where(a => !list.Has(a.Exe))).ToList();
         if (from >= all.Count) from = 0;
-        Control Switch(LockedApp app) => _parts.Switch(app.Name, null, list.Has(app.Exe), on =>
+        Control Switch(LockedApp app) => _parts.Switch(app.Name, null, list.Has(app.Exe), async on =>
         {
-            Try(() => Lock(app, on));
+            await Write(() => Lock(app, on));
             return _backend.Apps.Has(app.Exe);
         });
         var actions = new List<Control>();

@@ -33,6 +33,7 @@ sealed unsafe partial class Shell
     List<NotchView.Stop> _winRoute = [];
     string? _wallWanted, _backOf;
     string _winSaw = "";
+    int _winKind = -1;
 
     [DllImport("user32.dll")] static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool WhatHangs(uint what, uint size, char* text, uint flags);
@@ -351,9 +352,12 @@ sealed unsafe partial class Shell
         if (_winSaw != w.WindowPage)
         {
             _winSaw = w.WindowPage;
-            if (_winSaw == "Wallpaper") Task.Run(() => { for (int k = 0; k < Wallpapers.Kinds.Length; k++) ReadSmall(Wallpapers.Of(k), 288, 180); });
+            _winKind = -1;
+            // The first of each kind now, and the rest of a kind once it's the one looked at.
+            if (_winSaw == "Wallpaper") Task.Run(() => ReadSmall([.. Enumerable.Range(0, Wallpapers.Kinds.Length).SelectMany(k => Wallpapers.Of(k).Take(1))], 288, 180));
             else if (_winSaw == "Look") ReadLookWalls();
         }
+        if (_winSaw == "Wallpaper" && w.WallKind != _winKind) ReadKind(_winKind = w.WallKind);
         if (_backOf == settings.Wall || _view.Hanging >= 0) return;
         _backOf = settings.Wall;
         var path = new char[600];

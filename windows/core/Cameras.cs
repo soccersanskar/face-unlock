@@ -17,7 +17,8 @@ public static class Cameras
         if (TestNames != null) return TestNames();
         if (!OperatingSystem.IsWindows()) return [];
         try { return Ask(); }
-        catch (Exception e) when (e is COMException or InvalidCastException or NotSupportedException) { return []; }
+        // A camera's own driver can fail in any way it likes; the first camera that opens is used then.
+        catch (Exception) { return []; }
     }
 
     /// <summary>Where the chosen camera is now. One that isn't plugged in stays as it was saved.</summary>
@@ -48,7 +49,7 @@ public static class Cameras
                 one[0].BindToStorage(null!, null, ref bagId, out var bag);
                 if (((IPropertyBag)bag).Read("FriendlyName", out var value, IntPtr.Zero) == 0) name = value as string ?? "";
             }
-            catch (COMException) { }
+            catch (Exception) { }
             // Kept in the list even without a name, so that the numbers behind it stay right.
             names.Add(name == "" ? $"Camera {names.Count + 1}" : name);
         }

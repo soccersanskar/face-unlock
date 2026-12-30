@@ -18,6 +18,8 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        // A program that ends by itself leaves why behind.
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Note(e.ExceptionObject);
         switch (args)
         {
             case ["--watch", var sid]: return Watch(sid);
@@ -48,6 +50,20 @@ static class Program
         if (args.Contains("--software"))
             app = app.With(new Win32PlatformOptions { RenderingMode = [Win32RenderingMode.Software], CompositionMode = [Win32CompositionMode.RedirectionSurface] });
         return app.StartWithClassicDesktopLifetime(args);
+    }
+
+    /// <summary>Errors nothing else caught, in this account's own folder.</summary>
+    internal static void Note(object error)
+    {
+        try
+        {
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FaceNotch");
+            Directory.CreateDirectory(folder);
+            var file = new FileInfo(Path.Combine(folder, "app-crash.txt"));
+            if (file.Exists && file.Length > 100_000) file.Delete();
+            File.AppendAllText(file.FullName, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {typeof(Program).Assembly.GetName().Version} {error}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>"--step faces" opens on one screen only, "--at 960,540" in the middle of the window it came from. Anything else counts as neither.</summary>
@@ -253,6 +269,8 @@ public sealed class App(Backend backend, Opens opens = Opens.App, Step step = St
 
     public override void OnFrameworkInitializationCompleted()
     {
+        // One button going wrong doesn't close the window on the person.
+        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) => { Program.Note(e.Exception); e.Handled = true; };
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) desktop.MainWindow = new SetupWindow(backend, opens, step, middle);
         base.OnFrameworkInitializationCompleted();
     }
