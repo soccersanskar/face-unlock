@@ -367,6 +367,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.3.1",
+        "version": "4.3.1",
+        "title": "Clear glass, Music on opening and account fixes",
+        "notes": "FaceNotch 4.3.1 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- Liquid glass has a new Clear tile: no tint, no blur, your desktop shows through. A solid Black tile sits beside it.\n- Fixed: the notch could look black with a graphics overlay running.\n- While a song plays, the notch opens on Music.\n- A \"Need wallpapers?\" button on the Wallpaper page opens DesktopHut.\n- The dock now stays put unless you choose to hide it.\n- Fixed: a maximised window could hide the notch and dock.\n- Desktop widgets stay on the desktop.\n- Fixed: face unlock mixing up accounts on a PC with several users.\n\n**Not tried yet:** on a real PC."
+      },
+      {
         "tag": "v4.3",
         "version": "4.3",
         "title": "Locked apps and a stocks widget",
