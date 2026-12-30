@@ -110,7 +110,7 @@ extension SettingsView {
         SettingGroup("Theme") {
             Setting("Surface", words: "color black graphite frosted liquid clear glass gradient music wallpaper background material") {
                 // Black is the plain color in its darkest, on a tile of its own.
-                Segments(list: ["Black", "Color", "Graphite", "Frosted", "Glass", "Clear", "Gradient", "Music", "Wallpaper"], pad: 7, value: Binding(get: { modes.style.tile }, set: { i in withAnimation(.small) { modes.style.pick(i) } }))
+                Segments(list: ["Black", "Color", "Graphite", "Frosted", "Glass", "Gradient", "Music", "Wallpaper"], pad: 7, value: Binding(get: { modes.style.tile }, set: { i in withAnimation(.small) { modes.style.pick(i) } }))
             }
         }
     }
@@ -125,7 +125,7 @@ extension SettingsView {
         return SettingGroup("Colors") {
             if s.surface == .gradient, s.gradient >= Surface.gradients.count { well("First color", \.gradientOne); well("Second color", \.gradientTwo) }
             if s.surface.isGlass, s.surface != .clear { slider("Tint of the glass", 0...100, \.shade, words: "dark transparent") }
-            if s.surface == .liquid || s.surface == .clear { Setting("Color of the glass", words: "liquid tint colour") { Tones(none: "None", list: Tones.glass, value: s.glassTint < 0 ? nil : s.glassTint) { v in change(\.glassTint, v ?? -1) } } }
+            if s.surface == .liquid || s.surface == .clear { Setting("Color of the glass", words: "liquid tint colour") { Tones(none: "None", list: Tones.glass, value: s.surface == .clear || s.glassTint < 0 ? nil : s.glassTint, clear: (s.surface == .clear, { withAnimation(.small) { modes.style.surface = .clear; modes.style.glassTint = -1 } })) { v in withAnimation(.small) { modes.style.surface = .liquid; modes.style.glassTint = v ?? -1 } } } }
             // One plain color, black to begin with.
             if s.surface == .black {
                 swatches("Background", Style.backs + [Style.shade(s.deep)], style(\.ground), words: "black plain any color", mine: true)
