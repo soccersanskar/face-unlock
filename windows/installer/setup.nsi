@@ -3,7 +3,8 @@ Unicode true
 !include "x64.nsh"
 !include "nsDialogs.nsh"
 !include "FileFunc.nsh"
-!define VERSION "4.3.2"
+Var Stuck
+!define VERSION "4.3.3"
 ; Where a setup that was fetched is kept until it's installed. Only administrators can write there.
 !define FETCHED "$PROGRAMFILES64\FaceNotch Setup"
 ; Remembers the setup file the person downloaded, so that uninstalling can take it too.
@@ -263,9 +264,34 @@ Section
   Delete "$INSTDIR\*.dll"
   Delete "$INSTDIR\*.json"
   Delete "$INSTDIR\FaceUnlockNotch.exe" ; version 0.7 kept the notch in here
-  RMDir /r "$INSTDIR\Notch"
+  ; Something can start from the old folder while it's cleared: Claude Code runs the notch's program at every step it
+  ; takes. Then the folder stays, and the new one can't take its place. So it is ended again and tried again.
+  StrCpy $R1 0
+  ${Do}
+    RMDir /r "$INSTDIR\Notch"
+    ${IfNot} ${FileExists} "$INSTDIR\Notch\*.*"
+      ${Break}
+    ${EndIf}
+    IntOp $R1 $R1 + 1
+    ${If} $R1 > 8
+      ${Break}
+    ${EndIf}
+    nsExec::Exec 'taskkill /F /IM FaceUnlockNotch.exe'
+    Pop $R2
+    Sleep 500
+  ${Loop}
   CreateDirectory "$INSTDIR"
+  StrCpy $Stuck 0
   Call MoveIn
+  ${If} $Stuck == 1
+    ; Still held after all that: the new files are written straight into place, around whatever is held.
+    SetOutPath "$INSTDIR"
+    SetOverwrite try
+    File /r "${OUT}\app\*"
+    SetOverwrite on
+  ${EndIf}
+  SetOutPath "$TEMP"
+  RMDir /r "$INSTDIR.new"
   SetOutPath "$INSTDIR"
   ; Right away, so that a setup that stops further down leaves something that Windows can take off again.
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -346,6 +372,13 @@ Section
   ; Has the desktop, the Start menu and the taskbar look at their icons again.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   nsExec::Exec '"$SYSDIR\ie4uinit.exe" -show'
+!ifndef FACEONLY
+  ; Never half an app without a word, also after an update.
+  ${IfNot} ${FileExists} "$INSTDIR\Notch\FaceUnlockNotch.exe"
+    MessageBox MB_ICONSTOP "Not all files could be put in place. Restart the PC, then run the setup again."
+    Abort
+  ${EndIf}
+!endif
   ${If} ${Silent}
     !ifdef FACEONLY
       Exec '"$INSTDIR\FaceUnlock.exe" --updated' ; says so, and ends
@@ -359,7 +392,8 @@ Section
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 SectionEnd
 
-; Puts what was written beside the old files in their place. Renaming takes no room on the disk.
+; Puts what was written beside the old files in their place. Renaming takes no room on the disk. $Stuck is set when something
+; couldn't be put there.
 Function MoveIn
   FindFirst $1 $2 "$INSTDIR.new\*.*"
   ${DoWhile} $2 != ""
@@ -371,14 +405,13 @@ Function MoveIn
       ${EndIf}
       ClearErrors
       Rename "$INSTDIR.new\$2" "$INSTDIR\$2"
-      ${If} ${Errors} ; still held, so it changes places at the next restart
-        Rename /REBOOTOK "$INSTDIR.new\$2" "$INSTDIR\$2"
+      ${If} ${Errors}
+        StrCpy $Stuck 1
       ${EndIf}
     ${EndIf}
     FindNext $1 $2
   ${Loop}
   FindClose $1
-  RMDir /REBOOTOK "$INSTDIR.new"
 FunctionEnd
 
 ; The file the person ran, unless it is one that another setup fetched or an update's.

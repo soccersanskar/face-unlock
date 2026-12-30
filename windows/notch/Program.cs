@@ -13,6 +13,10 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        // Whatever the notch or its dock opens takes over this folder, and a program holds the folder it works in. Left at the
+        // notch's own, an update couldn't replace it for as long as one of those programs ran.
+        try { Environment.CurrentDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
         if (args is ["--claude"]) return Edition.Ai ? Claude.Hook() : 0;
         if (args is [Claude.StatusFlag]) return Claude.Status();
         if (args.Contains("--install")) return Install() ? 0 : 1;
