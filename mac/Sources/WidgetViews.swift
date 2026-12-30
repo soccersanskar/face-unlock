@@ -75,7 +75,7 @@ struct WidgetFace: View {
         if w.wide != nil || w.tall != nil { Button("Usual size") { keeper.change(w.id) { $0.wide = nil; $0.tall = nil } } }
         Picker("Surface", selection: Binding<Surface?>(get: { spot.widget.surface }, set: { n in keeper.change(w.id) { $0.surface = n } })) {
             Text("Same as the others").tag(Surface?.none)
-            ForEach(Surface.allCases) { Text($0.name).tag(Surface?.some($0)) }
+            ForEach(Surface.offered) { Text($0.name).tag(Surface?.some($0)) }
         }.pickerStyle(.menu)
         Divider()
         Button(keeper.locked ? "Unlock widgets" : "Lock widgets") { keeper.lock(!keeper.locked) }
@@ -737,7 +737,7 @@ struct WidgetOptions: View {
                 Text("Surface").font(.system(size: 13, weight: .semibold))
                 Spacer(minLength: 0)
                 Chip("Same as the notch", on: keeper.surface == nil) { keeper.lay(on: nil) }.padding(.trailing, 6)
-                ForEach(Surface.allCases) { swatch($0) }
+                ForEach(Surface.offered) { swatch($0) }
             }.frame(height: 48)
             if !keeper.list.isEmpty {
                 Rectangle().fill(.white.opacity(0.07)).frame(height: 1)
@@ -769,6 +769,7 @@ struct WidgetOptions: View {
         case .graphite: LinearGradient(colors: [Surface.rgb(0x2A2C31), Surface.rgb(0x3A3D44)], startPoint: .top, endPoint: .bottom)
         case .frosted: LinearGradient(colors: [Surface.rgb(0x8C93A8), Surface.rgb(0x5A6078)], startPoint: .top, endPoint: .bottom)
         case .liquid: LinearGradient(colors: [.white.opacity(0.6), Surface.rgb(0x6D8FC8).opacity(0.5), .white.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case .clear: LinearGradient(colors: [.white.opacity(0.14), .white.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)
         case .gradient: LinearGradient(colors: style.lights, startPoint: .leading, endPoint: .trailing)
         case .paper: ZStack { LinearGradient(colors: Backdrop.shared.trio, startPoint: .leading, endPoint: .trailing); Image(systemName: "photo").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white) }
         case .music: ZStack { LinearGradient(colors: [Surface.rgb(0xE0653A), Surface.rgb(0xA53A78)], startPoint: .leading, endPoint: .trailing); Image(systemName: "music.note").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white) }

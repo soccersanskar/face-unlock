@@ -57,6 +57,8 @@ final class SettingsWindow {
         if let ear { NotificationCenter.default.removeObserver(ear) }
         let w = window
         ear = nil; window = nil; model.rest(); History.shared.stop()
+        // The clock goes back under the windows, also when "Done" was never pressed.
+        DeskKeeper.shared.move(false)
         if NSColorPanel.sharedColorPanelExists { NSColorPanel.shared.orderOut(nil) }
         DispatchQueue.main.async { w?.contentView = nil }
         Memory.rest { [weak state] in state?.isOpen == true }
@@ -712,7 +714,7 @@ struct Mini: View {
             // The two glasses are painted from the picture itself, so they look right on every Mac and never alike:
             // frosted is even and milky, liquid is clear and a little larger, like a lens.
             .overlay {
-                if style.surface.isGlass {
+                if style.surface.isGlass, style.surface != .clear {
                     let liquid = style.surface == .liquid
                     Vista(image: image).scaleEffect(liquid ? 1.3 : 1, anchor: .top).blur(radius: liquid ? height * 0.008 : height * 0.11, opaque: true)
                         .overlay { liquid ? Color.black.opacity(0.1) : Color(red: 0.5, green: 0.51, blue: 0.56).opacity(0.42) }
@@ -721,8 +723,8 @@ struct Mini: View {
                 }
             }
             .overlay(alignment: .top) {
-                Group { if style.surface.isGlass { Color.clear } else { Ground(surface: style.surface, corner: shape.bottom, hangs: true, ear: shape.top, song: song) } }.clipShape(shape)
-                    .overlay { shape.stroke(LinearGradient(colors: [.clear, .white.opacity(style.surface == .liquid ? 0.75 : style.surface.rim)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+                Group { if style.surface.isGlass { style.surface == .clear && style.glassTint >= 0 ? Surface.rgb(style.glassTint).opacity(0.18) : Color.clear } else { Ground(surface: style.surface, corner: shape.bottom, hangs: true, ear: shape.top, song: song) } }.clipShape(shape)
+                    .overlay { shape.stroke(LinearGradient(colors: [.clear, .white.opacity(style.surface == .liquid || style.surface == .clear ? 0.75 : style.surface.rim)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
                     .frame(width: height * 1.05 * part, height: height * 0.53 * part)
             }
             .environment(\.style, style).environment(\.near, true)

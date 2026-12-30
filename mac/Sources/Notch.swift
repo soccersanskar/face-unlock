@@ -812,6 +812,8 @@ final class NotchController {
                 DispatchQueue.main.async { if let self, self.state.isOpen, self.state.page == .mirror { self.close() } }
             })
         }
+        let guardian = Timer(timeInterval: 3, repeats: true) { [weak self] _ in self?.heal() }
+        guardian.tolerance = 1; RunLoop.main.add(guardian, forMode: .common)
         // Following the mouse needs no permission, unlike the keyboard.
         if let m = NSEvent.addGlobalMonitorForEvents(matching: moves.union(.leftMouseDown), handler: { [weak self] e in self?.moved(e) }) { monitors.append(m) }
         if let m = NSEvent.addLocalMonitorForEvents(matching: moves.union(.leftMouseDown), handler: { [weak self] e in
@@ -823,7 +825,7 @@ final class NotchController {
             // The dock has a button that opens and closes it, so a click there is left to that.
             if self.state.isOpen, self.state.page == .search, let w = e.window, w !== self.panel, w is DeskPanel || w.styleMask.contains(.titled) { self.moved(e); return e }
             // Closed, it only gets a click when it's set to open by one.
-            if e.window === self.panel, !self.state.isOpen { if !self.follow() { self.open() }; return nil }
+            if e.window === self.panel, !self.state.isOpen { if !self.follow() { self.toMusic(); self.open() }; return nil }
             return e
         }) { monitors.append(m) }
         // Another app in front takes the keyboard with it, so nothing could be typed into search and Esc did nothing.
@@ -1044,7 +1046,7 @@ final class NotchController {
     /// Opens on the page that listens, from wherever it was.
     func listenPage() {
         if state.hidden { hide(false) }
-        if !state.isOpen { open() }
+        if !state.isOpen { toMusic(); open() }
         hold(); state.guide = nil; state.go(.listen)
     }
     /// Stays like after its keys, until the pointer has been there or a click lands elsewhere.
@@ -1412,12 +1414,16 @@ final class NotchController {
         if inside {
             if state.page == .update, Updates.shared.part != nil { offered = Date().addingTimeInterval(12) }
             if !state.isOpen, waits { panel.ignoresMouseEvents = false; since = Date(); return }
-            if !state.isOpen, !state.hush, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : Self.rest), NSEvent.pressedMouseButtons == 0 { open() }
+            if !state.isOpen, !state.hush, !Prefs.byClick, Date().timeIntervalSince(since) > (state.aside ? 0.45 : Self.rest), NSEvent.pressedMouseButtons == 0 { toMusic(); open() }
         } else if state.isOpen {
             if Date().timeIntervalSince(since) > 0.3, Date().timeIntervalSince(openedAt) > 0.5, !holds, !state.pinned, NSEvent.pressedMouseButtons == 0 { close() }
         } else { poll?.invalidate(); poll = nil; panel.ignoresMouseEvents = true }
     }
 
+    /// While a song plays, opening it by hand shows the music, so it can be paused or skipped right away.
+    func toMusic() {
+        if state.music.track?.playing == true, state.tabs.contains(.music), !DiscordCall.shared.inCall { state.page = .music }
+    }
     /// - Parameter chosen: The page was picked already, so what pops up or lies under the pointer doesn't lead elsewhere.
     func open(chosen: Bool = false) {
         guard !state.isOpen, !state.locked else { return }
@@ -1461,6 +1467,18 @@ final class NotchController {
         withAnimation(.close) { state.isOpen = false; state.guide = nil; state.named = nil; state.agents.reading = nil; state.dropping = false; state.mark = nil; state.pinned = false; state.songsOpen = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in if let s = self?.state, !s.isOpen { s.page = s.landing } }
         Memory.rest { [weak self] in self?.state.isOpen == true }
+    }
+
+    /// The notch and the dock must never stay away by mistake. A word from macOS that the screen is unlocked can get
+    /// lost or come too early, and then the notch stayed up with the lock screen and the dock stayed out of the way.
+    private func heal() {
+        guard !Typist.isLocked, Typist.isOnScreen, CGDisplayIsAsleep(CGMainDisplayID()) == 0 else { return }
+        if state.locked || lifted { Log.add("Brought the notch back after the lock screen"); show(.off) }
+        if !state.hidden, !travels, !lifted {
+            if state.up { withAnimation(.open) { state.up = false } }
+            if !panel.isVisible || panel.alphaValue < 1 { panel.alphaValue = 1; panel.orderFrontRegardless(); put() }
+        }
+        DockKeeper.shared.heal()
     }
 
     /// What the unlocker sees becomes what the face at the lock screen does.

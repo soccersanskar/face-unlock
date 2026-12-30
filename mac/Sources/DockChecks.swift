@@ -72,7 +72,10 @@ enum DockChecks {
 
     private static func lists(_ check: (Bool, String) -> Void) {
         var how = DockBook()
-        check(how.showing == 0, "smart hide unless chosen otherwise")
+        check(how.showing == 1, "always there unless chosen otherwise")
+        let old = try? JSONDecoder().decode(DockBook.self, from: Data(#"{"on":true,"clears":true}"#.utf8))
+        how.showing = 0; let kept = (try? JSONEncoder().encode(how)).flatMap { try? JSONDecoder().decode(DockBook.self, from: $0) }
+        check(old?.showing == 1 && kept?.showing == 0, "smart hide from before is moved once, and can be chosen again")
         how.showing = 2; check(how.hides, "only on hover"); how.showing = 1; check(!how.hides && !how.clears, "always there")
         var own = DockBook(); own.apps = ["/b.app", "/a.app"]
         DockKeeper.mirror(&own, ["/a.app", "/b.app"], [])

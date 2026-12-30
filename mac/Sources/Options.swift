@@ -108,9 +108,9 @@ extension SettingsView {
     private var look: [SettingGroup] { [theme, gradients, colors, shapeAndSize, textAndClock, savedLooks] }
     private var theme: SettingGroup {
         SettingGroup("Theme") {
-            Setting("Surface", words: "color black graphite frosted liquid glass gradient music wallpaper background material") {
+            Setting("Surface", words: "color black graphite frosted liquid clear glass gradient music wallpaper background material") {
                 // Black is the plain color in its darkest, on a tile of its own.
-                Segments(list: ["Black", "Color", "Graphite", "Frosted", "Glass", "Gradient", "Music", "Wallpaper"], pad: 7, value: Binding(get: { modes.style.solidBlack ? 0 : modes.style.surface.rawValue + 1 }, set: { i in withAnimation(.small) { modes.style.pick(i) } }))
+                Segments(list: ["Black", "Color", "Graphite", "Frosted", "Glass", "Clear", "Gradient", "Music", "Wallpaper"], pad: 7, value: Binding(get: { modes.style.tile }, set: { i in withAnimation(.small) { modes.style.pick(i) } }))
             }
         }
     }
@@ -124,8 +124,8 @@ extension SettingsView {
         let s = modes.style, own = s.accent >= Style.colours.count
         return SettingGroup("Colors") {
             if s.surface == .gradient, s.gradient >= Surface.gradients.count { well("First color", \.gradientOne); well("Second color", \.gradientTwo) }
-            if s.surface.isGlass { slider("Tint of the glass", 0...100, \.shade, words: "dark transparent") }
-            if s.surface == .liquid { Setting("Color of the glass", words: "liquid tint colour") { Tones(none: "None", list: Tones.glass, value: s.glassTint < 0 ? nil : s.glassTint) { v in change(\.glassTint, v ?? -1) } } }
+            if s.surface.isGlass, s.surface != .clear { slider("Tint of the glass", 0...100, \.shade, words: "dark transparent") }
+            if s.surface == .liquid || s.surface == .clear { Setting("Color of the glass", words: "liquid tint colour") { Tones(none: "None", list: Tones.glass, value: s.glassTint < 0 ? nil : s.glassTint) { v in change(\.glassTint, v ?? -1) } } }
             // One plain color, black to begin with.
             if s.surface == .black {
                 swatches("Background", Style.backs + [Style.shade(s.deep)], style(\.ground), words: "black plain any color", mine: true)
@@ -496,6 +496,12 @@ extension SettingsView {
         })
         l.append(SettingGroup("Your own video", bare: true, tab: tabs.count - 1) {
             if let v = SettingsWindow.extra[.wallpaper] { Setting("Moving wallpapers", words: (SettingsWindow.words[.wallpaper] ?? []).joined(separator: " ")) { v() } }
+        })
+        // Only a link: their terms are for one's own use, so nothing of theirs comes with the app.
+        l.append(SettingGroup("") {
+            Setting("Need wallpapers?", "Opens DesktopHut. Save one, then add it here as your own", words: "more download get new desktophut website") {
+                pill("Open") { if let u = URL(string: "https://www.desktophut.com/") { NSWorkspace.shared.open(u) } }
+            }
         })
         l.append(SettingGroup("") {
             toggle("Rest on battery and in full screen", moving.resting.flatMap { $0 == .away ? nil : $0.words } ?? "Behind a full screen it always rests", kept({ moving.saves }, { moving.saves = $0 }), words: "power pause moving animated")
