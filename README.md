@@ -9,7 +9,7 @@
 | Windows | Mac |
 | :---: | :---: |
 | **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.3.2/FaceNotch-Mac.dmg)** |
-| Version 4.3.4. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.3.2. macOS 14 or newer, Apple silicon |
+| Version 4.3.5. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.3.2. macOS 14 or newer, Apple silicon |
 
 One download for each. Setup first asks which version you want:
 
@@ -38,6 +38,8 @@ The new parts haven't been tried on a real PC or Mac. What's untested, and every
 **New in 4.3.3 (Windows):** fixed an update that could leave the notch and dock missing. If 4.3.2 left your notch missing, download the setup above and run it over what you have. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/v4.3.3).
 
 **New in 4.3.4 (Windows):** fixed the setup window closing by itself when you picked a camera. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/v4.3.4).
+
+**New in 4.3.5 (Windows):** a dock set to Always stays on top without shrinking your windows, the settings window is always black with clearer descriptions, and mail cards are no longer lost. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/v4.3.5).
 
 ## What it asks you for
 
