@@ -1,3 +1,5 @@
+import Foundation
+
 /// Tests of what's made of the words. They need no microphone and nothing of macOS.
 enum SpokenChecks {
     static func run(_ check: (Bool, String) -> Void) {
