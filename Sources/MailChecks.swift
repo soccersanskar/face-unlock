@@ -153,6 +153,19 @@ enum MailChecks {
         post.deliver([("Late <l@example.com>", "While the line was down")])
         check(until { told.list.last == "Late: While the line was down" } && post.times("LOGIN") >= 2, "reconnects, and tells what came meanwhile")
         inbox.stop()
+        // A start later: the mark that was kept tells what came while the app was closed.
+        var mark: [Int] = []
+        let keeper = MailInbox(address: "me@gmail.com", password: "right", again: 0.3, patience: 3, pause: { _ in }) { post.line() }, was = Told()
+        keeper.marked = { mark = [$0, $1] }; keeper.now = { was.state($0) }
+        keeper.start()
+        check(until { was.last == .on && !mark.isEmpty }, "keeps how far it read")
+        keeper.stop()
+        post.deliver([("Away <a@example.com>", "While it was closed")])
+        let after = MailInbox(address: "me@gmail.com", password: "right", again: 0.3, patience: 3, pause: { _ in }) { post.line() }, then = Told()
+        after.resume(from: mark); after.came = { then.mail("\($0): \($1)") }
+        after.start()
+        check(until { then.list == ["Away: While it was closed"] }, "tells after a restart what came meanwhile: \(then.list)")
+        after.stop()
         let asked = post.heard
         check(asked.contains("EXAMINE INBOX") && !asked.contains { $0.hasPrefix("SELECT") || $0.contains("STORE") }, "opens the inbox for reading only")
         check(asked.filter { $0.contains("BODY") }.allSatisfy { $0.hasSuffix("(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])") }, "asks for sender and subject and nothing else")

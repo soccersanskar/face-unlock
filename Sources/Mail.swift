@@ -360,6 +360,10 @@ final class MailInbox {
     private var talk: MailTalk?, task: Task<Void, Never>?, last: Task<Void, Never>?
     /// Which mail is the next new one. It stays over a lost line or a sleep, so what came meanwhile is told.
     private var validity = 0, next = 0
+    /// Told whenever that changes, so it can be kept until the next start of the app.
+    var marked: (Int, Int) -> Void = { _, _ in }
+    /// From before. Only before it starts.
+    func resume(from mark: [Int]?) { if let mark, mark.count == 2 { (validity, next) = (mark[0], mark[1]) } }
 
     /// - Parameters:
     ///   - again: After so many seconds the waiting is begun anew, as some servers and routers forget about it.
@@ -425,7 +429,7 @@ final class MailInbox {
             try await t.command("UID FETCH * (UID)", patience: patience) { a in if let u = MailText.number(a.text, after: "UID ") { upcoming = max(upcoming, u + 1) } }
         }
         // The first time, what is there already is no news.
-        if valid != validity || next == 0 { (validity, next) = (valid, upcoming) }
+        if valid != validity || next == 0 { (validity, next) = (valid, upcoming); marked(validity, next) }
         now(.on)
         while !Task.isCancelled {
             var fresh: [(uid: Int, from: String, subject: String)] = [], top = next - 1, more = false
@@ -439,7 +443,7 @@ final class MailInbox {
             }
             guard got.ok else { throw MailWrong.odd }
             if Task.isCancelled { return }
-            next = top + 1
+            if next != top + 1 { next = top + 1; marked(validity, next) }
             for m in fresh.sorted(by: { $0.uid < $1.uid }).suffix(3) { came(m.from, m.subject) }
             if more { continue }
             if idles { try await t.idle(again, patience: patience) }
@@ -462,6 +466,11 @@ final class MailAccounts: ObservableObject {
     var refused: (MailService) -> Void = { _ in }
     private var accounts: [Account] = [], inboxes: [String: MailInbox] = [:], asleep = false, watching = false
     static var file: URL { Store.folder.appendingPathComponent("mail.dat") }
+    /// Up to which mail each inbox has been told.
+    private static var marks: [String: [Int]] {
+        get { UserDefaults.standard.dictionary(forKey: "mailMarks") as? [String: [Int]] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "mailMarks") }
+    }
 
     func start() {
         guard !watching else { return }
@@ -491,6 +500,8 @@ final class MailAccounts: ObservableObject {
         guard let service = MailService.of(a.address), let host = service.host else { return }
         let inbox = MailInbox(address: a.address, password: a.password) { MailSocket(host) }
         let address = a.address
+        inbox.resume(from: Self.marks[address])
+        inbox.marked = { v, n in DispatchQueue.main.async { if self.accounts.contains(where: { $0.address == address }) { Self.marks[address] = [v, n] } } }
         inbox.came = { [weak self, weak inbox] from, subject in
             DispatchQueue.main.async { guard let self, let inbox, self.inboxes[address] === inbox else { return }; self.came(service, from, subject) }
         }
@@ -528,6 +539,7 @@ final class MailAccounts: ObservableObject {
     func remove(_ address: String) {
         inboxes.removeValue(forKey: address)?.stop()
         accounts.removeAll { $0.address == address }
+        Self.marks[address] = nil
         rows.removeAll { $0.address == address }
         if accounts.isEmpty || !keep(accounts) { try? FileManager.default.removeItem(at: Self.file) }
         unreadable = false
@@ -536,6 +548,7 @@ final class MailAccounts: ObservableObject {
     func forget() {
         inboxes.values.forEach { $0.stop() }
         inboxes = [:]; accounts = []; rows = []; unreadable = false
+        Self.marks = [:]
         try? FileManager.default.removeItem(at: Self.file)
     }
     private func keep(_ l: [Account]) -> Bool {
@@ -560,7 +573,7 @@ struct MailAdd: View {
         let service = MailService.of(address)
         VStack(alignment: .leading, spacing: 10) {
             Text("Add account").font(.system(size: 14, weight: .medium))
-            Text("Optional. An app password can open your whole mailbox. FaceNotch only reads who sent a mail and its subject, and you can revoke the password any time. Gmail needs 2-step verification, and work or school accounts may not allow it.")
+            Text("Optional. It needs an app password, not your usual sign-in. An app password can open your whole mailbox. FaceNotch only reads who sent a mail and its subject, and you can revoke the password any time. Gmail needs 2-step verification, and work or school accounts may not allow it.")
                 .font(.system(size: 12)).foregroundStyle(Color.dim).fixedSize(horizontal: false, vertical: true)
             field { TextField("", text: $address, prompt: Text("Gmail, iCloud or Yahoo address").foregroundColor(.white.opacity(0.35))) }
             field { SecureField("", text: $password, prompt: Text("App password").foregroundColor(.white.opacity(0.35))).onSubmit(add) }
