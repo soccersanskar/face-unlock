@@ -367,6 +367,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.3.6",
+        "version": "4.3.6",
+        "title": "The notch and dock open again when you point at them",
+        "notes": "FaceNotch 4.3.6 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- Fixed: the notch or the dock could stop opening when you pointed at it, after another program put a window over it.\n\n**Not tried yet:** on a real PC."
+      },
+      {
         "tag": "v4.3.5",
         "version": "4.3.5",
         "title": "A steadier dock, clearer settings and mail cards that stay",
