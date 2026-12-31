@@ -213,21 +213,20 @@ sealed unsafe partial class Shell
             {
                 var r = MonitorRect(d.Monitor);
                 double scale = (GetDpiForMonitor(d.Monitor, 0, out uint dpi, out _) == 0 ? dpi / 96.0 : 1) * Math.Clamp(settings.DockSize, 60, 160) / 100;
-                int thick = (int)Math.Ceiling(DockShape.Of(settings.DockStyle).Keeps * scale);
-                bool floats = settings.DockHides || settings.DockYields; // windows may use its place
-                object asked = (r, scale, DockSide, floats, _barAway, settings.DockStyle);
+                object asked = (r, scale, DockSide, _barAway, settings.DockStyle);
                 if (!asked.Equals(d.Asked))
                 {
                     (d.Asked, d.Screen, d.Scale) = (asked, r, scale);
-                    // Even a dock that hides keeps two dots. A maximised window that covers the whole screen is taken for a
-                    // full screen one, by Windows and by the app itself, and some then drop their own close button.
-                    Bar.Room(d.Hwnd, r, DockSide, floats ? 2 : thick);
-                    if (floats) d.Ready = true;
-                    if (d.Room.Right == 0 || floats) d.Room = r;
+                    // No way of showing the dock takes room from windows: "Always" stays on top of them. But it keeps
+                    // two dots. A maximised window that covers the whole screen is taken for a full screen one, by
+                    // Windows and by the app itself, and some then drop their own close button.
+                    Bar.Room(d.Hwnd, r, DockSide, 2);
+                    d.Ready = true;
+                    d.Room = r;
                     v.Again();
                 }
                 // Something else may have an edge of its own, such as the taskbar when it couldn't be hidden.
-                if (floats && WorkArea(d.Monitor) is { Right: > 0 } work) d.Room = DockSide switch
+                if (WorkArea(d.Monitor) is { Right: > 0 } work) d.Room = DockSide switch
                 { // our own two dots don't count
                     1 => r with { Left = work.Left - r.Left > 4 ? work.Left : r.Left },
                     2 => r with { Right = r.Right - work.Right > 4 ? work.Right : r.Right },

@@ -307,6 +307,8 @@ public sealed partial class Settings
     public string MailAddress { get; set; } = "";
     /// <summary>The app password, sealed for this Windows account.</summary>
     public string MailSecret { get; set; } = "";
+    /// <summary>The address, and how far its inbox has been read.</summary>
+    public string MailRead { get; set; } = "";
     public bool Alerts { get; set; }
     /// <summary>Windows' own pop-ups stay away while the notch shows them.</summary>
     public bool OnlyHere { get; set; } = true;

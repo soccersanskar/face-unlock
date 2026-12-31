@@ -53,7 +53,10 @@ static class Access
         if (SwitchedOff(camera ? "webcam" : "location"))
             // With the location switched off for the whole PC, the newest Windows asks whether to switch it on. Once it was asked, that's a no.
             return !camera && Capability("location") is AppCapabilityAccessStatus.UserPromptRequired ? Grant.NotYet : Grant.Refused;
-        return Capability(camera ? "webcam" : "location") switch
+        var said = Capability(camera ? "webcam" : "location");
+        // With Windows' switches on there is nothing left to turn on: FaceNotch has none of its own for the location.
+        if (!camera && said is AppCapabilityAccessStatus.DeniedByUser or AppCapabilityAccessStatus.DeniedBySystem) return Grant.Given;
+        return said switch
         {
             AppCapabilityAccessStatus.Allowed => Grant.Given,
             AppCapabilityAccessStatus.UserPromptRequired => Grant.NotYet,
@@ -96,7 +99,8 @@ static class Access
                         UserNotificationListenerAccessStatus.Allowed => Grant.Given, UserNotificationListenerAccessStatus.Denied => Grant.Refused, _ => Grant.NotYet
                     };
                 case Permissions.Location:
-                    return await Geolocator.RequestAccessAsync() == GeolocationAccessStatus.Allowed ? Grant.Given : Grant.Refused;
+                    // A no with every switch on still leaves the weather working, so it isn't sent to a page with nothing to do.
+                    return await Geolocator.RequestAccessAsync() == GeolocationAccessStatus.Allowed || !SwitchedOff("location") ? Grant.Given : Grant.Refused;
                 default:
                     if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 18362))
                         try { if (await AppCapability.Create("webcam").RequestAccessAsync() == AppCapabilityAccessStatus.Allowed) return Grant.Given; }

@@ -551,6 +551,7 @@ sealed partial class Shell(Settings settings)
         if (Now >= _agendaAt) { _agendaAt = Now + 300; ReadAgenda(); }
         LookAtPermits();
         FollowMail();
+        TellMail();
         if (settings.MeetingPopup) Remind();
         if (Now >= _sunAt) { _sunAt = Now + 20; SunAhead(); }
         if (settings.Progress || settings.DownloadPopup) LookAtDownloads(); else _view.Downloading = 0;

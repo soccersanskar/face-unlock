@@ -57,10 +57,15 @@ public static class Mail
 public sealed class Inbox(string host, int port, SecureSocketOptions safety, string address, string password, Action<string, string> came)
 {
     public Action? Ready;
+    /// <summary>The line to the server was lost, or never made. It keeps trying.</summary>
+    public Action? Lost;
+    /// <summary>How far the inbox has been read, as it was kept: mail that came while the app was off is then still told.</summary>
+    public (uint Validity, uint Next) From;
+    public Action<uint, uint>? Read;
     /// <summary>Ends when stopped, or when the password is refused: trying again would only get the account locked.</summary>
     public async Task<bool> Watch(CancellationToken stop, Action<ImapClient>? trust = null)
     {
-        uint validity = 0, next = 0;
+        var (validity, next) = From;
         int wait = 2;
         while (!stop.IsCancellationRequested)
         {
@@ -76,20 +81,22 @@ public sealed class Inbox(string host, int port, SecureSocketOptions safety, str
                 if (validity != box.UidValidity || next == 0) (validity, next) = (box.UidValidity, box.UidNext?.Id ?? 1);
                 wait = 2;
                 Ready?.Invoke();
+                Read?.Invoke(validity, next);
                 while (!stop.IsCancellationRequested)
                 {
+                    // Listened for before looking, so that one that comes while we look isn't left for later.
+                    using var done = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                    void Arrived(object? sender, EventArgs e) => done.Cancel();
+                    box.CountChanged += Arrived;
                     var found = await box.FetchAsync(new UniqueIdRange(new UniqueId(next), UniqueId.MaxValue), MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope | MessageSummaryItems.Flags, stop);
                     // "n:*" also returns the last one when nothing is new.
                     var fresh = found.Where(m => m.UniqueId.Id >= next).OrderBy(m => m.UniqueId.Id).ToList();
-                    if (fresh.Count > 0) next = fresh[^1].UniqueId.Id + 1;
+                    if (fresh.Count > 0) Read?.Invoke(validity, next = fresh[^1].UniqueId.Id + 1);
                     foreach (var m in fresh.Where(m => m.Flags?.HasFlag(MessageFlags.Seen) != true).TakeLast(3))
                     {
                         var who = m.Envelope.From.Mailboxes.FirstOrDefault();
                         came(string.IsNullOrWhiteSpace(who?.Name) ? who?.Address ?? "Unknown" : who.Name, m.Envelope.Subject ?? "");
                     }
-                    using var done = CancellationTokenSource.CreateLinkedTokenSource(stop);
-                    void Arrived(object? sender, EventArgs e) => done.Cancel();
-                    box.CountChanged += Arrived;
                     try
                     {
                         if (client.Capabilities.HasFlag(ImapCapabilities.Idle)) { done.CancelAfter(TimeSpan.FromMinutes(9)); await client.IdleAsync(done.Token, stop); }
@@ -101,7 +108,7 @@ public sealed class Inbox(string host, int port, SecureSocketOptions safety, str
             }
             catch (MailKit.Security.AuthenticationException) { return false; }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-            catch (Exception) { try { await Task.Delay(TimeSpan.FromSeconds(wait), stop); } catch (OperationCanceledException) { } wait = Math.Min(wait * 2, 300); }
+            catch (Exception) { Lost?.Invoke(); try { await Task.Delay(TimeSpan.FromSeconds(wait), stop); } catch (OperationCanceledException) { } wait = Math.Min(wait * 2, 300); }
         }
         return true;
     }

@@ -24,6 +24,8 @@ public static class Permissions
 {
     public const string Camera = "camera", Notifications = "notifications", Location = "location", Calendar = "calendar";
     public const string SwitchedOff = "Switched off in Windows' settings";
+    /// <summary>Windows has no switch of our own for the location, only the ones for everything.</summary>
+    public const string LocationOff = "Turn on Location services there";
 
     /// <summary>How each stands now. Whoever draws them only reads this.</summary>
     public static IReadOnlyList<Permission> Rows { get; set; } = For(Edition.Face, false);
@@ -133,7 +135,7 @@ public sealed partial class NotchView
 
         float x = box.Right + 14, end = PermitEnd(g, p, i, at, a, next, rests);
         Text.Draw(g, p.Name, x, at.MidY - 3.4f, 14, White, a, Semi, end - x);
-        var words = p.State == Grant.Refused && p.Said == "" ? Permissions.SwitchedOff : p.Said != "" ? p.Said : p.For;
+        var words = p.State == Grant.Refused && p.Said == "" ? p.Key == Permissions.Location ? Permissions.LocationOff : Permissions.SwitchedOff : p.Said != "" ? p.Said : p.For;
         bool bad = p.State == Grant.Refused;
         Turn(g, "permit " + p.Key, (bad ? "!" : " ") + words, a, new SKRect(x - 6, at.MidY, end, at.MidY + 28), (said, k) =>
             Text.Draw(g, said[1..], x, at.MidY + 14, 12.5f, said[0] == '!' ? PermitAmber : White, k * (said[0] == '!' ? 1 : 0.62), room: end - x));

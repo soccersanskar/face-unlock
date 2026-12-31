@@ -146,9 +146,6 @@ public sealed partial class NotchView
         EndPlaying(all: true);
         _past.Clear();
         _known = null;
-        _sidePicture?.Dispose();
-        _sideWas?.Dispose();
-        _sidePicture = _sideWas = null;
         _winOld?.Dispose();
         _winOld = null;
         foreach (var small in _smalls.Values) small.Dispose();
@@ -522,11 +519,7 @@ public sealed partial class NotchView
         using (var paper = Ink(WinPaper, 1)) g.DrawRect(0, 0, WindowWide, h, paper);
         SideFill(g, h);
         _drawsSide = true;
-        var before = (Text.Second, Text.Shade);
-        int side = Surfaces.Real(Settings.Surface, SideBehind);
-        (Text.Second, Text.Shade) = (Surfaces.SecondLine(side), Surfaces.TextShade(side));
         Sidebar(g, h);
-        (Text.Second, Text.Shade) = before;
         _drawsSide = false;
         WinPages_(g, h);
         Head(g);
@@ -546,34 +539,12 @@ public sealed partial class NotchView
         using (var rim = Line(White, 0.19, 0.75)) g.DrawRoundRect(new SKRoundRect(new SKRect(0.4f, 0.4f, WindowWide - 0.4f, h - 0.4f), 25.6f), rim);
     }
 
-    SKImage? _sidePicture, _sideWas;
-    double _sideIn = 1;
-    object? _sideFor;
-    /// <summary>The surface can take a while to paint, so it's kept until something about it changes.</summary>
-    void SideFill(SKCanvas g, float h)
+    /// <summary>Always black, whatever the notch is made of, so that it's easy to read.</summary>
+    static void SideFill(SKCanvas g, float h)
     {
-        float s = g.TotalMatrix.ScaleX * Surfaces.Recorded;
-        var now = (Settings.Surface, (Settings.Gradient, Settings.GradientA, Settings.GradientB, Settings.Tint, Settings.Back + 7 * Settings.BackOwn + 31 * Settings.WallTones.Sum() + 977 * Settings.GlassColor + 131 * Settings.GlassOwn + 7919 * Surfaces.WallpaperTurn), SideBehind, SideAt, SideTones, s, h);
-        if (_sidePicture == null || !now.Equals(_sideFor))
-        {
-            // Another picture behind it fades in, as when the window was moved.
-            _sideWas?.Dispose();
-            (_sideWas, _sideIn) = (_sidePicture, _sidePicture == null || Calm ? 1 : 0);
-            using var made = SKSurface.Create(new SKImageInfo((int)Math.Ceiling(SideW * s), (int)Math.Ceiling(h * s), SKColorType.Bgra8888, SKAlphaType.Premul));
-            made.Canvas.Scale(s);
-            using var shape = new SKPath();
-            shape.AddRoundRect(new SKRoundRect(new SKRect(0, 0, SideW + 30, h), 26));
-            Surfaces.Fill(made.Canvas, shape, new(Settings.Surface, Settings, SKRect.Create(SideAt.X, SideAt.Y, SideW + 30, h), 26, 26, false, 1, SideBehind, SideTones.First, SideTones.Second));
-            (_sidePicture, _sideFor) = (made.Snapshot(), now);
-        }
-        var whole = new SKRect(0, 0, _sidePicture.Width / s, _sidePicture.Height / s);
-        g.DrawImage(_sidePicture, whole, new SKSamplingOptions(SKFilterMode.Linear));
-        if (_sideWas == null) return;
-        _sideIn = Fade(_sideIn, 1, _dt, 9);
-        using (var goes = Ink(White, 1 - _sideIn)) g.DrawImage(_sideWas, whole, new SKSamplingOptions(SKFilterMode.Linear), goes);
-        if (_sideIn < 1) return;
-        _sideWas.Dispose();
-        _sideWas = null;
+        using (var black = Ink(new SKColor(0x0A, 0x0A, 0x0C), 1)) g.DrawRect(0, 0, SideW, h, black);
+        using var edge = Ink(White, 0.1);
+        g.DrawRect(SideW - 0.5f, 0, 0.5f, h, edge);
     }
 
     void Sidebar(SKCanvas g, float h)

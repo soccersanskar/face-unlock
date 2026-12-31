@@ -137,21 +137,7 @@ sealed unsafe partial class Shell
         if (_win is { } w)
         {
             w.SideTones = tones;
-            if (!glass || _locked) Drop(w);
-            // In the hand the window keeps what it had. What is behind it then fades in.
-            else if (_winDrag == null && !IsIconic(_winHwnd))
-            {
-                var screen = MonitorRect(_winMonitor);
-                int more = (int)(16 * _winScale), wide = (int)((NotchView.SideWide + 30) * _winScale);
-                var strip = new Rc { Left = Math.Max(screen.Left, _winX - more), Top = Math.Max(screen.Top, _winY - more), Right = Math.Min(screen.Right, _winX + wide + more), Bottom = Math.Min(screen.Bottom, _winY + WinHigh + more) };
-                if (strip.Right - strip.Left > 16 && strip.Bottom - strip.Top > 16)
-                    Look(w, new(_winHwnd, screen, _winScale, strip, settings.Surface, !_view.Power.PluggedIn), false, b =>
-                    {
-                        var old = w.SideBehind as Behind;
-                        (w.SideBehind, w.SideAt) = (b, b == null ? default : new((float)((_winX - b.At.X) / _winScale), (float)((_winY - b.At.Y) / _winScale)));
-                        old?.Dispose();
-                    });
-            }
+            Drop(w); // the window is solid, so nothing behind it is read
         }
         if (_find is { } panel)
         {
