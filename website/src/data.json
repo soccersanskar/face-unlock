@@ -367,6 +367,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.3.5",
+        "version": "4.3.5",
+        "title": "A steadier dock, clearer settings and mail cards that stay",
+        "notes": "FaceNotch 4.3.5 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- Dock on \"Always\" now stays on top of windows and no longer shrinks them.\n- The settings window is always black, and unclear settings now say what they do.\n- Location step says what to switch on. Mail cards are no longer lost while the notch is busy or closed down.\n\n**Not tried yet:** on a real PC."
+      },
+      {
         "tag": "v4.3.4",
         "version": "4.3.4",
         "title": "Setup stays open when you pick a camera",
