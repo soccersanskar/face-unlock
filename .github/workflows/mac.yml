@@ -30,6 +30,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "old-${{ matrix.os }}-${{ matrix.file }}", path: try, retention-days: 3 }
+  # The pointers alone, which needs no models: compiles, draws, and puts them on and back.
+  cursors:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, 'cursors')
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$x" ] || export DEVELOPER_DIR=$x
+          bash tools/build.sh compile
+          app=build/FaceNotch.app; mkdir -p $app/Contents/MacOS $app/Contents/Resources out/cursors
+          cp Resources/Info.plist $app/Contents/; cp Resources/tray.png $app/Contents/Resources/
+          xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o $app/Contents/MacOS/FaceNotch
+          codesign -f -s - $app
+          $app/Contents/MacOS/FaceNotch --cursor-test "$PWD/out/cursors" & p=$!
+          ( sleep 420; kill -9 $p 2>/dev/null ) & wait $p
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "cursors-${{ matrix.os }}", path: out/cursors, retention-days: 7 }
   # Only looks for mistakes, on whichever machine is free first.
   check:
     needs: plan
@@ -48,7 +69,7 @@ jobs:
     # On two machines, because the waiting line for one of them can be long.
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, xcode-27] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - run: x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); [ -z "$x" ] || echo "DEVELOPER_DIR=$x" >> "$GITHUB_ENV"
@@ -94,6 +115,9 @@ jobs:
         with: { name: "seen-${{ matrix.os }}", path: seen, retention-days: 3 }
       - name: Tests
         run: mkdir -p out && TEST_OUT="$PWD/out" "build/FaceNotch.app/Contents/MacOS/FaceNotch" --test build/models
+      - name: Pointers
+        timeout-minutes: 8
+        run: mkdir -p out/cursors; "build/FaceNotch.app/Contents/MacOS/FaceNotch" --cursor-test "$PWD/out/cursors"
       - name: Pictures of every screen
         if: success() || failure()
         run: |

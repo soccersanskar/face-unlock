@@ -59,8 +59,8 @@ enum SettingsChecks {
         let glass = titles(view { $0.surface = .liquid }, .look), own = titles(view { $0.surface = .gradient; $0.gradient = Surface.gradients.count }, .look)
         check(glass.contains("Tint of the glass") && !glass.contains("See-through") && own.contains("First color") && own.contains("Second color"), "each surface has its own rows")
         check(!Part.shown.contains(.dock) || SettingsWindow.extra[.dock] != nil, "no empty page")
-        let ten: [Part] = [.general, .look, .notch, .pops, .dock, .widgets, .wallpaper, .face, .ai, .about]
-        check(Part.allCases == ten, "the ten tabs, in their order")
+        let ten: [Part] = [.general, .look, .cursor, .notch, .pops, .dock, .widgets, .wallpaper, .face, .ai, .about]
+        check(Part.allCases == ten, "the eleven tabs, in their order")
         let ai = Edition.ai || Edition.chooses
         check(Part.shown.contains(.ai) == ai && Part.shown.contains(.face) == Edition.face, "without those this edition has nothing for")
     }

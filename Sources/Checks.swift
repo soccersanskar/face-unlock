@@ -28,7 +28,7 @@ enum SelfTest {
         do { try vault() } catch { check(false, "vault: \(error)") }
         do { try visitors() } catch { check(false, "visitors: \(error)") }
         looksKept(); if Edition.notch { do { try desktop() } catch { check(false, "desktop: \(error)") } }
-        volume(); volumeKeys(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check); ListsChecks.run(check); MotionChecks.run(check); AheadChecks.run(check); MailChecks.run(check) }
+        volume(); volumeKeys(); reading(); gliding(); weather(); daily(); looks(); cutouts(); health(); releases(); if Edition.notch { DiscordChecks.run(check); SettingsChecks.run(check); WidgetChecks.run(check); MovingChecks.run(check); DockChecks.run(check); ListsChecks.run(check); MotionChecks.run(check); AheadChecks.run(check); MailChecks.run(check); PointerChecks.run(check) }
         PermitsChecks.run(check)
         SpokenChecks.run(check)
         do { try agents() } catch { check(false, "agents: \(error)") }

@@ -183,6 +183,7 @@ extension Setting {
         "Sound of notifications": "Click one to hear it", "Show what notifications say": "Off hides the words", "Color of the app": "Lights up in it",
         "Volume": "With Accessibility, replaces macOS' pop-up", "Bluetooth devices": "When one connects", "Charging and low battery": "Power news", "Finished downloads": "When a file has arrived", "Name of a new song": "When the music changes", "Caps Lock": "When it goes on or off",
         "Calendar, 30 minutes before": "A reminder of the meeting", "Rain on its way": "Before it starts",
+        "Pointer style": "How your pointer looks", "Pointer color": "For Color, Neon, Dot and clicks", "Pointer size": "Of the system's pointer", "Click effect": "A small sign where you click",
         "Dock": "Design, place, colors and what's in it", "On your desktop": "Drag widgets to move them", "Add a widget": "Click one, or drag it out", "Clock on the desktop": "A large clock on the wallpaper",
         "Its style": "What kind of clock", "Its color": "The color of the clock", "Its size": "How large the clock is", "Its font": "The letters of the clock", "Its place": "Nine spots, or drag it",
         "What it shows": "The lines of the clock", "Weather with the clock": "Above or below it", "Music with the clock": "The song that plays", "Which screen shows the clock": "For more than one display", "For all widgets": "Lock them, or give all one surface",
@@ -233,6 +234,7 @@ struct SettingsView: View {
     @ObservedObject var history = History.shared
     @ObservedObject var films = Moving.shared
     @ObservedObject var mail = MailAccounts.shared
+    @ObservedObject var pointers = PointerKeeper.shared
     @Environment(\.accessibilityReduceMotion) private var calm
     @StateObject var behind = Behind()
     @FocusState private var searching: Bool
@@ -343,6 +345,8 @@ struct SettingsView: View {
             if model.part == .wallpaper {
                 ScrollView(.horizontal) { Segments(list: Self.paperTabs, value: $model.papers) }.scrollIndicators(.never).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 34).padding(.top, 8).transition(.opacity)
             }
+        case .cursor:
+            if pointers.available { PointerPreview(choice: PointerChoice.read(), height: high).padding(.horizontal, 34).padding(.bottom, 6).transition(.opacity) }
         case .dock, .widgets:
             DeskStage(image: behind.image, height: high).padding(.horizontal, 34).padding(.bottom, 6).transition(.opacity)
         default: EmptyView()
@@ -509,14 +513,14 @@ struct Swatches: View {
 final class History: ObservableObject {
     static let shared = History()
     struct Snap: Equatable {
-        var style: Style, desk: Desk, list: [DeskWidget], surface: Surface?, locked: Bool, dock: DockBook, wall: String, moving: Moving.Choice, match: Bool, prefs: [Int]
+        var style: Style, desk: Desk, list: [DeskWidget], surface: Surface?, locked: Bool, dock: DockBook, wall: String, moving: Moving.Choice, match: Bool, prefs: [Int], pointer: [String]
     }
     @Published private(set) var past: [Snap] = []
     private var last: Snap?, ear: AnyCancellable?, quiet = Date.distantPast
 
     private func now() -> Snap {
         let w = WidgetKeeper.shared
-        return Snap(style: Modes.shared.style, desk: DeskKeeper.shared.desk, list: w.list, surface: w.surface, locked: w.locked, dock: DockKeeper.shared.book, wall: Looks.wall(copy: true), moving: Moving.shared.kept.choice, match: WallMatch.shared.on, prefs: Pref.all.map { $0.get() })
+        return Snap(style: Modes.shared.style, desk: DeskKeeper.shared.desk, list: w.list, surface: w.surface, locked: w.locked, dock: DockKeeper.shared.book, wall: Looks.wall(copy: true), moving: Moving.shared.kept.choice, match: WallMatch.shared.on, prefs: Pref.all.map { $0.get() }, pointer: [PointerChoice.read().picture ?? "", UserDefaults.standard.string(forKey: "CursorTip") ?? ""])
     }
     func start() {
         guard ear == nil else { return }
@@ -543,6 +547,7 @@ final class History: ObservableObject {
         WidgetKeeper.shared.hold(s.list, s.surface, s.locked)
         DockKeeper.shared.change { $0 = s.dock }
         for (p, v) in zip(Pref.all, s.prefs) where p.get() != v { p.set(v) }
+        UserDefaults.standard.set(s.pointer.first ?? "", forKey: "CursorPicture"); UserDefaults.standard.set(s.pointer.last ?? "", forKey: "CursorTip"); PointerKeeper.shared.soon()
         SettingsWindow.shared.state.changed(); SettingsWindow.shared.model.touch()
         Looks.hang(s.wall) { w in
             if let w { wrong(w) } else { Moving.shared.data = try? JSONEncoder().encode(s.moving) }
@@ -557,7 +562,13 @@ struct Pref {
         Pref(part: part, get: { get() ? 1 : 0 }, set: { set($0 == 1) }, first: first ? 1 : 0)
     }
     private static func tool(_ name: String, _ first: Bool) -> Pref { flag(.notch, first, { Gizmos.shared.isOn(name) }, { Gizmos.shared.set(name, $0) }) }
-    static let all: [Pref] = general + notch + rest
+    static let all: [Pref] = general + notch + rest + pointer
+    private static func pointed(_ get: @escaping (PointerChoice) -> Int, _ set: @escaping (inout PointerChoice, Int) -> Void) -> Pref {
+        Pref(part: .cursor, get: { get(PointerChoice.read()) }, set: { v in var p = PointerChoice.read(); set(&p, v); p.write(); PointerKeeper.shared.soon() }, first: get(PointerChoice()))
+    }
+    private static let pointer: [Pref] = [
+        pointed({ $0.style }, { $0.style = $1 }), pointed({ $0.rgb }, { $0.rgb = $1 }),
+        pointed({ $0.size }, { $0.size = $1 }), pointed({ $0.clicks }, { $0.clicks = $1 })]
     private static let general: [Pref] = [
         flag(.general, false, { Prefs.byClick }, { Prefs.byClick = $0 }),
         Pref(part: .general, get: { Prefs.screen }, set: { Prefs.screen = $0 }, first: 0),
@@ -597,7 +608,7 @@ struct Pref {
 
 /// What Reset does to a page.
 extension SettingsView {
-    var resets: Bool { [.general, .look, .notch, .pops, .dock, .widgets, .wallpaper, .ai].contains(model.part) }
+    var resets: Bool { [.general, .look, .cursor, .notch, .pops, .dock, .widgets, .wallpaper, .ai].contains(model.part) }
     func reset() {
         let n = Style()
         var s = modes.style
@@ -620,6 +631,7 @@ extension SettingsView {
             // Whether it's on, what's in it, and what happens to Apple's stay.
             DockKeeper.shared.change { b in var d = DockBook(); (d.on, d.apps, d.folders, d.firm) = (b.on, b.apps, b.folders, b.firm); b = d }
         case .widgets: Desktop.clear()
+        case .cursor: UserDefaults.standard.removeObject(forKey: "CursorPicture"); UserDefaults.standard.removeObject(forKey: "CursorTip")
         case .wallpaper: Desktop.unpaper(); s = Modes.shared.style
         default: return
         }

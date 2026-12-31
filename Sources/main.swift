@@ -79,6 +79,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         }
         if Edition.notch { notch.tools.shortcuts(); notch.state.mixer.start(); DeskKeeper.shared.start(notch.state.music); Wallpaper.shared.start(); Backdrop.shared.start(); widgets(); Moving.shared.start() }
         DockKeeper.shared.start(notch.state)
+        if Edition.notch { PointerKeeper.shared.start() }
         if Edition.notch { offers() }
         Visitors.shared.tidy()
         Launch.mark("everything")
@@ -119,7 +120,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelega
         let v = NSDictionary(contentsOf: Bundle.main.bundleURL.appendingPathComponent("Contents/Info.plist"))?["CFBundleShortVersionString"] as? String
         return v.map { Release.newer($0, than: Updates.mine) } ?? false
     }
-    func applicationWillTerminate(_ n: Notification) { DockKeeper.shared.stop(); VoiceNotes.shared.stop(); notch.state.watch.leaveBanners(); notch.state.note.save(); notch.state.music.stop(); Log.finish() }
+    func applicationWillTerminate(_ n: Notification) { PointerKeeper.shared.stop(); DockKeeper.shared.stop(); VoiceNotes.shared.stop(); notch.state.watch.leaveBanners(); notch.state.note.save(); notch.state.music.stop(); Log.finish() }
     /// A recording isn't lost by quitting.
     func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
         let r = notch.state.recorder
@@ -447,9 +448,12 @@ if CommandLine.arguments.dropFirst().first == Claude.flag { Claude.hook(); exit(
 if CommandLine.arguments.dropFirst().first == Claude.statusFlag { Claude.status(); exit(0) }
 // Started by the app itself while our dock is on: puts Apple's Dock back when the app is gone.
 if CommandLine.arguments.dropFirst().first == AppleDock.flag { AppleDock.watch() }
+// Started by the app itself while pointers of ours are on: puts the system's back when the app is gone.
+if CommandLine.arguments.dropFirst().first == PointerKeeper.flag { PointerKeeper.watch() }
 // Started by the app itself, to hear what macOS allows it now.
 if CommandLine.arguments.dropFirst().first == Permit.flag { exit(Permit.report()) }
 Prefs.start()
+if let n = PointerChecks.asked() { exit(n) }
 if let n = DockChecks.asked() { exit(n) }
 if CommandLine.arguments.contains("--test") { exit(SelfTest.run()) }
 let app = NSApplication.shared

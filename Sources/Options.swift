@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The settings by subject, in the order they have at the left of their window.
 enum Part: String, CaseIterable, Identifiable {
-    case general = "General", look = "Look", notch = "Notch", pops = "Notifications", dock = "Dock"
+    case general = "General", look = "Look", cursor = "Cursor", notch = "Notch", pops = "Notifications", dock = "Dock"
     case widgets = "Widgets", wallpaper = "Wallpaper", face = "Face unlock", ai = "AI", about = "About"
     var id: String { rawValue }
     /// The dock and the widgets have a page as soon as there's something for it. AI has one where there is any.
@@ -12,6 +12,7 @@ enum Part: String, CaseIterable, Identifiable {
         switch self {
         case .dock, .widgets: return SettingsWindow.extra[self] != nil
         case .face: return Edition.face
+        case .cursor: return Edition.notch
         case .ai: return Edition.ai || Edition.chooses
         default: return true
         }
@@ -21,6 +22,7 @@ enum Part: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "square.grid.2x2"
         case .look: return "paintpalette"
+        case .cursor: return "cursorarrow"
         case .notch: return "rectangle.topthird.inset.filled"
         case .pops: return "bell"
         case .dock: return "dock.rectangle"
@@ -40,6 +42,7 @@ extension SettingsView {
         switch p {
         case .general: l = general
         case .look: l = look
+        case .cursor: l = cursor
         case .notch: l = notch
         case .pops: l = pops
         case .dock: l = [slot(p, p.name)]
@@ -663,7 +666,7 @@ extension SettingsView {
     private func toggle(_ t: String, _ more: String?, _ v: Binding<Bool>, words: String = "", off: Bool = false, _ change: @escaping (Bool) -> Void = { _ in }) -> Setting {
         Setting(t, more, words: words) { Toggle("", isOn: Binding(get: { v.wrappedValue }, set: { v.wrappedValue = $0; change($0) })).labelsHidden().toggleStyle(GreenSwitch()).accessibilityLabel(t).disabled(off).opacity(off ? 0.45 : 1) }
     }
-    private func choice(_ t: String, _ list: [String], _ v: Binding<Int>, words: String = "") -> Setting { Setting(t, words: words + " " + list.joined(separator: " ")) { Segments(list: list, value: v) } }
+    func choice(_ t: String, _ list: [String], _ v: Binding<Int>, words: String = "") -> Setting { Setting(t, words: words + " " + list.joined(separator: " ")) { Segments(list: list, value: v) } }
     private func steps(_ t: String, _ list: [String], _ v: Binding<Int>, written: Int? = nil, words: String = "") -> Setting { Setting(t, words: words + (written == nil ? "" : " letters typeface")) { Steps(list: list, value: v, written: written) } }
     private func swatches(_ t: String, _ list: [Color], _ v: Binding<Int>, words: String = "", mine: Bool = false) -> Setting { Setting(t, words: words + " color") { Swatches(list: list, value: v, mine: mine) } }
     private func slider(_ t: String, _ r: ClosedRange<Int>, _ k: WritableKeyPath<Style, Int>, more: String? = nil, live: Bool = true, words: String = "") -> Setting {
@@ -677,7 +680,7 @@ extension SettingsView {
         }
     }
     private func percent(_ n: Int) -> some View { Text("\(n)%").monospacedDigit().foregroundStyle(Color.dim).contentTransition(.numericText()).frame(width: 46, alignment: .trailing) }
-    private func pill(_ t: String, strong: Bool = false, go: @escaping () -> Void) -> some View {
+    func pill(_ t: String, strong: Bool = false, go: @escaping () -> Void) -> some View {
         Button(action: go) { Text(t).font(.system(size: 13, weight: .semibold)).fixedSize().foregroundStyle(strong ? .black : .white).padding(.horizontal, 15).frame(height: 30).background(Capsule().fill(strong ? Color.white : .white.opacity(0.12))) }.buttonStyle(Press())
     }
 }
