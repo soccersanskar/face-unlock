@@ -40,7 +40,7 @@ final class PointerClicks {
         return p
     }
 
-    private func show(_ at: CGPoint) {
+    func show(_ at: CGPoint) {
         guard kind != 0, live.count < 6 else { return }
         let s = Self.side
         let w = NSPanel(contentRect: NSRect(x: at.x - s / 2, y: at.y - s / 2, width: s, height: s), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
