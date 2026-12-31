@@ -44,7 +44,7 @@ jobs:
           bash tools/build.sh compile
           app=build/FaceNotch.app; mkdir -p $app/Contents/MacOS $app/Contents/Resources out/cursors
           cp Resources/Info.plist $app/Contents/; cp Resources/tray.png $app/Contents/Resources/
-          xcrun swiftc -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o $app/Contents/MacOS/FaceNotch
+          xcrun swiftc -O -wmo -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o $app/Contents/MacOS/FaceNotch
           codesign -f -s - $app
           $app/Contents/MacOS/FaceNotch --cursor-test "$PWD/out/cursors" & p=$!
           ( sleep 420; kill -9 $p 2>/dev/null ) & wait $p
