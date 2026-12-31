@@ -934,7 +934,11 @@ final class NotchController {
             // An older card may still be there when this one was turned away. Its banner then has to stay.
             return s.pop?.notice == n
         }
-        MailAccounts.shared.came = { [weak self] service, from, subject in _ = self?.state.mail(service, from: from, subject: subject, inbox: true, link: service.web) }
+        MailAccounts.shared.came = { [weak self] service, from, subject in
+            guard let self else { return }
+            self.waitingMail = Array((self.waitingMail + [(service, from, subject)]).suffix(3))
+            if self.waitingMail.count == 1 { self.deliverMail() }
+        }
         MailAccounts.shared.refused = { [weak self] service in
             self?.state.show(Pop(symbol: "envelope", left: "\(service.name) refused the password", right: "Add the account again in Settings, Notifications", tint: .orange, kind: .card), for: 9)
         }
@@ -1030,6 +1034,18 @@ final class NotchController {
         return !s.hidden && !(s.style.focus && s.timer.active) && s.pop?.kind != .card && !(Prefs.hideFull && NSApp.currentSystemPresentationOptions.contains(.fullScreen))
     }
     private func followVolumeKeys() { volumeKeys.follow(Edition.notch && state.style.volumePop && Typist.allowed) }
+
+    private var waitingMail: [(MailService, String, String)] = []
+    /// A mail that comes while the notch can't show it waits until it can, and isn't lost.
+    private func deliverMail() {
+        guard !waitingMail.isEmpty else { return }
+        if state.isOpen || state.locked || state.hidden || state.style.focus && state.timer.active {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.deliverMail() }
+            return
+        }
+        for (service, from, subject) in waitingMail { state.mail(service, from: from, subject: subject, inbox: true, link: service.web) }
+        waitingMail = []
+    }
 
     /// Command-V for the app in front.
     private func paste() {

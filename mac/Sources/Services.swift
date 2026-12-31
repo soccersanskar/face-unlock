@@ -483,12 +483,15 @@ final class Controls: ObservableObject {
             awake = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Stay awake" as CFString, &assertion) == kIOReturnSuccess
         }
     }
-    /// Returns whether macOS let it.
-    func toggleWifi() -> Bool {
-        turn += 1
-        guard let w = wifi, Radio.setWifi(!w) else { return false }
-        wifi = !w
-        return true
+    /// The switch moves at once. macOS takes a moment, and if it refuses, the switch goes back.
+    func toggleWifi(then: @escaping (Bool) -> Void) {
+        guard let w = wifi else { return then(false) }
+        turn += 1; wifi = !w
+        // Behind the same queue as the questions, so none of them can answer with how it was before.
+        Self.queue.async { [weak self] in
+            let ok = Radio.setWifi(!w)
+            DispatchQueue.main.async { if !ok, self?.wifi == !w { self?.wifi = w }; then(ok) }
+        }
     }
     func pretend(wifi: Bool?) { self.wifi = wifi }
     /// The volume and whether it's muted, for telling that it changed.
