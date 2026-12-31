@@ -267,6 +267,7 @@ sealed partial class Shell(Settings settings)
         _several = settings.Screen == OnPointers && Monitors().Count > 1;
         if (!_view.Open) Place();
         var before = (_view.Hidden, _view.Slim, _view.Clock.Minute, _view.Power);
+        StayOnTop();
         nint front = GetForegroundWindow();
         var (full, large) = Covered(front, _screen);
         foreach (var t in _twins)
