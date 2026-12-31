@@ -156,14 +156,15 @@ struct PointerSwap {
     /// A long animation of the system's, thinned to what the window server takes back.
     static func thinned(_ p: PointerImages) -> PointerImages {
         guard p.frames > 24 else { return p }
-        let step = (p.frames + 23) / 24, kept = (p.frames + step - 1) / step
+        // Spread evenly, each shown a little longer, so a turn takes as long as before.
+        let kept = 24
         let l = p.images.compactMap { strip -> CGImage? in
             let w = strip.width, h = strip.height / p.frames
             guard let space = CGColorSpace(name: CGColorSpace.sRGB), let c = CGContext(data: nil, width: w, height: h * kept, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
-            for i in 0..<kept { if let f = strip.cropping(to: CGRect(x: 0, y: i * step * h, width: w, height: h)) { c.draw(f, in: CGRect(x: 0, y: (kept - 1 - i) * h, width: w, height: h)) } }
+            for i in 0..<kept { if let f = strip.cropping(to: CGRect(x: 0, y: i * p.frames / kept * h, width: w, height: h)) { c.draw(f, in: CGRect(x: 0, y: (kept - 1 - i) * h, width: w, height: h)) } }
             return c.makeImage()
         }
-        return PointerImages(size: p.size, hot: p.hot, frames: kept, time: p.time * CGFloat(step), images: l)
+        return PointerImages(size: p.size, hot: p.hot, frames: kept, time: p.time * CGFloat(p.frames) / CGFloat(kept), images: l)
     }
 
     /// Saves the system's art under a name of our own, once. Without that copy a name is left alone,
@@ -179,6 +180,8 @@ struct PointerSwap {
     func apply(_ p: PointerChoice) -> [String]? {
         let picture = p.pictureImage
         var done: [String] = [], arrow = false
+        // This process asks for the arrow, so that the new one shows at once.
+        _ = server.setCore(server.connection(), 0)
         func art(_ k: PointerArt.Kind) -> PointerImages? { Self.images(k, p, picture: picture) }
         for (k, names) in PointerNames.own {
             autoreleasepool {
@@ -192,6 +195,8 @@ struct PointerSwap {
                 for n in numbers where server.put(PointerNames.core(n), a) { done.append(PointerNames.core(n)) }
             }
         }
+        // What's on the screen right now is drawn anew, not only when the pointer next changes its shape.
+        _ = server.setCore(server.connection(), 0)
         let wanted = p.style != PointerArt.system || picture != nil
         return wanted && !arrow ? nil : done
     }

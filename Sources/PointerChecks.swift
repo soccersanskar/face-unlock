@@ -40,7 +40,7 @@ enum PointerChecks {
         check(mine.map { $0.hot.x == $0.size.width - 1 && $0.hot.y == $0.size.height - 1 && $0.size.width == 28 } == true && PointerSwap.images(.hand, plain, picture: own) == nil, "a picture of one's own replaces the arrow only")
         let long = PointerImages(size: CGSize(width: 8, height: 8), hot: .zero, frames: 30, time: 0.03, images: [PointerArt.strip(.wait, style: 1, rgb: 0, pixels: 8, frames: 30)!])
         let short = PointerSwap.thinned(long)
-        check(short.frames == 15 && short.images.first?.height == 120 && abs(short.time - 0.06) < 0.001, "a long animation of the system's is thinned to what it takes back")
+        check(short.frames == 24 && short.images.first?.height == 192 && abs(short.time - 0.0375) < 0.001, "a long animation of the system's is thinned to what it takes back")
         check(PointerClicks.path(1, 1).boundingBox.width < PointerClicks.side && PointerClicks.path(2, 1).boundingBox.width < PointerClicks.side && PointerClicks.time <= 0.31, "a click's sign is small and short")
         check(!PointerClicks.shared.listening, "the mouse isn't listened to while no effect is on")
         check(Lesson.fresh(Page.allCases, after: "4.3.5").contains { $0.part == .cursor } == Edition.notch, "the new page is in what's new")
@@ -88,6 +88,9 @@ enum PointerChecks {
         _ = NSApplication.shared
         let all: [(String, NSCursor)] = [("arrow", .arrow), ("hand", .pointingHand), ("text", .iBeam), ("textSide", .iBeamCursorForVerticalLayout), ("resizeWE", .resizeLeftRight), ("resizeNS", .resizeUpDown), ("left", .resizeLeft), ("no", .operationNotAllowed), ("cross", .crosshair), ("menu", .contextualMenu)]
         sheet(path, all.map { ($0.0, $0.1.image) })
+        // Which numbered pointer each of them really is, for the names in PointerNames.
+        let kind = NSSelectorFromString("_coreCursorType")
+        for (n, c) in all where c.responds(to: kind) { print("       number \(n): \(c.value(forKey: "_coreCursorType") ?? "?")") }
         for (n, c) in all { print("       look \(n): \(c.image.size) tip \(c.hotSpot)") }
     }
     private static func sheet(_ path: String, _ all: [(String, NSImage)]) {
@@ -233,7 +236,8 @@ enum PointerChecks {
             return h
         }
         func back(_ name: String) {
-            let t = now(), differ = before.keys.filter { before[$0] != t[$0] }.sorted()
+            // The beach ball has 30 pictures and only 24 can be given back.
+            let t = now(), differ = before.keys.filter { before[$0]?.replacingOccurrences(of: "frames 30", with: "frames 24") != t[$0]?.replacingOccurrences(of: "frames 30", with: "frames 24") }.sorted()
             for n in differ { print("       differs \(n): \(before[n] ?? "") -> \(t[n] ?? "")") }
             check(differ.isEmpty, "\(name): the system's pointers are back")
             check(!PointerNames.own.flatMap { $0.1 }.contains { server.registered(PointerNames.backup($0)) }, "\(name): no copy is left behind")
