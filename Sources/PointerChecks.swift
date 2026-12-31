@@ -212,8 +212,25 @@ enum PointerChecks {
         run(check)
         page(out)
         live(out)
+        clicks(out)
         print(bad == 0 ? "all pointer tests passed" : "\(bad) pointer tests FAILED")
         return bad == 0 ? 0 : 1
+    }
+
+    /// A real click with an effect on: a sign comes, goes again, and the app in front stays in front.
+    private static func clicks(_ out: String) {
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        PointerClicks.shared.set(1, rgb: 0x4696FF)
+        check(PointerClicks.shared.listening, "the mouse is listened to while an effect is on")
+        for t in [CGEventType.leftMouseDown, .leftMouseUp] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: CGPoint(x: 500, y: 400), mouseButton: .left)?.post(tap: .cghidEventTap) }
+        wait(0.1)
+        print("       signs after a click: \(PointerClicks.shared.showing)")
+        Shots.capture(out + "/click.png")
+        wait(0.6)
+        check(PointerClicks.shared.showing == 0, "and the sign is gone soon")
+        check(NSWorkspace.shared.frontmostApplication?.processIdentifier == front, "without taking the front")
+        PointerClicks.shared.set(0, rgb: 0)
+        check(!PointerClicks.shared.listening, "off again, nothing listens")
     }
 
     private static func live(_ out: String) {
@@ -243,7 +260,10 @@ enum PointerChecks {
             check(!PointerNames.own.flatMap { $0.1 }.contains { server.registered(PointerNames.backup($0)) }, "\(name): no copy is left behind")
         }
         var h = held("running")
-        check(shown(out, "1-held") == CGSize(width: 45, height: 45), "the pointer on the screen is ours")
+        check(shown(out, "1-held") == CGSize(width: 45, height: 45), "the pointer on the screen is ours at once")
+        // As happens when the pointer comes over another window.
+        NSCursor.iBeam.set(); _ = server.setCore(server.connection(), 0)
+        _ = shown(out, "1b-after-a-change")
         launch(["--cursor-look", out + "/look-held.png"]).waitUntilExit()
         kill(h.processIdentifier, SIGKILL); h.waitUntilExit(); wait(4)
         back("after a crash")

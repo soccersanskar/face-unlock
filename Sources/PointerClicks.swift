@@ -8,6 +8,8 @@ final class PointerClicks {
     static let side: CGFloat = 80, time = 0.3
     private var kind = 0, rgb = 0, ears: [Any] = [], live: [NSPanel] = []
     var listening: Bool { !ears.isEmpty }
+    /// How many signs are on the screen.
+    var showing: Int { live.count }
 
     func set(_ kind: Int, rgb: Int) {
         (self.kind, self.rgb) = (kind, rgb)

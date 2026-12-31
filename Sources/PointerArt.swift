@@ -67,7 +67,7 @@ enum PointerArt {
         case .text: return (beam, nil)
         case .textSide: return (turned(beam, 90), nil)
         case .wait: return (ring(16, 16, 10, 5.6), nil)
-        case .busy: return (base, ring(22.8, 22.8, 6, 3))
+        case .busy: return (base, ring(22.4, 22.4, 5.8, 2.9))
         case .resizeWE: return (double, nil)
         case .resizeNS: return (turned(double, 90), nil)
         case .resizeNESW: return (turned(double, -45), nil)
@@ -153,7 +153,7 @@ enum PointerArt {
         if k == .wait { spin(16, 16, 7.8, 3) }
         guard let badge else { return }
         paint(c, badge, style, rgb, px)
-        if k == .busy { spin(22.8, 22.8, 4.5, 2) }
+        if k == .busy { spin(22.4, 22.4, 4.35, 2) }
         if k == .help {
             // A question mark, as two lines and a dot.
             let q = CGMutablePath()

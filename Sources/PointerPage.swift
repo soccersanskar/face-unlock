@@ -71,9 +71,9 @@ struct PointerGlyph: View {
     var kind: PointerArt.Kind, style: Int, rgb: Int, side: CGFloat
     var body: some View {
         if style == PointerArt.system {
-            // Only here, to show what "System" means: macOS' own, which nothing changes.
-            let c: NSCursor = kind == .hand ? .pointingHand : kind == .text ? .iBeam : .arrow
-            Image(nsImage: c.image).resizable().scaledToFit().frame(width: side * 0.62, height: side * 0.68).frame(width: side, height: side)
+            // A sign for it: what macOS itself would hand out here is ours while a style is on.
+            Image(systemName: kind == .hand ? "hand.point.up.left" : kind == .text ? "character.cursor.ibeam" : "cursorarrow").font(.system(size: side * 0.42, weight: .medium))
+                .foregroundStyle(Surface.rgb(0x8A8A92)).frame(width: side, height: side)
         } else if let i = PointerArt.strip(kind, style: style, rgb: rgb, pixels: Int(side * 2), frames: 1) {
             Image(decorative: i, scale: 2).frame(width: side, height: side)
         }

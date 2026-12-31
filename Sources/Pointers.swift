@@ -73,7 +73,11 @@ struct PointerServer {
     typealias Reset = @convention(c) (Int32) -> Int32
     typealias Set = @convention(c) (Int32, Int32) -> Int32
 
+    typealias GetScale = @convention(c) (Int32, UnsafeMutablePointer<Float>) -> Int32
+    typealias SetScale = @convention(c) (Int32, Float) -> Int32
+
     var connection: Connection, register: Register, copyImages: Copy, dataSize: DataSize, remove: Remove, unregisterCore: Reset, setCore: Set
+    var getScale: GetScale?, setScale: SetScale?
 
     static let shared: PointerServer? = load()
     static func load() -> PointerServer? {
@@ -86,7 +90,8 @@ struct PointerServer {
               let c = find("CGSCopyRegisteredCursorImages", Copy.self), let d = find("CGSGetRegisteredCursorDataSize", DataSize.self),
               let e = find("CGSRemoveRegisteredCursor", Remove.self), let f = find("CoreCursorUnregisterAll", Reset.self),
               let g = find("CoreCursorSet", Set.self) else { return nil }
-        return PointerServer(connection: a, register: b, copyImages: c, dataSize: d, remove: e, unregisterCore: f, setCore: g)
+        return PointerServer(connection: a, register: b, copyImages: c, dataSize: d, remove: e, unregisterCore: f, setCore: g,
+                             getScale: find("CGSGetCursorScale", GetScale.self), setScale: find("CGSSetCursorScale", SetScale.self))
     }
 
     private func named<T>(_ name: String, _ work: (UnsafeMutablePointer<CChar>) -> T) -> T {
@@ -111,6 +116,15 @@ struct PointerServer {
         return l.isEmpty ? nil : PointerImages(size: size, hot: hot, frames: max(1, frames), time: time, images: l)
     }
     func forget(_ name: String) { _ = named(name) { remove(connection(), $0, true) } }
+    /// What's on the screen right now is only drawn anew when the pointer changes. A change of its size that's
+    /// too small to see, and back right away, does that. The size chosen in Accessibility stays as it is.
+    func redraw() {
+        guard let getScale, let setScale else { return }
+        let c = connection()
+        var s: Float = 0
+        guard getScale(c, &s) == 0, s >= 1 else { return }
+        _ = setScale(c, s + 0.01); _ = setScale(c, s)
+    }
 }
 
 /// Which pointer goes under which name.
@@ -127,7 +141,7 @@ enum PointerNames {
     static let core: [(PointerArt.Kind, [Int])] = [
         (.hand, [13]), (.textSide, [26]), (.busy, [4]),
         (.resizeWE, [17, 18, 19, 27, 28, 38]), (.resizeNS, [21, 22, 23, 31, 32, 36]), (.resizeNESW, [29, 30, 37]), (.resizeNWSE, [33, 34, 35]),
-        (.move, [39]), (.notAllowed, [3]), (.crosshair, [7, 8]), (.help, [40]),
+        (.move, [39]), (.notAllowed, [3]), (.crosshair, [7, 8, 20]), (.help, [40]),
     ]
     static func core(_ n: Int) -> String { "com.apple.cursor.\(n)" }
     static func backup(_ name: String) -> String { "app.faceunlock.mac.was." + name }
@@ -180,8 +194,6 @@ struct PointerSwap {
     func apply(_ p: PointerChoice) -> [String]? {
         let picture = p.pictureImage
         var done: [String] = [], arrow = false
-        // This process asks for the arrow, so that the new one shows at once.
-        _ = server.setCore(server.connection(), 0)
         func art(_ k: PointerArt.Kind) -> PointerImages? { Self.images(k, p, picture: picture) }
         for (k, names) in PointerNames.own {
             autoreleasepool {
@@ -195,8 +207,7 @@ struct PointerSwap {
                 for n in numbers where server.put(PointerNames.core(n), a) { done.append(PointerNames.core(n)) }
             }
         }
-        // What's on the screen right now is drawn anew, not only when the pointer next changes its shape.
-        _ = server.setCore(server.connection(), 0)
+        server.redraw()
         let wanted = p.style != PointerArt.system || picture != nil
         return wanted && !arrow ? nil : done
     }
@@ -215,6 +226,7 @@ struct PointerSwap {
             // Otherwise this process would show the last one until the mouse moves.
             _ = server.setCore(c, 0)
         }
+        server.redraw()
     }
 }
 

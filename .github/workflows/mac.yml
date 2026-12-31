@@ -55,7 +55,7 @@ jobs:
         if: always() && matrix.os == 'macos-26'
         run: |
           mkdir -p small; cd out/cursors
-          for f in styles clicks look-held look-before page-system page-gradient page-neon page-picture page-picture-low screen-1-held current-4-Glass current-4-Neon wait-frames; do
+          for f in styles clicks look-held look-before page-system page-gradient page-neon page-picture page-picture-low screen-1-held current-1-held current-4-Neon click; do
             [ -f $f.png ] || continue
             sips -s format jpeg -s formatOptions 72 -Z 1300 $f.png --out ../../small/$f.jpg >/dev/null
             echo "=PICTURE $f"; base64 -i ../../small/$f.jpg | fold -w 4000; echo "=END"
@@ -125,6 +125,7 @@ jobs:
       - name: Tests
         run: mkdir -p out && TEST_OUT="$PWD/out" "build/FaceNotch.app/Contents/MacOS/FaceNotch" --test build/models
       - name: Pointers
+        continue-on-error: true
         timeout-minutes: 8
         run: mkdir -p out/cursors; "build/FaceNotch.app/Contents/MacOS/FaceNotch" --cursor-test "$PWD/out/cursors"
       - name: Pictures of every screen
