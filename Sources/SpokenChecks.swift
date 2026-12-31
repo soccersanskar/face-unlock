@@ -29,5 +29,37 @@ enum SpokenChecks {
         check(SpokenMatch.pick("mar", people) == nil && SpokenMatch.pick("peter", people) == nil && SpokenMatch.pick("mario", people) == nil && SpokenMatch.pick("jonathon", ["Jonathan"]) == "Jonathan", "and doesn't guess between two")
         let apps = ["Google Chrome", "Safari", "System Settings", "Spotify", "Music", "Visual Studio Code"]
         check(SpokenMatch.app("chrome", apps) == "Google Chrome" && SpokenMatch.app("spotify", apps) == "Spotify" && SpokenMatch.app("vs code", apps) == "Visual Studio Code" && SpokenMatch.app("photoshop", apps) == nil, "finds an app by what it's called")
+        check(SpokenMatch.match("Pause the musik") == .pause && SpokenMatch.match("take a screen shop") == .screenshot && SpokenMatch.match("lock my screeen") == nil && SpokenMatch.match("sigh out") == nil, "forgives one wrong letter, but not for locking")
+        hearing(check)
+    }
+
+    /// Loud enough is speaking, which is all the pieces around the model need to know here.
+    private final class Loud: VoiceFinder {
+        func find(_ sound: [Float]) -> [(from: Int, to: Int)] {
+            guard let a = sound.firstIndex(where: { abs($0) > 0.1 }), let b = sound.lastIndex(where: { abs($0) > 0.1 }) else { return [] }
+            return [(a, b + 1)]
+        }
+    }
+
+    /// The pieces around the recognizer: the sound, where a sentence ends, and what's thrown away.
+    private static func hearing(_ check: (Bool, String) -> Void) {
+        var down = Resampler(from: 48000), made: [Float] = []
+        let tone = (0..<48000).map { Float(sin(2 * Double.pi * 1000 * Double($0) / 48000)) * 0.5 }
+        for i in stride(from: 0, to: tone.count, by: 960) { made += down.add(Array(tone[i..<min(i + 960, tone.count)])) }
+        check(abs(made.count - 16000) < 100 && made.dropFirst(100).map { abs($0) }.max().map { $0 > 0.45 && $0 < 0.55 } == true, "brings 48 kHz to 16 kHz")
+        let word = (0..<8000).map { Float(sin(Double($0) * 0.3)) * 0.5 }, hush = [Float](repeating: 0, count: 320)
+        func run(_ u: Utterance, _ seconds: Double, complete: Bool = false) { for _ in 0..<Int(seconds * 50) { u.add(hush, complete: complete) } }
+        let nothing = Utterance(Loud()); run(nothing, 4.9)
+        let early = nothing.over; run(nothing, 0.2)
+        check(!early && nothing.over && nothing.speech().isEmpty, "gives up after 5 quiet seconds")
+        let some = Utterance(Loud()); some.add(word); run(some, 1.4)
+        let still = some.over; run(some, 0.4)
+        check(!still && some.over && !some.speech().isEmpty, "a sentence ends after a pause")
+        let whole = Utterance(Loud()); whole.add(word); run(whole, 0.9, complete: true)
+        check(whole.over, "and sooner once it's a whole command")
+        func heard(_ t: String, _ sure: Double = 0.9, _ quiet: Double = 0) -> String { Transcript.checked(Decoded(text: t, sure: sure, quiet: quiet)).text }
+        check(heard(" Pause the music. Thank you.") == "Pause the music." && heard("[BLANK_AUDIO]") == "" && heard(" Thank you.") == "" && heard("(keyboard clicking)") == "" && heard("Lock the computer", 0.2) == "" && heard("open notch", 0.5, 0.7) == "" && heard("go go go go go go go go") == "", "throws away what nobody said")
+        check(Transcript.prompt(people: ["Jonathan"], apps: ["Spotify"]).contains("Call Jonathan") && Transcript.prompt(people: Array(repeating: "x", count: 50), apps: []).count <= 700, "tells the recognizer what to expect")
+        check(SpokenCommand.lock.needed > SpokenCommand.play.needed && SpokenCommand.wifi(false).needed > SpokenCommand.wifi(true).needed, "locking needs more certainty than music")
     }
 }

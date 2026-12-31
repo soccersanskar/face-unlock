@@ -1,2 +1,2 @@
-jobs=cursors
+jobs=check build
 run=0

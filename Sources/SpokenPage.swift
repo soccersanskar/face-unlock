@@ -85,6 +85,16 @@ enum SpokenWords {
     ]
 }
 
+/// The model of the better recognizer: whether it's here, on its way, or still to come.
+private struct SpokenModelRow: View {
+    @ObservedObject private var model = SpokenModel.shared
+    var body: some View {
+        if SpokenModel.there { Text(SpokenEar.better ? "Ready" : "Not used on this Mac").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.dim) }
+        else if let n = model.getting { Text("Downloading \(n)%").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.dim) }
+        else { Button { model.get() } label: { Text(model.failed ? "Try again" : "Download").font(.system(size: 12.5, weight: .semibold)).padding(.horizontal, 14).frame(height: 30).background(Capsule().fill(.white.opacity(0.13))) }.buttonStyle(Press()) }
+    }
+}
+
 /// Whether macOS can do it by itself, looked at when the row comes on the screen.
 private struct SpokenStatus: View {
     @State private var missing: String?
@@ -143,6 +153,7 @@ extension SettingsView {
             Setting("Voice shortcut", "Press once to talk, again when you're done", words: "keys keyboard control option") {
                 Segments(list: ["\u{2303}\u{2325} /", "\u{2303}\u{2325}\u{21E7} V", "None"], value: Binding(get: { Spoken.keys }, set: { Spoken.keys = $0; model.touch(); state.changed() }))
             }
+            Setting("Better recognition", "Downloads \(SpokenModel.size) once, the first time you use the mic, from huggingface.co", words: "whisper model download accuracy") { SpokenModelRow() }
             Setting("Speech on this Mac", "What you say never leaves this Mac", words: "privacy offline dictation") { SpokenStatus() }
             Setting("Focus by voice", "Make two shortcuts named \u{201C}\(Spoken.focusOn)\u{201D} and \u{201C}\(Spoken.focusOff)\u{201D}", words: "do not disturb shortcuts") { EmptyView() }
         }, SettingGroup("Things you can say", bare: true) {

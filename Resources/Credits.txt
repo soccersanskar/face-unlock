@@ -7,6 +7,11 @@ face-antispoof-onnx, by facenox (Apache 2.0)
 The Apache 2.0 license is in Apache-2.0.txt, next to this file.
 The models were converted to Core ML for this app.
 
+whisper.cpp and ggml, which hear voice commands, Copyright (c) 2023-2026 The ggml authors (MIT)
+The Whisper model by OpenAI, Copyright (c) 2022 OpenAI (MIT), downloaded once from huggingface.co when voice commands are first used
+Silero VAD, which tells speech from noise, Copyright (c) 2020-present Silero Team (MIT)
+The MIT license's text is at the end of this file.
+
 mediaremote-adapter, Copyright (c) 2025, Jonas van den Berg and contributors (BSD 3-Clause)
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
 following conditions are met: 1. Redistributions of source code must retain the above copyright notice, this list of

@@ -19,6 +19,15 @@ enum SpokenCommand: Equatable {
     case screenshot, record(Bool), copyText, pickColor, lock, sleep, open(String), showDesktop, time, date, battery
     case call(String), message(String), discordMute(Bool), discordDeafen(Bool)
     case help, cancel
+
+    /// How sure the recognizer has to be, from 0 to 1. What would be a nuisance if it was misheard needs more.
+    var needed: Double {
+        switch self {
+        case .lock, .sleep, .wifi(false), .bluetooth(false), .airplane(true): return 0.6
+        case .call, .message: return 0.35
+        default: return 0.2
+        }
+    }
 }
 
 enum SpokenMatch {
@@ -69,7 +78,19 @@ enum SpokenMatch {
     static func match(_ text: String) -> SpokenCommand? {
         let t = normal(text)
         guard !t.isEmpty, t.count <= 120 else { return nil }
-        return fixed[t] ?? copies(t) ?? timers(t) ?? levels(t) ?? switches(t) ?? discord(t) ?? apps(t)
+        return fixed[t] ?? copies(t) ?? timers(t) ?? levels(t) ?? switches(t) ?? discord(t) ?? apps(t) ?? near(t)
+    }
+
+    /// A recognizer now and then gets one letter wrong. That's forgiven in a sentence that is long enough, when only one
+    /// thing can have been meant, and never for what would be a nuisance if it was wrong.
+    private static func near(_ t: String) -> SpokenCommand? {
+        guard t.count >= 9 else { return nil }
+        var found: SpokenCommand?
+        for (said, c) in fixed where abs(said.count - t.count) <= 1 && distance(said, t) == 1 {
+            if found != nil && found != c { return nil }
+            found = c
+        }
+        return found.flatMap { $0.needed <= 0.2 ? $0 : nil }
     }
 
     /// Sentences that mean one thing as they are.

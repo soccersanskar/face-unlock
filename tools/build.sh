@@ -8,17 +8,29 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build out
 exec > >(tee -a out/log.txt) 2>&1
+# Whisper for the voice commands: whisper.cpp's own build, one version, checked. The edition with only face unlock goes without.
+wv=1.9.1; wsum=8c3ecbe73f48b0cb9318fc3058264f951ab336fd530e82c4ccdd2298d1311a4c
+if [ "$(cat build/whisper/version 2>/dev/null)" != $wv ]; then
+    rm -rf build/whisper; mkdir -p build/whisper
+    curl -sSfL --retry 3 --max-time 300 -o build/whisper/all.zip "https://github.com/ggml-org/whisper.cpp/releases/download/v$wv/whisper-v$wv-xcframework.zip"
+    echo "$wsum  build/whisper/all.zip" | shasum -a 256 -c -
+    unzip -q build/whisper/all.zip 'build-apple/whisper.xcframework/macos-arm64_x86_64/whisper.framework/*' -d build/whisper/all
+    ditto build/whisper/all/build-apple/whisper.xcframework/macos-arm64_x86_64/whisper.framework build/whisper/whisper.framework
+    rm -rf build/whisper/all build/whisper/all.zip; echo $wv > build/whisper/version
+fi
+w="-F build/whisper"
 if [ "${1:-}" = compile ]; then
-    for e in "" "-D NOAI" "-D NOTCHONLY" "-D NOTCHONLY -D NOAI" "-D FACEONLY"; do xcrun swiftc -typecheck $e -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift & p="${p:-} $!"; done; for i in $p; do wait $i; done
+    for e in "" "-D NOAI" "-D NOTCHONLY" "-D NOTCHONLY -D NOAI" "-D FACEONLY"; do xcrun swiftc -typecheck $w $e -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift & p="${p:-} $!"; done; for i in $p; do wait $i; done
     exit 0
 fi
 # Each edition is the same source with other parts left out.
 p=""
-make() { local to=$1; shift; xcrun swiftc -O -wmo "$@" -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o "$to" & p="$p $!"; }
-make build/faceunlock
-make build/faceunlock-noai -D NOAI
-make build/faceunlock-only -D NOTCHONLY
-make build/faceunlock-bare -D NOTCHONLY -D NOAI
+make() { local to=$1; shift; xcrun swiftc -O -wmo $w "$@" -swift-version 5 -target arm64-apple-macos14.0 -module-name FaceUnlock Sources/*.swift -o "$to" & p="$p $!"; }
+l="-framework whisper -Xlinker -rpath -Xlinker @executable_path/../Frameworks"
+make build/faceunlock $l
+make build/faceunlock-noai $l -D NOAI
+make build/faceunlock-only $l -D NOTCHONLY
+make build/faceunlock-bare $l -D NOTCHONLY -D NOAI
 make build/faceunlock-face -D FACEONLY
 for i in $p; do wait $i; done
 # What only a debugger needs isn't shipped.
@@ -48,6 +60,12 @@ mkdir "$app/Contents/Resources/walls"; cp Resources/walls/*.webp Resources/walls
 # What Google knows the app by. Without it, the calendar page offers the calendar's address only.
 [ -z "${GOOGLE_CLIENT:-}" ] || printf %s "$GOOGLE_CLIENT" > "$app/Contents/Resources/google.json"
 ditto build/adapter/MediaRemoteAdapter.framework "$app/Contents/Frameworks/MediaRemoteAdapter.framework"
+# Only the part for Apple silicon, without what's only for compiling.
+wf="$app/Contents/Frameworks/whisper.framework"
+ditto build/whisper/whisper.framework "$wf"
+lipo "$wf/Versions/A/whisper" -thin arm64 -output build/whisper/thin && cp build/whisper/thin "$wf/Versions/A/whisper"
+rm -rf "$wf/Headers" "$wf/Modules" "$wf/Versions/A/Headers" "$wf/Versions/A/Modules"
+cp Resources/silero-vad.bin "$app/Contents/Resources/"
 for m in yunet sface minifasnet minifasnet_se minifas_se; do xcrun coremlc compile build/models/$m.mlpackage "$app/Contents/Resources/Models" >/dev/null; done
 cp Resources/tray.png "$app/Contents/Resources/"
 iconutil -c icns Resources/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
@@ -55,6 +73,7 @@ iconutil -c icns Resources/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.i
 # Xcode's tools leave marks on some files, and nothing but the app should travel.
 xattr -cr "$app"
 codesign -f -s "${SIGN:--}" "$app/Contents/Frameworks/MediaRemoteAdapter.framework"
+codesign -f -s "${SIGN:--}" "$wf"
 plain="build/noai/FaceNotch.app"
 rm -rf build/noai; mkdir -p build/noai
 ditto "$app" "$plain"
@@ -77,7 +96,8 @@ face="build/face/FaceNotch.app"
 rm -rf build/face; mkdir -p build/face
 ditto "$app" "$face"
 cp build/faceunlock-face "$face/Contents/MacOS/FaceNotch"
-rm -r "$face/Contents/Frameworks" "$face/Contents/Resources/mediaremote-adapter.pl"
+rm -r "$face/Contents/Frameworks" "$face/Contents/Resources/mediaremote-adapter.pl" "$face/Contents/Resources/silero-vad.bin"
+sed -i '' -E '/^(whisper\.cpp|The Whisper |Silero )/d' "$face/Contents/Resources/Credits.txt"
 rm -rf "$face/Contents/Resources/google.json" "$face/Contents/Resources/walls" "$face/Contents/Resources/letters.txt"
 for k in $(plutil -p "$face/Contents/Info.plist" | sed -n 's/^  "\(NS[A-Za-z]*UsageDescription\)".*/\1/p' | grep -vE 'NSCamera|NSDownloadsFolder|NSDesktopFolder'); do plutil -remove "$k" "$face/Contents/Info.plist"; done
 # An update only takes the place of the same edition.
@@ -95,7 +115,7 @@ done
 # The disk images people download
 python3 -c 'import dmgbuild' 2>/dev/null || python3 -m pip install -q dmgbuild==1.6.7
 rm -rf build/cover; mkdir -p build/cover
-build/faceunlock --cover build/cover
+DYLD_FRAMEWORK_PATH=build/whisper build/faceunlock --cover build/cover
 python3 tools/dmg.py "$app" build/cover/cover.png out/FaceNotch-Mac.dmg
 python3 tools/dmg.py "$plain" build/cover/cover.png out/FaceNotch-Mac-NoAI.dmg
 python3 tools/dmg.py "$only" build/cover/cover.png out/FaceNotch-Mac-NotchOnly.dmg

@@ -73,13 +73,18 @@ final class Spoken: ObservableObject {
         let why = Bundle.main.object(forInfoDictionaryKey:)
         guard why("NSSpeechRecognitionUsageDescription") != nil, why("NSMicrophoneUsageDescription") != nil else { return say("Voice commands need the built app", bad: true) }
         if VoiceNotes.shared.recording { return say("Stop the voice note first", bad: true) }
-        switch SFSpeechRecognizer.authorizationStatus() {
-        case .authorized: break
-        case .notDetermined:
-            set(.asking)
-            SFSpeechRecognizer.requestAuthorization { [weak self] _ in DispatchQueue.main.async { self?.asked() } }
-            return
-        default: return say("Allow FaceNotch under Speech Recognition", bad: true, fix: .speech)
+        // The first use fetches the model for the better recognizer. Until it's here, macOS' own does the hearing.
+        if !SpokenEar.better { SpokenModel.shared.get() }
+        if !SpokenEar.better {
+            if SpokenEar.missing != nil, SpokenModel.shared.getting != nil { return say("Getting the voice model", ["\(SpokenModel.size), only this once. Try again in a minute."]) }
+            switch SFSpeechRecognizer.authorizationStatus() {
+            case .authorized: break
+            case .notDetermined:
+                set(.asking)
+                SFSpeechRecognizer.requestAuthorization { [weak self] _ in DispatchQueue.main.async { self?.asked() } }
+                return
+            default: return say("Allow FaceNotch under Speech Recognition", bad: true, fix: .speech)
+            }
         }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: break
@@ -104,7 +109,7 @@ final class Spoken: ObservableObject {
         set(.listening)
         escapeKey.on()
         if Prefs.haptics { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
-        ear.start(Self.people + ["FaceNotch", "Discord", "Wi-Fi", "Bluetooth", "notch", "deafen"])
+        ear.start(Self.people + ["FaceNotch", "Discord", "Wi-Fi", "Bluetooth", "notch", "deafen"], people: Self.people)
     }
 
     private func over(_ e: SpokenEar.End) {
@@ -112,10 +117,11 @@ final class Spoken: ObservableObject {
         guard phase == .listening else { return }
         switch e {
         case .failed(let why): say(why, bad: true, fix: why.contains("Dictation") ? .dictation : nil)
-        case .heard(let t):
+        case .heard(let t, let sure):
             if t.isEmpty { return say("I didn't hear anything", ["Try \u{201C}pause the music\u{201D} or \u{201C}open settings\u{201D}"], bad: true) }
             heard = t
             guard let c = SpokenMatch.match(t) else { return say("\u{201C}\(t)\u{201D}", ["I don't know that one.", "Try \u{201C}pause the music\u{201D} or \u{201C}set a timer for 5 minutes\u{201D}"], bad: true, fix: .commands) }
+            guard sure >= c.needed else { return say("Not sure I heard that right", ["\u{201C}\(t)\u{201D}", "Say it once more, a little slower."], bad: true) }
             run(c)
         }
     }

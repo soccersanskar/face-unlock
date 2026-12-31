@@ -456,6 +456,9 @@ Prefs.start()
 if let n = PointerChecks.asked() { exit(n) }
 if let n = DockChecks.asked() { exit(n) }
 if CommandLine.arguments.contains("--test") { exit(SelfTest.run()) }
+#if !FACEONLY
+if let i = CommandLine.arguments.firstIndex(of: "--hear"), i + 1 < CommandLine.arguments.count { exit(SpokenTrial.run(URL(fileURLWithPath: CommandLine.arguments[i + 1]))) }
+#endif
 let app = NSApplication.shared
 if CommandLine.arguments.contains("--cover") { MainActor.assumeIsolated { Icon.cover() } }
 if CommandLine.arguments.contains("--speed") { Speed.start() }

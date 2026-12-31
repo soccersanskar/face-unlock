@@ -2,7 +2,7 @@
 # the apps get a certificate made up on the spot. The real signature is put on elsewhere.
 name: Mac
 on:
-  push: { branches: [mac-build] }
+  push: { branches: [mac-build, mac-voice] }
 permissions:
   contents: read
   actions: read
@@ -97,6 +97,10 @@ jobs:
           sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$c"
           echo "SIGN=$(openssl x509 -in "$c" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)" >> "$GITHUB_ENV"
       - run: bash tools/build.sh
+      - name: Hears spoken commands
+        timeout-minutes: 8
+        continue-on-error: true
+        run: mkdir -p out; bash tools/hear.sh 2>&1 | tee out/hear.txt
       - name: Keep the apps
         run: |
           mkdir -p apps; cp build/cover/* out/*.dmg apps/
