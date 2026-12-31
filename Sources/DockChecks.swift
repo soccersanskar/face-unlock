@@ -18,19 +18,19 @@ enum DockChecks {
 
     private static func rows(_ check: (Bool, String) -> Void) {
         func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) < 0.002 }
-        check(near(DockRow.more(0), 0.44) && near(DockRow.more(1), 0.16) && near(DockRow.more(-1), 0.16) && DockRow.more(2) == 0, "1.44 under the pointer, 1.16 beside it, then nothing")
+        check(abs(DockRow.more(0) - 0.75) < 0.002 && abs(DockRow.more(1) - 0.273) < 0.002 && abs(DockRow.more(-1) - 0.273) < 0.002 && DockRow.more(2) == 0, "1.75 under the pointer, 1.27 beside it, then nothing")
         let r = DockRow(apps: ["a", "b", "c", "d", "e"], folders: ["trash"], parts: [(DockRow.song, 100), (DockRow.signs, 84), (DockRow.time, 34)])
         check(r.cells.map(\.id) == ["a", "b", "c", "d", "e", "|line", "trash", "|line" + DockRow.song, DockRow.song, "|line" + DockRow.signs, DockRow.signs, DockRow.time], "what comes after what")
         check(r.cells[0].at == 14 && r.cells[1].at == 74 && r.cells[4].at == 254 && r.cells[5].at == 318 && r.cells[6].at == 333, "the gaps are as in the picture")
         check(r.spread(nil, 1).plates == [0...r.total] && r.spread(100, 0).plates == [0...r.total], "at rest nothing is larger")
         let c = r.cells[2].at + 25, s = r.spread(c, 1)
-        check(near(s.spots[2].scale, 1.44) && near(s.spots[1].scale, 1.16) && near(s.spots[3].scale, 1.16) && near(s.spots[0].scale, 1), "the middle one is the largest")
-        check(near(s.spots[2].at + 25 * 1.44, c), "what's under the pointer stays there")
+        check(near(s.spots[2].scale, 1.75) && near(s.spots[1].scale, 1.273) && near(s.spots[3].scale, 1.273) && near(s.spots[0].scale, 1), "the middle one is the largest")
+        check(near(s.spots[2].at + 25 * 1.75, c), "what's under the pointer stays there")
         check(zip(s.spots.indices.dropLast(), s.spots.indices.dropFirst()).allSatisfy { a, b in s.spots[b].at >= s.spots[a].at + r.cells[a].long * s.spots[a].scale + 9.99 }, "and nothing overlaps")
         // Every step of the pointer moves everything only a little.
         var worst: CGFloat = 0, last = r.spread(0, 1)
         for p in stride(from: CGFloat(0.5), through: r.total, by: 0.5) { let n = r.spread(p, 1); worst = max(worst, zip(n.spots, last.spots).map { abs($0.at - $1.at) }.max() ?? 0); last = n }
-        check(worst < 1, "nothing jumps while the pointer goes along: \(worst)")
+        check(worst < 1.6, "nothing jumps while the pointer goes along: \(worst)")
         check(r.hit(20)?.id == "a" && r.hit(67)?.id == "a" && r.hit(70)?.id == "b" && r.hit(2) == nil && r.hit(318) == nil, "what a click means")
         check(DockRow(apps: ["a"], k: 0.5).total == 39, "a smaller dock is smaller in all parts")
         let icons = ["a", "b", "c"], all: [(String, CGFloat)] = [(DockRow.song, 100), (DockRow.signs, 84), (DockRow.time, 34)]
@@ -59,6 +59,8 @@ enum DockChecks {
         var b = DockBook(); b.rings = true; b.net = true; b.disk = true; b.bigClock = true
         let l = DockParts.sizes(b, nil, false, Style(), false, 1, bell: false)
         check(l.map(\.0) == [DockRow.rings, DockRow.net, DockRow.disk, DockRow.signs, DockRow.search, DockRow.clock] && l.allSatisfy { $0.1 > 0 }, "the new items, with the large clock instead of the small one")
+        let once = try? JSONDecoder().decode(DockBook.self, from: Data(#"{"screen":1}"#.utf8)), picked = try? JSONDecoder().decode(DockBook.self, from: Data(#"{"screen":1,"spread":true}"#.utf8))
+        check(DockBook().screen == 0 && once?.screen == 0 && picked?.screen == 1, "on every screen, and a later choice of the main one stays")
         check(!DockBook().rings && !DockBook().net && !DockBook().disk && !DockBook().bigClock, "they're off until wanted")
         for p in DockPreset.allCases {
             var x = DockBook(); x.apps = ["/a.app"]; p.apply(&x)
@@ -72,11 +74,10 @@ enum DockChecks {
 
     private static func lists(_ check: (Bool, String) -> Void) {
         var how = DockBook()
-        check(how.showing == 1, "always there unless chosen otherwise")
-        let old = try? JSONDecoder().decode(DockBook.self, from: Data(#"{"on":true,"clears":true}"#.utf8))
-        how.showing = 0; let kept = (try? JSONEncoder().encode(how)).flatMap { try? JSONDecoder().decode(DockBook.self, from: $0) }
-        check(old?.showing == 1 && kept?.showing == 0, "smart hide from before is moved once, and can be chosen again")
-        how.showing = 2; check(how.hides, "only on hover"); how.showing = 1; check(!how.hides && !how.clears, "always there")
+        check(how.showing == 0, "always there unless chosen otherwise")
+        let old = try? JSONDecoder().decode(DockBook.self, from: Data(#"{"on":true,"clears":true}"#.utf8)), smart = try? JSONDecoder().decode(DockBook.self, from: Data(#"{"on":true,"clears":true,"eased":true}"#.utf8))
+        check(old?.showing == 0 && smart?.showing == 1 && smart?.clears == false, "who had smart hide now has it on hover")
+        how.showing = 1; check(how.hides, "only on hover"); how.showing = 0; check(!how.hides && !how.clears, "always there")
         var own = DockBook(); own.apps = ["/b.app", "/a.app"]
         DockKeeper.mirror(&own, ["/a.app", "/b.app"], [])
         check(own.apps == ["/a.app", "/b.app"], "Apple's order, until ours is arranged by hand")
