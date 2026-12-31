@@ -645,6 +645,12 @@
     ],
     "mac": [
       {
+        "tag": "mac-v4.3.5",
+        "version": "4.3.5",
+        "title": "A steadier dock, a quicker Wi-Fi switch and mail that stays",
+        "notes": "- An always shown dock stays on top of windows.\n- The Wi-Fi switch moves at once.\n- New mail waits for the notch and isn't lost.\n\nThis is a **beta**, built by one person.\n\n**Changed**\n- With \"Always show\", the dock stays on top of windows and steps aside only in full screen.\n- The Wi-Fi switch moves at once.\n- Vague settings explain themselves better.\n- New mail waits while the notch is busy, and isn't lost over a restart.\n- Adding mail says it needs an app password.\n\n**Not tried yet:** on a real Mac."
+      },
+      {
         "tag": "mac-v4.3.2",
         "version": "4.3.2",
         "title": "Clear glass as a color, Oatmeal and a politer dock",
