@@ -56,8 +56,8 @@ enum SettingsChecks {
         check(gone.isEmpty, "every row of the old settings is there\(gone.isEmpty ? "" : ", but \(gone)")")
         check(twice.isEmpty, "no page has two rows with one name\(twice.isEmpty ? "" : ": \(twice)")")
         check(titles(v, .look).contains("Shape") && !titles(v, .look).contains("Tint of the glass"), "black has a background, no tint")
-        let glass = titles(view { $0.surface = .liquid }, .look), own = titles(view { $0.surface = .gradient; $0.gradient = Surface.gradients.count }, .look)
-        check(glass.contains("Tint of the glass") && !glass.contains("See-through") && own.contains("First color") && own.contains("Second color"), "each surface has its own rows")
+        let glass = titles(view { $0.surface = .liquid }, .look), frosted = titles(view { $0.surface = .frosted }, .look), own = titles(view { $0.surface = .gradient; $0.gradient = Surface.gradients.count }, .look)
+        check(frosted.contains("Tint of the glass") && !glass.contains("Tint of the glass") && !glass.contains("See-through") && own.contains("First color") && own.contains("Second color"), "each surface has its own rows")
         check(!Part.shown.contains(.dock) || SettingsWindow.extra[.dock] != nil, "no empty page")
         let ten: [Part] = [.general, .look, .cursor, .notch, .pops, .dock, .widgets, .wallpaper, .face, .ai, .about]
         check(Part.allCases == ten, "the eleven tabs, in their order")

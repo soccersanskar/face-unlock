@@ -127,7 +127,7 @@ extension SettingsView {
         let s = modes.style, own = s.accent >= Style.colours.count
         return SettingGroup("Colors") {
             if s.surface == .gradient, s.gradient >= Surface.gradients.count { well("First color", \.gradientOne); well("Second color", \.gradientTwo) }
-            if s.surface.isGlass, s.surface != .clear { slider("Tint of the glass", 0...100, \.shade, words: "dark transparent") }
+            if s.surface == .frosted { slider("Tint of the glass", 0...100, \.shade, words: "dark transparent") }
             if s.surface == .liquid || s.surface == .clear { Setting("Color of the glass", words: "liquid tint colour") { Tones(none: "None", list: Tones.glass, value: s.surface == .clear || s.glassTint < 0 ? nil : s.glassTint, clear: (s.surface == .clear, { withAnimation(.small) { modes.style.surface = .clear; modes.style.glassTint = -1 } })) { v in withAnimation(.small) { modes.style.surface = .liquid; modes.style.glassTint = v ?? -1 } } } }
             // One plain color, black to begin with.
             if s.surface == .black {
