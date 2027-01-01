@@ -66,7 +66,7 @@ static class SettingsWindow
     public static int Run(string output)
     {
         System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(NotchView).TypeHandle); // before the settings, like in the notch
-        string[] pages = ["General", "Look", "Notch", "Notifications", "Dock", "Widgets", "Wallpaper", .. Edition.Face ? ["Face unlock"] : Array.Empty<string>(), .. Edition.Ai ? ["AI"] : Array.Empty<string>(), "About"];
+        string[] pages = ["General", "Look", "Cursor", "Notch", "Notifications", "Dock", "Widgets", "Wallpaper", .. Edition.Face ? ["Face unlock"] : Array.Empty<string>(), .. Edition.Ai ? ["AI"] : Array.Empty<string>(), "About"];
         Settings.ScreensHere = ["one", "two"];
 
         // The picture of the design, to lay beside it.
@@ -96,6 +96,51 @@ static class SettingsWindow
             b.Settle();
             b.Save(Path.Combine(output, $"page {page} end.png"));
             foreach (var (text, needs, room) in b.V.Texts.Distinct()) if (needs > room + 0.5) Check("fits", false, $"{page}: \"{text}\" needs {needs:0}, has {room:0}");
+        }
+
+        // The pointers: every style and kind on light and dark, their files, and the page with a picture of one's own.
+        {
+            using var sheet = new SKBitmap(13 * 72, 7 * 2 * 72);
+            using (var g = new SKCanvas(sheet))
+            {
+                for (int style = 1; style < Pointers.Styles.Length; style++)
+                    for (int side = 0; side < 2; side++)
+                    {
+                        float y = ((style - 1) * 2 + side) * 72;
+                        using (var back = new SKPaint { Color = side == 0 ? new(240, 240, 244) : new(36, 36, 40) }) g.DrawRect(0, y, 13 * 72, 72, back);
+                        foreach (var kind in Enum.GetValues<PointerKind>())
+                        {
+                            g.Save();
+                            g.Translate((int)kind * 72 + 4, y + 4);
+                            g.Scale(2);
+                            Pointers.Draw(g, style, kind, new(70, 150, 255), 3);
+                            g.Restore();
+                        }
+                    }
+            }
+            using var data = sheet.Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(output, "pointers.png"), data.ToArray());
+            var s = new Settings { Cursor = 4 };
+            var (cur, moves) = Pointers.Make(s, PointerKind.Arrow, 32);
+            Check("pointer file", !moves && cur.Length == 22 + 40 + 32 * 32 * 4 + 128 && cur[2] == 2, cur.Length.ToString());
+            var (ani, turns) = Pointers.Make(s, PointerKind.Wait, 48);
+            Check("pointer that turns", turns && System.Text.Encoding.ASCII.GetString(ani, 0, 4) == "RIFF" && BitConverter.ToInt32(ani, 4) == ani.Length - 8);
+            File.WriteAllBytes(Path.Combine(output, "arrow.cur"), cur);
+            File.WriteAllBytes(Path.Combine(output, "wait.ani"), ani);
+        }
+        foreach (var (name, style, color) in new[] { ("neon", 6, 5), ("own", 3, Look.Own) })
+        {
+            using var b = new Bench(2);
+            (b.S.Cursor, b.S.CursorColor, b.S.CursorClicks) = (style, color, 1);
+            if (name == "own") { b.S.CursorPicture = "own.png"; b.V.PointerPicture = SKImage.FromEncodedData(Path.Combine(output, "pointers.png")).Subset(SKRectI.Create(0, 0, 72, 72)); }
+            b.V.GoWindow("Cursor");
+            b.V.Texts = [];
+            b.Settle();
+            b.Save(Path.Combine(output, $"cursor {name}.png"));
+            b.V.WindowWheel(-100);
+            b.Settle();
+            b.Save(Path.Combine(output, $"cursor {name} end.png"));
+            foreach (var (text, needs, room) in b.V.Texts.Distinct()) if (needs > room + 0.5) Check("fits", false, $"cursor: \"{text}\" needs {needs:0}, has {room:0}");
         }
 
         // What moves is a section of the wallpapers, with its settings right there.

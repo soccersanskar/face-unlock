@@ -148,7 +148,8 @@ struct Ground: View {
         Group {
             switch surface.drawn {
             case .black: style.back.opacity(1 - Double(style.through) / 100)
-            case .graphite: fall(Surface.rgb(0x17181B), Surface.rgb(0x232529))
+            // Also what's drawn for glass where the Mac can't show any. It keeps the chosen color and tint.
+            case .graphite: fall(Surface.rgb(0x17181B), Surface.rgb(0x232529)).overlay { if surface.isGlass { if style.glassTint >= 0, surface != .frosted { Surface.rgb(style.glassTint).opacity(0.4) }; Color.black.opacity(surface == .frosted ? more(0.5) : Self.light) } }
             case .frosted: glass(false).overlay { fall(Color(red: 0.19, green: 0.2, blue: 0.235).opacity(depth(0.66)), Color(red: 0.23, green: 0.24, blue: 0.28).opacity(depth(0.6))) }
             case .liquid: glass(true).overlay { liquidLight }
             case .clear: clearGlass
@@ -163,7 +164,7 @@ struct Ground: View {
     /// Little shade, or a bright wallpaper would turn the glass black, and a shine that says it's glass also where
     /// macOS can't draw it (before macOS 26, or a window that isn't the active one).
     private var liquidLight: some View {
-        let dark = Color(red: 0.04, green: 0.04, blue: 0.063), more = Double(style.shade) / 100 * 0.45
+        let dark = Color(red: 0.04, green: 0.04, blue: 0.063), more = Self.light
         let top = min(Self.real ? 0.12 : 0.42, backdrop.tint(Self.real ? 0.04 : 0.28)) + more
         return ZStack {
             fall(dark.opacity(top), dark.opacity(top * 0.45))
@@ -172,15 +173,22 @@ struct Ground: View {
             fall(.clear, .white.opacity(0.08))
         }.allowsHitTesting(false)
     }
-    /// Nothing blurs or darkens what's behind: even macOS' clearest glass still frosts it. A faint sheen says there's a
+    /// Barely blurred and not darkened: macOS' clearest glass by itself frosts too much. A faint sheen says there's a
     /// pane, and is enough to take the clicks. A color of one's own is laid on if one was picked.
     private var clearGlass: some View {
         ZStack {
+            // A little blur: a part of macOS' clear glass, mixed with what's behind it as it is.
+            if Self.real { glass(true).opacity(0.35) }
             LinearGradient(colors: [.white.opacity(0.1), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Color.black.opacity(Self.light)
             if style.glassTint >= 0 { Surface.rgb(style.glassTint).opacity(0.18) }
         }
     }
-    private func depth(_ least: Double) -> Double { min(0.94, backdrop.tint(least) + Double(style.shade) / 100 * 0.3) }
+    /// The liquid glass has no slider: it's always tinted this lightly, 15 percent of the darkest. Clear too.
+    private static let light = 0.15 * 0.45
+    private func depth(_ least: Double) -> Double { min(0.94, backdrop.tint(least) + more(0.3)) }
+    /// What the slider for the tint adds. Gently at first, so that halfway still looks light.
+    private func more(_ most: Double) -> Double { let t = Double(style.shade) / 100; return t * t * most }
     /// Reaches above the edge of the screen when it hangs there, so that only the lower corners are round.
     private func glass(_ liquid: Bool) -> some View { Pane(liquid: liquid, corner: corner).padding(.top, hangs ? -corner - 4 : 0).padding(.horizontal, ear) }
     /// Charcoal, taupe and oatmeal, exactly as they were given, with nothing laid over them. Words start on the

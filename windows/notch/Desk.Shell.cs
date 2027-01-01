@@ -880,6 +880,7 @@ static unsafe partial class Wall
 
     /// <summary>Windows' own window to choose a file. Null if nothing was chosen.</summary>
     public static string? Ask(string title = "Choose a wallpaper") => Ask(title, "Pictures\0*.jpg;*.jpeg;*.png;*.bmp\0\0", Environment.SpecialFolder.MyPictures);
+    public static string? AskPointer() => Ask("Choose a pointer", "Pointers\0*.png;*.cur;*.ani\0\0", Environment.SpecialFolder.MyPictures);
     public static string? AskFilm() => Ask("Choose a video", "Videos\0*.mp4;*.mov;*.m4v\0\0", Environment.SpecialFolder.MyVideos);
 
     static string? Ask(string title, string kinds, Environment.SpecialFolder begin)

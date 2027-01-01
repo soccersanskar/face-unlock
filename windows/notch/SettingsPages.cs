@@ -10,7 +10,7 @@ public sealed partial class NotchView
     const string Feedback = "Suggestions and bugs";
     static (string Name, string Icon)[] AllPages => _allPages ??=
     [
-        ("General", "grid"), ("Look", "palette"), ("Notch", "notch"),
+        ("General", "grid"), ("Look", "palette"), ("Cursor", "pointer"), ("Notch", "notch"),
         ("Notifications", "bell"), ("Dock", "dock"), ("Widgets", "puzzle"), ("Wallpaper", "wallpaper"), ("Face unlock", "scan"), ("AI", "stars"), .. Strangers.Select(s => (s, "more")), ("About", "info")
     ];
     static (string, string)[]? _allPages; // not filled at the start, as that would need the settings before their time
@@ -20,6 +20,8 @@ public sealed partial class NotchView
     [
         ("General", "", ["Open it by", "Place", "Screen", "Hide in full screen"]),
         ("General", "", ["Permissions"]),
+        ("Cursor", "", ["Pointer color", "Your pointer color", "Pointer size"]),
+        ("Cursor", "Clicks", ["Click effect"]),
         ("General", "Start and updates", ["Start with Windows", "Icon by the clock", "Look for new versions"]),
         ("General", "Shortcuts", ["Ctrl+"]),
         ("Look", "", ["Gradient", "First color", "Second color", "Tint", "Glass color", "Your glass color", "Background", "Any background color", "Corners", "Color", "Your own color", "Size", "Animations", "Buttons under the pointer"]),
@@ -68,6 +70,7 @@ public sealed partial class NotchView
     /// <summary>A second line, where the name alone leaves a question.</summary>
     static string MoreOf(Settings.Row row) => row.Label switch
     {
+        "Click effect" => "A little ring or burst where you click", "Pointer size" => "On top of Windows' own size",
         "Tint" => "Darker is easier to read", "Hide in full screen" => "Out of the way of games and videos",
         "Look for new versions" => "You are always asked first", "Permissions" => "What the notch may use, and why", "Slim strip over maximised windows" => "So that nothing at the top is covered", "Only in the notch" => "Windows' own pop-ups stay quiet", "Email cards" => "Who wrote and the subject, never the rest", "Your inbox" => "Needs an app password, not a sign-in",
         "Cleaner while something plays" => "No weather or battery beside a song", "Own bubble for a second thing" => "A timer or call gets its own small bubble", "Focus: no pop-ups while it runs" => "No pop-ups while the timer runs",
@@ -90,7 +93,7 @@ public sealed partial class NotchView
     static string[] Strangers => [.. Settings.Rows.Where(r => Home(r.Group) == null).Select(r => r.Group).Distinct()];
     static string? Home(string group) => group switch
     {
-        "Look" => "Look", "Fonts" => "Look", "Closed" or "Pages" or "" => "Notch", "AI" => "AI", "Pop-ups" => "Notifications", "General" or "Permissions" => "General",
+        "Look" => "Look", "Cursor" => "Cursor", "Fonts" => "Look", "Closed" or "Pages" or "" => "Notch", "AI" => "AI", "Pop-ups" => "Notifications", "General" or "Permissions" => "General",
         "Desktop" or "Widgets" => "Widgets", "Dock" => "Dock", "Wallpaper" or "Wallpapers" => "Wallpaper", "Looks" => "Look", "Controls" => "Notch", "Face unlock" => "Face unlock", "Voice" => "Notch", _ => null
     };
 
@@ -121,7 +124,7 @@ public sealed partial class NotchView
     /// <summary>Rows that would do nothing right now stay away.</summary>
     bool Useful(Settings.Row row) => row.Label switch
     {
-        "Your own color" => Settings.Accent == Look.Own, "Any other color" => Settings.DeskColour == Look.Own, "Gradient" => Settings.Surface == 4,
+        "Your own color" => Settings.Accent == Look.Own, "Pointer color" or "Your pointer color" or "Pointer size" => row.If?.Invoke(Settings) ?? true, "Any other color" => Settings.DeskColour == Look.Own, "Gradient" => Settings.Surface == 4,
         "First color" or "Second color" => Settings.Surface == 4 && Settings.Gradient == Surfaces.OwnGradient, "Tint" => Settings.Surface == 2, "Glass color" => Settings.Surface is 2 or 3, "Your glass color" => Settings.Surface is 2 or 3 && Settings.GlassColor == Look.Own,
         "Background" => Settings.Surface is 0 or 2, "Any background color" => Settings.Surface is 0 or 2 && Settings.Back >= Look.Backs.Length, "Its screen" => ManyScreens,
         "Side" => !DockShape.Of(Settings.DockStyle).Left,
@@ -173,6 +176,7 @@ public sealed partial class NotchView
     {
         var all = new List<Block>();
         if (page == "Look") all.Add(new("Surface", [new("surfaces", "Surface", "", 182, SurfacePictures) { Row = Settings.Find("Surface"), Words = "Surface glass material " + string.Join(' ', Surfaces.Names) + " Black" }], false));
+        if (page == "Cursor") CursorBlocks(all);
         if (page == "Dock") all.Add(new("Design", [new("bars", "Design", "", 196, BarPictures) { Row = Settings.Find("Design"), Words = "Design taskbar dock bar " + string.Join(' ', DockShape.Names) }], false));
         if (page == "Wallpaper") WallBlocks(all);
         if (page == "Look") all.Add(new("Shape", [new("shapes", "Shape", "", 90, ShapePictures) { Row = Settings.Find("Shape"), Words = "Shape notch island" }], false));
@@ -194,6 +198,7 @@ public sealed partial class NotchView
             if (rows.Count > 0) all.Add(new(Plan[p].Title, rows));
         }
         if (page == "Dock") DockLibraryBlocks(all);
+        if (page == "Cursor") CursorOwnBlock(all);
         if (page == "About") AboutEnd(all);
         if (page == "Look")
         {
@@ -210,7 +215,7 @@ public sealed partial class NotchView
             if (clock >= 0 && (Settings.Desk || Seeking)) ClockBlocks(all, clock + 1);
             if (all.Find(b => b.Title == "Add widgets") is { } add) { all.Remove(add); all.Add(add); }
         }
-        var rest = Placed_.Where(x => x.Page == page && PlannedAt(Settings.Rows[x.Row]) < 0 && !(page == "Look" && Settings.Rows[x.Row].Label is "Surface" or "Shape" || Settings.Rows[x.Row].Label is "Design" or TonesRow or "Lock widgets" or "Desktop clock and wallpapers")).Select(x => Of(x.Row)).ToList();
+        var rest = Placed_.Where(x => x.Page == page && PlannedAt(Settings.Rows[x.Row]) < 0 && !(page == "Look" && Settings.Rows[x.Row].Label is "Surface" or "Shape" || Settings.Rows[x.Row].Label is "Design" or TonesRow or "Lock widgets" or "Desktop clock and wallpapers" or "Pointer")).Select(x => Of(x.Row)).ToList();
         if (rest.Count > 0) all.Add(new(all.Count > 0 ? "More" : "", rest));
         // Matching everything belongs on top, above the pictures.
         if (page == "Wallpaper" && all.FindIndex(b => b.Entries.Any(e => e.Row >= 0 && Settings.Rows[e.Row].Label == "Match everything to the wallpaper")) is > 0 and var match)

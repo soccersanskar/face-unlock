@@ -313,7 +313,7 @@ final class DockScreen {
             gap(); add("Open the player") { s.openPlayer() }
             return (l, [])
         }
-        for (n, t) in ["Smart hide", "Always show", "Only on hover"].enumerated() { add(t, on: k.book.showing == n) { k.change { $0.showing = n } } }
+        for (n, t) in ["Always show", "Only on hover"].enumerated() { add(t, on: k.book.showing == n) { k.change { $0.showing = n } } }
         gap()
         for (n, t) in ["At the bottom", "At the left", "At the right"].enumerated() { add(t, on: k.book.edge == n) { k.change { $0.side = n; if DockLook.all[$0.design].stands, n != 1 { $0.design = 1 } } } }
         gap()

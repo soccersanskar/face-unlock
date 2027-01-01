@@ -85,6 +85,7 @@ public sealed partial class NotchView
         new("4.3", Page.Settings, "Any color you like", "The Color surface takes any color, and the dock and widgets follow.", "Surface", OnlyNew: true),
         new("4.3.1", Page.Settings, "Need wallpapers?", "A button under Wallpaper opens DesktopHut.", Pane: "Wallpaper", OnlyNew: true),
         new("4.3.1", Page.Settings, "Clear glass", "On liquid glass, the first dot under Glass color: no tint, no blur.", "Glass color", OnlyNew: true),
+        new("4.4", Page.Settings, "Make the pointer yours", "Styles, colors, sizes, your own picture, and a ring when you click.", Pane: "Cursor"),
         new("2.1", Page.Settings, "See this again", "The walkthrough and what's new are always here.", "Walkthrough"),
     ];
 

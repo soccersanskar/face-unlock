@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using SkiaSharp;
 
 namespace FaceUnlock.Notch;
@@ -562,6 +562,12 @@ public sealed partial class Settings
         Slider("Corners", 0, 100, s => s.Corners, (s, v) => s.Corners = v),
         new("Look", "Animations", ["Calm", "Normal", "Lively", "Off"], s => s.Motion, (s, v) => s.Motion = v),
         new("Look", "Desktop clock and wallpapers", null, _ => 0, (_, _) => { }) { Paste = Do.Desktop },
+
+        new("Cursor", "Pointer", Pointers.Styles, s => s.Cursor, (s, v) => s.Cursor = v) { Pictured = true },
+        new("Cursor", "Pointer color", null, s => s.CursorColor, (s, v) => s.CursorColor = v, [.. Look.Colours, default]) { If = s => s.Cursor is 3 or 6 or 7 || s.CursorClicks > 0 },
+        new("Cursor", "Your pointer color", null, s => s.CursorOwn, (s, v) => (s.CursorOwn, s.CursorColor) = (v, Look.Own)) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => s.CursorColor == Look.Own && (s.Cursor is 3 or 6 or 7 || s.CursorClicks > 0) },
+        new("Cursor", "Pointer size", ["Small", "Normal", "Large", "Huge"], s => s.CursorSize, (s, v) => s.CursorSize = v) { If = s => s.CursorChanged },
+        new("Cursor", "Click effect", ["Off", "Ripple", "Burst"], s => s.CursorClicks, (s, v) => s.CursorClicks = v),
 
         // These are on the page of the desktop, and not in the settings.
         .. CustomRows,

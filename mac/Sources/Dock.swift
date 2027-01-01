@@ -12,7 +12,9 @@ struct DockBook: Codable, Equatable {
     /// Goes away by itself, and comes back when the pointer is at the edge.
     var hides = false
     /// As for the clock on the desktop: 1 is the main screen, 2 the second and so on, 0 is all of them.
-    var screen = 1
+    var screen = 0
+    /// Up to 4.3.5 it began on the main screen only. Such a choice is moved to all of them, once.
+    var spread = true
     /// In percent.
     var size = 100
     var names = true, previews = true, badges = true
@@ -23,7 +25,7 @@ struct DockBook: Codable, Equatable {
     var rings = false, net = false, disk = false, bigClock = false
     /// Icons grow under the pointer, and the dock's edge rises with them.
     var grows = true
-    /// Makes room while a window reaches over its place.
+    /// Up to 4.3.5: made room while a window reached over its place. Whoever had that now has it on hover.
     var clears = false
     /// Up to 4.3 it made room unless told otherwise, and seemed to be gone. Whoever had it that way is moved to always
     /// there, once. A dock without this was saved by such a version.
@@ -50,6 +52,8 @@ extension DockBook {
         try get(.names, &names); try get(.previews, &previews); try get(.badges, &badges); try get(.song, &song); try get(.signs, &signs); try get(.time, &time); try get(.firm, &firm)
         try get(.bell, &bell); try get(.search, &search); try get(.grows, &grows); try get(.clears, &clears)
         if !c.contains(.eased) { clears = false }
+        if !c.contains(.spread), screen == 1 { screen = 0 }
+        if clears { (hides, clears) = (true, false) }
         try get(.spacing, &spacing); try get(.arranged, &arranged); try get(.finderAt, &finderAt); try get(.trashFirst, &trashFirst); tint = try c.decodeIfPresent(Int.self, forKey: .tint)
         spacing = max(50, min(220, spacing)); finderAt = max(0, finderAt)
         try get(.rings, &rings); try get(.net, &net); try get(.disk, &disk); try get(.bigClock, &bigClock)
@@ -61,10 +65,10 @@ extension DockBook {
         get { UserDefaults.standard.data(forKey: "dock").flatMap { try? JSONDecoder().decode(DockBook.self, from: $0) } ?? DockBook() }
         set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "dock") }
     }
-    /// 0 slides away while a window is under it, 1 is always there, 2 only comes to the pointer at the edge.
+    /// 0 is always there, 1 only comes to the pointer at the edge.
     var showing: Int {
-        get { hides ? 2 : clears ? 0 : 1 }
-        set { hides = newValue == 2; clears = newValue != 1 }
+        get { hides ? 1 : 0 }
+        set { hides = newValue == 1 }
     }
     /// The edge it's at. One of the designs only stands at the left.
     var edge: Int { DockLook.all[design].stands ? 1 : side }
@@ -214,7 +218,7 @@ struct DockRow: Equatable {
     /// 0.44 more right under the pointer, 0.16 one place further, and nothing from the second place on, without a corner anywhere.
     static func more(_ far: CGFloat) -> CGFloat {
         let r = abs(far) / 2
-        return r >= 1 ? 0 : 0.44 * pow(cos(r * .pi / 2), 2.919)
+        return r >= 1 ? 0 : 0.75 * pow(cos(r * .pi / 2), 2.919)
     }
     /// Where a cell begins, and how much larger it is.
     struct Spot: Equatable { var at: CGFloat, scale: CGFloat }
@@ -489,16 +493,16 @@ final class DockKeeper: ObservableObject {
     }
     private func uncover() {
         guard let first = NSScreen.screens.first, state?.locked != true else { return }
-        let smart = book.clears, spaced = NSApp.currentSystemPresentationOptions.contains(.fullScreen)
+        let spaced = NSApp.currentSystemPresentationOptions.contains(.fullScreen)
         let all = docks.values.map { d -> (DockScreen, CGRect, CGRect, CGSize) in
             func flip(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: first.frame.maxY - r.maxY, width: r.width, height: r.height) }
             return (d, flip(d.on.frame), flip(d.ground), d.on.visibleFrame.size)
         }
         DispatchQueue.global(qos: .utility).async {
             let l = NotchController.windows(), full = all.map { d in NotchController.fills(l, d.1, d.3) }
-            let over = all.indices.map { i in smart ? DockKeeper.under(l, all[i].2) : full[i] && (spaced || DockKeeper.whole(l, all[i].1)) }
+            let over = all.indices.map { i in full[i] && (spaced || DockKeeper.whole(l, all[i].1)) }
             // A late answer mustn't hide it after it was set to stay.
-            DispatchQueue.main.async { guard self.cover != nil else { return }; for (i, a) in all.enumerated() { a.0.filled = smart ? full[i] : over[i]; a.0.covered = over[i] } }
+            DispatchQueue.main.async { guard self.cover != nil else { return }; for (i, a) in all.enumerated() { a.0.filled = over[i]; a.0.covered = over[i] } }
         }
     }
 
@@ -506,11 +510,6 @@ final class DockKeeper: ObservableObject {
     static func whole(_ l: [NotchController.Seen], _ screen: CGRect) -> Bool {
         guard let w = NotchController.front(l, screen) else { return false }
         return w.width >= screen.width - 2 && w.height >= screen.height - 2
-    }
-
-    /// Whether any ordinary window, also one that fills the screen, reaches over the dock's place.
-    static func under(_ l: [NotchController.Seen], _ ground: CGRect) -> Bool {
-        l.contains { $0.layer == 0 && $0.box.width > 120 && $0.box.height > 80 && $0.box.intersects(ground) }
     }
 
     // MARK: What's in it

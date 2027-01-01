@@ -56,6 +56,7 @@ public sealed partial class NotchView
         (DockReadings, DockSeen) = (of.DockReadings, of.DockSeen);
         MailState = of.MailState;
         if (!MailName.Focused && Settings.MailAddress != "") MailName.Text = Settings.MailAddress;
+        PointerPicture = of.PointerPicture;
         (TownTrouble, Locating, Newer, Walls, OwnWall, OldLook, Hanging, Loaded) = (of.TownTrouble, of.Locating, of.Newer, of.Walls, of.OwnWall, of.OldLook, of.Hanging, of.Loaded);
         Calm = of.Calm;
         if (!Town.Focused && Town.Text != Settings.Town) Town.Text = Settings.Town;
@@ -69,6 +70,7 @@ public sealed partial class NotchView
         h.Add(HashCode.Combine(CanAsk, Awaited, SigningIn, AgendaState, TownTrouble, Locating, Newer, Hanging));
         h.Add(HashCode.Combine(MailName.Text, MailState, Settings.MailAddress));
         h.Add(HashCode.Combine(Loaded, Town.Text, Settings.TownName, Settings.HereName, Settings.Here, Settings.Agenda, Settings.Wall, Settings.WallBefore));
+        h.Add(HashCode.Combine(PointerPicture, Settings.CursorTip, Settings.CursorPicture));
         h.Add(HashCode.Combine(Weather, OwnWall, OldLook, Backdrop, HashCode.Combine(SideBehind, SideAt), SideTones, Track?.Title, Track?.Art));
         h.Add(HashCode.Combine(Clock.Minute, Settings.Seconds == 2 || Settings.Seconds == 1 && _winMode == 1 ? Clock.Second : 0, Power, Calm, Settings.ScreensHere.Length, Settings.LookBefore, Settings.Looks.Count, Settings.DeskStyle));
         h.Add(HashCode.Combine(Settings.People.Count, PersonName.Text, PersonName.Focused));
@@ -264,7 +266,7 @@ public sealed partial class NotchView
     public bool OnWidgetsPage => _winPage == "Widgets";
 
     // Do.Window: what only this window has.
-    public const int WinClose = 1, WinDown = 2, WinBack = 3, WinClear = 4, WinSeek = 5, WinName = 6, WinIdea = 7, WinIssue = 8, WinUninstall = 9, WinFeedback = 13, WinCount = 14, WinCountSet = 15, WinWidgetSeek = 16, WinResetDesk = 17, WinShow = 10, WinLook = 20, WinApp = 21, WinArrange = 22, WinDesk = 23, WinMore = 24, WinFace = 70, WinAlive = 26, WinVoice = 27, WinRemoveAll = 28, WinStock = 18, WinStockAdd = 19, WinDrop = 40, WinUndo = 30, WinReset = 31, WinDone = 32, WinPages = 100, WinRow = 1000, WinWalls = 29;
+    public const int WinClose = 1, WinDown = 2, WinBack = 3, WinClear = 4, WinSeek = 5, WinName = 6, WinIdea = 7, WinIssue = 8, WinUninstall = 9, WinFeedback = 13, WinCount = 14, WinCountSet = 15, WinWidgetSeek = 16, WinResetDesk = 17, WinShow = 10, WinLook = 20, WinApp = 21, WinArrange = 22, WinDesk = 23, WinMore = 24, WinFace = 70, WinAlive = 26, WinVoice = 27, WinRemoveAll = 28, WinStock = 18, WinStockAdd = 19, WinDrop = 40, WinUndo = 30, WinReset = 31, WinDone = 32, WinPages = 100, WinRow = 1000, WinWalls = 29, WinPointerPick = 33, WinPointerDrop = 34, WinTip = 1200, WinTipEnd = WinTip + 256;
 
     /// <summary>Does what only changes the window itself. False when it's for the notch.</summary>
     public bool WindowTake(Hot hot)
@@ -278,6 +280,7 @@ public sealed partial class NotchView
         int n = hot.Which;
         if (n >= WinPerson && n <= WinPersonAdd) return false;
         if (n >= WinDock && n < WinDockColourEnd) return LibraryTake(n);
+        if (n is >= WinTip and < WinTipEnd) return false;
         if (n >= WinRow) { ShowInWindow(n - WinRow); return true; }
         if (n >= WinPages) { GoWindow(n - WinPages < AllPages.Length ? AllPages[n - WinPages].Name : "General"); return true; }
         if (n is >= WinShow and < WinShow + 3) { _winMode = n - WinShow; _fading = true; return true; }
@@ -728,6 +731,7 @@ public sealed partial class NotchView
     static readonly Dictionary<string, string> Glyphs = new()
     {
         ["grid"] = "M4.5 6 A1.5 1.5 0 0 1 6 4.5 L8.6 4.5 A1.5 1.5 0 0 1 10.1 6 L10.1 8.6 A1.5 1.5 0 0 1 8.6 10.1 L6 10.1 A1.5 1.5 0 0 1 4.5 8.6 Z M13.9 6 A1.5 1.5 0 0 1 15.4 4.5 L18 4.5 A1.5 1.5 0 0 1 19.5 6 L19.5 8.6 A1.5 1.5 0 0 1 18 10.1 L15.4 10.1 A1.5 1.5 0 0 1 13.9 8.6 Z M4.5 15.4 A1.5 1.5 0 0 1 6 13.9 L8.6 13.9 A1.5 1.5 0 0 1 10.1 15.4 L10.1 18 A1.5 1.5 0 0 1 8.6 19.5 L6 19.5 A1.5 1.5 0 0 1 4.5 18 Z M13.9 15.4 A1.5 1.5 0 0 1 15.4 13.9 L18 13.9 A1.5 1.5 0 0 1 19.5 15.4 L19.5 18 A1.5 1.5 0 0 1 18 19.5 L15.4 19.5 A1.5 1.5 0 0 1 13.9 18 Z",
+        ["pointer"] = "M6 3.5 L6 18.5 L9.8 15.2 L12.3 20.8 L15.2 19.5 L12.8 14.2 L18 14.2 Z",
         ["palette"] = "M12 3 A9 9 0 1 0 12 21 C13.4 21 14.1 20 14.1 19 C14.1 18.2 13.6 17.8 13.6 17 C13.6 16.1 14.3 15.4 15.2 15.4 L17.2 15.4 A3.8 3.8 0 0 0 21 11.6 C21 6.8 17 3 12 3 Z M7.4 12 L7.4 12.1 M9.2 7.9 L9.2 8 M13.6 7 L13.6 7.1 M17 9.8 L17 9.9",
         ["stack"] = "M12 4 L20.5 8.5 L12 13 L3.5 8.5 Z M4.5 12.4 L12 16.4 L19.5 12.4 M4.5 16 L12 20 L19.5 16",
         ["type"] = "M5 7.5 L5 5 L19 5 L19 7.5 M12 5 L12 19.5 M9.2 19.5 L14.8 19.5",

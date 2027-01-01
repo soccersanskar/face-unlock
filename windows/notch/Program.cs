@@ -46,7 +46,7 @@ static class Program
     }
 
     /// <summary>Windows' own sounds, pop-ups and taskbar are back once the notch is gone.</summary>
-    static void Leave() { Chime.GiveBack(); Hush.GiveBack(true); Taskbar.Recover(); }
+    static void Leave() { PointerSwap.GiveBack(); Chime.GiveBack(); Hush.GiveBack(true); Taskbar.Recover(); }
 
     /// <summary>
     /// A task that runs at sign-in, because Windows holds back ordinary startup apps until the desktop has settled. It runs the

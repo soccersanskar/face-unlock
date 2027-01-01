@@ -113,11 +113,13 @@ sealed partial class Shell(Settings settings)
         if (settings.Tray) _tray.Show();
         Tray.DarkMenus();
         Keys();
+        PointerPictureRead();
+        Pointers_();
         if (settings.SetUp < NotchView.SetupVersion) Open(Page.Welcome); else if (show) Open(Page.Home, 3);
         Startup.Mark("everything");
         Frugal();
         _startAt = Now + 15;
-        try { Loop(); Chime.GiveBack(); Hush.GiveBack(true); Rise(); } finally { EndBoost(); EndDock(); EndWalls(); EndPhone(); FinishRecording(); EndVoice(); Chime.GiveBack(); Hush.GiveBack(true); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
+        try { Loop(); PointersOff(); Chime.GiveBack(); Hush.GiveBack(true); Rise(); } finally { PointersOff(); EndBoost(); EndDock(); EndWalls(); EndPhone(); FinishRecording(); EndVoice(); Chime.GiveBack(); Hush.GiveBack(true); _tray?.Hide(); if (_settingsAt > 0) settings.Save(); }
     }
 
     void Loop()
@@ -1094,8 +1096,11 @@ sealed partial class Shell(Settings settings)
                     if (settings.CopyBar) { _copies.Changed(hwnd); _view.Clips = _copies.Clips; _dirty = true; }
                     return 0;
                 case 0x2B1: Session((int)w); return 0;
-                case 0x7E: case 0x2E0: _deskFresh = true; Place(true); return 0;
+                case 0x113 when w == PointerSoon: Pointers_(); return 0;
+                case 0x31A when settings.CursorChanged: PointersSoon(); break; // another theme brings its own pointers
+                case 0x7E: case 0x2E0: if (settings.CursorChanged) PointersSoon(); _deskFresh = true; Place(true); return 0;
                 case 0x1A:
+                    if (settings.CursorChanged && w is 0 or 0x57 or 0x101D) PointersSoon();
                     if (w is 0x2F or 0x14) _deskFresh = true; // the taskbar takes more or less room, or there is another wallpaper
                     _view.Calm = SystemParametersInfoW(0x1042, 0, out int animate, 0) && animate == 0;
                     if (_view.Dark != (_view.Dark = IsDark())) _dirty = true;
@@ -1103,7 +1108,7 @@ sealed partial class Shell(Settings settings)
                     if (settings.Tray) _tray.Follow();
                     if (w == 0x14) NewWallpaper();
                     return 0;
-                case 0x218: if (w == 4) StopVoice(); _pollAt = 0; return 1;
+                case 0x218: if (w == 4) StopVoice(); if (w == 0x12 && settings.CursorChanged) PointersSoon(); _pollAt = 0; return 1;
                 case ShowMessage: Open(Page.Home, 3); return 0;
                 case SetupMessage: Open(Page.Welcome); _view.WelcomeStep = NotchView.LookStep; return 0; // from the app's window
                 case PermitMessage: ShowPermits(() => { }); return 0;
@@ -1407,6 +1412,7 @@ sealed partial class Shell(Settings settings)
         if (settings.Fahrenheit != degrees) _weatherAt = 0;
         if (!settings.Codex) { NoLimits("Codex"); _claude.Forget("Codex"); _view.Sessions = _claude.Sessions(DateTime.UtcNow); }
         settings.Save();
+        if (Settings.Rows[row].Group == "Cursor") PointersSoon();
         Place(true);
         Keys();
         _pollAt = 0;
