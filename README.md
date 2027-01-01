@@ -8,8 +8,8 @@
 
 | Windows | Mac |
 | :---: | :---: |
-| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.3.5/FaceNotch-Mac.dmg)** |
-| Version 4.3.7. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.3.5. macOS 14 or newer, Apple silicon |
+| **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.4/FaceNotch-Mac.dmg)** |
+| Version 4.4. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.4. macOS 14 or newer, Apple silicon |
 
 One download for each. Setup first asks which version you want:
 
@@ -46,6 +46,8 @@ The new parts haven't been tried on a real PC or Mac. What's untested, and every
 **New in 4.3.7 (Windows):** the dock opens reliably and shows on every screen, its icons grow under the pointer, liquid glass is lighter, and widgets keep their own color. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/v4.3.7).
 
 **New in 4.3.5 (Mac):** a dock set to Always show stays on top of windows, the Wi-Fi switch moves at once, and new mail isn't lost. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.3.5).
+
+**New in 4.4:** Settings > Cursor, with seven pointer styles, any color, four sizes or your own picture, and an optional ring or burst where you click. Notes for [Windows](https://github.com/soccersanskar/face-unlock/releases/tag/v4.4) and [Mac](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.4).
 
 ## What it asks you for
 
