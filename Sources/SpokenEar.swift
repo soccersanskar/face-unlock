@@ -13,6 +13,8 @@ final class SpokenEar {
     /// The longest it listens, how long it waits while nothing new is said, and how long after a whole command.
     static let most = 10.0, quiet = 4.0, after = 1.2
 
+    /// The microphone is closed again and Whisper is still making out the words.
+    var thought: () -> Void = {}
     var words: (String) -> Void = { _ in }, level: (Double) -> Void = { _ in }, ended: (End) -> Void = { _ in }
     /// Whether what's heard so far is a whole command, so that nobody has to wait.
     var whole: (String) -> Bool = { _ in false }
@@ -99,14 +101,17 @@ final class SpokenEar {
         guard format.sampleRate > 0, format.channelCount > 0 else { return ended(.failed("No microphone found")) }
         let mine = turn, ears = ears
         var prompt: String? // only touched on Whisper's queue
-        let l = Listener(finder, transcribe: { sound, done in
+        func read(_ sound: [Float], full: Bool, _ done: @escaping (Decoded?) -> Void) {
             Whisperer.queue.async {
                 let before = prompt ?? Transcript.prompt(people: people, apps: Finder.apps().map(\.name))
                 prompt = before
-                let made = Whisperer.transcribe(sound, prompt: before)
+                let made = Whisperer.transcribe(sound, prompt: before, full: full)
                 ears.async { done(made) }
             }
-        }, isCommand: { SpokenMatch.match($0) != nil })
+        }
+        let l = Listener(finder, transcribe: { read($0, full: false, $1) }, isCommand: { SpokenMatch.whole($0) })
+        l.again = { read($0, full: true, $1) }
+        l.good = { d in SpokenMatch.match(d.text).map { $0.sure(d.sure, people: people) } ?? false }
         l.words = { [weak self] t in DispatchQueue.main.async { if let self, self.turn == mine { self.words(t) } } }
         listener = l
         var down: Resampler?, told = false // only touched on the ears' queue
@@ -137,6 +142,10 @@ final class SpokenEar {
 
     private func conclude(_ l: Listener) {
         let mine = turn
+        thought()
+        // Should the model never answer.
+        let slow = DispatchWorkItem { [weak self] in self?.over(.failed("That took too long. Try again")) }
+        last = slow; DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: slow)
         ears.async { [weak self] in
             l.finish { made in
                 let sound = made == nil ? l.all : []
@@ -165,6 +174,7 @@ final class SpokenEar {
             let said = result?.bestTranscription.formattedString, done = result?.isFinal == true, wrong = error as NSError?
             DispatchQueue.main.async { self?.got(mine, said, done, wrong) }
         }
+        last?.cancel()
         q.append(buffer); q.endAudio()
         let w = DispatchWorkItem { [weak self] in if let self { self.over(.heard(self.text, sure: 1)) } }
         last = w; DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: w)

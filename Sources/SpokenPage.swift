@@ -3,6 +3,7 @@ import SwiftUI
 /// What the notch shows while it listens, and what came of it.
 struct SpokenPage: View {
     @ObservedObject private var spoken = Spoken.shared
+    @ObservedObject private var model = SpokenModel.shared
 
     static func height() -> CGFloat {
         guard case .said(let r) = Spoken.shared.phase else { return 108 }
@@ -14,7 +15,7 @@ struct SpokenPage: View {
             switch spoken.phase {
             case .said(let r): said(r).transition(.blurReplace)
             case .asking: hearing(title: "Answer macOS' question", hint: "It only asks the first time").transition(.blurReplace)
-            case .listening: hearing(title: spoken.heard.isEmpty ? "Listening" : spoken.heard, hint: spoken.heard.isEmpty ? "Try \u{201C}pause the music\u{201D}. Esc stops." : "Esc stops").transition(.blurReplace)
+            case .listening: hearing(title: !spoken.heard.isEmpty ? spoken.heard : spoken.thinking ? "Working it out\u{2026}" : "Listening", hint: model.getting.map { "Better voice (\(SpokenModel.size)): \($0)%" } ?? (spoken.heard.isEmpty ? "Try \u{201C}pause the music\u{201D}. Esc stops." : "Esc stops")).transition(.blurReplace)
             case .idle: idle.transition(.blurReplace)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

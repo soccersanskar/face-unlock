@@ -40,7 +40,8 @@ enum Whisperer {
     private static var context: OpaquePointer?
     private static var users = 0
     private static var idle: DispatchWorkItem?
-    static var gpu = true
+    /// On the processor, as on Windows: on the build's Macs that was more than twice as fast as on the graphics chip, and
+    /// it leaves nothing in the chip's memory.
     static var shortest = 768
 
     /// It couldn't be run on this Mac, so it isn't tried again until the app starts anew.
@@ -67,7 +68,7 @@ enum Whisperer {
             hush()
             if !proven { try? build.write(to: mark, atomically: true, encoding: .utf8) }
             var p = whisper_context_default_params()
-            p.use_gpu = gpu
+            p.use_gpu = false
             context = whisper_init_from_file_with_params(SpokenModel.file.path, p)
             if context == nil { fail("The voice model didn't load") }
             answer(context != nil)
@@ -98,19 +99,22 @@ enum Whisperer {
     }
 
     /// The words in 16 kHz sound, or nil if it couldn't be done. On the queue, between `use` and `done`.
-    static func transcribe(_ heard: [Float], prompt: String) -> Decoded? {
+    /// - Parameter full: A closer reading, with all of the 30 seconds the model works through.
+    static func transcribe(_ heard: [Float], prompt: String, full: Bool = false) -> Decoded? {
         guard let context else { return nil }
         var sound = heard
         // It wants at least a second.
         let least = Resampler.rate * 12 / 10
         if sound.count < least { sound += [Float](repeating: 0, count: least - sound.count) }
-        var p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
+        // Several readings side by side: noticeably better in noise, and cheap, as most of the work is done once.
+        var p = whisper_full_default_params(WHISPER_SAMPLING_BEAM_SEARCH)
+        p.beam_search.beam_size = 5
         p.n_threads = Int32(min(4, max(1, ProcessInfo.processInfo.activeProcessorCount - 1)))
         p.no_context = true
         p.print_progress = false; p.print_realtime = false; p.print_special = false; p.print_timestamps = false
         p.temperature = 0; p.temperature_inc = 0
         // It always works through 30 seconds, padded. Telling it that the sound is shorter saves most of that time.
-        p.audio_ctx = Int32(min(1500, max(shortest, (sound.count / Resampler.rate + 2) * 50 + 128)))
+        p.audio_ctx = Int32(full ? 1500 : min(1500, max(shortest, (sound.count / Resampler.rate + 2) * 50 + 128)))
         let language = strdup("en"), before = strdup(prompt)
         defer { free(language); free(before) }
         p.language = UnsafePointer(language)

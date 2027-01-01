@@ -29,6 +29,8 @@ final class Spoken: ObservableObject {
     @Published private(set) var phase = Phase.idle
     @Published private(set) var heard = ""
     @Published private(set) var level = 0.0
+    /// The microphone is closed again and the words are being made out.
+    @Published private(set) var thinking = false
     /// Something that changes how large the notch is. The level doesn't.
     let resized = ObservableObjectPublisher()
     weak var notch: NotchController?
@@ -67,7 +69,7 @@ final class Spoken: ObservableObject {
     private func start() {
         guard let notch else { return }
         if ears == nil { ears = notch.state.$page.sink { [weak self] p in if p != .listen { self?.drop() } } }
-        turn += 1; fresh = false; heard = ""; level = 0
+        turn += 1; fresh = false; heard = ""; level = 0; thinking = false
         notch.listenPage()
         // macOS ends an app that asks for these without saying why, which is so for a copy that isn't built into an app.
         let why = Bundle.main.object(forInfoDictionaryKey:)
@@ -104,7 +106,8 @@ final class Spoken: ObservableObject {
     private func listen() {
         ear.words = { [weak self] t in withAnimation(.small) { self?.heard = t }; self?.resized.send() }
         ear.level = { [weak self] l in self?.level = l }
-        ear.whole = { SpokenMatch.match($0) != nil }
+        ear.whole = { SpokenMatch.whole($0) }
+        ear.thought = { [weak self] in self?.thinking = true }
         ear.ended = { [weak self] e in self?.over(e) }
         set(.listening)
         escapeKey.on()
@@ -121,7 +124,7 @@ final class Spoken: ObservableObject {
             if t.isEmpty { return say("I didn't hear anything", ["Try \u{201C}pause the music\u{201D} or \u{201C}open settings\u{201D}"], bad: true) }
             heard = t
             guard let c = SpokenMatch.match(t) else { return say("\u{201C}\(t)\u{201D}", ["I don't know that one.", "Try \u{201C}pause the music\u{201D} or \u{201C}set a timer for 5 minutes\u{201D}"], bad: true, fix: .commands) }
-            guard sure >= c.needed else { return say("Not sure I heard that right", ["\u{201C}\(t)\u{201D}", "Say it once more, a little slower."], bad: true) }
+            guard c.sure(sure, people: Self.people) else { return say("Not sure I heard that right", ["\u{201C}\(t)\u{201D}", "Say it once more, a little slower."], bad: true) }
             run(c)
         }
     }

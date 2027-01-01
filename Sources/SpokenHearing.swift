@@ -164,10 +164,10 @@ enum Transcript {
         let chosen = Array((some.filter(likes) + some.filter { !likes($0) }).prefix(16))
         var names: [String] = []
         for p in people.map({ $0.trimmingCharacters(in: .whitespaces) }) where !p.isEmpty && !names.contains(p) && names.count < 20 { names.append(p) }
-        var text = "Voice commands: play, pause, next song, volume up, mute my mic, set a timer, what's on my calendar, copy what I copied, turn off Wi-Fi, focus mode, take a screenshot, open notch settings, deafen."
-        if !chosen.isEmpty { text += " Open " + chosen.joined(separator: ", ") + "." }
-        if !names.isEmpty { text += " Call " + names.joined(separator: ", ") + ". Start a Discord call with " + names[0] + "." }
-        return String(text.prefix(700))
+        var text = "Voice commands: play, pause, resume my music, skip this song, previous song, shuffle on, volume up, mute, unmute, brightness down, mute my mic, set a timer, stop the timer, what's on my calendar, will it rain, copy what I copied, turn off Wi-Fi, airplane mode, keep awake, focus mode, take a screenshot, record the screen, lock, open notch, show desktop, deafen."
+        if !chosen.isEmpty { text += " Open " + chosen.prefix(10).joined(separator: ", ") + "." }
+        for name in names.prefix(8) { text += " Call " + name + "." }
+        return text
     }
 }
 
@@ -180,9 +180,18 @@ final class Listener {
 
     private let said: Utterance
     /// Whether the model is loaded: nil while it's on its way, false if it can't be used.
-    var ready: Bool? { didSet { if ready != nil, let f = waiting { waiting = nil; finish(f) } } }
+    var ready: Bool? {
+        didSet {
+            guard let ready, let f = waiting else { return }
+            waiting = nil
+            if ready { last(f, tried: false) } else { f(nil) }
+        }
+    }
     private let transcribe: ([Float], @escaping (Decoded?) -> Void) -> Void
     private let isCommand: (String) -> Bool
+    /// One slower, closer reading of a short sentence that gave nothing that can be done.
+    var again: (([Float], @escaping (Decoded?) -> Void) -> Void)?
+    var good: (Decoded) -> Bool = { _ in true }
     /// The words as far as they are made out.
     var words: (String) -> Void = { _ in }
     private var busy = false
@@ -233,8 +242,19 @@ final class Listener {
         said.finish()
         if !said.spoke { return done(Decoded(text: "", sure: 0, quiet: 1)) }
         if ready == false { return done(nil) }
-        if ready == nil || busy { waiting = done; return }
-        last(done, tried: false)
+        let end: (Decoded?) -> Void = { [self] made in closer(made, done) }
+        if ready == nil || busy { waiting = end; return }
+        last(end, tried: false)
+    }
+
+    private func closer(_ made: Decoded?, _ done: @escaping (Decoded?) -> Void) {
+        guard let made, let again else { return done(made) }
+        let piece = said.speech()
+        if piece.count >= 8 * Resampler.rate || !made.text.isEmpty && good(made) { return done(made) }
+        again(piece) { [self] second in
+            if let second = second.map(Transcript.checked), !second.text.isEmpty, good(second) { words(second.text); return done(second) }
+            done(made)
+        }
     }
 
     private func last(_ done: @escaping (Decoded?) -> Void, tried: Bool) {

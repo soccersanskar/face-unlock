@@ -31,7 +31,10 @@ enum SpokenChecks {
         check(SpokenMatch.pick("mar", people) == nil && SpokenMatch.pick("peter", people) == nil && SpokenMatch.pick("mario", people) == nil && SpokenMatch.pick("jonathon", ["Jonathan"]) == "Jonathan", "and doesn't guess between two")
         let apps = ["Google Chrome", "Safari", "System Settings", "Spotify", "Music", "Visual Studio Code"]
         check(SpokenMatch.app("chrome", apps) == "Google Chrome" && SpokenMatch.app("spotify", apps) == "Spotify" && SpokenMatch.app("vs code", apps) == "Visual Studio Code" && SpokenMatch.app("photoshop", apps) == nil, "finds an app by what it's called")
-        check(SpokenMatch.match("Pause the musik") == .pause && SpokenMatch.match("take a screen shop") == .screenshot && SpokenMatch.match("lock my screeen") == nil && SpokenMatch.match("sigh out") == nil, "forgives one wrong letter, but not for locking")
+        check(SpokenMatch.match("Pause the musik") == .pause && SpokenMatch.match("take a screen shop") == .screenshot && SpokenMatch.match("lock my screeen") == nil && SpokenMatch.match("sigh out") == nil, "forgives a letter, but not for locking")
+        check(SpokenMatch.match("Pause the music. Pause the music.") == .pause && SpokenMatch.match("Alright, turn it up a bit") == .volumeUp && SpokenMatch.match("un mute my mike") == .mic(true) && SpokenMatch.match("call Jonathan and Priya") == nil, "and what's said around it")
+        check(SpokenMatch.whole("pause") && !SpokenMatch.whole("set volume to 4") && !SpokenMatch.whole("call Jon"), "doesn't cut off a number or a name")
+        check(!SpokenCommand.call("peter").sure(0.56, people: ["Jonathan"]) && SpokenCommand.call("jonathan").sure(0.56, people: ["Jonathan"]), "a name that isn't listed needs more")
         hearing(check)
     }
 

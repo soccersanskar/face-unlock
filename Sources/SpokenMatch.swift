@@ -23,9 +23,27 @@ enum SpokenCommand: Equatable {
     /// How sure the recognizer has to be, from 0 to 1. What would be a nuisance if it was misheard needs more.
     var needed: Double {
         switch self {
-        case .lock, .sleep, .wifi(false), .bluetooth(false), .airplane(true): return 0.6
-        case .call, .message: return 0.35
-        default: return 0.2
+        case .lock, .sleep, .wifi(false), .bluetooth(false), .airplane(true): return 0.5
+        case .call, .message: return 0.55
+        default: return 0.3
+        }
+    }
+    /// Whether it is sure enough to be done. A name that isn't in the list needs more, as it may be anything.
+    func sure(_ sure: Double, people: [String]) -> Bool {
+        switch self {
+        case .call(let n), .message(let n):
+            if !people.isEmpty && SpokenMatch.pick(n, people) == nil { return sure >= 0.6 }
+        default: break
+        }
+        return sure >= needed
+    }
+    /// What may be done although a letter or two were off: what does no harm and is undone in a moment.
+    var harmless: Bool {
+        switch self {
+        case .play, .pause, .next, .previous, .nowPlaying, .shuffle, .volumeUp, .volumeDown, .mute, .unmute, .brightnessUp, .brightnessDown,
+             .openNotch, .closeNotch, .showNotch, .settings, .page, .help, .calendarToday, .calendarTomorrow, .calendarNext, .weather, .copy, .copyText,
+             .timerStop, .timerPause, .timerResume, .dark, .focus, .screenshot, .pickColor, .showDesktop, .time, .date, .battery, .mic: return true
+        default: return false
         }
     }
 }
@@ -36,15 +54,19 @@ enum SpokenMatch {
 
     /// The words without capitals, punctuation and politeness, with numbers as digits.
     static func normal(_ text: String) -> String {
-        var t = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        var t = once(text).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
         for q in ["\u{2019}", "\u{2018}", "'"] { t = t.replacingOccurrences(of: q, with: "") }
         for (from, to) in [("wi-fi", "wifi"), ("wi fi", "wifi"), ("blue tooth", "bluetooth"), ("%", " percent "), ("&", " and "), ("a.m.", "am"), ("p.m.", "pm")] { t = t.replacingOccurrences(of: from, with: to) }
         var words = t.split { !$0.isLetter && !$0.isNumber }.map(String.init)
         words = numbers(words)
         t = words.joined(separator: " ")
+        // Ways in which these are commonly misheard or written.
+        t = " " + t + " "
+        for (from, to) in [(" un mute ", " unmute "), (" my mike ", " my mic "), (" the mike ", " the mic "), (" set a time for ", " set a timer for ")] { t = t.replacingOccurrences(of: from, with: to) }
+        t = t.trimmingCharacters(in: .whitespaces)
         // What people put around a command.
-        let before = ["hey ", "hi ", "ok ", "okay ", "um ", "uh ", "so ", "face notch ", "facenotch ", "notch please ", "please ", "can you ", "could you ", "would you ", "will you ", "i want you to ", "i want to ", "id like to ", "i need you to ", "go ahead and ", "just ", "now "]
-        let after = [" please", " for me", " right now", " now", " thanks", " thank you"]
+        let before = ["hey ", "hi ", "ok ", "okay ", "alright ", "all right ", "oh ", "yeah ", "um ", "uh ", "er ", "so ", "and ", "face notch ", "facenotch ", "notch please ", "computer ", "please ", "maybe ", "quickly ", "actually ", "can you ", "could you ", "would you ", "will you ", "can we ", "i want you to ", "i want to ", "id like to ", "id like you to ", "i would like to ", "i need you to ", "go ahead and ", "just ", "now "]
+        let after = [" please", " for me", " right now", " now", " thanks", " thank you", " a bit", " a little bit", " a little", " a notch", " real quick", " quickly", " would you", " will you", " can you", " could you"]
         var changed = true
         while changed {
             changed = false
@@ -52,6 +74,20 @@ enum SpokenMatch {
             for s in after where t.hasSuffix(s) { t.removeLast(s.count); changed = true }
         }
         return t
+    }
+
+    /// "Pause the music. Pause the music." is once what was meant.
+    static func once(_ text: String) -> String {
+        let parts = text.split { ".?!,".contains($0) }.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return parts.count > 1 && parts.allSatisfy { $0.caseInsensitiveCompare(parts[0]) == .orderedSame } ? parts[0] : text
+    }
+
+    /// Whether the words are a whole command that a short pause may end. One with a number or a name may still be going on.
+    static func whole(_ text: String) -> Bool {
+        switch match(text) {
+        case nil, .volume, .brightness, .timer, .timerAdd, .copy, .call, .message: return false
+        default: return true
+        }
     }
 
     private static let small: [String: Int] = ["zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19]
@@ -81,16 +117,21 @@ enum SpokenMatch {
         return fixed[t] ?? copies(t) ?? timers(t) ?? levels(t) ?? switches(t) ?? discord(t) ?? apps(t) ?? near(t)
     }
 
-    /// A recognizer now and then gets one letter wrong. That's forgiven in a sentence that is long enough, when only one
-    /// thing can have been meant, and never for what would be a nuisance if it was wrong.
+    /// The listed sentence that is all but what was heard: at least two words, as many as were heard, and one or two
+    /// letters off. If two commands are as close, such as on and off, it is neither.
     private static func near(_ t: String) -> SpokenCommand? {
-        guard t.count >= 9 else { return nil }
-        var found: SpokenCommand?
-        for (said, c) in fixed where abs(said.count - t.count) <= 1 && distance(said, t) == 1 {
-            if found != nil && found != c { return nil }
-            found = c
+        let words = t.split(separator: " ").count
+        guard words >= 2, t.count >= 7 else { return nil }
+        let most = t.count >= 14 ? 2 : 1
+        var best = most + 1, found: SpokenCommand?, two = false
+        for (said, c) in fixed where abs(said.count - t.count) <= most && said.split(separator: " ").count == words {
+            // Another number is another command, however close it looks.
+            if said.filter(\.isNumber) != t.filter(\.isNumber) { continue }
+            let apart = distance(said, t)
+            if apart < best { (best, found, two) = (apart, c, false) }
+            else if apart == best && c != found { two = true }
         }
-        return found.flatMap { $0.needed <= 0.2 ? $0 : nil }
+        return two ? nil : found.flatMap { $0.harmless ? $0 : nil }
     }
 
     /// Sentences that mean one thing as they are.
@@ -265,7 +306,7 @@ enum SpokenMatch {
     private static func name(_ s: String) -> String? {
         var w = s.split(separator: " ").map(String.init)
         if w.count > 2, w.suffix(2) == ["on", "discord"] || w.suffix(2) == ["in", "discord"] { w.removeLast(2) }
-        guard (1...4).contains(w.count), !["me", "it", "that", "this", "them", "him", "her", "back", "someone", "discord", "a", "the"].contains(w.joined(separator: " ")) else { return nil }
+        guard (1...4).contains(w.count), !w.contains("and"), !["me", "it", "that", "this", "them", "him", "her", "back", "someone", "discord", "a", "the"].contains(w.joined(separator: " ")) else { return nil }
         return w.joined(separator: " ")
     }
     private static func discord(_ t: String) -> SpokenCommand? {
