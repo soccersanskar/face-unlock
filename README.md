@@ -9,7 +9,7 @@
 | Windows | Mac |
 | :---: | :---: |
 | **[Download for Windows](https://github.com/soccersanskar/face-unlock/releases/latest/download/FaceUnlockSetup.exe)** | **[Download for Mac](https://github.com/soccersanskar/face-unlock/releases/download/mac-v4.3.5/FaceNotch-Mac.dmg)** |
-| Version 4.3.6. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.3.5. macOS 14 or newer, Apple silicon |
+| Version 4.3.7. Windows 10 or 11, 64-bit (Intel or AMD) | Version 4.3.5. macOS 14 or newer, Apple silicon |
 
 One download for each. Setup first asks which version you want:
 
@@ -42,6 +42,8 @@ The new parts haven't been tried on a real PC or Mac. What's untested, and every
 **New in 4.3.5 (Windows):** a dock set to Always stays on top without shrinking your windows, the settings window is always black with clearer descriptions, and mail cards are no longer lost. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/v4.3.5).
 
 **New in 4.3.6 (Windows):** fixed the notch or dock not opening when you pointed at it, after another program put a window over it. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/v4.3.6).
+
+**New in 4.3.7 (Windows):** the dock opens reliably and shows on every screen, its icons grow under the pointer, liquid glass is lighter, and widgets keep their own color. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/v4.3.7).
 
 **New in 4.3.5 (Mac):** a dock set to Always show stays on top of windows, the Wi-Fi switch moves at once, and new mail isn't lost. [Notes](https://github.com/soccersanskar/face-unlock/releases/tag/mac-v4.3.5).
 
