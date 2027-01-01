@@ -367,6 +367,12 @@
   "versions": {
     "windows": [
       {
+        "tag": "v4.3.7",
+        "version": "4.3.7",
+        "title": "A dock on every screen and lighter glass",
+        "notes": "FaceNotch 4.3.7 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- The dock opens reliably, also over full screen apps, and shows on every screen\n- Dock icons grow under the pointer like on a Mac\n- Liquid glass: one light 15% tint, no slider, a little blur, and your color also on PCs that can't do glass\n- Fixed the lopsided closed notch\n- Widgets keep their own color, and the Surface buttons fit\n- The dock's \"Smart\" choice is gone. If you had it, you now have \"On hover\"\n\n**Not tried yet:** on a real PC."
+      },
+      {
         "tag": "v4.3.6",
         "version": "4.3.6",
         "title": "The notch and dock open again when you point at them",
