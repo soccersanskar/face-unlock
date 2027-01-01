@@ -164,9 +164,11 @@ enum Transcript {
         let chosen = Array((some.filter(likes) + some.filter { !likes($0) }).prefix(16))
         var names: [String] = []
         for p in people.map({ $0.trimmingCharacters(in: .whitespaces) }) where !p.isEmpty && !names.contains(p) && names.count < 20 { names.append(p) }
-        var text = "Voice commands: play, pause, resume my music, skip this song, previous song, shuffle on, volume up, mute, unmute, brightness down, mute my mic, set a timer, stop the timer, what's on my calendar, will it rain, copy what I copied, turn off Wi-Fi, airplane mode, keep awake, focus mode, take a screenshot, record the screen, lock, open notch, show desktop, deafen."
-        if !chosen.isEmpty { text += " Open " + chosen.prefix(10).joined(separator: ", ") + "." }
+        // Over noise it may write down the last thing it was told, so the list ends with what does nothing.
+        var text = "Voice commands."
         for name in names.prefix(8) { text += " Call " + name + "." }
+        if !chosen.isEmpty { text += " Open " + chosen.prefix(10).joined(separator: ", ") + "." }
+        text += " Play, pause, resume my music, skip this song, previous song, shuffle, volume up, mute, unmute, brightness down, mute my mic, set a timer, stop the timer, what's on my calendar, will it rain, copy what I copied, turn off Wi-Fi, airplane mode, keep awake, focus mode, take a screenshot, record the screen, lock, open notch, show desktop, deafen, never mind."
         return text
     }
 }

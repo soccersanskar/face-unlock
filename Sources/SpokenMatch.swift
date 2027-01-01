@@ -32,7 +32,7 @@ enum SpokenCommand: Equatable {
     func sure(_ sure: Double, people: [String]) -> Bool {
         switch self {
         case .call(let n), .message(let n):
-            if !people.isEmpty && SpokenMatch.pick(n, people) == nil { return sure >= 0.6 }
+            if !people.isEmpty && SpokenMatch.pick(n, people) == nil { return sure >= 0.75 }
         default: break
         }
         return sure >= needed
@@ -114,7 +114,12 @@ enum SpokenMatch {
     static func match(_ text: String) -> SpokenCommand? {
         let t = normal(text)
         guard !t.isEmpty, t.count <= 120 else { return nil }
-        return fixed[t] ?? copies(t) ?? timers(t) ?? levels(t) ?? switches(t) ?? discord(t) ?? apps(t) ?? near(t)
+        // "Unmute" is often written as two words that would mean the opposite.
+        if t == "mute", text.lowercased().trimmingCharacters(in: .whitespaces).range(of: "^(?:and|an|on|a) mute", options: .regularExpression) != nil { return nil }
+        let found = fixed[t] ?? copies(t) ?? timers(t) ?? levels(t) ?? switches(t) ?? discord(t) ?? apps(t) ?? near(t)
+        // Over noise the recognizer likes to write a name from its list twice. Nobody is called on the strength of that.
+        if once(text) != text { switch found { case .call, .message: return nil; default: break } }
+        return found
     }
 
     /// The listed sentence that is all but what was heard: at least two words, as many as were heard, and one or two
