@@ -169,6 +169,9 @@
         ],
         [
           "On the screen you choose, or on all of them"
+        ],
+        [
+          "Your own cursor: seven styles, any color, or your own picture"
         ]
       ]
     },
@@ -366,6 +369,12 @@
   ],
   "versions": {
     "windows": [
+      {
+        "tag": "v4.4",
+        "version": "4.4",
+        "title": "Your own cursor",
+        "notes": "FaceNotch 4.4 **Beta** for Windows. If you have an older version, it offers this one by itself.\n\n- New: Settings > Cursor. Seven pointer styles, any color, four sizes, or your own picture\n- A ring or burst where you click, if you like\n- Everything from 4.3.7 is included\n\n**Not tried yet:** on a real PC."
+      },
       {
         "tag": "v4.3.7",
         "version": "4.3.7",
@@ -650,6 +659,12 @@
       }
     ],
     "mac": [
+      {
+        "tag": "mac-v4.4",
+        "version": "4.4",
+        "title": "Your own cursor",
+        "notes": "- New: Settings > Cursor. Seven pointer styles, any color, four sizes, or your own picture\n- A ring or burst where you click, if you like\n- Clear and colored glass are lighter, and the dock magnifies more\n\nThis is a **beta**, built by one person.\n\n**Changed**\n- The dock shows on every screen unless you pick one\n- \"Smart hide\" is gone; it's now \"Only on hover\"\n- Liquid glass has no tint slider any more. Frosted glass keeps it\n- Click the chosen glass color again to take it off\n\n**Not tried yet:** on a real Mac."
+      },
       {
         "tag": "mac-v4.3.5",
         "version": "4.3.5",
