@@ -38,7 +38,8 @@ public sealed partial class NotchView
         float Pad => _shape.Pad;
         float Under => _shape.Under;
         float Near => _shape.Near;
-        float Most => Settings.DockGrows ? _shape.Most : 0;
+        /// <summary>As on a Mac, where the one under the pointer gets far larger. Beside names they grow less, as these need the room.</summary>
+        float Most => !Settings.DockGrows ? 0 : _shape.Named ? 0.3f : 0.75f;
         float CardAt => _shape.Edge + _shape.Tall(Large) + (_shape.Whole ? 10 : 24);
         const double HoverWait = 0.35, LeaveWait = 0.25, HideWait = 0.6;
         // Next to the pointer 1.44, the one beside it 1.16, and nothing from the second one on.
@@ -207,7 +208,7 @@ public sealed partial class NotchView
             int n = Math.Max(1, _slots.Count(s => !s.Leaves));
             double units = Math.Max(1, _slots.Where(s => !s.Leaves).Sum(UnitsOf));
             float grows = 0.95f * Most / 0.44f, ends = _shape.Whole ? 2 * Pad + 20 : _shape.Split ? 2 * Edge + 6 * Pad + 2 * Apart : 2 * 10 + 2 * Pad, end = !_shape.Status ? 0 : _shape.Apart ? RightLong - 29 : RightLong;
-            float Size(float right) => (float)((Room - ends - right) / (units + (n - 1) * Near / Large + (Calm ? 0 : grows)));
+            float Size(float right) => (float)((Room - ends - right) / (units + (n - 1) * Near / Large + grows));
             if (!_shape.Status) return (Math.Clamp(Size(0), 8, Large), false, false);
             float words = Upright || !Playing ? 0 : WordsLong, all = Size(end + (Playing ? SongLong + words : 0));
             if (words > 0 && all >= 0.76f * Large) return (Math.Min(Large, all), true, true);
@@ -300,7 +301,7 @@ public sealed partial class NotchView
                 var one = row[i];
                 float here = (float)(one.In * one.Out), w = here * s * (float)one.Units, g = i > 0 ? here * gap : 0, name = here * (float)one.Long;
                 if (float.IsNaN(shift) && p < at + g) shift = grown + (p - at) - p;
-                one.Size = w * (float)(1 + (Calm || _dragged != null || _ghost != null || !grows || one.Extra != null ? 0 : _near * Grown((p - one.Rest) / (s + gap))));
+                one.Size = w * (float)(1 + (_dragged != null || _ghost != null || !grows || one.Extra != null ? 0 : _near * Grown((p - one.Rest) / (s + gap))));
                 if (float.IsNaN(shift) && p < at + g + w) shift = grown + g + (w > 0 ? (p - at - g) / w : 0) * one.Size - p;
                 one.At = grown + g + one.Size / 2;
                 at += g + w + name;

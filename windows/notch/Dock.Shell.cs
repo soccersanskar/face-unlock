@@ -178,12 +178,7 @@ sealed unsafe partial class Shell
             var d = _docks[i];
             var v = d.View;
             (v.Track, v.Power, v.Volume, v.Clock, v.Calm) = (settings.Music ? _view.Track : null, _view.Power, _view.Volume, DateTime.Now, _view.Calm);
-            if (d.RimSince >= 0)
-            {
-                // Passing over the edge does nothing.
-                double rest = d.Full ? 0.45 : 0.12; // longer over a full screen app, where the edge is its own
-                if (now - d.RimSince > rest) { d.RimSince = -1; v.Wake(); } else _dockUntil = Math.Min(_dockUntil, rest + 0.005 - (now - d.RimSince));
-            }
+            if (d.RimAt != null) AtEdge(d, now);
             v.Step(dt, passed);
             if (v.Moving) { _dockMoves = true; d.Paint(); }
             if (v.Moving || d.Shown.Count > 0) ShowWindowsOf(d);
@@ -236,7 +231,7 @@ sealed unsafe partial class Shell
                 v.Screen = new((float)((d.Room.Right - d.Room.Left) / d.Scale), (float)((d.Room.Bottom - d.Room.Top) / d.Scale));
                 d.Full = Covered(front, d.Screen).Full;
                 // Over a full screen app it waits out of sight and comes when the edge is pointed at. Not over a game.
-                v.Yields = d.Full && !Playing() || settings.DockYields && !settings.DockHides && LiesOver(d);
+                v.Yields = d.Full && !Playing();
                 (v.HasOwn, v.Net, v.Online, v.BinFull) = (_barAway, _net.Kind, _net.Online, _binFull);
             }
             v.Gone = d.Goes || d.Full && Playing() || _peeking || _seen == null || !(d.Ready && _barKnown || now - d.MadeAt > 4);
@@ -298,25 +293,31 @@ sealed unsafe partial class Shell
         _barHook = SetWinEventHook(0x8002, 0x8002, 0, _barShows, process, thread, 0);
     }
 
-    /// <summary>Whether a window of an app covers the place of the dock, also one behind the window in front.</summary>
-    bool LiesOver(DockPane d)
-    {
-        if (_seen == null) return false;
-        var at = d.View.Resting(false);
-        float thick = DockShape.Of(settings.DockStyle) is var s ? s.Edge + s.Tall(s.Large) : 0;
-        var (w, h) = (d.View.Screen.Width, d.View.Screen.Height);
-        at = DockSide switch { 1 => at with { Left = 0, Right = thick }, 2 => at with { Left = w - thick, Right = w }, _ => at with { Top = h - thick, Bottom = h } };
-        const int little = 8; // the unseen border of a window, and a window that only touches it
-        int left = d.Room.Left + (int)(at.Left * d.Scale) + little, top = d.Room.Top + (int)(at.Top * d.Scale) + little, right = d.Room.Left + (int)(at.Right * d.Scale) - little, bottom = d.Room.Top + (int)(at.Bottom * d.Scale) - little;
-        foreach (var app in _seen)
-            foreach (var o in app.Windows)
-                if (!o.Minimised && IsWindow(o.Hwnd) && !IsIconic(o.Hwnd) && GetWindowRect(o.Hwnd, out var r) && r.Left < right && r.Right > left && r.Top < bottom && r.Bottom > top) return true;
-        return false;
-    }
-
     /// <summary>A game or a slide show that has the screen to itself. Windows keeps its own taskbar away then too.</summary>
     static bool Playing() => Notifying(out int state) == 0 && state is 3 or 4;
     [DllImport("shell32.dll", EntryPoint = "SHQueryUserNotificationState")] static extern int Notifying(out int state);
+
+    /// <summary>
+    /// Whether the pointer is at the edge is asked, not waited for. The edge strip only hears of a pointer that moves over it,
+    /// and can lie below another window, so a dock that hid stayed away with the pointer resting right there.
+    /// </summary>
+    void AtEdge(DockPane d, double now)
+    {
+        var r = d.Room;
+        const int near = 2;
+        bool there = GetCursorPos(out var p) && p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom
+            && DockSide switch { 1 => p.X < r.Left + near, 2 => p.X >= r.Right - near, _ => p.Y >= r.Bottom - near };
+        // It's looked at again soon, also while nothing else happens.
+        _dockUntil = Math.Min(_dockUntil, 0.1);
+        if (!there) { d.RimSince = -1; return; }
+        if (d.RimSince < 0) d.RimSince = now;
+        // Passing over the edge does nothing.
+        double rest = d.Full ? 0.45 : 0.12; // longer over a full screen app, where the edge is its own
+        if (now - d.RimSince < rest) { _dockUntil = Math.Min(_dockUntil, rest + 0.005 - (now - d.RimSince)); return; }
+        // It comes above whatever is on top, and stays for as long as the pointer is at the edge.
+        if (!d.View.Visible) SetWindowPos(d.Hwnd, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10);
+        d.View.Wake();
+    }
 
     /// <summary>The thin edge that the pointer has to touch while the dock is hidden.</summary>
     void Rim(DockPane d)
@@ -743,8 +744,7 @@ sealed unsafe partial class Shell
         if (_docks.Find(o => o.Hwnd == hwnd || o.Rim == hwnd) is not { } d) return DefWindowProcW(hwnd, msg, w, l);
         if (hwnd == d.Rim)
         {
-            if (msg == 0x200 && d.RimSince < 0) { d.RimSince = Now; Follow(); }
-            else if (msg == 0x2A3) d.RimSince = -1;
+            if (msg == 0x200 && d.RimSince < 0) d.RimSince = Now;
             return DefWindowProcW(hwnd, msg, w, l);
         }
         void Follow() { var t = new Native.Track { Size = Marshal.SizeOf<Native.Track>(), Flags = 2, Hwnd = hwnd }; TrackMouseEvent(ref t); }

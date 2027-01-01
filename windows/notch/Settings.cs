@@ -14,7 +14,7 @@ public sealed partial class Settings
     public int Made { get; set; }
     /// <summary>They have just been brought up to today's defaults.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool Renewed { get; private set; }
-    const int Today = 13;
+    const int Today = 14;
 
     /// <summary>Takes over better defaults, but only where someone still had the old ones.</summary>
     public void Renew()
@@ -69,8 +69,12 @@ public sealed partial class Settings
         }
         // 4.1.1: smart hiding for everyone who has not chosen to hide it until pointed at.
         if (Made < 11 && !DockHides) DockYields = true;
+        // 4.3.7: on every screen, like Windows' own taskbar. A second screen had neither.
+        if (Made < 14 && DockScreen == "main") DockScreen = "all";
         // 4.3.1: it stays. Hiding behind large windows, with no taskbar left, looked as if it was gone.
         if (Made < 13 && !DockHides) DockYields = false;
+        // 4.3.7: "Smart", which hid it under windows, is gone. Whoever had it gets "On hover".
+        if (Made < 14 && DockYields) (DockHides, DockYields) = (true, false);
         if (Made < 9 && DeskMore) (DeskWeather, DeskMusic, DeskMore) = (2, 2, false);
         // Only once: whoever switches it off after this keeps it off.
         if (Made < 6 && !OnlyClaude) OnlyHere = true;
@@ -167,9 +171,9 @@ public sealed partial class Settings
     public bool DockGrows { get; set; } = true;
     public int DockSide { get; set; }
     public bool DockHides { get; set; }
-    public bool DockYields { get; set; }         // behind large windows
+    public bool DockYields { get; set; }         // "Smart" until 4.3.6, read only to move it
     public int DockSize { get; set; } = 100;    // in percent
-    public string DockScreen { get; set; } = "main"; // like DeskScreen
+    public string DockScreen { get; set; } = "all"; // like DeskScreen
     /// <summary>Which of the screens it is on, or one more than there are for all of them, like DeskOn.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public int DockOn
@@ -538,8 +542,6 @@ public sealed partial class Settings
             else
             {
                 if (v == 0 && s.Surface == 0 && s.Back == 0) s.Back = 2;
-                // Coming to liquid glass it isn't the clear one. That is picked under Glass color.
-                if (v == 3 && s is { Surface: not 3, Tint: 0, GlassColor: 0 }) s.Tint = Surfaces.Tinted;
                 s.Surface = v;
             }
         }) { Pictured = true },
@@ -548,17 +550,13 @@ public sealed partial class Settings
         new("Look", "Gradient", Surfaces.Gradients, s => s.Gradient, (s, v) => s.Gradient = v) { Pictured = true, If = s => s.Surface == 4, Order = [Surfaces.WallGradient, 0, 1, 2, 3, 4, 5, Surfaces.OwnGradient] },
         new("Look", "First color", null, s => s.GradientA, (s, v) => s.GradientA = v) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => s.Surface == 4 && s.Gradient == Surfaces.OwnGradient },
         new("Look", "Second color", null, s => s.GradientB, (s, v) => s.GradientB = v) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => s.Surface == 4 && s.Gradient == Surfaces.OwnGradient },
-        new("Look", "Tint", null, s => s.Tint, (s, v) => s.Tint = v) { Slide = (0, 100), If = s => Surfaces.IsGlass(s.Surface) },
+        new("Look", "Tint", null, s => s.Tint, (s, v) => s.Tint = v) { Slide = (0, 100), If = s => s.Surface == 2 },
         // The first dot is Clear, liquid glass with no tint and no color, and only liquid glass has it. The others are one
         // more than the color they stand for.
-        new("Look", "Glass color", null, s => s is { Surface: 3, Tint: 0, GlassColor: 0 } ? 0 : s.GlassColor + 1, (s, v) =>
+        new("Look", "Glass color", null, s => s is { Surface: 3, GlassColor: 0 } ? 0 : s.GlassColor + 1, (s, v) =>
         {
-            if (v == 0) (s.Surface, s.Tint, s.GlassColor) = (3, 0, 0);
-            else
-            {
-                s.GlassColor = Math.Max(0, v - 1);
-                if (s is { Surface: 3, Tint: 0 }) s.Tint = Surfaces.Tinted;
-            }
+            if (v == 0) (s.Surface, s.GlassColor) = (3, 0);
+            else s.GlassColor = Math.Max(0, v - 1);
         }, [new(150, 190, 220), new(60, 62, 68), .. Look.Colours[1..], default]) { If = s => Surfaces.IsGlass(s.Surface) },
         new("Look", "Your glass color", null, s => s.GlassOwn, (s, v) => (s.GlassOwn, s.GlassColor) = (v, Look.Own)) { Slide = (0, 359), Rainbow = true, Apart = true, If = s => Surfaces.IsGlass(s.Surface) && s.GlassColor == Look.Own },
         Slider("Corners", 0, 100, s => s.Corners, (s, v) => s.Corners = v),
@@ -636,7 +634,7 @@ public sealed partial class Settings
         new("Dock", "Design", DockShape.Names, s => s.DockStyle, (s, v) => (s.DockStyle, s.Dock) = (v, true)) { Pictured = true },
         new("Dock", "Side", ["Bottom", "Left", "Right"], s => s.DockSide, (s, v) => s.DockSide = v),
         new("Dock", "Size of the dock", null, s => s.DockSize, (s, v) => s.DockSize = v) { Slide = (60, 160) },
-        new("Dock", "Show the dock", ["Smart", "Always", "On hover"], s => s.DockHides ? 2 : s.DockYields ? 0 : 1, (s, v) => (s.DockHides, s.DockYields) = (v == 2, v != 1)),
+        new("Dock", "Show the dock", ["Always", "On hover"], s => s.DockHides ? 1 : 0, (s, v) => s.DockHides = v == 1),
 
         Switch("Dock", "Icons grow under the pointer", s => s.DockGrows, (s, v) => s.DockGrows = v),
         new("Dock", "Screen of the dock", null, s => s.DockOn, (s, v) => s.DockOn = v) { Changing = () => ScreenWords },

@@ -7,6 +7,9 @@ public static class Surfaces
 {
     /// <summary>The tint liquid glass gets when it is chosen over the clear one.</summary>
     public const int Tinted = 45;
+    /// <summary>Liquid glass always has this little, and no slider for it.</summary>
+    public const int LiquidTint = 15;
+    static int TintFor(int surface, Settings s) => surface == 3 ? LiquidTint : Math.Clamp(s.Tint, 0, 100);
     public static readonly string[] Names = ["Color", "Graphite", "Frosted", "Liquid glass", "Gradient", "Your music", "Your wallpaper"];
     public const int YourWallpaper = 6;
 
@@ -70,8 +73,28 @@ public static class Surfaces
             g.DrawPath(shape, ink);
         }
         else Soft(g, shape, bounds, how, real, alpha);
+        // Where there can be no glass, the chosen color and tint still show.
+        if (real == 1 && IsGlass(how.Surface))
+        {
+            using var ink = new SKPaint { Color = Instead(how).WithAlpha((byte)(Instead(how).Alpha * alpha / 255)), IsAntialias = true };
+            g.DrawPath(shape, ink);
+        }
         if (real == 3 && !Contrast) Sheen(g, shape, bounds, how);
         Rim(g, shape, bounds, how, real);
+    }
+
+    /// <summary>What lies over the plain surface where glass was asked for and can't be had.</summary>
+    static SKColor Instead(Paint how)
+    {
+        var s = how.Settings;
+        float tint = TintFor(how.Surface, s) / 100f;
+        if (s.GlassColor is >= 1 and <= Look.Own)
+        {
+            var c = s.GlassColor == Look.Own ? new SKColor(0xFF000000 | (uint)(s.GlassOwn & 0xFFFFFF)) : Look.Colour(s.GlassColor);
+            return new((byte)(c.Red * 0.72f), (byte)(c.Green * 0.72f), (byte)(c.Blue * 0.72f), (byte)(255 * (0.45f + 0.45f * tint)));
+        }
+        // Without a color: lighter with little tint, black with all of it.
+        return tint < 0.45f ? SKColors.White.WithAlpha((byte)(40 * (1 - tint / 0.45f))) : SKColors.Black.WithAlpha((byte)(255 * (tint - 0.45f) / 0.55f * 0.85f));
     }
 
     /// <summary>The colour someone chose for their glass, or nothing for clear glass.</summary>
@@ -174,14 +197,14 @@ public static class Surfaces
             more.Add(cuts[i]);
         }
         more.Add(melt); more.Add(how.Light); more.Add(Contrast);
-        var key = new Key(3, cuts[0], pw, ph, x, y, dots, how.Box.Left, how.Box.Top, (Behind)how.Behind!, more.ToHashCode(), 1 + all.Length, Math.Clamp(how.Settings.Tint, 0, 100));
+        var key = new Key(3, cuts[0], pw, ph, x, y, dots, how.Box.Left, how.Box.Top, (Behind)how.Behind!, more.ToHashCode(), 1 + all.Length, LiquidTint);
         byte alpha = (byte)(255 * Math.Clamp(how.Alpha, 0, 1));
         lock (All)
         {
             var kept = Keep(key, pw * ph, () =>
             {
                 for (int i = 0; i < cuts.Length; i++) cuts[i] = cuts[i] with { Full = Fullness(all[i].Shape, all[i].Shape.Bounds, cuts[i]) };
-                return Glass.Liquid(cuts, melt, pw, ph, dots, new(x, y), key.Behind!, new(how.Box.MidX, how.Box.Top), 1 - 0.7f * key.Dark / 100, true, how.Light, Contrast ? 1.5f : 1);
+                return Glass.Liquid(cuts, melt, pw, ph, dots, new(x, y), key.Behind!, new(how.Box.MidX, how.Box.Top), Glass.Kept(key.Dark), true, how.Light, Contrast ? 1.5f : 1);
             });
             var where = SKRect.Create(-x / dots, -y / dots, pw / dots, ph / dots);
             if (shadow > 0.004)
@@ -250,7 +273,7 @@ public static class Surfaces
         var cut = new Glass.Cut(w, h, flare, Math.Min(how.RoundTop, Math.Min(w, h) / 2), Math.Min(how.RoundBottom, Math.Min(w, h) / 2), how.OpenTop, 0);
         var key = new Key(real, cut, pw, ph, x, y, dots, glass ? how.Box.Left : 0, glass ? how.Box.Top : 0, glass ? (Behind)how.Behind! : null,
             real == 4 && s.Gradient == WallGradient && s.WallTones is [var t0, var t1, var t2] ? (long)t0 << 40 ^ (long)t1 << 20 ^ (uint)t2 :
-            real == 4 && s.Gradient == OwnGradient ? (long)s.GradientA << 32 | (uint)s.GradientB : real == 5 ? Pack(how.First, how.Second) : real == YourWallpaper ? (long)WallpaperTurn << 48 ^ s.WallTones.Sum(t => (long)t) : 0, real == 4 ? s.Gradient : real == 2 ? s.Back >= Look.Backs.Length ? (long)0x1000000 + s.BackOwn : s.Back : 0, glass ? Math.Clamp(s.Tint, 0, 100) : 0);
+            real == 4 && s.Gradient == OwnGradient ? (long)s.GradientA << 32 | (uint)s.GradientB : real == 5 ? Pack(how.First, how.Second) : real == YourWallpaper ? (long)WallpaperTurn << 48 ^ s.WallTones.Sum(t => (long)t) : 0, real == 4 ? s.Gradient : real == 2 ? s.Back >= Look.Backs.Length ? (long)0x1000000 + s.BackOwn : s.Back : 0, glass ? TintFor(real, s) : 0);
         lock (All)
         {
             var kept = Keep(key, pw * ph, () => Made(real, real == 3 ? cut with { Full = Fullness(shape, bounds, cut) } : cut, key, how, pw, ph, dots, new(x, y)));
@@ -305,7 +328,7 @@ public static class Surfaces
         float dark = 1 - 0.7f * key.Dark / 100;
         var at = new SKPoint(how.Box.MidX, how.Box.Top);
         var back = key.Behind;
-        if (real == 3) return Glass.Liquid([cut], 0, w, h, dots, at0, back!, at, dark, false);
+        if (real == 3) return Glass.Liquid([cut], 0, w, h, dots, at0, back!, at, Glass.Kept(key.Dark), false);
         Glass.Colour colour = real switch
         {
             1 => Between(new(0x17, 0x18, 0x1B), new(0x23, 0x25, 0x29), cut.H),

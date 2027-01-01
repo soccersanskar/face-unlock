@@ -58,7 +58,9 @@ public sealed partial class NotchView
                 else if (a is Slot.Clock or Slot.Both && !Hides(a) && Hides(b) && Hides(c)) (a, c) = (Slot.Nothing, a);
                 return (a, b, c);
             }
-            if (MainLight || Aside != Ticks.None || BesideWide > 0) return (a, b, c);
+            if (MainLight || Aside != Ticks.None) return (a, b, c);
+            // A device beside it holds the right end. Whatever is there goes to the left end, so that no half stays empty.
+            if (BesideWide > 0) return a != Slot.Nothing ? (a, b, c) : c != Slot.Nothing ? (c, b, Slot.Nothing) : (b, Slot.Nothing, Slot.Nothing);
             return (a, b, c) switch
             {
                 (_, Slot.Nothing, Slot.Nothing) => (Slot.Nothing, a, Slot.Nothing),

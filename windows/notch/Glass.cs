@@ -192,6 +192,8 @@ static unsafe class Glass
     }
     /// <summary>The brightest liquid glass gets with no tint: nearly what is behind it. The tint takes it down to the cap.</summary>
     const float Clearest = 232;
+    /// <summary>How much of the light behind liquid glass stays with this tint. The lower half of the slider is light.</summary>
+    public static float Kept(double tint) => 1 - 0.7f * MathF.Pow((float)Math.Clamp(tint, 0, 100) / 100, 1.5f);
     /// <summary>Yellow that is made darker turns to olive for the eye. This much of it goes from green, and half as much to red, so that it stays gold. More where it can be seen clearly; leaves stay green.</summary>
     const float Gold = 0.34f, Golden = 0.8f;
     /// <summary>Close to how much light a colour gives, squared. Unlike the plain sum it doesn't take a full red for a dark one.</summary>
@@ -424,8 +426,8 @@ static unsafe class Glass
                 (mild[k], mild[k + 1], mild[k + 2]) = (MathF.Max(b * gain * Colourful + grey, 0), MathF.Max(g * gain * Colourful + grey, 0), MathF.Max(r * gain * Colourful + grey, 0));
             }
 
-        // With no tint at all it is the clear one: nothing is out of focus, what is behind only bends at the edge.
-        var sharp = dark >= 1 ? back.Plain : back.Sharp;
+        // Also the clear one, with no tint, is a little out of focus, as Apple's is.
+        var sharp = back.Sharp;
         uint* src = (uint*)sharp.GetPixels();
         int sw = sharp.Width, sh = sharp.Height, ss = sharp.RowBytes / 4;
         var made = Paper(w, h, alone ? SKAlphaType.Premul : SKAlphaType.Opaque);

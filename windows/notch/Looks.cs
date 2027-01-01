@@ -46,7 +46,7 @@ public static class ReadyLooks
         bool clock = s.Desk == l.Desk && (!l.Desk || (s.DeskStyle, s.DeskColour, s.DeskSize, s.DeskPlace) == (l.DeskStyle, l.DeskColour, l.DeskSize, l.DeskPlace));
         bool more = (l.Font < 0 || s.Font == l.Font) && (l.Corners < 0 || s.Corners == l.Corners) && (l.Pointing < 0 || s.Pointing == l.Pointing)
             && (l.DockStyle < 0 || s.DockStyle == l.DockStyle) && (l.Clock == null || !l.Desk || s.DeskExtras == l.Clock);
-        return more && s.Surface == l.Surface && gradient && (l.Surface is not (2 or 3) || s.Tint == l.Tint && (l.GlassColor < 0 || s.GlassColor == l.GlassColor)) && clock && (l.Accent < 0 || s.Accent == l.Accent) && (l.Back < 0 || s.Back == l.Back) && s.Wall == l.Wall && s.WallMoves == l.WallMoves && s.Widgets.SequenceEqual(l.Widgets);
+        return more && s.Surface == l.Surface && gradient && (l.Surface is not (2 or 3) || (l.Surface == 3 || s.Tint == l.Tint) && (l.GlassColor < 0 || s.GlassColor == l.GlassColor)) && clock && (l.Accent < 0 || s.Accent == l.Accent) && (l.Back < 0 || s.Back == l.Back) && s.Wall == l.Wall && s.WallMoves == l.WallMoves && s.Widgets.SequenceEqual(l.Widgets);
     }
 
     /// <summary>A name nobody has used yet.</summary>

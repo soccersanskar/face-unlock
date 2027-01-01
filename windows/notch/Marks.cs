@@ -75,6 +75,6 @@ public sealed partial class NotchView
 
     /// <summary>How far the closed notch's side with less in it moves inwards, so the time has the same gap on both sides.</summary>
     double Nudged(double left, double right, double middle) =>
-        middle > 0 && left > 14 && right > 14 && !MainLight && !RestMusic && Aside == Ticks.None ? Math.Clamp(right - left, -26, 26) : 0;
+        middle > 0 && left > 14 && right > 14 && !MainLight && !RestMusic && Aside == Ticks.None && BesideWide == 0 ? Math.Clamp(right - left, -26, 26) : 0;
     double _nudge;
 }

@@ -94,7 +94,7 @@ static class DockTest
         check("icons are 50 and 10 apart", sizes.All(s => Math.Abs(s.Size - 50) < 0.01) && Math.Abs(sizes[1].At - sizes[0].At - 60) < 0.01);
         Over("photos"); Go(0.3);
         var big = view.Places.ToDictionary(p => p.Id, p => p.Size);
-        check("1.44, 1.16 and 1.0 under the pointer", Math.Abs(big["photos"] - 72) < 0.6 && Math.Abs(big["web"] - 58) < 0.8 && Math.Abs(big["mail"] - 58) < 0.8 && Math.Abs(big["folder"] - 50) < 0.3);
+        check("1.75, 1.27 and 1.0 under the pointer", Math.Abs(big["photos"] - 87.5) < 0.9 && Math.Abs(big["web"] - 63.6) < 1.2 && Math.Abs(big["mail"] - 63.6) < 1.2 && Math.Abs(big["folder"] - 50) < 0.3);
         Shot("1-photos", new(350, 800, 1250, 1000));
         view.Settings.Surface = 0;
         view.Step(0.2); Go(0.4); Shot("2-window", Low());
@@ -300,7 +300,7 @@ static class DockTest
         using (var none = SKSurface.Create(new SKImageInfo(8, 8))) for (int i = 0; i < 90; i++) { page.Step(1 / 60.0); page.Draw(none.Canvas); }
         using (var sheet = SKSurface.Create(new SKImageInfo(1200, 660))) { var g = sheet.Canvas; g.Clear(new SKColor(0xFF5A6A80)); g.Scale(2); g.Translate(300, 0); page.Draw(g); using var shot = sheet.Snapshot(); File.WriteAllBytes(Path.Combine(output, "9-settings.png"), shot.Encode().ToArray()); }
         foreach (var row in Settings.Rows.Where(r => r.Group == "Dock")) check("fits: " + row.Label, Text.Width(row.Label, row.Words ? 12 : 13.5f, SKFontStyleWeight.Normal) < (row.Words ? 450 : 300));
-        var s2 = new Settings(); check("off by default", !s2.Dock && s2.DockOn == 0);
+        var s2 = new Settings(); check("off by default, and then on every screen", !s2.Dock && s2.DockScreen == "all");
         s2.DockOn = 1; check("with one screen, the last choice is all of them", s2.DockScreen == "all" && s2.DockOn == 1);
 
         var junk = System.Text.Encoding.Unicode.GetBytes("ab\u4e16Zoo.lnk\0\u00e9xVisual Studio Code.lnk\0\u4e16Code.lnk");

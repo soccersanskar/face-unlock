@@ -146,14 +146,18 @@ public sealed partial class NotchView
         all.Add(new(WidgetNames[kind], rows));
     }
 
-    /// <summary>A row of buttons side by side, below its name.</summary>
-    Entry StyleRow(string key, string name, List<string> names, int chosen, Func<int, int> which) => new(key, name, "", 76, (g, at, a) =>
+    /// <summary>A row of buttons side by side, below its name. More than five go on two rows, so that their names fit.</summary>
+    Entry StyleRow(string key, string name, List<string> names, int chosen, Func<int, int> which)
     {
-        Write(g, name, at.Left + WinIn, at.Top + 22, 14, a, Mid);
-        float room = at.Width - 2 * WinIn, each = (room - (names.Count - 1) * 6) / names.Count;
-        for (int i = 0; i < names.Count; i++)
-            Knob(g, SKRect.Create(at.Left + WinIn + i * (each + 6), at.Top + 36, each, 28), names[i], a, new(Do.WidgetStyle, which(i)), i == chosen);
-    }) { Words = "widgets " + name };
+        int across = names.Count > 5 ? (names.Count + 1) / 2 : names.Count;
+        return new(key, name, "", names.Count > across ? 110 : 76, (g, at, a) =>
+        {
+            Write(g, name, at.Left + WinIn, at.Top + 22, 14, a, Mid);
+            float room = at.Width - 2 * WinIn, each = (room - (across - 1) * 6) / across;
+            for (int i = 0; i < names.Count; i++)
+                Knob(g, SKRect.Create(at.Left + WinIn + i % across * (each + 6), at.Top + 36 + i / across * 34, each, 28), names[i], a, new(Do.WidgetStyle, which(i)), i == chosen);
+        }) { Words = "widgets " + name };
+    }
 
     static bool Own(int colour) => colour >= 0 && !Paints.Any(p => p.Rgb == colour);
 

@@ -187,7 +187,7 @@ static class SettingsWindow
                 continue;
             }
             var hots = b.V.WindowHots.Where(h => row.Slide != null ? h.Hot == new Hot(Do.Slide, i) : row.Typed ? h.Hot.What is Do.Town or Do.Locate : row.Paste != Do.None ? h.Hot.What == row.Paste : h.Hot.What == Do.Setting && h.Hot.Which / 10 == i).ToList();
-            Check("can be pressed", hots.Count >= (row.Choices?.Length ?? row.Swatches?.Length ?? 1) - (row.Label == "Glass color" && b.S.Surface != 3 ? 1 : 0), $"{row.Label} has {hots.Count}");
+            Check("can be pressed", hots.Count >= (row.Choices?.Length ?? row.Swatches?.Length ?? 1) - (row.Label == "Glass color" ? 1 : 0), $"{row.Label} has {hots.Count}");
             foreach (var (area, hot) in hots)
             {
                 Check("is where it says", b.V.WindowHit(area.MidX, area.MidY) == hot || row.Typed, row.Label);

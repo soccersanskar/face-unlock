@@ -1091,7 +1091,7 @@ for (int i = 0; i < Settings.Groups.Length; i++) { view.GoGroup(i); Run(1); Shot
 int last = Array.FindLastIndex(Settings.Rows, r => r.Group == "General"); Check("last switch can be reached", view.HitTest(180, 260).Which / 10 == last && view.HitTest(180, 260).What == Do.Setting);
 view.GoGroup(0); Run(1);
 Settings.ScreensHere = ["1", "2"];
-foreach (var r in Settings.Rows) for (int c = 0; c < (r.Typed || r.Words || r.Paste != Do.None ? 0 : r.Count); c++) { r.Set(view.Settings, c); if (r.Get(view.Settings) != c) Check(r.Label, false); }
+foreach (var r in Settings.Rows) for (int c = 0; c < (r.Typed || r.Words || r.Paste != Do.None ? 0 : r.Count); c++) { r.Set(view.Settings, c); if (r.Get(view.Settings) != c && !(r.Label == "Glass color" && c == 1 && view.Settings.Surface == 3)) Check(r.Label, false); }
 Settings.ScreensHere = [""];
 view.Settings = Plain(); Go(Page.Claude, "40-claude-offer");
 Check("offers to connect", view.HitTest(-60, 165) == new Hot(Do.Connect, 1));

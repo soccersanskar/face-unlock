@@ -38,8 +38,8 @@ public sealed partial class NotchView
         using var shape = WidgetShape(size.Width, size.Height);
         var (one, two) = WidgetColours(wall);
         Surfaces.Fill(g, shape, new(WidgetSurface(w), Settings, box, WidgetRound, WidgetRound, false, 1, behind, one, two, moving) { Light = Surfaces.Daylight + turned });
-        // Its own color lies over the surface, thin enough on glass that the wallpaper still shows.
-        if (w.Colour >= 0) using (var tint = Ink(ColourFrom(w.Colour), WidgetSurface(w) is 2 or 3 ? 0.5 : 0.88)) g.DrawPath(shape, tint);
+        // Its own color stays that color, whatever the surface under it. Glass only shows through a little.
+        if (w.Colour >= 0) using (var tint = Ink(ColourFrom(w.Colour), WidgetSurface(w) is 2 or 3 ? 0.92 : 1)) g.DrawPath(shape, tint);
     }
 
     /// <summary>The cover that gives a widget its colours.</summary>

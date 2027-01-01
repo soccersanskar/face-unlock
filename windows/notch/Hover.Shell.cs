@@ -33,7 +33,7 @@ sealed partial class Shell
         {
             if (d.View.Gone) continue;
             if (d.Rim != 0 && d.RimAt != null && On(d.Rim)) Raise(d.Rim);
-            else if (d.View.Visible && !d.View.Yields && !settings.DockHides && On(d.Hwnd)) Raise(d.Hwnd);
+            else if (d.View.Visible && On(d.Hwnd)) Raise(d.Hwnd);
         }
 
         bool On(nint w) => GetWindowRect(w, out var r) && p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom;
